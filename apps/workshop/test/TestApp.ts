@@ -21,31 +21,6 @@ export const TEST_JOIN_CODE = "test-join-code"
 export const TEST_FACILITATOR_SECRET = "test-facilitator-secret"
 
 /**
- * Applies `migrations/*.sql` in name order, as Alchemy does for D1.
- * Splits multi-statement migration files on `;` so SQLite runs every statement.
- */
-const MigrationsLayer = Layer.effectDiscard(
-  Effect.gen(function* () {
-    const sql = yield* SqlClient.SqlClient
-    const files = Fs.readdirSync(migrationsDir)
-      .filter((file) => file.endsWith(".sql"))
-      .toSorted()
-    for (const file of files) {
-      const content = Fs.readFileSync(new URL(file, migrationsDir), "utf8")
-      const statements = content
-        .split(";")
-        .map((statement) => statement.trim())
-        .filter((statement) => statement.length > 0)
-      for (const statement of statements) {
-        yield* sql.unsafe(statement)
-      }
-    }
-  })
-)
-
-const DatabaseLayer = MigrationsLayer.pipe(Layer.provideMerge(SqliteClient.layer({ filename: ":memory:" })))
-
-/**
  * Starts a fresh app with an empty database and returns a factory for
  * independent cookie-aware clients (simulating separate browsers/devices).
  */
@@ -98,6 +73,31 @@ export const makeClient = Effect.gen(function* () {
 // -----------------------------------------------------------------------------
 // Helpers
 // -----------------------------------------------------------------------------
+
+/**
+ * Applies `migrations/*.sql` in name order, as Alchemy does for D1.
+ * Splits multi-statement migration files on `;` so SQLite runs every statement.
+ */
+const MigrationsLayer = Layer.effectDiscard(
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient
+    const files = Fs.readdirSync(migrationsDir)
+      .filter((file) => file.endsWith(".sql"))
+      .toSorted()
+    for (const file of files) {
+      const content = Fs.readFileSync(new URL(file, migrationsDir), "utf8")
+      const statements = content
+        .split(";")
+        .map((statement) => statement.trim())
+        .filter((statement) => statement.length > 0)
+      for (const statement of statements) {
+        yield* sql.unsafe(statement)
+      }
+    }
+  })
+)
+
+const DatabaseLayer = MigrationsLayer.pipe(Layer.provideMerge(SqliteClient.layer({ filename: ":memory:" })))
 
 function applySetCookies(jar: Map<string, string>, headers: Headers): void {
   const setCookies = headers.getSetCookie()

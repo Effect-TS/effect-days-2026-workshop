@@ -1,5 +1,5 @@
 /**
- * Crypto and encoding helpers built on Effect's `effect/crypto` and
+ * The crypto behind sessions, Transfer Codes, and secret checks, built on Effect's `effect/crypto` and
  * `effect/encoding` modules. Runs identically in Cloudflare Workers and Node 24.
  */
 import { Effect } from "effect"
@@ -11,10 +11,12 @@ const encoder = new TextEncoder()
 // 32 unambiguous uppercase alphanumeric characters (no 0/O/1/I).
 const TRANSFER_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 const TRANSFER_CODE_LENGTH = 8
+const SESSION_TOKEN_BYTES = 32
 
-export interface CryptoHelpers {
+export interface AuthCrypto {
   readonly uuidV4: () => Effect.Effect<string>
-  readonly randomTokenHex: (byteLength?: number) => Effect.Effect<string>
+  /** A 256-bit random session token, hex-encoded. */
+  readonly randomSessionToken: () => Effect.Effect<string>
   readonly generateTransferCode: () => Effect.Effect<string>
   readonly sha256Hex: (value: string) => Effect.Effect<string>
   readonly constantTimeEqual: (a: string, b: string) => Effect.Effect<boolean>
@@ -24,7 +26,7 @@ export interface CryptoHelpers {
  * Captures `Digest` and `SecureRandom` once at layer construction time so
  * request handlers don't carry crypto services in their per-request context.
  */
-export const make: Effect.Effect<CryptoHelpers, never, Digest.Digest | SecureRandom.SecureRandom> = Effect.gen(
+export const make: Effect.Effect<AuthCrypto, never, Digest.Digest | SecureRandom.SecureRandom> = Effect.gen(
   function* () {
     const digest = yield* Digest.Digest
     const random = yield* SecureRandom.SecureRandom
@@ -32,7 +34,7 @@ export const make: Effect.Effect<CryptoHelpers, never, Digest.Digest | SecureRan
     return {
       uuidV4: () => random.uuidV4(),
 
-      randomTokenHex: (byteLength = 32) => Effect.map(random.randomBytes(byteLength), Hex.encode),
+      randomSessionToken: () => Effect.map(random.randomBytes(SESSION_TOKEN_BYTES), Hex.encode),
 
       generateTransferCode: () =>
         Effect.map(random.randomBytes(TRANSFER_CODE_LENGTH), (bytes) => {

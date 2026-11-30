@@ -6,5 +6,8 @@
     "correctness": "error",
     "suspicious": "warn"
   },
+  "rules": {
+    "effecttsgo/unstable-api-usage": "off"
+  },
   "ignorePatterns": ["**/dist/**", "**/build/**", "**/coverage/**"]
 }

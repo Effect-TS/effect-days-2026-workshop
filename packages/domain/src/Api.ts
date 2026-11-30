@@ -21,8 +21,9 @@ export class Facilitator extends Schema.Class<Facilitator>("Facilitator")({
   role: Schema.Literal("facilitator")
 }) {}
 
-export const CurrentUser = Schema.Union([Participant, Facilitator])
-export type CurrentUser = typeof CurrentUser.Type
+/** Whoever is signed in on this device: a Participant or a Facilitator. */
+export const Me = Schema.Union([Participant, Facilitator])
+export type Me = typeof Me.Type
 
 export class TransferCode extends Schema.Class<TransferCode>("TransferCode")({
   code: Schema.String,
@@ -105,7 +106,7 @@ export class AuthApi extends HttpApiGroup.make("auth")
   )
   .add(
     HttpApiEndpoint.get("me", "/api/me", {
-      success: CurrentUser,
+      success: Me,
       error: HttpApiError.Unauthorized
     })
   )

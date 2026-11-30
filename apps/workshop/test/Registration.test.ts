@@ -55,13 +55,13 @@ it.effect("attendee registers with Join Code, gets a session, and wrong Join Cod
     const { makeClient } = yield* TestApp.makeApp()
     const facilitator = yield* makeClient
     const attendee = yield* makeClient
-    const wrongCodeUser = yield* makeClient
+    const wrongCodeAttendee = yield* makeClient
 
     yield* facilitator.auth.facilitatorSignIn({ payload: { secret: TestApp.TEST_FACILITATOR_SECRET } })
     yield* facilitator.registration.setOpen({ payload: { isOpen: true } })
 
     const badCode = yield* Effect.flip(
-      wrongCodeUser.auth.register({ payload: { joinCode: "wrong", displayName: "Bob" } })
+      wrongCodeAttendee.auth.register({ payload: { joinCode: "wrong", displayName: "Bob" } })
     )
     assert.strictEqual(badCode._tag, "InvalidJoinCode")
 
