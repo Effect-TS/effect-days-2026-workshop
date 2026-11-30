@@ -6,5 +6,6 @@
     "lib": ["ES2024", "DOM", "DOM.Iterable"],
     "tsBuildInfoFile": "node_modules/.tsbuildinfo/web.tsbuildinfo"
   },
-  "include": ["src/api", "src/web"]
+  "references": [{ "path": "../../packages/domain" }],
+  "include": ["src/web"]
 }

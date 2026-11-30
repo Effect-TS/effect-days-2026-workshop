@@ -1,0 +1,12 @@
+{
+  "name": "@workshop/domain",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./Api": "./src/Api.ts"
+  },
+  "dependencies": {
+    "effect": "4.1.7"
+  }
+}

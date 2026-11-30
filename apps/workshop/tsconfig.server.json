@@ -6,5 +6,6 @@
     "types": ["node"],
     "tsBuildInfoFile": "node_modules/.tsbuildinfo/server.tsbuildinfo"
   },
-  "include": ["src/api", "src/server", "test", "alchemy.run.ts", "vitest.config.ts"]
+  "references": [{ "path": "../../packages/domain" }],
+  "include": ["src/server", "test", "alchemy.run.ts", "vitest.config.ts"]
 }

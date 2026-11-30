@@ -13,3 +13,7 @@ The five default triage roles (`needs-triage`, `needs-info`, `ready-for-agent`, 
 ### Domain docs
 
 Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
+
+### Coding standards
+
+Layer naming, `HttpApi` conventions, shared domain package layout, and Effect crypto/encoding usage. See `docs/agents/coding-standards.md`.

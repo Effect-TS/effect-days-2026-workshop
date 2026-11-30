@@ -1,4 +1,0 @@
-CREATE TABLE workshop (
-  id INTEGER PRIMARY KEY CHECK (id = 1),
-  name TEXT NOT NULL
-);

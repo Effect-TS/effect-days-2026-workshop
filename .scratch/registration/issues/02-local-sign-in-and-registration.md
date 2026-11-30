@@ -1,24 +1,25 @@
-# 02: Local sign-in and Registration with a Join Code
+# 02: Registration, sessions, and Transfer Codes
 
 **What to build:**
-- **Sign-in:** an attendee opens the Join URL locally, asks for an email code, reads it in the terminal and signs in. This first **Sign-in** is their **Registration** and turns them into a **Participant**. Signing in again later returns the same Participant.
-- **Wrong Join Code:** an attendee whose Join URL has a wrong or missing **Join Code** is refused with a message to ask a **Facilitator** for the link.
+- **Registration:** an attendee opens the Join URL (`/?code=...`), enters a **Display Name**, and clicks Join. If Registration is open and the **Join Code** matches config, the server creates a **Participant**, stores a hashed 256-bit random session token in SQL, and sets an `HttpOnly; SameSite=Lax` cookie.
+- **Wrong Join Code:** a wrong or missing Join Code is refused with a message to ask a **Facilitator** for the link.
+- **Transfer Codes:** a signed-in Participant can generate a short-lived (5 minute), single-use **Transfer Code** on Settings and redeem it on a second device to sign in as the same Participant, even after Registration has closed. Reused, expired, or invalid Transfer Codes are refused.
+- **Current user and sign-out:** `GET /api/me` returns the current Participant (or 401 when signed out). `POST /api/sign-out` deletes the session and clears the cookie.
 - **Pages:**
-  - The sign-in page has a one-line data notice saying the name and verified email are stored to run the Workshop and deleted afterwards.
-  - After signing in, the Participant lands on a read-only Settings page showing their **Display Name** and **Sign-in Method**, with Sign out.
-- **For now:** Registration is treated as always open. Ticket 03 adds Open/Closed Registration.
+  - The registration page shows the one-line data notice saying only the Display Name is stored to run the Workshop and deleted afterwards.
+  - The Settings page shows the Participant's Display Name, a Transfer Code generator, and Sign out.
 
-This brings in `@yielded/auth`, pinned to an exact beta version (see ADR-0001), with stateful sessions stored in SQL. The local delivery service prints the email code to the terminal. The Join Code comes from Effect Config.
+Uses plain Effect, `HttpApi`, Web Crypto, and SQL (see ADR-0002). No external auth library.
 
 **Blocked by:** 01: Walking skeleton
 
 **Status:** ready-for-agent
 
-- [ ] Email-code sign-in works locally, with the code printed to the terminal
-- [ ] First Sign-in with the correct Join Code creates exactly one Participant
-- [ ] Signing in again as that Participant returns the same Participant and doesn't create a new one
-- [ ] Signing in with a wrong or missing Join Code doesn't create a Participant and shows the "ask a facilitator" message
-- [ ] A current-user endpoint returns the Participant's Display Name and Sign-in Method, and refuses requests without a session
-- [ ] Sign out ends the session
-- [ ] The sign-in page shows the data notice
-- [ ] HTTP API tests cover every criterion above, signing in through the email-code method with a delivery service that captures codes
+- [ ] Registering with the correct Join Code and a valid Display Name creates a Participant and sets an `HttpOnly` session cookie
+- [ ] Registering with a wrong or missing Join Code fails with `InvalidJoinCode` and creates no Participant
+- [ ] A signed-in Participant can generate a single-use Transfer Code and redeem it on another client as the same Participant
+- [ ] Reused, expired, and invalid Transfer Codes are rejected
+- [ ] `GET /api/me` returns the current Participant and refuses unauthenticated requests
+- [ ] `POST /api/sign-out` ends the session
+- [ ] The registration page shows the one-line data notice
+- [ ] HTTP API tests cover every criterion above

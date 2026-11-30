@@ -1,20 +1,21 @@
 # 03: Facilitators and Open/Closed Registration
 
 **What to build:**
-- **Facilitators:** a person whose verified email is in the Facilitator allowlist (from config) is recognised as a **Facilitator** when they sign in. They don't need the **Join Code** and never become a **Participant**.
-- **Open/Closed Registration:** **Registration** starts closed. A Facilitator opens and closes it from a minimal, Facilitator-only **Join Screen** with an Open/Close toggle. While it's closed:
-  - new attendees are refused with a "Registration is closed" message;
-  - existing Participants can still sign in.
+- **Facilitator sign-in:** a person who enters the **Facilitator Secret** (from Effect Config, compared in constant time) signs in as a **Facilitator**. They don't need the **Join Code**, can sign in while Registration is closed, and never become a **Participant**.
+- **Open/Closed Registration:** **Registration** starts closed. A Facilitator opens and closes it from a Facilitator-only **Join Screen** with an Open/Close toggle. While it's closed:
+  - new attendees are refused with `RegistrationClosed`;
+  - existing Participants can still redeem a **Transfer Code**.
 
-**Blocked by:** 02: Local sign-in and Registration with a Join Code
+**Blocked by:** 02: Registration, sessions, and Transfer Codes
 
 **Status:** ready-for-agent
 
-- [ ] A Facilitator email allowlist is read from config
+- [ ] `FACILITATOR_SECRET` is read from Effect Config and checked in constant time
 - [ ] A Facilitator who signs in is recognised as a Facilitator, isn't counted as a Participant, and doesn't need the Join Code
+- [ ] Wrong Facilitator Secret is rejected with 401
 - [ ] Registration is closed on a fresh database
 - [ ] Facilitator-only endpoints open and close Registration and refuse Participants and anonymous requests
-- [ ] While Registration is closed, a new attendee with the correct Join Code is refused with a "Registration is closed" message
-- [ ] While Registration is closed, an existing Participant can still sign in
+- [ ] While Registration is closed, a new attendee with the correct Join Code is refused with `RegistrationClosed`
+- [ ] While Registration is closed, an existing Participant can still redeem a Transfer Code
 - [ ] The Join Screen is Facilitator-only and has a working Open/Close toggle
 - [ ] HTTP API tests cover every criterion above
