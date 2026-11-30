@@ -1,19 +1,17 @@
 import { Query } from "@effect/ui"
 import { Effect, Schema } from "effect"
-import { HttpApiClient } from "effect/http-api"
-import { Api, CurrentUser, RegistrationStatus } from "@workshop/domain"
-
-const makeClient = HttpApiClient.make(Api, { baseUrl: location.origin })
+import { Me, RegistrationStatus } from "@workshop/domain"
+import { makeApiClient } from "./ApiClient.ts"
 
 /** Loads the current signed-in Participant or Facilitator, or `null` when signed out. */
 export class GetMe extends Query.Service<GetMe>()("workshop/GetMe", {
   args: {},
-  success: Schema.NullOr(CurrentUser),
+  success: Schema.NullOr(Me),
   staleTime: "30 seconds"
 }) {
   static readonly layer = this.toLayer(
     Effect.gen(function* () {
-      const client = yield* makeClient
+      const client = yield* makeApiClient
       return () =>
         client.auth.me().pipe(
           Effect.catchTag("Unauthorized", () => Effect.succeed(null)),
@@ -32,7 +30,7 @@ export class GetRegistrationStatus extends Query.Service<GetRegistrationStatus>(
 }) {
   static readonly layer = this.toLayer(
     Effect.gen(function* () {
-      const client = yield* makeClient
+      const client = yield* makeApiClient
       return () =>
         client.registration.status().pipe(
           Effect.catchTag("Unauthorized", () => Effect.succeed(null)),

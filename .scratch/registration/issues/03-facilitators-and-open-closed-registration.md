@@ -10,12 +10,16 @@
 
 **Status:** ready-for-agent
 
-- [ ] `FACILITATOR_SECRET` is read from Effect Config and checked in constant time
-- [ ] A Facilitator who signs in is recognised as a Facilitator, isn't counted as a Participant, and doesn't need the Join Code
-- [ ] Wrong Facilitator Secret is rejected with 401
-- [ ] Registration is closed on a fresh database
+- [x] `FACILITATOR_SECRET` is read from Effect Config and checked in constant time
+- [x] A Facilitator who signs in is recognised as a Facilitator, isn't counted as a Participant, and doesn't need the Join Code
+- [x] Wrong Facilitator Secret is rejected with 401
+- [x] Registration is closed on a fresh database
 - [ ] Facilitator-only endpoints open and close Registration and refuse Participants and anonymous requests
-- [ ] While Registration is closed, a new attendee with the correct Join Code is refused with `RegistrationClosed`
-- [ ] While Registration is closed, an existing Participant can still redeem a Transfer Code
-- [ ] The Join Screen is Facilitator-only and has a working Open/Close toggle
+- [x] While Registration is closed, a new attendee with the correct Join Code is refused with `RegistrationClosed`
+- [x] While Registration is closed, an existing Participant can still redeem a Transfer Code
+- [x] The Join Screen is Facilitator-only and has a working Open/Close toggle
 - [ ] HTTP API tests cover every criterion above
+
+## Comments
+
+**2026-11-30 (code review of `cb12a5b~1...HEAD`):** Implemented. The one gap is a test: open/close Registration (`POST /api/registration`) is never called anonymously. Add that test, then tick the last two boxes.

@@ -1,10 +1,8 @@
 import { Command } from "@effect/ui"
 import { Effect, Schema } from "effect"
-import { HttpApiClient } from "effect/http-api"
-import { Api, TransferCode } from "@workshop/domain"
+import { TransferCode } from "@workshop/domain"
+import { makeApiClient } from "./ApiClient.ts"
 import { GetMe, GetRegistrationStatus } from "./Queries.ts"
-
-const makeClient = HttpApiClient.make(Api, { baseUrl: location.origin })
 
 export const ActionResult = Schema.Union([
   Schema.Struct({ ok: Schema.Literal(true) }),
@@ -18,13 +16,6 @@ export const TransferCodeResult = Schema.Union([
 ])
 export type TransferCodeResult = typeof TransferCodeResult.Type
 
-const extractErrorMessage = (error: unknown): string => {
-  if (typeof error === "object" && error !== null && "message" in error && typeof error.message === "string") {
-    return error.message
-  }
-  return "Something went wrong. Please try again."
-}
-
 export class Register extends Command.Service<Register>()("workshop/Register", {
   args: { joinCode: Schema.String, displayName: Schema.String },
   success: ActionResult,
@@ -32,14 +23,9 @@ export class Register extends Command.Service<Register>()("workshop/Register", {
 }) {
   static readonly layer = this.toLayer(
     Effect.gen(function* () {
-      const client = yield* makeClient
+      const client = yield* makeApiClient
       return ({ joinCode, displayName }) =>
-        client.auth.register({ payload: { joinCode, displayName } }).pipe(
-          Effect.match({
-            onSuccess: (): ActionResult => ({ ok: true }),
-            onFailure: (err): ActionResult => ({ ok: false, error: extractErrorMessage(err) })
-          })
-        )
+        client.auth.register({ payload: { joinCode, displayName } }).pipe(toActionResult)
     })
   )
 }
@@ -51,14 +37,8 @@ export class RedeemTransferCode extends Command.Service<RedeemTransferCode>()("w
 }) {
   static readonly layer = this.toLayer(
     Effect.gen(function* () {
-      const client = yield* makeClient
-      return ({ code }) =>
-        client.auth.redeemTransferCode({ payload: { code } }).pipe(
-          Effect.match({
-            onSuccess: (): ActionResult => ({ ok: true }),
-            onFailure: (err): ActionResult => ({ ok: false, error: extractErrorMessage(err) })
-          })
-        )
+      const client = yield* makeApiClient
+      return ({ code }) => client.auth.redeemTransferCode({ payload: { code } }).pipe(toActionResult)
     })
   )
 }
@@ -69,12 +49,12 @@ export class CreateTransferCode extends Command.Service<CreateTransferCode>()("w
 }) {
   static readonly layer = this.toLayer(
     Effect.gen(function* () {
-      const client = yield* makeClient
+      const client = yield* makeApiClient
       return () =>
         client.auth.createTransferCode().pipe(
           Effect.match({
             onSuccess: (transferCode): TransferCodeResult => ({ ok: true, transferCode }),
-            onFailure: (err): TransferCodeResult => ({ ok: false, error: extractErrorMessage(err) })
+            onFailure: (error): TransferCodeResult => ({ ok: false, error: errorMessage(error) })
           })
         )
     })
@@ -88,14 +68,8 @@ export class FacilitatorSignIn extends Command.Service<FacilitatorSignIn>()("wor
 }) {
   static readonly layer = this.toLayer(
     Effect.gen(function* () {
-      const client = yield* makeClient
-      return ({ secret }) =>
-        client.auth.facilitatorSignIn({ payload: { secret } }).pipe(
-          Effect.match({
-            onSuccess: (): ActionResult => ({ ok: true }),
-            onFailure: (err): ActionResult => ({ ok: false, error: extractErrorMessage(err) })
-          })
-        )
+      const client = yield* makeApiClient
+      return ({ secret }) => client.auth.facilitatorSignIn({ payload: { secret } }).pipe(toActionResult)
     })
   )
 }
@@ -107,14 +81,8 @@ export class UpdateDisplayName extends Command.Service<UpdateDisplayName>()("wor
 }) {
   static readonly layer = this.toLayer(
     Effect.gen(function* () {
-      const client = yield* makeClient
-      return ({ displayName }) =>
-        client.auth.updateDisplayName({ payload: { displayName } }).pipe(
-          Effect.match({
-            onSuccess: (): ActionResult => ({ ok: true }),
-            onFailure: (err): ActionResult => ({ ok: false, error: extractErrorMessage(err) })
-          })
-        )
+      const client = yield* makeApiClient
+      return ({ displayName }) => client.auth.updateDisplayName({ payload: { displayName } }).pipe(toActionResult)
     })
   )
 }
@@ -126,14 +94,8 @@ export class SignOut extends Command.Service<SignOut>()("workshop/SignOut", {
 }) {
   static readonly layer = this.toLayer(
     Effect.gen(function* () {
-      const client = yield* makeClient
-      return () =>
-        client.auth.signOut().pipe(
-          Effect.match({
-            onSuccess: (): ActionResult => ({ ok: true }),
-            onFailure: (err): ActionResult => ({ ok: false, error: extractErrorMessage(err) })
-          })
-        )
+      const client = yield* makeApiClient
+      return () => client.auth.signOut().pipe(toActionResult)
     })
   )
 }
@@ -145,14 +107,27 @@ export class SetRegistrationOpen extends Command.Service<SetRegistrationOpen>()(
 }) {
   static readonly layer = this.toLayer(
     Effect.gen(function* () {
-      const client = yield* makeClient
-      return ({ isOpen }) =>
-        client.registration.setOpen({ payload: { isOpen } }).pipe(
-          Effect.match({
-            onSuccess: (): ActionResult => ({ ok: true }),
-            onFailure: (err): ActionResult => ({ ok: false, error: extractErrorMessage(err) })
-          })
-        )
+      const client = yield* makeApiClient
+      return ({ isOpen }) => client.registration.setOpen({ payload: { isOpen } }).pipe(toActionResult)
     })
   )
+}
+
+// -----------------------------------------------------------------------------
+// Helpers
+// -----------------------------------------------------------------------------
+
+/** Turns a call's outcome into an `ActionResult`, keeping the server's error message for display. */
+function toActionResult<A, E, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<ActionResult, never, R> {
+  return Effect.match(effect, {
+    onSuccess: (): ActionResult => ({ ok: true }),
+    onFailure: (error): ActionResult => ({ ok: false, error: errorMessage(error) })
+  })
+}
+
+function errorMessage(error: unknown): string {
+  if (typeof error === "object" && error !== null && "message" in error && typeof error.message === "string") {
+    return error.message
+  }
+  return "Something went wrong. Please try again."
 }

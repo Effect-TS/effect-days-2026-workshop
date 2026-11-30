@@ -15,11 +15,23 @@ Uses plain Effect, `HttpApi`, Web Crypto, and SQL (see ADR-0002). No external au
 
 **Status:** ready-for-agent
 
-- [ ] Registering with the correct Join Code and a valid Display Name creates a Participant and sets an `HttpOnly` session cookie
+- [x] Registering with the correct Join Code and a valid Display Name creates a Participant and sets an `HttpOnly` session cookie
 - [ ] Registering with a wrong or missing Join Code fails with `InvalidJoinCode` and creates no Participant
-- [ ] A signed-in Participant can generate a single-use Transfer Code and redeem it on another client as the same Participant
+- [x] A signed-in Participant can generate a single-use Transfer Code and redeem it on another client as the same Participant
 - [ ] Reused, expired, and invalid Transfer Codes are rejected
-- [ ] `GET /api/me` returns the current Participant and refuses unauthenticated requests
-- [ ] `POST /api/sign-out` ends the session
-- [ ] The registration page shows the one-line data notice
+- [x] `GET /api/me` returns the current Participant and refuses unauthenticated requests
+- [x] `POST /api/sign-out` ends the session
+- [x] The registration page shows the one-line data notice
 - [ ] HTTP API tests cover every criterion above
+
+## Comments
+
+**2026-11-30 (code review of `cb12a5b~1...HEAD`):** Implemented, but the tests have gaps. Still to do:
+- Test an expired Transfer Code by advancing `TestClock` past 5 minutes.
+- Test a missing or empty Join Code, and assert that no Participant is created.
+- Assert the `HttpOnly` flag on the cookie.
+- Make the sign-out test prove the server deleted the session row, not just that the cookie was dropped.
+
+Other notes:
+- Settings shows the fixed text "Valid for 5 minutes" and ignores the `expiresAt` the server returns.
+- `Secure` is only set when the request looks like HTTPS (`isHttpsRequest`). ADR-0002 says always `Secure`.

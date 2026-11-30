@@ -1,7 +1,7 @@
 import { Query } from "@effect/ui"
 import { Effect } from "effect"
-import { HttpApiClient } from "effect/http-api"
-import { Api, Workshop } from "@workshop/domain"
+import { Workshop } from "@workshop/domain"
+import { makeApiClient } from "./ApiClient.ts"
 
 /** Loads the Workshop from the HTTP API, through the typed client. */
 export class GetWorkshop extends Query.Service<GetWorkshop>()("workshop/GetWorkshop", {
@@ -11,7 +11,7 @@ export class GetWorkshop extends Query.Service<GetWorkshop>()("workshop/GetWorks
 }) {
   static readonly layer = this.toLayer(
     Effect.gen(function* () {
-      const client = yield* HttpApiClient.make(Api, { baseUrl: location.origin })
+      const client = yield* makeApiClient
       return () => client.workshop.get().pipe(Effect.orDie)
     })
   )

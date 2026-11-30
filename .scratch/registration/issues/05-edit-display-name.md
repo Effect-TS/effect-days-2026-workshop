@@ -9,9 +9,13 @@
 
 **Status:** ready-for-agent
 
-- [ ] An endpoint updates the current Participant's Display Name
-- [ ] Blank and too-long Display Names (over 60 characters) are rejected with a clear error
-- [ ] Two Participants can have the same Display Name
+- [x] An endpoint updates the current Participant's Display Name
+- [x] Blank and too-long Display Names (over 60 characters) are rejected with a clear error
+- [x] Two Participants can have the same Display Name
 - [ ] Facilitators and anonymous requests cannot call the Display Name endpoint
-- [ ] The Settings page has a form that edits the Display Name and shows validation errors
+- [x] The Settings page has a form that edits the Display Name and shows validation errors
 - [ ] HTTP API tests cover every criterion above
+
+## Comments
+
+**2026-11-30 (code review of `cb12a5b~1...HEAD`):** Implemented. The one gap is a test: only the Facilitator case is covered, and `PATCH /api/me/display-name` is never called anonymously. Add that test, then tick the last two boxes.

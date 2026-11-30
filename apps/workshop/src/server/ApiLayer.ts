@@ -6,7 +6,6 @@
  */
 import {
   Api,
-  type CurrentUser,
   Facilitator,
   InvalidDisplayName,
   InvalidFacilitatorSecret,
@@ -21,13 +20,12 @@ import {
 } from "@workshop/domain"
 import { Clock, Effect, Layer, Option, Redacted, Schema } from "effect"
 import { Digest, SecureRandom } from "effect/crypto"
-import { HttpEffect, HttpServerRequest, HttpServerResponse } from "effect/http"
-import { HttpApiBuilder, HttpApiError } from "effect/http-api"
+import { HttpApiBuilder } from "effect/http-api"
 import { SqlClient, SqlSchema } from "effect/sql"
-import * as Crypto from "./Crypto.ts"
+import * as AuthCrypto from "./AuthCrypto.ts"
+import * as Sessions from "./Sessions.ts"
 import { WorkshopConfig } from "./WorkshopConfig.ts"
 
-const SESSION_COOKIE = "workshop_session"
 const TRANSFER_CODE_TTL_MS = 5 * 60 * 1000
 
 const WorkshopApiLayer = HttpApiBuilder.group(
@@ -54,13 +52,9 @@ const AuthApiLayer = HttpApiBuilder.group(
   Effect.fn(function* (handlers) {
     const sql = yield* SqlClient.SqlClient
     const config = yield* WorkshopConfig
-    const crypto = yield* Crypto.make
-
-    const findRegistrationOpen = SqlSchema.findOne({
-      Request: Schema.Void,
-      Result: RegistrationRow,
-      execute: () => sql`SELECT registration_open FROM workshop WHERE id = 1`
-    })
+    const authCrypto = yield* AuthCrypto.make
+    const sessions = yield* Sessions.make(authCrypto)
+    const isRegistrationOpen = makeIsRegistrationOpen(sql)
 
     const findParticipantById = SqlSchema.findOneOption({
       Request: Schema.String,
@@ -82,14 +76,13 @@ const AuthApiLayer = HttpApiBuilder.group(
     return handlers.handleAll({
       register: ({ payload }) =>
         Effect.gen(function* () {
-          const workshop = yield* findRegistrationOpen(undefined).pipe(Effect.orDie)
-          if (workshop.registration_open !== 1) {
+          if (!(yield* isRegistrationOpen)) {
             return yield* new RegistrationClosed({
               message: "Registration is closed. Ask a Facilitator if you still need to join."
             })
           }
 
-          const codeMatches = yield* crypto.constantTimeEqual(payload.joinCode.trim(), config.joinCode)
+          const codeMatches = yield* authCrypto.constantTimeEqual(payload.joinCode.trim(), config.joinCode)
           if (!codeMatches) {
             return yield* new InvalidJoinCode({
               message: "That Join Code isn't valid. Ask a Facilitator for the link."
@@ -97,7 +90,7 @@ const AuthApiLayer = HttpApiBuilder.group(
           }
 
           const displayName = yield* validateDisplayName(payload.displayName)
-          const id = yield* crypto.uuidV4()
+          const id = yield* authCrypto.uuidV4()
           const now = yield* Clock.currentTimeMillis
 
           yield* sql`
@@ -105,16 +98,16 @@ const AuthApiLayer = HttpApiBuilder.group(
             VALUES (${id}, ${displayName}, ${now})
           `.pipe(Effect.orDie)
 
-          yield* createSession(sql, crypto, "participant", id)
+          yield* sessions.create({ role: "participant", participantId: id })
 
           return new Participant({ role: "participant", id, displayName })
         }),
 
       createTransferCode: () =>
         Effect.gen(function* () {
-          const participant = yield* requireParticipant(sql, crypto)
-          const code = yield* crypto.generateTransferCode()
-          const codeHash = yield* crypto.sha256Hex(Crypto.normalizeTransferCode(code))
+          const participant = yield* sessions.require("participant")
+          const code = yield* authCrypto.generateTransferCode()
+          const codeHash = yield* authCrypto.sha256Hex(AuthCrypto.normalizeTransferCode(code))
           const now = yield* Clock.currentTimeMillis
           const expiresAt = now + TRANSFER_CODE_TTL_MS
 
@@ -128,14 +121,14 @@ const AuthApiLayer = HttpApiBuilder.group(
 
       redeemTransferCode: ({ payload }) =>
         Effect.gen(function* () {
-          const normalized = Crypto.normalizeTransferCode(payload.code)
+          const normalized = AuthCrypto.normalizeTransferCode(payload.code)
           if (normalized.length === 0) {
             return yield* new InvalidTransferCode({
               message: "Enter a Transfer Code to sign in."
             })
           }
 
-          const codeHash = yield* crypto.sha256Hex(normalized)
+          const codeHash = yield* authCrypto.sha256Hex(normalized)
           const now = yield* Clock.currentTimeMillis
           const redeemed = yield* redeemTransferCodeRow({ codeHash, now }).pipe(Effect.orDie)
 
@@ -152,7 +145,7 @@ const AuthApiLayer = HttpApiBuilder.group(
             })
           }
 
-          yield* createSession(sql, crypto, "participant", participantRow.value.id)
+          yield* sessions.create({ role: "participant", participantId: participantRow.value.id })
 
           return new Participant({
             role: "participant",
@@ -163,7 +156,7 @@ const AuthApiLayer = HttpApiBuilder.group(
 
       facilitatorSignIn: ({ payload }) =>
         Effect.gen(function* () {
-          const secretMatches = yield* crypto.constantTimeEqual(
+          const secretMatches = yield* authCrypto.constantTimeEqual(
             payload.secret,
             Redacted.value(config.facilitatorSecret)
           )
@@ -173,16 +166,16 @@ const AuthApiLayer = HttpApiBuilder.group(
             })
           }
 
-          yield* createSession(sql, crypto, "facilitator", null)
+          yield* sessions.create({ role: "facilitator" })
 
           return new Facilitator({ role: "facilitator" })
         }),
 
-      me: () => readSession(sql, crypto),
+      me: () => sessions.current,
 
       updateDisplayName: ({ payload }) =>
         Effect.gen(function* () {
-          const participant = yield* requireParticipant(sql, crypto)
+          const participant = yield* sessions.require("participant")
           const displayName = yield* validateDisplayName(payload.displayName)
 
           yield* sql`
@@ -198,16 +191,7 @@ const AuthApiLayer = HttpApiBuilder.group(
           })
         }),
 
-      signOut: () =>
-        Effect.gen(function* () {
-          const req = yield* HttpServerRequest.HttpServerRequest
-          const token = req.cookies[SESSION_COOKIE]
-          if (token) {
-            const tokenHash = yield* crypto.sha256Hex(token)
-            yield* sql`DELETE FROM sessions WHERE token_hash = ${tokenHash}`.pipe(Effect.orDie)
-          }
-          yield* clearSessionCookie()
-        })
+      signOut: () => sessions.end
     })
   })
 )
@@ -218,13 +202,8 @@ const RegistrationApiLayer = HttpApiBuilder.group(
   Effect.fn(function* (handlers) {
     const sql = yield* SqlClient.SqlClient
     const config = yield* WorkshopConfig
-    const crypto = yield* Crypto.make
-
-    const findRegistrationOpen = SqlSchema.findOne({
-      Request: Schema.Void,
-      Result: RegistrationRow,
-      execute: () => sql`SELECT registration_open FROM workshop WHERE id = 1`
-    })
+    const sessions = yield* Sessions.make(yield* AuthCrypto.make)
+    const isRegistrationOpen = makeIsRegistrationOpen(sql)
 
     const countParticipants = SqlSchema.findOne({
       Request: Schema.Void,
@@ -233,12 +212,9 @@ const RegistrationApiLayer = HttpApiBuilder.group(
     })
 
     const readStatus = Effect.gen(function* () {
-      const [workshop, count] = yield* Effect.all([
-        findRegistrationOpen(undefined).pipe(Effect.orDie),
-        countParticipants(undefined).pipe(Effect.orDie)
-      ])
+      const [isOpen, count] = yield* Effect.all([isRegistrationOpen, countParticipants(undefined).pipe(Effect.orDie)])
       return new RegistrationStatus({
-        isOpen: workshop.registration_open === 1,
+        isOpen,
         participantCount: count.count,
         joinCode: config.joinCode
       })
@@ -247,13 +223,13 @@ const RegistrationApiLayer = HttpApiBuilder.group(
     return handlers.handleAll({
       status: () =>
         Effect.gen(function* () {
-          yield* requireFacilitator(sql, crypto)
+          yield* sessions.require("facilitator")
           return yield* readStatus
         }),
 
       setOpen: ({ payload }) =>
         Effect.gen(function* () {
-          yield* requireFacilitator(sql, crypto)
+          yield* sessions.require("facilitator")
           const value = payload.isOpen ? 1 : 0
           yield* sql`UPDATE workshop SET registration_open = ${value} WHERE id = 1`.pipe(Effect.orDie)
           return yield* readStatus
@@ -274,12 +250,6 @@ export const ApiLayer = HttpApiBuilder.layer(Api).pipe(
 // Helpers
 // -----------------------------------------------------------------------------
 
-const SessionRow = Schema.Struct({
-  role: Schema.Literals(["participant", "facilitator"]),
-  participant_id: Schema.NullOr(Schema.String),
-  display_name: Schema.NullOr(Schema.String)
-})
-
 const RegistrationRow = Schema.Struct({
   registration_open: Schema.Number
 })
@@ -297,34 +267,16 @@ const RedeemedTransferRow = Schema.Struct({
   participant_id: Schema.String
 })
 
-function isHttpsRequest(req: HttpServerRequest.HttpServerRequest): boolean {
-  return req.headers["x-forwarded-proto"] === "https" || req.url.startsWith("https://")
-}
-
-function setSessionCookie(token: string) {
-  return HttpEffect.appendPreResponseHandler((req, response) =>
-    Effect.orDie(
-      HttpServerResponse.setCookie(response, SESSION_COOKIE, token, {
-        httpOnly: true,
-        sameSite: "lax",
-        path: "/",
-        secure: isHttpsRequest(req),
-        maxAge: "12 hours"
-      })
-    )
-  )
-}
-
-function clearSessionCookie() {
-  return HttpEffect.appendPreResponseHandler((req, response) =>
-    Effect.orDie(
-      HttpServerResponse.expireCookie(response, SESSION_COOKIE, {
-        httpOnly: true,
-        sameSite: "lax",
-        path: "/",
-        secure: isHttpsRequest(req)
-      })
-    )
+/** Reads Open/Closed Registration. The `registration_open` column stores it as 1 or 0. */
+function makeIsRegistrationOpen(sql: SqlClient.SqlClient): Effect.Effect<boolean> {
+  const findRegistrationRow = SqlSchema.findOne({
+    Request: Schema.Void,
+    Result: RegistrationRow,
+    execute: () => sql`SELECT registration_open FROM workshop WHERE id = 1`
+  })
+  return findRegistrationRow(undefined).pipe(
+    Effect.map((row) => row.registration_open === 1),
+    Effect.orDie
   )
 }
 
@@ -341,80 +293,4 @@ function validateDisplayName(raw: string): Effect.Effect<string, InvalidDisplayN
     )
   }
   return Effect.succeed(trimmed)
-}
-
-function readSession(sql: SqlClient.SqlClient, crypto: Crypto.CryptoHelpers) {
-  const findSession = SqlSchema.findOneOption({
-    Request: Schema.String,
-    Result: SessionRow,
-    execute: (tokenHash) => sql`
-      SELECT s.role, s.participant_id, p.display_name
-      FROM sessions s
-      LEFT JOIN participants p ON p.id = s.participant_id
-      WHERE s.token_hash = ${tokenHash}
-      LIMIT 1
-    `
-  })
-
-  return Effect.gen(function* () {
-    const req = yield* HttpServerRequest.HttpServerRequest
-    const token = req.cookies[SESSION_COOKIE]
-    if (!token) {
-      return yield* new HttpApiError.Unauthorized()
-    }
-    const tokenHash = yield* crypto.sha256Hex(token)
-    const row = yield* findSession(tokenHash).pipe(Effect.orDie)
-    if (Option.isNone(row)) {
-      return yield* new HttpApiError.Unauthorized()
-    }
-    if (row.value.role === "facilitator") {
-      return new Facilitator({ role: "facilitator" }) as CurrentUser
-    }
-    if (row.value.participant_id === null || row.value.display_name === null) {
-      return yield* new HttpApiError.Unauthorized()
-    }
-    return new Participant({
-      role: "participant",
-      id: row.value.participant_id,
-      displayName: row.value.display_name
-    }) as CurrentUser
-  })
-}
-
-function requireParticipant(sql: SqlClient.SqlClient, crypto: Crypto.CryptoHelpers) {
-  return Effect.gen(function* () {
-    const user = yield* readSession(sql, crypto)
-    if (user.role !== "participant") {
-      return yield* new HttpApiError.Forbidden()
-    }
-    return user
-  })
-}
-
-function requireFacilitator(sql: SqlClient.SqlClient, crypto: Crypto.CryptoHelpers) {
-  return Effect.gen(function* () {
-    const user = yield* readSession(sql, crypto)
-    if (user.role !== "facilitator") {
-      return yield* new HttpApiError.Forbidden()
-    }
-    return user
-  })
-}
-
-function createSession(
-  sql: SqlClient.SqlClient,
-  crypto: Crypto.CryptoHelpers,
-  role: "participant" | "facilitator",
-  participantId: string | null
-) {
-  return Effect.gen(function* () {
-    const token = yield* crypto.randomTokenHex(32)
-    const tokenHash = yield* crypto.sha256Hex(token)
-    const now = yield* Clock.currentTimeMillis
-    yield* sql`
-      INSERT INTO sessions (token_hash, role, participant_id, created_at)
-      VALUES (${tokenHash}, ${role}, ${participantId}, ${now})
-    `.pipe(Effect.orDie)
-    yield* setSessionCookie(token)
-  })
 }
