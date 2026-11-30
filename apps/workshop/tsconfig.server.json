@@ -1,0 +1,11 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "types": ["node"],
+    "tsBuildInfoFile": "node_modules/.tsbuildinfo/server.tsbuildinfo"
+  },
+  "references": [{ "path": "../../packages/domain" }],
+  "include": ["src/server", "test", "alchemy.run.ts", "vitest.config.ts"]
+}

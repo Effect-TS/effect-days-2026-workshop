@@ -3,6 +3,9 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "dev": "pnpm --filter @workshop/app dev",
+    "deploy": "pnpm --filter @workshop/app deploy",
+    "test": "pnpm --recursive test",
     "typecheck": "effect-tsgo tsrs --build",
     "lint": "effect-tsgo oxlint --type-aware --no-error-on-unmatched-pattern",
     "lint:fix": "effect-tsgo oxlint --type-aware --no-error-on-unmatched-pattern --fix",
