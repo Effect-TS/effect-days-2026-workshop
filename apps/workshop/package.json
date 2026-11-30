@@ -1,0 +1,26 @@
+{
+  "name": "@workshop/app",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vite build",
+    "dev": "vite build && alchemy dev",
+    "deploy": "vite build && alchemy deploy",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@alchemy.run/cloudflare": "2.0.0-beta.87",
+    "@effect/sql-d1": "4.1.7",
+    "@effect/ui": "https://pkg.pr.new/Effect-TS/ui/@effect/ui@6679263",
+    "alchemy": "2.0.0-beta.87",
+    "effect": "4.1.7"
+  },
+  "devDependencies": {
+    "@effect/platform-node": "4.1.7",
+    "@effect/sql-sqlite-node": "4.1.7",
+    "@effect/vitest": "4.1.7",
+    "@types/node": "^24.19.4",
+    "vite": "8.4.0",
+    "vitest": "5.1.2"
+  }
+}
