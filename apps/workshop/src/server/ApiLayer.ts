@@ -1,13 +1,20 @@
 /**
- * The server side of the HTTP API. It needs the Workshop room service and a
- * Facilitator identity, so the same Layer runs in the Durable Object and in
- * the tests.
+ * The server side of the HTTP API. It needs the Workshop room service, a
+ * Facilitator identity and a Participant identity, so the same Layer runs in
+ * the Durable Object and in the tests.
  */
-import { Api, CurrentFacilitator, FacilitatorAuthorization } from "@workshop/domain"
+import {
+  Api,
+  CurrentFacilitator,
+  CurrentParticipant,
+  FacilitatorAuthorization,
+  ParticipantAuthorization
+} from "@workshop/domain"
 import { Effect, Layer, Option } from "effect"
 import { HttpServerRequest } from "effect/http"
 import { HttpApiBuilder, HttpApiError } from "effect/http-api"
 import { FacilitatorIdentity } from "./FacilitatorIdentity.ts"
+import { ParticipantIdentity } from "./ParticipantIdentity.ts"
 import { WorkshopRoom } from "./WorkshopRoom.ts"
 
 const FacilitatorApiLayer = HttpApiBuilder.group(
@@ -20,8 +27,57 @@ const FacilitatorApiLayer = HttpApiBuilder.group(
       listPresentations: () => room.listPresentations,
       createPresentation: ({ payload }) => room.createPresentation(payload),
       addMultipleChoicePoll: ({ params, payload }) =>
-        room.addMultipleChoicePoll({ presentationId: params.presentationId, ...payload })
+        room.addMultipleChoicePoll({ presentationId: params.presentationId, ...payload }),
+      activatePoll: ({ params }) => room.activatePoll(params.pollId),
+      closePoll: ({ params }) => room.closePoll(params.pollId)
     })
+  })
+)
+
+const ParticipantApiLayer = HttpApiBuilder.group(
+  Api,
+  "participant",
+  Effect.fn(function* (handlers) {
+    const room = yield* WorkshopRoom
+    const identity = yield* ParticipantIdentity
+
+    return handlers.handleAll({
+      join: ({ payload }) => Effect.asVoid(identity.join(payload.joinCode)),
+      getSnapshot: () => Effect.flatMap(CurrentParticipant, room.getParticipantSnapshot),
+      respond: ({ params, payload }) =>
+        Effect.flatMap(CurrentParticipant, (participantId) =>
+          room.respond({ participantId, pollId: params.pollId, optionId: payload.optionId })
+        )
+    })
+  })
+)
+
+const ResultsApiLayer = HttpApiBuilder.group(
+  Api,
+  "results",
+  Effect.fn(function* (handlers) {
+    const room = yield* WorkshopRoom
+
+    return handlers.handleAll({
+      getResults: ({ params }) => room.getResults(params.pollId)
+    })
+  })
+)
+
+const ParticipantAuthorizationLayer = Layer.effect(
+  ParticipantAuthorization,
+  Effect.gen(function* () {
+    const identity = yield* ParticipantIdentity
+    return ParticipantAuthorization.of((httpEffect) =>
+      Effect.gen(function* () {
+        const request = yield* HttpServerRequest.HttpServerRequest
+        const participantId = yield* identity.identify(request)
+        if (Option.isNone(participantId)) {
+          return yield* new HttpApiError.Unauthorized()
+        }
+        return yield* Effect.provideService(httpEffect, CurrentParticipant, participantId.value)
+      })
+    )
   })
 )
 
@@ -43,6 +99,6 @@ const FacilitatorAuthorizationLayer = Layer.effect(
 )
 
 export const ApiLayer = HttpApiBuilder.layer(Api).pipe(
-  Layer.provide(FacilitatorApiLayer),
-  Layer.provide(FacilitatorAuthorizationLayer)
+  Layer.provide([FacilitatorApiLayer, ParticipantApiLayer, ResultsApiLayer]),
+  Layer.provide([FacilitatorAuthorizationLayer, ParticipantAuthorizationLayer])
 )

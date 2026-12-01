@@ -6,12 +6,23 @@ import { Schema } from "effect"
 import { HttpApi, HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
 import { FacilitatorAuthorization } from "./Facilitator.ts"
 import {
+  InvalidJoinCode,
+  InvalidResponse,
+  ParticipantAuthorization,
+  ParticipantSnapshot,
+  PollNotActive
+} from "./Participant.ts"
+import {
   InvalidPoll,
   InvalidPresentation,
   Poll,
+  PollId,
+  PollNotFound,
+  PollOptionId,
   Presentation,
   PresentationId,
-  PresentationNotFound
+  PresentationNotFound,
+  ResultsSnapshot
 } from "./Polling.ts"
 
 export class FacilitatorApi extends HttpApiGroup.make("facilitator")
@@ -38,7 +49,58 @@ export class FacilitatorApi extends HttpApiGroup.make("facilitator")
       error: [InvalidPoll, PresentationNotFound]
     })
   )
+  .add(
+    HttpApiEndpoint.post("activatePoll", "/polls/:pollId/activate", {
+      params: { pollId: PollId },
+      success: Poll,
+      error: PollNotFound
+    })
+  )
+  .add(
+    HttpApiEndpoint.post("closePoll", "/polls/:pollId/close", {
+      params: { pollId: PollId },
+      success: Poll,
+      error: PollNotFound
+    })
+  )
   .middleware(FacilitatorAuthorization)
   .prefix("/api/facilitator") {}
 
-export class Api extends HttpApi.make("workshop").add(FacilitatorApi) {}
+/**
+ * Joining needs no Participant cookie (it sets one); every other Participant
+ * endpoint is guarded by `ParticipantAuthorization`.
+ */
+export class ParticipantApi extends HttpApiGroup.make("participant")
+  .add(
+    HttpApiEndpoint.post("join", "/join", {
+      payload: Schema.Struct({ joinCode: Schema.String }),
+      error: InvalidJoinCode
+    })
+  )
+  .add(
+    HttpApiEndpoint.get("getSnapshot", "/snapshot", {
+      success: ParticipantSnapshot
+    }).middleware(ParticipantAuthorization)
+  )
+  .add(
+    HttpApiEndpoint.put("respond", "/polls/:pollId/response", {
+      params: { pollId: PollId },
+      payload: Schema.Struct({ optionId: PollOptionId }),
+      success: ParticipantSnapshot,
+      error: [PollNotFound, PollNotActive, InvalidResponse]
+    }).middleware(ParticipantAuthorization)
+  )
+  .prefix("/api/participant") {}
+
+/** Public: anyone may read a Poll's results. */
+export class ResultsApi extends HttpApiGroup.make("results")
+  .add(
+    HttpApiEndpoint.get("getResults", "/polls/:pollId", {
+      params: { pollId: PollId },
+      success: ResultsSnapshot,
+      error: PollNotFound
+    })
+  )
+  .prefix("/api/results") {}
+
+export class Api extends HttpApi.make("workshop").add(FacilitatorApi).add(ParticipantApi).add(ResultsApi) {}

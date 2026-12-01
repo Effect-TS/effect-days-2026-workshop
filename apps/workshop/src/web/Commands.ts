@@ -1,8 +1,8 @@
 import { Command } from "@effect/ui"
-import { PresentationId } from "@workshop/domain"
+import { PollId, PollOptionId, PresentationId } from "@workshop/domain"
 import { Effect, Schema } from "effect"
 import { makeApiClient } from "./ApiClient.ts"
-import { GetPresentations } from "./Queries.ts"
+import { GetParticipantSnapshot, GetPresentations, GetResults } from "./Queries.ts"
 
 export const ActionResult = Schema.Union([
   Schema.Struct({ ok: Schema.Literal(true) }),
@@ -35,6 +35,47 @@ export class AddMultipleChoicePoll extends Command.Service<AddMultipleChoicePoll
         client.facilitator
           .addMultipleChoicePoll({ params: { presentationId }, payload: { question, options } })
           .pipe(toActionResult)
+    })
+  )
+}
+
+export class ActivatePoll extends Command.Service<ActivatePoll>()("workshop/ActivatePoll", {
+  args: { pollId: PollId },
+  success: ActionResult,
+  invalidates: () => [GetPresentations, GetResults]
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const client = yield* makeApiClient
+      return ({ pollId }) => client.facilitator.activatePoll({ params: { pollId } }).pipe(toActionResult)
+    })
+  )
+}
+
+export class ClosePoll extends Command.Service<ClosePoll>()("workshop/ClosePoll", {
+  args: { pollId: PollId },
+  success: ActionResult,
+  invalidates: () => [GetPresentations, GetResults]
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const client = yield* makeApiClient
+      return ({ pollId }) => client.facilitator.closePoll({ params: { pollId } }).pipe(toActionResult)
+    })
+  )
+}
+
+/** Sets the Participant's Response to the Active Poll. Refetches the snapshot either way, so a closed Poll disappears. */
+export class Respond extends Command.Service<Respond>()("workshop/Respond", {
+  args: { pollId: PollId, optionId: PollOptionId },
+  success: ActionResult,
+  invalidates: () => [GetParticipantSnapshot]
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const client = yield* makeApiClient
+      return ({ pollId, optionId }) =>
+        client.participant.respond({ params: { pollId }, payload: { optionId } }).pipe(toActionResult)
     })
   )
 }

@@ -11,6 +11,8 @@ import { Effect, Layer } from "effect"
 import { HttpRouter } from "effect/http"
 import { ApiLayer } from "./ApiLayer.ts"
 import * as FacilitatorIdentity from "./FacilitatorIdentity.ts"
+import * as ParticipantIdentity from "./ParticipantIdentity.ts"
+import * as WorkshopConfig from "./WorkshopConfig.ts"
 import * as WorkshopRoom from "./WorkshopRoom.ts"
 
 /** There is exactly one Workshop, so there is exactly one object, always addressed by this name. */
@@ -23,14 +25,17 @@ export default class WorkshopObject extends Cloudflare.DurableObject<WorkshopObj
   "WorkshopObject",
   Effect.gen(function* () {
     const state = yield* Cloudflare.DurableObjectState
+    // Read in the Init phase, so Alchemy binds the secrets at deploy time.
+    const config = yield* WorkshopConfig.config.pipe(Effect.orDie)
 
     return Effect.gen(function* () {
       const fetch = yield* HttpRouter.toHttpEffect(
         ApiLayer.pipe(
-          Layer.provide(WorkshopRoom.layer),
+          Layer.provide([WorkshopRoom.layer, ParticipantIdentity.layer]),
           // `storage` (not just `storage.sql`) gives the client real transactions.
           Layer.provide(SqliteClient.layer({ storage: state.raw.storage })),
           Layer.provide(FacilitatorIdentity.layerStandIn),
+          Layer.provide(Layer.succeed(WorkshopConfig.WorkshopConfig, config)),
           Layer.provide(Http.Platform)
         )
       )

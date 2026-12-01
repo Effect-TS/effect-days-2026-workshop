@@ -7,15 +7,18 @@
  * opened. Each client has its own cookie jar, so each one is a separate device.
  */
 import { SqliteClient } from "@effect/sql-sqlite-node"
-import { Api, STAND_IN_FACILITATOR_HEADER } from "@workshop/domain"
-import { Effect, Layer } from "effect"
+import { Api, type ParticipantSnapshot, STAND_IN_FACILITATOR_HEADER } from "@workshop/domain"
+import { Clock, Context, Effect, Layer, Redacted } from "effect"
 import { FetchHttpClient, HttpClient, HttpRouter, HttpServer } from "effect/http"
 import { HttpApiClient } from "effect/http-api"
 import { ApiLayer } from "../src/server/ApiLayer.ts"
 import * as FacilitatorIdentity from "../src/server/FacilitatorIdentity.ts"
+import * as ParticipantIdentity from "../src/server/ParticipantIdentity.ts"
+import { WorkshopConfig } from "../src/server/WorkshopConfig.ts"
 import * as WorkshopRoom from "../src/server/WorkshopRoom.ts"
 
 export const FACILITATOR_EMAIL = "facilitator@example.com"
+export const TEST_JOIN_CODE = "test-join-code"
 
 export interface ClientOptions {
   /** Signs every request in as this Facilitator through the stand-in identity header. */
@@ -25,18 +28,28 @@ export interface ClientOptions {
 /**
  * Starts a fresh app with an empty Workshop and returns factories for
  * independent clients.
+ *
+ * Every request runs with the test's clock, so `TestClock.adjust` moves the
+ * app's time too.
  */
 export const makeApp = Effect.gen(function* () {
   const app = HttpRouter.toWebHandler(
     ApiLayer.pipe(
-      Layer.provide(WorkshopRoom.layer),
+      Layer.provide([WorkshopRoom.layer, ParticipantIdentity.layer]),
       Layer.provide(SqliteClient.layer({ filename: ":memory:" })),
       Layer.provide(FacilitatorIdentity.layerStandIn),
+      Layer.provide(TestConfigLayer),
       Layer.provide(HttpServer.layerServices)
     ),
     { disableLogger: true }
   )
   yield* Effect.addFinalizer(() => Effect.promise(app.dispose))
+  const requestContext = Context.make(Clock.Clock, yield* Clock.Clock)
+  const handle = (request: Request) => app.handler(request, requestContext)
+
+  /** Sends a raw request, for checking what a browser would see (headers, cookies). */
+  const fetchRaw = (path: string, init?: RequestInit) =>
+    Effect.promise(() => handle(new Request(new URL(path, "http://localhost"), init)))
 
   const makeClient = (options?: ClientOptions) =>
     Effect.gen(function* () {
@@ -51,7 +64,7 @@ export const makeApp = Effect.gen(function* () {
         if (options?.facilitatorEmail !== undefined) {
           request.headers.set(STAND_IN_FACILITATOR_HEADER, options.facilitatorEmail)
         }
-        const response = await app.handler(request)
+        const response = await handle(request)
         applySetCookies(cookies, response.headers)
         return response
       }
@@ -63,16 +76,55 @@ export const makeApp = Effect.gen(function* () {
     })
 
   return {
-    /** A client with no identity: a stranger, or a Participant once joining exists. */
+    /** A client with no identity: a stranger, or a Participant once it joins. */
     makeClient: makeClient(),
     /** A client signed in as a Facilitator. */
-    makeFacilitatorClient: (email: string = FACILITATOR_EMAIL) => makeClient({ facilitatorEmail: email })
+    makeFacilitatorClient: (email: string = FACILITATOR_EMAIL) => makeClient({ facilitatorEmail: email }),
+    fetchRaw
   }
 })
+
+export type ApiClient = HttpApiClient.ForApi<typeof Api>
+
+/** A new device that has joined with the Join Code. */
+export const makeParticipant = (makeClient: Effect.Effect<ApiClient>) =>
+  Effect.gen(function* () {
+    const client = yield* makeClient
+    yield* client.participant.join({ payload: { joinCode: TEST_JOIN_CODE } })
+    return client
+  })
+
+/** A Participant snapshot's own Response as a plain object, or null. */
+export const responseOf = (snapshot: ParticipantSnapshot) =>
+  snapshot.response === null ? null : { pollId: snapshot.response.pollId, optionId: snapshot.response.optionId }
+
+/** Adds a Multiple Choice Poll to a fresh Presentation. */
+export const addPoll = (facilitator: ApiClient["facilitator"], question: string, options: ReadonlyArray<string>) =>
+  Effect.gen(function* () {
+    const presentation = yield* facilitator.createPresentation({ payload: { title: `About: ${question}` } })
+    return yield* facilitator.addMultipleChoicePoll({
+      params: { presentationId: presentation.id },
+      payload: { question, options }
+    })
+  })
+
+/** Every Poll's status, in Dashboard order. */
+export const pollStatuses = (facilitator: ApiClient["facilitator"]) =>
+  Effect.map(facilitator.listPresentations(), (presentations) =>
+    presentations.flatMap((presentation) => presentation.polls.map((poll) => poll.status))
+  )
 
 // -----------------------------------------------------------------------------
 // Helpers
 // -----------------------------------------------------------------------------
+
+const TestConfigLayer = Layer.succeed(
+  WorkshopConfig,
+  WorkshopConfig.of({
+    joinCode: Redacted.make(TEST_JOIN_CODE),
+    participantCookieKey: Redacted.make("test-participant-cookie-key")
+  })
+)
 
 function applySetCookies(jar: Map<string, string>, headers: Headers): void {
   for (const header of headers.getSetCookie()) {

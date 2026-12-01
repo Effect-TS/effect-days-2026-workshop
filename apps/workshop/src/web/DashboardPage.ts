@@ -1,9 +1,9 @@
 import { Command, Component, UiSchema } from "@effect/ui"
 import { Html } from "@effect/ui/html"
-import { PresentationId, type Poll, type Presentation } from "@workshop/domain"
+import { PollId, PresentationId, type Poll, type Presentation } from "@workshop/domain"
 import { Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
-import { ActionResult, AddMultipleChoicePoll, CreatePresentation } from "./Commands.ts"
+import { ActionResult, ActivatePoll, AddMultipleChoicePoll, ClosePoll, CreatePresentation } from "./Commands.ts"
 import { GetPresentations } from "./Queries.ts"
 
 const PollDraft = Schema.Struct({
@@ -28,6 +28,9 @@ const Message = UiSchema.TaggedEnum({
   ChangedPollQuestion: { presentationId: PresentationId, value: Schema.String },
   ChangedPollOptions: { presentationId: PresentationId, value: Schema.String },
   SubmittedPoll: { presentationId: PresentationId },
+  ClickedActivatePoll: { pollId: PollId },
+  ClickedClosePoll: { pollId: PollId },
+  CompletedPollAction: { result: ActionResult },
   CompletedCreatePresentation: { result: ActionResult },
   CompletedAddPoll: { presentationId: PresentationId, result: ActionResult }
 })
@@ -72,6 +75,18 @@ export const DashboardPage = Html.component({
             )
           )
         }
+        case "ClickedActivatePoll":
+          return $.set({ ...$.model, busy: true, error: null }).run(
+            Command.map(ActivatePoll.make({ pollId: message.pollId }), (result) =>
+              Message.CompletedPollAction({ result })
+            )
+          )
+        case "ClickedClosePoll":
+          return $.set({ ...$.model, busy: true, error: null }).run(
+            Command.map(ClosePoll.make({ pollId: message.pollId }), (result) => Message.CompletedPollAction({ result }))
+          )
+        case "CompletedPollAction":
+          return { ...$.model, busy: false, error: message.result.ok ? null : message.result.error }
         case "CompletedCreatePresentation":
           return message.result.ok
             ? { ...$.model, busy: false, newTitle: "" }
@@ -89,12 +104,31 @@ export const DashboardPage = Html.component({
       const disabledAttr = model.busy ? "" : undefined
 
       const renderPoll = (poll: Poll) =>
-        h.li
-          .class("poll")
-          .children(
-            h.div.class("poll-question").children(poll.question),
-            h.ol.class("poll-options").children(...poll.options.map((option) => h.li(option.label)))
+        h.li.class("poll").children(
+          h.div
+            .class("poll-heading")
+            .children(
+              h.div.class("poll-question").children(poll.question),
+              h.span.class(`status status-${poll.status}`).children(poll.status)
+            ),
+          h.ol.class("poll-options").children(...poll.options.map((option) => h.li(option.label))),
+          h.div.class("actions").children(
+            poll.status === "active"
+              ? h.button
+                  .class("button secondary")
+                  .attr("type", "button")
+                  .attr("disabled", disabledAttr)
+                  .on("click", () => Message.ClickedClosePoll({ pollId: poll.id }))
+                  .children("Close")
+              : h.button
+                  .class("button")
+                  .attr("type", "button")
+                  .attr("disabled", disabledAttr)
+                  .on("click", () => Message.ClickedActivatePoll({ pollId: poll.id }))
+                  .children("Activate"),
+            h.a.attr("href", resultsPath(poll.id)).children("Results")
           )
+        )
 
       const renderPresentation = (presentation: Presentation) => {
         const draft = draftFor(model, presentation.id)
@@ -165,7 +199,20 @@ export const DashboardPage = Html.component({
       )
     }
   })
-  .pipe(Component.provide([GetPresentations.layer, CreatePresentation.layer, AddMultipleChoicePoll.layer]))
+  .pipe(
+    Component.provide([
+      GetPresentations.layer,
+      CreatePresentation.layer,
+      AddMultipleChoicePoll.layer,
+      ActivatePoll.layer,
+      ClosePoll.layer
+    ])
+  )
+
+/** The Dashboard's results page for one Poll. */
+export function resultsPath(pollId: PollId): string {
+  return `/dashboard/polls/${pollId}/results`
+}
 
 // -----------------------------------------------------------------------------
 // Helpers

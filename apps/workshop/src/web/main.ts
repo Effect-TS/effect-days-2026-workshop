@@ -1,10 +1,48 @@
 import { BrowserHost } from "@effect/ui/html"
+import { PollId } from "@workshop/domain"
 import { Effect, Layer } from "effect"
 import { FetchHttpClient } from "effect/http"
+import { makeApiClient } from "./ApiClient.ts"
 import { DashboardPage } from "./DashboardPage.ts"
+import { ParticipantPage } from "./ParticipantPage.ts"
+import { ResultsPage } from "./ResultsPage.ts"
 
-const Main = BrowserHost.mount(DashboardPage, {}, document.getElementById("app")!).pipe(
-  Layer.provide(FetchHttpClient.layer)
-)
+const app = document.getElementById("app")!
+const resultsMatch = /^\/dashboard\/polls\/(\d+)\/results\/?$/.exec(location.pathname)
+
+const Main = Layer.unwrap(
+  Effect.gen(function* () {
+    if (location.pathname === "/join" || location.pathname === "/join/") {
+      const joinFailed = yield* joinWithCodeFromUrl
+      return BrowserHost.mount(ParticipantPage, { joinFailed }, app)
+    }
+    if (resultsMatch !== null) {
+      return BrowserHost.mount(ResultsPage, { pollId: PollId.make(Number(resultsMatch[1])) }, app)
+    }
+    return BrowserHost.mount(DashboardPage, {}, app)
+  })
+).pipe(Layer.provide(FetchHttpClient.layer))
 
 Layer.launch(Main).pipe(Effect.runFork)
+
+/**
+ * The join URL is `/join?code=<Join Code>`. With a code, joins (setting the
+ * Participant cookie) and drops the code from the address bar, so reloading
+ * later reuses the cookie. Returns true when the code was wrong or the request
+ * failed. Without a code, the existing cookie decides.
+ */
+const joinWithCodeFromUrl = Effect.gen(function* () {
+  const code = new URLSearchParams(location.search).get("code")
+  if (code === null) {
+    return false
+  }
+  const client = yield* makeApiClient
+  const joined = yield* client.participant.join({ payload: { joinCode: code } }).pipe(
+    Effect.as(true),
+    Effect.catch(() => Effect.succeed(false))
+  )
+  if (joined) {
+    history.replaceState(null, "", "/join")
+  }
+  return !joined
+})
