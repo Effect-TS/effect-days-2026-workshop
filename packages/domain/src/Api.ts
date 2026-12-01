@@ -4,6 +4,7 @@
  */
 import { Schema } from "effect"
 import { HttpApi, HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
+import { CreatedEmbedKey, EmbedKey, EmbedKeyAuthorization, EmbedKeyId, EmbedKeyNotFound } from "./Embed.ts"
 import { FacilitatorAuthorization } from "./Facilitator.ts"
 import {
   InvalidJoinCode,
@@ -110,6 +111,23 @@ export class FacilitatorApi extends HttpApiGroup.make("facilitator")
       error: PollNotFound
     })
   )
+  .add(
+    HttpApiEndpoint.get("listEmbedKeys", "/embed-keys", {
+      success: Schema.Array(EmbedKey)
+    })
+  )
+  .add(
+    HttpApiEndpoint.post("createEmbedKey", "/embed-keys", {
+      success: CreatedEmbedKey
+    })
+  )
+  .add(
+    HttpApiEndpoint.post("revokeEmbedKey", "/embed-keys/:embedKeyId/revoke", {
+      params: { embedKeyId: EmbedKeyId },
+      success: EmbedKey,
+      error: EmbedKeyNotFound
+    })
+  )
   .middleware(FacilitatorAuthorization)
   .prefix("/api/facilitator") {}
 
@@ -150,4 +168,27 @@ export class ResultsApi extends HttpApiGroup.make("results")
   )
   .prefix("/api/results") {}
 
-export class Api extends HttpApi.make("workshop").add(FacilitatorApi).add(ParticipantApi).add(ResultsApi) {}
+/** Embed control: an Embed activates or closes its Poll with an Embed Key as a bearer token. */
+export class EmbedApi extends HttpApiGroup.make("embed")
+  .add(
+    HttpApiEndpoint.post("activatePoll", "/polls/:pollId/activate", {
+      params: { pollId: PollId },
+      success: Poll,
+      error: PollNotFound
+    })
+  )
+  .add(
+    HttpApiEndpoint.post("closePoll", "/polls/:pollId/close", {
+      params: { pollId: PollId },
+      success: Poll,
+      error: PollNotFound
+    })
+  )
+  .middleware(EmbedKeyAuthorization)
+  .prefix("/api/embed") {}
+
+export class Api extends HttpApi.make("workshop")
+  .add(FacilitatorApi)
+  .add(ParticipantApi)
+  .add(ResultsApi)
+  .add(EmbedApi) {}

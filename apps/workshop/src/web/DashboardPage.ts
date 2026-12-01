@@ -16,6 +16,7 @@ import {
   RenamePresentation,
   ReorderPolls
 } from "./Commands.ts"
+import { EMBED_KEYS_PATH } from "./EmbedKeysPage.ts"
 import { GetPresentations } from "./Queries.ts"
 
 const PollDraft = Schema.Struct({
@@ -446,7 +447,7 @@ export const DashboardPage = Html.component({
       })
 
       return h.div.class("container").children(
-        h.header.class("header").children(h.h1("Dashboard")),
+        h.header.class("header").children(h.h1("Dashboard"), h.a.attr("href", EMBED_KEYS_PATH).children("Embed Keys")),
         model.error !== null ? h.div.class("error").children(model.error) : null,
         h.form
           .class("card")

@@ -19,6 +19,7 @@ import { Clock, Context, Data, Effect, Layer, Redacted, Schema } from "effect"
 import { FetchHttpClient, HttpClient, HttpRouter, HttpServer, HttpServerResponse } from "effect/http"
 import { HttpApiClient } from "effect/http-api"
 import { ApiLayer } from "../src/server/ApiLayer.ts"
+import * as EmbedKeys from "../src/server/EmbedKeys.ts"
 import * as FacilitatorIdentity from "../src/server/FacilitatorIdentity.ts"
 import { LiveSockets } from "../src/server/LiveSockets.ts"
 import { LiveUpdatesLayer } from "../src/server/LiveUpdates.ts"
@@ -39,6 +40,8 @@ export interface ClientOptions {
   readonly facilitatorEmail?: string | undefined
   /** Sends this Cloudflare Access JWT on every request, as the Access edge does. */
   readonly accessJwt?: string | undefined
+  /** Sends this Embed Key as a bearer token on every request, as an Embed does. */
+  readonly embedKey?: string | undefined
 }
 
 /**
@@ -53,7 +56,7 @@ export const makeAppWith = Effect.fnUntraced(function* (appOptions?: AppOptions)
   const sockets: Array<FakeSocket> = []
   const app = HttpRouter.toWebHandler(
     Layer.mergeAll(ApiLayer, LiveUpdatesLayer).pipe(
-      Layer.provide([WorkshopRoom.layer, ParticipantIdentity.layer]),
+      Layer.provide([WorkshopRoom.layer, ParticipantIdentity.layer, EmbedKeys.layer]),
       Layer.provide(SqliteClient.layer({ filename: ":memory:" })),
       Layer.provide(appOptions?.identity ?? FacilitatorIdentity.layerStandIn),
       Layer.provide(TestConfigLayer),
@@ -88,6 +91,9 @@ export const makeAppWith = Effect.fnUntraced(function* (appOptions?: AppOptions)
         }
         if (options?.accessJwt !== undefined) {
           request.headers.set(CLOUDFLARE_ACCESS_JWT_HEADER, options.accessJwt)
+        }
+        if (options?.embedKey !== undefined) {
+          request.headers.set("authorization", `Bearer ${options.embedKey}`)
         }
         const response = await handle(request)
         applySetCookies(cookies, response.headers)
@@ -134,7 +140,9 @@ export const makeAppWith = Effect.fnUntraced(function* (appOptions?: AppOptions)
     fetchRaw,
     openSocket,
     /** A client whose requests carry `jwt`, as if they came through Cloudflare Access. */
-    makeAccessClient: (jwt: string) => makeClient({ accessJwt: jwt })
+    makeAccessClient: (jwt: string) => makeClient({ accessJwt: jwt }),
+    /** A client that sends `embedKey` as a bearer token, like an Embed controlling its Poll. */
+    makeEmbedClient: (embedKey: string) => makeClient({ embedKey })
   }
 })
 

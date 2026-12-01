@@ -1,5 +1,5 @@
 import { Query } from "@effect/ui"
-import { ParticipantSnapshot, PollId, Presentation, ResultsSnapshot } from "@workshop/domain"
+import { EmbedKey, ParticipantSnapshot, PollId, Presentation, ResultsSnapshot } from "@workshop/domain"
 import { Effect, Schema } from "effect"
 import { makeApiClient } from "./ApiClient.ts"
 
@@ -52,6 +52,20 @@ export class GetResults extends Query.Service<GetResults>()("workshop/GetResults
           Effect.catchTag("PollNotFound", () => Effect.succeed(null)),
           Effect.orDie
         )
+    })
+  )
+}
+
+/** Every Embed Key, newest first. The secrets are never listed. */
+export class GetEmbedKeys extends Query.Service<GetEmbedKeys>()("workshop/GetEmbedKeys", {
+  args: {},
+  success: Schema.Array(EmbedKey),
+  staleTime: "10 seconds"
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const client = yield* makeApiClient
+      return () => client.facilitator.listEmbedKeys().pipe(Effect.orDie)
     })
   )
 }
