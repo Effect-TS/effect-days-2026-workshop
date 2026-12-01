@@ -3,10 +3,10 @@ import { Html } from "@effect/ui/html"
 import { LivePaths, PollId, ResultsSnapshot } from "@workshop/domain"
 import { Schema, Stream } from "effect"
 import { AsyncResult } from "effect/reactivity"
-import { ActionResult, ActivatePoll, ClosePoll, RevealResults } from "./Commands.ts"
+import { ActionResult, ActivatePoll, ClosePoll, HideEntry, RevealResults } from "./Commands.ts"
 import * as LiveSocket from "./LiveSocket.ts"
 import { GetResults } from "./Queries.ts"
-import { resultsView } from "./ResultsBars.ts"
+import { resultsView } from "./ResultsView.ts"
 
 const Props = Schema.Struct({ pollId: PollId })
 
@@ -21,14 +21,16 @@ type Model = typeof Model.Type
 const Message = UiSchema.TaggedEnum({
   ClickedActivate: {},
   ClickedClose: {},
+  ClickedHide: { text: Schema.String },
   ClickedReveal: {},
   CompletedAction: { result: ActionResult },
   ReceivedResults: { snapshot: ResultsSnapshot }
 })
 
 /**
- * The Dashboard's results page for one Poll: counts per option and the total,
- * updating live. While results are hidden it shows only the total and a Reveal button.
+ * The Dashboard's results page for one Poll, updating live: counts per option
+ * or the Word Cloud (where the Facilitator can hide an entry), and the total.
+ * While results are hidden it shows only the total and a Reveal button.
  */
 export const ResultsPage = Html.component({
   name: "ResultsPage",
@@ -51,6 +53,10 @@ export const ResultsPage = Html.component({
         case "ClickedClose":
           return $.set({ ...$.model, busy: true, error: null }).run(
             Command.map(ClosePoll.make({ pollId: $.props.pollId }), complete)
+          )
+        case "ClickedHide":
+          return $.set({ ...$.model, busy: true, error: null }).run(
+            Command.map(HideEntry.make({ pollId: $.props.pollId, text: message.text }), complete)
           )
         case "ClickedReveal":
           return $.set({ ...$.model, busy: true, error: null }).run(
@@ -77,7 +83,7 @@ export const ResultsPage = Html.component({
           h.div
             .class("poll-heading")
             .children(h.h2(results.question), h.span.class(`status status-${results.status}`).children(results.status)),
-          resultsView(h, results),
+          resultsView(h, results, { onHide: (text) => Message.ClickedHide({ text }) }),
           h.div.class("actions").children(
             results.hidden
               ? h.button
@@ -124,5 +130,12 @@ export const ResultsPage = Html.component({
     }
   })
   .pipe(
-    Component.provide([GetResults.layer, ActivatePoll.layer, ClosePoll.layer, RevealResults.layer, LiveSocket.layer])
+    Component.provide([
+      GetResults.layer,
+      ActivatePoll.layer,
+      ClosePoll.layer,
+      HideEntry.layer,
+      RevealResults.layer,
+      LiveSocket.layer
+    ])
   )

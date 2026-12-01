@@ -4,7 +4,7 @@
  */
 import { Context, Schema } from "effect"
 import { HttpApiError, HttpApiMiddleware } from "effect/http-api"
-import { PollId, PollOption, PollOptionId } from "./Polling.ts"
+import { PollId, PollKind, PollOption, PollOptionId } from "./Polling.ts"
 
 /** A random id, carried in the signed Participant cookie. Nothing else is known about a Participant. */
 export const ParticipantId = Schema.String.pipe(Schema.brand("ParticipantId"))
@@ -26,16 +26,21 @@ export class ParticipantAuthorization extends HttpApiMiddleware.Service<
 /** The Active Poll as a Participant sees it: no results. */
 export class ParticipantPoll extends Schema.Class<ParticipantPoll>("ParticipantPoll")({
   id: PollId,
-  kind: Schema.Literal("multipleChoice"),
+  kind: PollKind,
   question: Schema.String,
   options: Schema.Array(PollOption)
 }) {}
 
-/** The Participant's own Response to a Multiple Choice Poll. */
+/** The Participant's own Response: the chosen option (Multiple Choice) or their normalised entry (Word Cloud). */
 export class ParticipantResponse extends Schema.Class<ParticipantResponse>("ParticipantResponse")({
   pollId: PollId,
-  optionId: PollOptionId
+  optionId: Schema.NullOr(PollOptionId),
+  text: Schema.NullOr(Schema.String)
 }) {}
+
+/** What a Participant sends: an option id for a Multiple Choice Poll, or free text for a Word Cloud Poll. */
+export const Answer = Schema.Union([Schema.Struct({ optionId: PollOptionId }), Schema.Struct({ text: Schema.String })])
+export type Answer = typeof Answer.Type
 
 /**
  * Everything the Participant View shows: the Active Poll, if any, and the

@@ -5,7 +5,7 @@ import { Schema, Stream } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import * as EmbedControl from "./EmbedControl.ts"
 import * as LiveSocket from "./LiveSocket.ts"
-import { resultsView } from "./ResultsBars.ts"
+import { resultsView } from "./ResultsView.ts"
 import { GetResults } from "./Queries.ts"
 
 const Props = Schema.Struct({ pollId: PollId })

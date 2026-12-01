@@ -1,6 +1,13 @@
 import { Command, Component, Subscription, UiSchema } from "@effect/ui"
 import { Html } from "@effect/ui/html"
-import { LivePaths, PollId, PollOptionId, type ParticipantPoll, ParticipantSnapshot } from "@workshop/domain"
+import {
+  LivePaths,
+  MAX_ENTRY_LENGTH,
+  PollId,
+  PollOptionId,
+  type ParticipantPoll,
+  ParticipantSnapshot
+} from "@workshop/domain"
 import { Schema, Stream } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { ActionResult, Respond } from "./Commands.ts"
@@ -14,6 +21,8 @@ const Props = Schema.Struct({
 
 const Model = Schema.Struct({
   busy: Schema.Boolean,
+  /** The Word Cloud entry being typed, and the Poll it's for. Null shows the saved entry. */
+  entryDraft: Schema.NullOr(Schema.Struct({ pollId: PollId, text: Schema.String })),
   error: Schema.NullOr(Schema.String),
   /** The newest snapshot pushed over the live socket. */
   live: Schema.NullOr(ParticipantSnapshot)
@@ -22,6 +31,8 @@ type Model = typeof Model.Type
 
 const Message = UiSchema.TaggedEnum({
   ChoseOption: { pollId: PollId, optionId: PollOptionId },
+  ChangedEntry: { pollId: PollId, text: Schema.String },
+  SubmittedEntry: { pollId: PollId, text: Schema.String },
   CompletedRespond: { result: ActionResult },
   ReceivedSnapshot: { snapshot: ParticipantSnapshot }
 })
@@ -43,17 +54,27 @@ export const ParticipantPage = Html.component({
   }
 })
   .make({
-    init: (): Model => ({ busy: false, error: null, live: null }),
+    init: (): Model => ({ busy: false, entryDraft: null, error: null, live: null }),
     update: ($, message) => {
       switch (message._tag) {
         case "ChoseOption":
           return $.set({ ...$.model, busy: true, error: null }).run(
-            Command.map(Respond.make({ pollId: message.pollId, optionId: message.optionId }), (result) =>
+            Command.map(Respond.make({ pollId: message.pollId, answer: { optionId: message.optionId } }), (result) =>
+              Message.CompletedRespond({ result })
+            )
+          )
+        case "ChangedEntry":
+          return { ...$.model, entryDraft: { pollId: message.pollId, text: message.text }, error: null }
+        case "SubmittedEntry":
+          return $.set({ ...$.model, busy: true, error: null }).run(
+            Command.map(Respond.make({ pollId: message.pollId, answer: { text: message.text } }), (result) =>
               Message.CompletedRespond({ result })
             )
           )
         case "CompletedRespond":
-          return { ...$.model, busy: false, error: message.result.ok ? null : message.result.error }
+          return message.result.ok
+            ? { ...$.model, busy: false, entryDraft: null, error: null }
+            : { ...$.model, busy: false, error: message.result.error }
         case "ReceivedSnapshot":
           return LiveSocket.isNewer(message.snapshot, $.model.live) ? { ...$.model, live: message.snapshot } : $.model
       }
@@ -80,7 +101,7 @@ export const ParticipantPage = Html.component({
           .class("card waiting")
           .children(h.h2("You're in"), h.p.class("notice").children("Waiting for the next Poll. Keep this page open."))
 
-      const answerForm = (poll: ParticipantPoll, snapshot: ParticipantSnapshot) => {
+      const optionsForm = (poll: ParticipantPoll, snapshot: ParticipantSnapshot) => {
         const chosen = snapshot.response?.optionId ?? null
         const chosenLabel = poll.options.find((option) => option.id === chosen)?.label ?? null
         return h.div.class("card").children(
@@ -101,6 +122,39 @@ export const ParticipantPage = Html.component({
             : h.p.class("notice").children(`Your answer: ${chosenLabel}. You can change it while the Poll is open.`)
         )
       }
+
+      const entryForm = (poll: ParticipantPoll, snapshot: ParticipantSnapshot) => {
+        const saved = snapshot.response?.pollId === poll.id ? snapshot.response.text : null
+        const text = model.entryDraft?.pollId === poll.id ? model.entryDraft.text : (saved ?? "")
+        return h.div.class("card").children(
+          h.h2(poll.question),
+          h.form
+            .class("entry-form")
+            .on("submit", () => Message.SubmittedEntry({ pollId: poll.id, text }))
+            .children(
+              h.label.class("visually-hidden").attr("for", "entry").children("Your answer"),
+              h.input
+                .attr("id", "entry")
+                .attr("type", "text")
+                .attr("maxlength", String(MAX_ENTRY_LENGTH))
+                .attr("autocomplete", "off")
+                .attr("placeholder", "Type a short answer")
+                .value(text)
+                .on("input", ({ value }) => Message.ChangedEntry({ pollId: poll.id, text: value })),
+              h.button
+                .class("button")
+                .attr("type", "submit")
+                .attr("disabled", disabledAttr)
+                .children(saved === null ? "Send" : "Update")
+            ),
+          saved === null
+            ? h.p.class("notice").children(`Up to ${MAX_ENTRY_LENGTH} characters.`)
+            : h.p.class("notice").children(`Your answer: ${saved}. You can change it while the Poll is open.`)
+        )
+      }
+
+      const answerForm = (poll: ParticipantPoll, snapshot: ParticipantSnapshot) =>
+        poll.kind === "wordCloud" ? entryForm(poll, snapshot) : optionsForm(poll, snapshot)
 
       const body = AsyncResult.match(h.queries.snapshot, {
         onInitial: () => h.div.class("card").children("Loading..."),

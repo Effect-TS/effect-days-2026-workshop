@@ -3,11 +3,11 @@ import { Html, HtmlSubscription } from "@effect/ui/html"
 import { LivePaths, PollId, PresentationId, PresenterSnapshot, type Presentation, stepPoll } from "@workshop/domain"
 import { Effect, Schema, Stream } from "effect"
 import { AsyncResult } from "effect/reactivity"
-import { ActionResult, ActivatePoll, ClosePoll, RevealResults } from "./Commands.ts"
+import { ActionResult, ActivatePoll, ClosePoll, HideEntry, RevealResults } from "./Commands.ts"
 import * as LiveSocket from "./LiveSocket.ts"
 import { encodeQrMatrix } from "./QrCode.ts"
 import { GetPresentations, GetPresenter } from "./Queries.ts"
-import { resultsView } from "./ResultsBars.ts"
+import { resultsView } from "./ResultsView.ts"
 
 const Props = Schema.Struct({ presentationId: PresentationId })
 
@@ -26,6 +26,7 @@ const Message = UiSchema.TaggedEnum({
   PressedClose: {},
   PressedReveal: {},
   PressedFullScreen: {},
+  ClickedHide: { pollId: PollId, text: Schema.String },
   CompletedAction: { result: ActionResult },
   ReceivedSnapshot: { snapshot: PresenterSnapshot }
 })
@@ -43,6 +44,7 @@ const EnterFullScreen = Command.make("workshop/EnterFullScreen", { args: {} }, (
  * arrows (or a clicker's Page Down and Page Up) activate the next or previous
  * Poll and show its results live; `J` closes the Active Poll and goes back to
  * the join screen; `R` reveals Hidden Results; `F` enters full screen.
+ * Clicking a Word Cloud entry's × hides it.
  */
 export const PresenterPage = Html.component({
   name: "PresenterPage",
@@ -91,6 +93,10 @@ export const PresenterPage = Html.component({
           )
         case "PressedFullScreen":
           return $.set($.model).run(EnterFullScreen.make({}))
+        case "ClickedHide":
+          return $.set({ ...$.model, error: null }).run(
+            Command.map(HideEntry.make({ pollId: message.pollId, text: message.text }), complete)
+          )
         case "CompletedAction":
           return message.result.ok ? $.model : { ...$.model, error: message.result.error }
         case "ReceivedSnapshot": {
@@ -152,9 +158,12 @@ export const PresenterPage = Html.component({
           const activePoll = LiveSocket.newest(value.snapshot, model.live)?.activePoll ?? null
           return activePoll === null
             ? joinScreen(value.joinCode)
-            : h.div
-                .class("presenter-poll")
-                .children(h.h1.class("presenter-question").children(activePoll.question), resultsView(h, activePoll))
+            : h.div.class("presenter-poll").children(
+                h.h1.class("presenter-question").children(activePoll.question),
+                resultsView(h, activePoll, {
+                  onHide: (text) => Message.ClickedHide({ pollId: activePoll.pollId, text })
+                })
+              )
         }
       })
 
@@ -178,6 +187,7 @@ export const PresenterPage = Html.component({
       GetPresentations.layer,
       ActivatePoll.layer,
       ClosePoll.layer,
+      HideEntry.layer,
       RevealResults.layer,
       LiveSocket.layer
     ])

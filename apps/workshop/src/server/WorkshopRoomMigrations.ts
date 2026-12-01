@@ -70,5 +70,16 @@ export const migrations = {
     const sql = yield* SqlClient.SqlClient
     yield* sql`ALTER TABLE polls ADD COLUMN hidden_results INTEGER NOT NULL DEFAULT 0`
     yield* sql`ALTER TABLE polls ADD COLUMN results_revealed INTEGER NOT NULL DEFAULT 0`
+  }),
+  "0005_hidden_entries": Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient
+    // Word Cloud entries a Facilitator hid, by normalised text, per Poll.
+    yield* sql`
+      CREATE TABLE hidden_entries (
+        poll_id INTEGER NOT NULL REFERENCES polls (id) ON DELETE CASCADE,
+        text TEXT NOT NULL,
+        PRIMARY KEY (poll_id, text)
+      )
+    `
   })
 }

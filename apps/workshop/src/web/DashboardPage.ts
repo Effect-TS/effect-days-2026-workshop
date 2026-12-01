@@ -1,12 +1,13 @@
 import { Command, Component, UiSchema } from "@effect/ui"
 import { Html } from "@effect/ui/html"
-import { livePollSnippet, PollId, PresentationId, type Poll, type Presentation } from "@workshop/domain"
+import { livePollSnippet, PollId, PollKind, PresentationId, type Poll, type Presentation } from "@workshop/domain"
 import { Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import {
   ActionResult,
   ActivatePoll,
   AddMultipleChoicePoll,
+  AddWordCloudPoll,
   ClearResponses,
   ClosePoll,
   CreatePresentation,
@@ -39,10 +40,12 @@ const Model = Schema.Struct({
   newTitle: Schema.String,
   /** Unsent Poll forms, keyed by Presentation id. */
   pollDrafts: Schema.Record(Schema.String, PollDraft),
+  /** Unsent Word Cloud questions, keyed by Presentation id. */
+  wordCloudDrafts: Schema.Record(Schema.String, Schema.String),
   /** The Presentation being renamed, if any. */
   renaming: Schema.NullOr(Schema.Struct({ presentationId: PresentationId, title: Schema.String })),
   /** The Poll being edited, if any. */
-  editing: Schema.NullOr(Schema.Struct({ pollId: PollId, draft: PollDraft })),
+  editing: Schema.NullOr(Schema.Struct({ pollId: PollId, kind: PollKind, draft: PollDraft })),
   confirming: Schema.NullOr(PendingConfirmation),
   busy: Schema.Boolean,
   error: Schema.NullOr(Schema.String)
@@ -55,6 +58,8 @@ const Message = UiSchema.TaggedEnum({
   ChangedPollQuestion: { presentationId: PresentationId, value: Schema.String },
   ChangedPollOptions: { presentationId: PresentationId, value: Schema.String },
   SubmittedPoll: { presentationId: PresentationId },
+  ChangedWordCloudQuestion: { presentationId: PresentationId, value: Schema.String },
+  SubmittedWordCloudPoll: { presentationId: PresentationId },
   ClickedActivatePoll: { pollId: PollId },
   ClickedClosePoll: { pollId: PollId },
   ClickedHiddenResults: { pollId: PollId, hiddenResults: Schema.Boolean },
@@ -62,7 +67,7 @@ const Message = UiSchema.TaggedEnum({
   ClickedRename: { presentationId: PresentationId, title: Schema.String },
   ChangedRenameTitle: { value: Schema.String },
   SubmittedRename: {},
-  ClickedEditPoll: { pollId: PollId, draft: PollDraft },
+  ClickedEditPoll: { pollId: PollId, kind: PollKind, draft: PollDraft },
   ChangedEditQuestion: { value: Schema.String },
   ChangedEditOptions: { value: Schema.String },
   SubmittedEditPoll: {},
@@ -73,6 +78,7 @@ const Message = UiSchema.TaggedEnum({
   CompletedPollAction: { result: ActionResult },
   CompletedCreatePresentation: { result: ActionResult },
   CompletedAddPoll: { presentationId: PresentationId, result: ActionResult },
+  CompletedAddWordCloudPoll: { presentationId: PresentationId, result: ActionResult },
   CompletedEdit: { result: ActionResult }
 })
 
@@ -91,6 +97,7 @@ export const DashboardPage = Html.component({
     init: (): Model => ({
       newTitle: "",
       pollDrafts: {},
+      wordCloudDrafts: {},
       renaming: null,
       editing: null,
       confirming: null,
@@ -127,6 +134,22 @@ export const DashboardPage = Html.component({
             )
           )
         }
+        case "ChangedWordCloudQuestion":
+          return {
+            ...$.model,
+            error: null,
+            wordCloudDrafts: { ...$.model.wordCloudDrafts, [String(message.presentationId)]: message.value }
+          }
+        case "SubmittedWordCloudPoll":
+          return $.set(busy).run(
+            Command.map(
+              AddWordCloudPoll.make({
+                presentationId: message.presentationId,
+                question: $.model.wordCloudDrafts[String(message.presentationId)] ?? ""
+              }),
+              (result) => Message.CompletedAddWordCloudPoll({ presentationId: message.presentationId, result })
+            )
+          )
         case "ClickedActivatePoll":
           return $.set(busy).run(Command.map(ActivatePoll.make({ pollId: message.pollId }), toPollAction))
         case "ClickedClosePoll":
@@ -162,7 +185,7 @@ export const DashboardPage = Html.component({
             renaming: null,
             confirming: null,
             error: null,
-            editing: { pollId: message.pollId, draft: message.draft }
+            editing: { pollId: message.pollId, kind: message.kind, draft: message.draft }
           }
         case "ChangedEditQuestion":
           return $.model.editing === null
@@ -227,6 +250,13 @@ export const DashboardPage = Html.component({
           const { [String(message.presentationId)]: _sent, ...pollDrafts } = $.model.pollDrafts
           return { ...$.model, busy: false, pollDrafts }
         }
+        case "CompletedAddWordCloudPoll": {
+          if (!message.result.ok) {
+            return { ...$.model, busy: false, error: message.result.error }
+          }
+          const { [String(message.presentationId)]: _sent, ...wordCloudDrafts } = $.model.wordCloudDrafts
+          return { ...$.model, busy: false, wordCloudDrafts }
+        }
       }
     },
     view: (h, model) => {
@@ -263,7 +293,8 @@ export const DashboardPage = Html.component({
         readonly submitLabel: string
         readonly onSubmit: Message
         readonly onQuestion: (value: string) => Message
-        readonly onOptions: (value: string) => Message
+        /** Absent for a Word Cloud Poll, which has no options. */
+        readonly onOptions?: ((value: string) => Message) | undefined
         readonly onCancel?: Message
       }) =>
         h.form
@@ -279,14 +310,16 @@ export const DashboardPage = Html.component({
                 .value(options.draft.question)
                 .on("input", ({ value }) => options.onQuestion(value))
             ),
-            h.div.class("field").children(
-              h.label.attr("for", `options-${options.id}`).children("Options (2 to 10, one per line)"),
-              h.textarea
-                .attr("id", `options-${options.id}`)
-                .attr("rows", "4")
-                .value(options.draft.options)
-                .on("input", ({ value }) => options.onOptions(value))
-            ),
+            options.onOptions === undefined
+              ? null
+              : h.div.class("field").children(
+                  h.label.attr("for", `options-${options.id}`).children("Options (2 to 10, one per line)"),
+                  h.textarea
+                    .attr("id", `options-${options.id}`)
+                    .attr("rows", "4")
+                    .value(options.draft.options)
+                    .on("input", ({ value }) => options.onOptions!(value))
+                ),
             h.div
               .class("actions")
               .children(
@@ -313,10 +346,11 @@ export const DashboardPage = Html.component({
               submitLabel: "Save",
               onSubmit: Message.SubmittedEditPoll(),
               onQuestion: (value) => Message.ChangedEditQuestion({ value }),
-              onOptions: (value) => Message.ChangedEditOptions({ value }),
+              onOptions:
+                model.editing.kind === "wordCloud" ? undefined : (value) => Message.ChangedEditOptions({ value }),
               onCancel: Message.ClickedCancel()
             }),
-            poll.responseCount > 0
+            poll.responseCount > 0 && poll.kind === "multipleChoice"
               ? h.p
                   .class("notice")
                   .children("This Poll has Responses, so only its question can change until you Clear Responses.")
@@ -329,6 +363,7 @@ export const DashboardPage = Html.component({
             .class("poll-heading")
             .children(
               h.div.class("poll-question").children(poll.question),
+              poll.kind === "wordCloud" ? h.span.class("poll-kind").children("Word Cloud") : null,
               h.span.class(`status status-${poll.status}`).children(statusLabel(poll.status))
             ),
           h.ol.class("poll-options").children(...poll.options.map((option) => h.li(option.label))),
@@ -373,6 +408,7 @@ export const DashboardPage = Html.component({
               "Edit",
               Message.ClickedEditPoll({
                 pollId: poll.id,
+                kind: poll.kind,
                 draft: { question: poll.question, options: poll.options.map((option) => option.label).join("\n") }
               }),
               "secondary"
@@ -471,6 +507,14 @@ export const DashboardPage = Html.component({
             onSubmit: Message.SubmittedPoll({ presentationId: presentation.id }),
             onQuestion: (value) => Message.ChangedPollQuestion({ presentationId: presentation.id, value }),
             onOptions: (value) => Message.ChangedPollOptions({ presentationId: presentation.id, value })
+          }),
+          pollForm({
+            id: `word-cloud-${presentation.id}`,
+            title: "Add a Word Cloud Poll",
+            draft: { question: model.wordCloudDrafts[String(presentation.id)] ?? "", options: "" },
+            submitLabel: "Add Word Cloud Poll",
+            onSubmit: Message.SubmittedWordCloudPoll({ presentationId: presentation.id }),
+            onQuestion: (value) => Message.ChangedWordCloudQuestion({ presentationId: presentation.id, value })
           })
         )
       }
@@ -517,6 +561,7 @@ export const DashboardPage = Html.component({
       RenamePresentation.layer,
       DeletePresentation.layer,
       AddMultipleChoicePoll.layer,
+      AddWordCloudPoll.layer,
       EditPoll.layer,
       DeletePoll.layer,
       ReorderPolls.layer,

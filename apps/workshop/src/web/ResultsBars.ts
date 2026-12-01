@@ -1,13 +1,6 @@
 import type { Html } from "@effect/ui/html"
 import type { ResultsSnapshot } from "@workshop/domain"
 
-/**
- * A Poll's results as every results view shows them: only the total while
- * they are hidden (Hidden Results not yet revealed), otherwise the bars.
- */
-export const resultsView = <M>(h: Html.H<M>, results: ResultsSnapshot) =>
-  results.hidden ? hiddenResults(h, results) : resultsBars(h, results)
-
 /** Hidden Results: no counts, just how many have answered so far. */
 export const hiddenResults = <M>(h: Html.H<M>, results: ResultsSnapshot) =>
   h.div

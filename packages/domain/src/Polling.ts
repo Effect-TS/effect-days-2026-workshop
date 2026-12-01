@@ -5,6 +5,8 @@ import { Schema } from "effect"
 
 export const MIN_POLL_OPTIONS = 2
 export const MAX_POLL_OPTIONS = 10
+/** A Word Cloud entry's length limit, after normalising. */
+export const MAX_ENTRY_LENGTH = 40
 
 export const PresentationId = Schema.Int.pipe(Schema.brand("PresentationId"))
 export type PresentationId = typeof PresentationId.Type
@@ -19,6 +21,10 @@ export type PollOptionId = typeof PollOptionId.Type
 export const PollStatus = Schema.Literals(["draft", "active", "closed"])
 export type PollStatus = typeof PollStatus.Type
 
+/** Multiple Choice: Participants pick one option. Word Cloud: Participants type one short entry. */
+export const PollKind = Schema.Literals(["multipleChoice", "wordCloud"])
+export type PollKind = typeof PollKind.Type
+
 export class PollOption extends Schema.Class<PollOption>("PollOption")({
   id: PollOptionId,
   label: Schema.String
@@ -27,8 +33,9 @@ export class PollOption extends Schema.Class<PollOption>("PollOption")({
 export class Poll extends Schema.Class<Poll>("Poll")({
   id: PollId,
   presentationId: PresentationId,
-  kind: Schema.Literal("multipleChoice"),
+  kind: PollKind,
   question: Schema.String,
+  /** Empty for a Word Cloud Poll. */
   options: Schema.Array(PollOption),
   status: PollStatus,
   responseCount: Schema.Int,
@@ -85,6 +92,12 @@ export class OptionResult extends Schema.Class<OptionResult>("OptionResult")({
   count: Schema.optionalKey(Schema.Int)
 }) {}
 
+/** One distinct (normalised) Word Cloud entry with how many Participants gave it. */
+export class EntryResult extends Schema.Class<EntryResult>("EntryResult")({
+  text: Schema.String,
+  count: Schema.Int
+}) {}
+
 /**
  * A Poll's results as the Presenter View, the Embed and the Dashboard show
  * them. `revision` goes up with every change, so clients can ignore older
@@ -94,10 +107,14 @@ export class OptionResult extends Schema.Class<OptionResult>("OptionResult")({
 export class ResultsSnapshot extends Schema.Class<ResultsSnapshot>("ResultsSnapshot")({
   pollId: PollId,
   status: PollStatus,
-  kind: Schema.Literal("multipleChoice"),
+  kind: PollKind,
   question: Schema.String,
   hidden: Schema.Boolean,
+  /** Multiple Choice only; empty for a Word Cloud Poll. */
   options: Schema.Array(OptionResult),
+  /** Word Cloud only, most given first, hidden entries left out; empty for a Multiple Choice Poll. */
+  entries: Schema.Array(EntryResult),
+  /** Every Response to the Poll. */
   total: Schema.Int,
   revision: Schema.Int
 }) {}

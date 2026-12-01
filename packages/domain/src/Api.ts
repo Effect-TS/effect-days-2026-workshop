@@ -8,6 +8,7 @@ import { CreatedEmbedKey, EmbedKey, EmbedKeyAuthorization, EmbedKeyId, EmbedKeyN
 import { FacilitatorAuthorization } from "./Facilitator.ts"
 import { PresenterView } from "./Live.ts"
 import {
+  Answer,
   InvalidJoinCode,
   InvalidResponse,
   ParticipantAuthorization,
@@ -21,7 +22,6 @@ import {
   PollHasResponses,
   PollId,
   PollNotFound,
-  PollOptionId,
   Presentation,
   PresentationId,
   PresentationNotFound,
@@ -74,6 +74,14 @@ export class FacilitatorApi extends HttpApiGroup.make("facilitator")
     })
   )
   .add(
+    HttpApiEndpoint.post("addWordCloudPoll", "/presentations/:presentationId/word-cloud-polls", {
+      params: { presentationId: PresentationId },
+      payload: Schema.Struct({ question: Schema.String }),
+      success: Poll,
+      error: [InvalidPoll, PresentationNotFound]
+    })
+  )
+  .add(
     HttpApiEndpoint.put("reorderPolls", "/presentations/:presentationId/polls/order", {
       params: { presentationId: PresentationId },
       payload: Schema.Struct({ pollIds: Schema.Array(PollId) }),
@@ -117,6 +125,14 @@ export class FacilitatorApi extends HttpApiGroup.make("facilitator")
       params: { pollId: PollId },
       success: Poll,
       error: PollNotFound
+    })
+  )
+  .add(
+    HttpApiEndpoint.post("hideEntry", "/polls/:pollId/hidden-entries", {
+      params: { pollId: PollId },
+      payload: Schema.Struct({ text: Schema.String }),
+      success: ResultsSnapshot,
+      error: [InvalidPoll, PollNotFound]
     })
   )
   .add(
@@ -173,7 +189,7 @@ export class ParticipantApi extends HttpApiGroup.make("participant")
   .add(
     HttpApiEndpoint.put("respond", "/polls/:pollId/response", {
       params: { pollId: PollId },
-      payload: Schema.Struct({ optionId: PollOptionId }),
+      payload: Answer,
       success: ParticipantSnapshot,
       error: [PollNotFound, PollNotActive, InvalidResponse]
     }).middleware(ParticipantAuthorization)

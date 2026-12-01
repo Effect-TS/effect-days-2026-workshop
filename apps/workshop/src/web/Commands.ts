@@ -1,5 +1,5 @@
 import { Command } from "@effect/ui"
-import { EmbedKeyId, PollId, PollOptionId, PresentationId } from "@workshop/domain"
+import { Answer, EmbedKeyId, PollId, PresentationId } from "@workshop/domain"
 import { Effect, Schema } from "effect"
 import { makeApiClient } from "./ApiClient.ts"
 import { GetEmbedKeys, GetParticipantSnapshot, GetPresentations, GetPresenter, GetResults } from "./Queries.ts"
@@ -35,6 +35,35 @@ export class AddMultipleChoicePoll extends Command.Service<AddMultipleChoicePoll
         client.facilitator
           .addMultipleChoicePoll({ params: { presentationId }, payload: { question, options } })
           .pipe(toActionResult)
+    })
+  )
+}
+
+export class AddWordCloudPoll extends Command.Service<AddWordCloudPoll>()("workshop/AddWordCloudPoll", {
+  args: { presentationId: PresentationId, question: Schema.String },
+  success: ActionResult,
+  invalidates: () => [GetPresentations]
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const client = yield* makeApiClient
+      return ({ presentationId, question }) =>
+        client.facilitator.addWordCloudPoll({ params: { presentationId }, payload: { question } }).pipe(toActionResult)
+    })
+  )
+}
+
+/** Leaves a Word Cloud entry out of its Poll's results. Live results views update over their sockets. */
+export class HideEntry extends Command.Service<HideEntry>()("workshop/HideEntry", {
+  args: { pollId: PollId, text: Schema.String },
+  success: ActionResult,
+  invalidates: () => [GetResults, GetPresenter]
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const client = yield* makeApiClient
+      return ({ pollId, text }) =>
+        client.facilitator.hideEntry({ params: { pollId }, payload: { text } }).pipe(toActionResult)
     })
   )
 }
@@ -176,15 +205,15 @@ export class RevealResults extends Command.Service<RevealResults>()("workshop/Re
 
 /** Sets the Participant's Response to the Active Poll. Refetches the snapshot either way, so a closed Poll disappears. */
 export class Respond extends Command.Service<Respond>()("workshop/Respond", {
-  args: { pollId: PollId, optionId: PollOptionId },
+  args: { pollId: PollId, answer: Answer },
   success: ActionResult,
   invalidates: () => [GetParticipantSnapshot]
 }) {
   static readonly layer = this.toLayer(
     Effect.gen(function* () {
       const client = yield* makeApiClient
-      return ({ pollId, optionId }) =>
-        client.participant.respond({ params: { pollId }, payload: { optionId } }).pipe(toActionResult)
+      return ({ pollId, answer }) =>
+        client.participant.respond({ params: { pollId }, payload: answer }).pipe(toActionResult)
     })
   )
 }
