@@ -99,8 +99,19 @@ export class WorkshopRoom extends Context.Service<
       readonly text: string
     }) => Effect.Effect<ResultsSnapshot, InvalidPoll | PollNotFound>
     /**
+     * Turns Hidden Results on or off. Turning it on hides the results again
+     * even if they were revealed before.
+     */
+    readonly setHiddenResults: (input: {
+      readonly pollId: PollId
+      readonly hiddenResults: boolean
+    }) => Effect.Effect<Poll, PollNotFound>
+    /** Shows a Poll's Hidden Results to every results view. */
+    readonly revealResults: (pollId: PollId) => Effect.Effect<Poll, PollNotFound>
+    /**
      * A Poll's status, question, total and revision, with a count per option
-     * (Multiple Choice) or per visible entry (Word Cloud).
+     * (Multiple Choice) or per visible entry (Word Cloud). While results are
+     * hidden, only the total.
      */
     readonly getResults: (pollId: PollId) => Effect.Effect<ResultsSnapshot, PollNotFound>
     /**
@@ -137,7 +148,7 @@ export type WorkshopChange = Data.TaggedEnum<{
   /** A Participant set or changed their Response to a Poll. */
   ResponseChanged: { readonly poll: PollRef; readonly participantId: ParticipantId }
   /**
-   * A Poll's question, options or Responses changed, or it was deleted.
+   * A Poll's question, options, Responses or Hidden Results changed, or it was deleted.
    * `wasActive` means Participants see the change too.
    */
   PollChanged: { readonly poll: PollRef; readonly wasActive: boolean }
@@ -154,6 +165,15 @@ export const make = Effect.gen(function* () {
       WorkshopChange.PollChanged({
         poll: { pollId: poll.id, presentationId: poll.presentationId },
         wasActive: poll.status === "active"
+      })
+    )
+
+  /** Only results views show Hidden Results, so Participants aren't told. */
+  const publishResultsChanged = (poll: Poll) =>
+    publish(
+      WorkshopChange.PollChanged({
+        poll: { pollId: poll.id, presentationId: poll.presentationId },
+        wasActive: false
       })
     )
 
@@ -188,7 +208,7 @@ export const make = Effect.gen(function* () {
     Request: Schema.Void,
     Result: PollRow,
     execute: () => sql`
-      SELECT id, presentation_id, kind, question, status,
+      SELECT id, presentation_id, kind, question, status, hidden_results, results_revealed,
         (SELECT COUNT(*) FROM responses WHERE responses.poll_id = polls.id) AS response_count
       FROM polls
       ORDER BY presentation_id, position
@@ -319,7 +339,9 @@ export const make = Effect.gen(function* () {
           kind: "multipleChoice",
           question,
           status: "draft",
-          response_count: 0
+          response_count: 0,
+          hidden_results: 0,
+          results_revealed: 0
         },
         options
       )
@@ -353,7 +375,9 @@ export const make = Effect.gen(function* () {
         kind: "wordCloud",
         question,
         status: "draft",
-        response_count: 0
+        response_count: 0,
+        hidden_results: 0,
+        results_revealed: 0
       },
       []
     )
@@ -363,7 +387,7 @@ export const make = Effect.gen(function* () {
     Request: Schema.Void,
     Result: PollRow,
     execute: () => sql`
-      SELECT id, presentation_id, kind, question, status,
+      SELECT id, presentation_id, kind, question, status, hidden_results, results_revealed,
         (SELECT COUNT(*) FROM responses WHERE responses.poll_id = polls.id) AS response_count
       FROM polls WHERE status = 'active' LIMIT 1
     `
@@ -417,7 +441,7 @@ export const make = Effect.gen(function* () {
     Request: Schema.Int,
     Result: PollRow,
     execute: (pollId) => sql`
-      SELECT id, presentation_id, kind, question, status,
+      SELECT id, presentation_id, kind, question, status, hidden_results, results_revealed,
         (SELECT COUNT(*) FROM responses WHERE responses.poll_id = polls.id) AS response_count
       FROM polls WHERE id = ${pollId}
     `
@@ -574,11 +598,32 @@ export const make = Effect.gen(function* () {
       yield* sql`UPDATE polls SET revision = ${revision} WHERE id = ${poll.id}`
       return poll
     }).pipe(sql.withTransaction, Effect.catchTag("SqlError", Effect.die))
-    // Participants never see results, so only results views need the change.
-    yield* publish(
-      WorkshopChange.PollChanged({ poll: { pollId: poll.id, presentationId: poll.presentationId }, wasActive: false })
-    )
+    yield* publishResultsChanged(poll)
     return yield* getResults(poll.id)
+  })
+
+  const setHiddenResults = Effect.fn("WorkshopRoom.setHiddenResults")(function* (input: {
+    readonly pollId: PollId
+    readonly hiddenResults: boolean
+  }) {
+    return yield* Effect.gen(function* () {
+      yield* loadPoll(input.pollId)
+      const revision = yield* nextRevision
+      yield* sql`
+        UPDATE polls SET hidden_results = ${input.hiddenResults ? 1 : 0}, results_revealed = 0, revision = ${revision}
+        WHERE id = ${input.pollId}
+      `
+      return yield* loadPoll(input.pollId)
+    }).pipe(sql.withTransaction, Effect.catchTag("SqlError", Effect.die), Effect.tap(publishResultsChanged))
+  })
+
+  const revealResults = Effect.fn("WorkshopRoom.revealResults")(function* (pollId: PollId) {
+    return yield* Effect.gen(function* () {
+      yield* loadPoll(pollId)
+      const revision = yield* nextRevision
+      yield* sql`UPDATE polls SET results_revealed = 1, revision = ${revision} WHERE id = ${pollId}`
+      return yield* loadPoll(pollId)
+    }).pipe(sql.withTransaction, Effect.catchTag("SqlError", Effect.die), Effect.tap(publishResultsChanged))
   })
 
   const findRevision = SqlSchema.findOne({
@@ -617,16 +662,22 @@ export const make = Effect.gen(function* () {
       poll.kind === "wordCloud" ? findEntryCounts(pollId) : Effect.succeed([])
     ]).pipe(Effect.orDie)
     const countByOption = new Map(counts.map((row) => [row.option_id, row.count]))
+    const hidden = poll.hiddenResults && !poll.resultsRevealed
     const options = poll.options.map((option) =>
-      OptionResult.make({ id: option.id, label: option.label, count: countByOption.get(option.id) ?? 0 })
+      OptionResult.make({
+        id: option.id,
+        label: option.label,
+        ...(hidden ? {} : { count: countByOption.get(option.id) ?? 0 })
+      })
     )
     return ResultsSnapshot.make({
       pollId: poll.id,
       status: poll.status,
       kind: poll.kind,
       question: poll.question,
+      hidden,
       options,
-      entries: entryCounts.map((row) => EntryResult.make(row)),
+      entries: hidden ? [] : entryCounts.map((row) => EntryResult.make(row)),
       total: poll.responseCount,
       revision
     })
@@ -693,6 +744,8 @@ export const make = Effect.gen(function* () {
     closePoll,
     clearResponses,
     hideEntry,
+    setHiddenResults,
+    revealResults,
     getResults,
     respond,
     getParticipantSnapshot,
@@ -718,7 +771,9 @@ const PollRow = Schema.Struct({
   kind: PollKind,
   question: Schema.String,
   status: Schema.Literals(["draft", "active", "closed"]),
-  response_count: Schema.Int
+  response_count: Schema.Int,
+  hidden_results: Schema.Int,
+  results_revealed: Schema.Int
 })
 
 const OptionRow = Schema.Struct({
@@ -735,6 +790,8 @@ function toPoll(row: typeof PollRow.Type, options: ReadonlyArray<typeof OptionRo
     question: row.question,
     status: row.status,
     responseCount: row.response_count,
+    hiddenResults: row.hidden_results !== 0,
+    resultsRevealed: row.results_revealed !== 0,
     options: options.map((option) => PollOption.make({ id: PollOptionId.make(option.id), label: option.label }))
   })
 }
@@ -833,6 +890,8 @@ function withStatus(poll: Poll, status: PollStatus): Poll {
     question: poll.question,
     options: poll.options,
     status,
-    responseCount: poll.responseCount
+    responseCount: poll.responseCount,
+    hiddenResults: poll.hiddenResults,
+    resultsRevealed: poll.resultsRevealed
   })
 }

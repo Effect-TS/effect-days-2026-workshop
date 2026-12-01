@@ -13,6 +13,7 @@ import * as Http from "alchemy/Http"
 import { ConfigProvider, Effect, Layer } from "effect"
 import { HttpRouter } from "effect/http"
 import { ApiLayer } from "./ApiLayer.ts"
+import * as EmbedKeys from "./EmbedKeys.ts"
 import * as FacilitatorIdentity from "./FacilitatorIdentity.ts"
 import * as LiveSockets from "./LiveSockets.ts"
 import { LiveUpdatesLayer } from "./LiveUpdates.ts"
@@ -38,7 +39,7 @@ export default class WorkshopObject extends Cloudflare.DurableObject<WorkshopObj
       const env = yield* Cloudflare.WorkerConfigProvider()
       const fetch = yield* HttpRouter.toHttpEffect(
         Layer.mergeAll(ApiLayer, LiveUpdatesLayer).pipe(
-          Layer.provide([WorkshopRoom.layer, ParticipantIdentity.layer]),
+          Layer.provide([WorkshopRoom.layer, ParticipantIdentity.layer, EmbedKeys.layer]),
           // Hibernatable WebSockets: found again by tag after the object wakes up.
           Layer.provide(LiveSockets.layerDurableObject(state.raw)),
           // `storage` (not just `storage.sql`) gives the client real transactions.

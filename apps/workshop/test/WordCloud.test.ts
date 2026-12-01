@@ -242,6 +242,34 @@ describe("Word Cloud Polls", () => {
       assert.strictEqual(withOptions._tag, "InvalidPoll")
     })
   )
+
+  it.effect("Hidden Results leaves out every entry, showing only the total until revealed", () =>
+    Effect.gen(function* () {
+      const { makeClient, makeFacilitatorClient } = yield* TestApp.makeApp
+      const { facilitator } = yield* makeFacilitatorClient()
+      const poll = yield* addWordCloudPoll(facilitator, "One word for Effect?")
+      yield* facilitator.setHiddenResults({ params: { pollId: poll.id }, payload: { hiddenResults: true } })
+      yield* facilitator.activatePoll({ params: { pollId: poll.id } })
+      const ada = yield* TestApp.makeParticipant(makeClient)
+      const grace = yield* TestApp.makeParticipant(makeClient)
+      yield* ada.participant.respond({ params: { pollId: poll.id }, payload: { text: "effect" } })
+      yield* grace.participant.respond({ params: { pollId: poll.id }, payload: { text: "rude" } })
+      const afterHide = yield* facilitator.hideEntry({ params: { pollId: poll.id }, payload: { text: "rude" } })
+
+      const hidden = yield* ada.results.getResults({ params: { pollId: poll.id } })
+      const { snapshot } = yield* facilitator.getPresenter({ params: { presentationId: poll.presentationId } })
+      yield* facilitator.revealResults({ params: { pollId: poll.id } })
+      const revealed = yield* ada.results.getResults({ params: { pollId: poll.id } })
+
+      for (const shown of [hidden, snapshot.activePoll!, afterHide]) {
+        assert.isTrue(shown.hidden)
+        assert.deepStrictEqual(TestApp.entriesOf(shown), [])
+        assert.strictEqual(shown.total, 2)
+      }
+      assert.isFalse(revealed.hidden)
+      assert.deepStrictEqual(TestApp.entriesOf(revealed), [{ text: "effect", count: 1 }])
+    })
+  )
 })
 
 const addWordCloudPoll = (facilitator: TestApp.ApiClient["facilitator"], question: string) =>

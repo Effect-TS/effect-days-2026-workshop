@@ -4,19 +4,23 @@ import { Effect, Layer } from "effect"
 import { FetchHttpClient } from "effect/http"
 import { makeApiClient, setStandInFacilitatorCookie } from "./ApiClient.ts"
 import { DashboardPage } from "./DashboardPage.ts"
+import { EMBED_KEYS_PATH, EmbedKeysPage } from "./EmbedKeysPage.ts"
+import { EmbedPage } from "./EmbedPage.ts"
 import { ParticipantPage } from "./ParticipantPage.ts"
 import { PresenterPage } from "./PresenterPage.ts"
 import { ResultsPage } from "./ResultsPage.ts"
 
 /**
  * Facilitator pages live under `/dashboard`, the path prefix Cloudflare Access
- * guards. Participants join at `/join`. Any other path goes to the Dashboard.
+ * guards. Participants join at `/join`. Embeds (public, frameable) live at
+ * `/embed/polls/:pollId`. Any other path goes to the Dashboard.
  */
 const DASHBOARD_PATH = "/dashboard"
 
 const app = document.getElementById("app")!
 const isDashboardPath = location.pathname === DASHBOARD_PATH || location.pathname.startsWith(`${DASHBOARD_PATH}/`)
 const resultsMatch = /^\/dashboard\/polls\/(\d+)\/results\/?$/.exec(location.pathname)
+const embedMatch = /^\/embed\/polls\/(\d+)\/?$/.exec(location.pathname)
 const presentMatch = /^\/dashboard\/presentations\/(\d+)\/present\/?$/.exec(location.pathname)
 
 const Main = Layer.unwrap(
@@ -24,6 +28,13 @@ const Main = Layer.unwrap(
     if (location.pathname === "/join" || location.pathname === "/join/") {
       const joinFailed = yield* joinWithCodeFromUrl
       return BrowserHost.mount(ParticipantPage, { joinFailed }, app)
+    }
+    if (embedMatch !== null) {
+      document.body.classList.add("embed-body")
+      return BrowserHost.mount(EmbedPage, { pollId: PollId.make(Number(embedMatch[1])) }, app)
+    }
+    if (location.pathname === EMBED_KEYS_PATH || location.pathname === `${EMBED_KEYS_PATH}/`) {
+      return BrowserHost.mount(EmbedKeysPage, {}, app)
     }
     if (resultsMatch !== null) {
       return BrowserHost.mount(ResultsPage, { pollId: PollId.make(Number(resultsMatch[1])) }, app)

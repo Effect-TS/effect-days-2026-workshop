@@ -15,8 +15,11 @@ import {
   DeletePresentation,
   EditPoll,
   RenamePresentation,
-  ReorderPolls
+  ReorderPolls,
+  RevealResults,
+  SetHiddenResults
 } from "./Commands.ts"
+import { EMBED_KEYS_PATH } from "./EmbedKeysPage.ts"
 import { GetPresentations } from "./Queries.ts"
 
 const PollDraft = Schema.Struct({
@@ -59,6 +62,8 @@ const Message = UiSchema.TaggedEnum({
   SubmittedWordCloudPoll: { presentationId: PresentationId },
   ClickedActivatePoll: { pollId: PollId },
   ClickedClosePoll: { pollId: PollId },
+  ClickedHiddenResults: { pollId: PollId, hiddenResults: Schema.Boolean },
+  ClickedRevealResults: { pollId: PollId },
   ClickedRename: { presentationId: PresentationId, title: Schema.String },
   ChangedRenameTitle: { value: Schema.String },
   SubmittedRename: {},
@@ -149,6 +154,15 @@ export const DashboardPage = Html.component({
           return $.set(busy).run(Command.map(ActivatePoll.make({ pollId: message.pollId }), toPollAction))
         case "ClickedClosePoll":
           return $.set(busy).run(Command.map(ClosePoll.make({ pollId: message.pollId }), toPollAction))
+        case "ClickedHiddenResults":
+          return $.set(busy).run(
+            Command.map(
+              SetHiddenResults.make({ pollId: message.pollId, hiddenResults: message.hiddenResults }),
+              toPollAction
+            )
+          )
+        case "ClickedRevealResults":
+          return $.set(busy).run(Command.map(RevealResults.make({ pollId: message.pollId }), toPollAction))
         case "ClickedRename":
           return {
             ...$.model,
@@ -355,6 +369,19 @@ export const DashboardPage = Html.component({
           h.ol.class("poll-options").children(...poll.options.map((option) => h.li(option.label))),
           h.p.class("response-count").children(responseCountLabel(poll.responseCount)),
           h.div
+            .class("hidden-results")
+            .children(
+              h.span.children(`Hidden Results: ${hiddenResultsLabel(poll)}`),
+              button(
+                poll.hiddenResults ? "Turn off" : "Turn on",
+                Message.ClickedHiddenResults({ pollId: poll.id, hiddenResults: !poll.hiddenResults }),
+                "secondary"
+              ),
+              poll.hiddenResults && !poll.resultsRevealed
+                ? button("Reveal results", Message.ClickedRevealResults({ pollId: poll.id }))
+                : null
+            ),
+          h.div
             .class("actions")
             .children(
               poll.status === "active"
@@ -491,7 +518,7 @@ export const DashboardPage = Html.component({
       })
 
       return h.div.class("container").children(
-        h.header.class("header").children(h.h1("Dashboard")),
+        h.header.class("header").children(h.h1("Dashboard"), h.a.attr("href", EMBED_KEYS_PATH).children("Embed Keys")),
         model.error !== null ? h.div.class("error").children(model.error) : null,
         h.form
           .class("card")
@@ -529,7 +556,9 @@ export const DashboardPage = Html.component({
       ReorderPolls.layer,
       ClearResponses.layer,
       ActivatePoll.layer,
-      ClosePoll.layer
+      ClosePoll.layer,
+      SetHiddenResults.layer,
+      RevealResults.layer
     ])
   )
 
@@ -593,6 +622,11 @@ function statusLabel(status: Poll["status"]): string {
     case "closed":
       return "Closed"
   }
+}
+
+function hiddenResultsLabel(poll: Poll): string {
+  if (!poll.hiddenResults) return "off"
+  return poll.resultsRevealed ? "on, revealed" : "on, not revealed yet"
 }
 
 function responseCountLabel(count: number): string {

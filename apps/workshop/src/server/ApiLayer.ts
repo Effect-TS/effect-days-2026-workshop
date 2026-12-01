@@ -8,6 +8,7 @@ import {
   Api,
   CurrentFacilitator,
   CurrentParticipant,
+  EmbedKeyAuthorization,
   FacilitatorAuthorization,
   ParticipantAuthorization,
   PresenterView
@@ -15,6 +16,7 @@ import {
 import { Effect, Layer, Option, Redacted } from "effect"
 import { HttpServerRequest } from "effect/http"
 import { HttpApiBuilder, HttpApiError } from "effect/http-api"
+import { EmbedKeys } from "./EmbedKeys.ts"
 import { FacilitatorIdentity } from "./FacilitatorIdentity.ts"
 import { ParticipantIdentity } from "./ParticipantIdentity.ts"
 import { WorkshopConfig } from "./WorkshopConfig.ts"
@@ -25,6 +27,7 @@ const FacilitatorApiLayer = HttpApiBuilder.group(
   "facilitator",
   Effect.fn(function* (handlers) {
     const room = yield* WorkshopRoom
+    const embedKeys = yield* EmbedKeys
     const config = yield* WorkshopConfig
 
     return handlers.handleAll({
@@ -48,7 +51,13 @@ const FacilitatorApiLayer = HttpApiBuilder.group(
       activatePoll: ({ params }) => room.activatePoll(params.pollId),
       closePoll: ({ params }) => room.closePoll(params.pollId),
       clearResponses: ({ params }) => room.clearResponses(params.pollId),
-      hideEntry: ({ params, payload }) => room.hideEntry({ pollId: params.pollId, text: payload.text })
+      hideEntry: ({ params, payload }) => room.hideEntry({ pollId: params.pollId, text: payload.text }),
+      setHiddenResults: ({ params, payload }) =>
+        room.setHiddenResults({ pollId: params.pollId, hiddenResults: payload.hiddenResults }),
+      revealResults: ({ params }) => room.revealResults(params.pollId),
+      listEmbedKeys: () => embedKeys.list,
+      createEmbedKey: () => embedKeys.create,
+      revokeEmbedKey: ({ params }) => embedKeys.revoke(params.embedKeyId)
     })
   })
 )
@@ -80,6 +89,37 @@ const ResultsApiLayer = HttpApiBuilder.group(
     return handlers.handleAll({
       getResults: ({ params }) => room.getResults(params.pollId)
     })
+  })
+)
+
+const EmbedApiLayer = HttpApiBuilder.group(
+  Api,
+  "embed",
+  Effect.fn(function* (handlers) {
+    const room = yield* WorkshopRoom
+
+    return handlers.handleAll({
+      activatePoll: ({ params }) => room.activatePoll(params.pollId),
+      closePoll: ({ params }) => room.closePoll(params.pollId)
+    })
+  })
+)
+
+/** Embed control carries the Embed Key as `Authorization: Bearer <secret>`. */
+const EmbedKeyAuthorizationLayer = Layer.effect(
+  EmbedKeyAuthorization,
+  Effect.gen(function* () {
+    const embedKeys = yield* EmbedKeys
+    return EmbedKeyAuthorization.of((httpEffect) =>
+      Effect.gen(function* () {
+        const request = yield* HttpServerRequest.HttpServerRequest
+        const match = /^Bearer\s+(\S+)$/i.exec(request.headers.authorization ?? "")
+        if (match === null || !(yield* embedKeys.verify(match[1]!))) {
+          return yield* new HttpApiError.Unauthorized()
+        }
+        return yield* httpEffect
+      })
+    )
   })
 )
 
@@ -118,6 +158,6 @@ const FacilitatorAuthorizationLayer = Layer.effect(
 )
 
 export const ApiLayer = HttpApiBuilder.layer(Api).pipe(
-  Layer.provide([FacilitatorApiLayer, ParticipantApiLayer, ResultsApiLayer]),
-  Layer.provide([FacilitatorAuthorizationLayer, ParticipantAuthorizationLayer])
+  Layer.provide([FacilitatorApiLayer, ParticipantApiLayer, ResultsApiLayer, EmbedApiLayer]),
+  Layer.provide([FacilitatorAuthorizationLayer, ParticipantAuthorizationLayer, EmbedKeyAuthorizationLayer])
 )

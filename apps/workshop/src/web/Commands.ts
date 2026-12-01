@@ -1,8 +1,8 @@
 import { Command } from "@effect/ui"
-import { Answer, PollId, PresentationId } from "@workshop/domain"
+import { Answer, EmbedKeyId, PollId, PresentationId } from "@workshop/domain"
 import { Effect, Schema } from "effect"
 import { makeApiClient } from "./ApiClient.ts"
-import { GetParticipantSnapshot, GetPresentations, GetPresenter, GetResults } from "./Queries.ts"
+import { GetEmbedKeys, GetParticipantSnapshot, GetPresentations, GetPresenter, GetResults } from "./Queries.ts"
 
 export const ActionResult = Schema.Union([
   Schema.Struct({ ok: Schema.Literal(true) }),
@@ -176,6 +176,33 @@ export class ClearResponses extends Command.Service<ClearResponses>()("workshop/
   )
 }
 
+export class SetHiddenResults extends Command.Service<SetHiddenResults>()("workshop/SetHiddenResults", {
+  args: { pollId: PollId, hiddenResults: Schema.Boolean },
+  success: ActionResult,
+  invalidates: () => [GetPresentations, GetResults, GetPresenter]
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const client = yield* makeApiClient
+      return ({ pollId, hiddenResults }) =>
+        client.facilitator.setHiddenResults({ params: { pollId }, payload: { hiddenResults } }).pipe(toActionResult)
+    })
+  )
+}
+
+export class RevealResults extends Command.Service<RevealResults>()("workshop/RevealResults", {
+  args: { pollId: PollId },
+  success: ActionResult,
+  invalidates: () => [GetPresentations, GetResults, GetPresenter]
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const client = yield* makeApiClient
+      return ({ pollId }) => client.facilitator.revealResults({ params: { pollId } }).pipe(toActionResult)
+    })
+  )
+}
+
 /** Sets the Participant's Response to the Active Poll. Refetches the snapshot either way, so a closed Poll disappears. */
 export class Respond extends Command.Service<Respond>()("workshop/Respond", {
   args: { pollId: PollId, answer: Answer },
@@ -187,6 +214,45 @@ export class Respond extends Command.Service<Respond>()("workshop/Respond", {
       const client = yield* makeApiClient
       return ({ pollId, answer }) =>
         client.participant.respond({ params: { pollId }, payload: answer }).pipe(toActionResult)
+    })
+  )
+}
+
+/** The plain secret of a new Embed Key, which the server returns only once, or the error. */
+export const CreatedEmbedKeyResult = Schema.Union([
+  Schema.Struct({ ok: Schema.Literal(true), secret: Schema.String }),
+  Schema.Struct({ ok: Schema.Literal(false), error: Schema.String })
+])
+export type CreatedEmbedKeyResult = typeof CreatedEmbedKeyResult.Type
+
+export class CreateEmbedKey extends Command.Service<CreateEmbedKey>()("workshop/CreateEmbedKey", {
+  args: {},
+  success: CreatedEmbedKeyResult,
+  invalidates: () => [GetEmbedKeys]
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const client = yield* makeApiClient
+      return () =>
+        client.facilitator.createEmbedKey().pipe(
+          Effect.match({
+            onSuccess: (created): CreatedEmbedKeyResult => ({ ok: true, secret: created.secret }),
+            onFailure: (error): CreatedEmbedKeyResult => ({ ok: false, error: errorMessage(error) })
+          })
+        )
+    })
+  )
+}
+
+export class RevokeEmbedKey extends Command.Service<RevokeEmbedKey>()("workshop/RevokeEmbedKey", {
+  args: { embedKeyId: EmbedKeyId },
+  success: ActionResult,
+  invalidates: () => [GetEmbedKeys]
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const client = yield* makeApiClient
+      return ({ embedKeyId }) => client.facilitator.revokeEmbedKey({ params: { embedKeyId } }).pipe(toActionResult)
     })
   )
 }
