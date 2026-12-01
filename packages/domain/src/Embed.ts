@@ -41,6 +41,12 @@ export class EmbedKeyAuthorization extends HttpApiMiddleware.Service<EmbedKeyAut
 /** The public Embed page for a Poll. It may be framed by any site. */
 export const embedPath = (pollId: PollId) => `/embed/polls/${pollId}`
 
+/**
+ * The `<LivePoll>` Slidev component (`apps/workshop/slidev/LivePoll.vue`) for
+ * a Poll, ready to paste into a slide. `appUrl` is the app's origin.
+ */
+export const livePollSnippet = (appUrl: string, pollId: PollId) => `<LivePoll app="${appUrl}" :poll="${pollId}" />`
+
 /** Path prefix of the Embed pages, served with `Content-Security-Policy: frame-ancestors *`. */
 export const EMBED_PAGE_PREFIX = "/embed/"
 

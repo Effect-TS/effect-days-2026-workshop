@@ -1,6 +1,6 @@
 import { Command, Component, UiSchema } from "@effect/ui"
 import { Html } from "@effect/ui/html"
-import { PollId, PresentationId, type Poll, type Presentation } from "@workshop/domain"
+import { livePollSnippet, PollId, PresentationId, type Poll, type Presentation } from "@workshop/domain"
 import { Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import {
@@ -330,6 +330,17 @@ export const DashboardPage = Html.component({
                     Message.ClickedActivatePoll({ pollId: poll.id })
                   ),
               h.a.attr("href", resultsPath(poll.id)).children("Results")
+            ),
+          h.div
+            .class("live-poll-snippet")
+            .children(
+              h.label.attr("for", `snippet-${poll.id}`).children("Slidev snippet"),
+              h.input
+                .class("snippet")
+                .attr("id", `snippet-${poll.id}`)
+                .attr("type", "text")
+                .attr("readonly", "")
+                .value(livePollSnippet(location.origin, poll.id))
             ),
           h.div.class("actions").children(
             button(
