@@ -17,7 +17,7 @@ export const hiddenResults = <M>(h: Html.H<M>, results: ResultsSnapshot) =>
 /**
  * Multiple Choice results as horizontal bars, one per option with its count
  * and percentage, then the total number of Responses. Shared by the
- * Dashboard results page and the Presenter View (and later the Embed), so
+ * Dashboard results page, the Presenter View and the Embed, so
  * results look the same everywhere. Size it from the surrounding CSS.
  */
 export const resultsBars = <M>(h: Html.H<M>, results: ResultsSnapshot) =>
