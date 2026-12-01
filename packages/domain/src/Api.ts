@@ -16,6 +16,7 @@ import {
   InvalidPoll,
   InvalidPresentation,
   Poll,
+  PollHasResponses,
   PollId,
   PollNotFound,
   PollOptionId,
@@ -39,6 +40,20 @@ export class FacilitatorApi extends HttpApiGroup.make("facilitator")
     })
   )
   .add(
+    HttpApiEndpoint.patch("renamePresentation", "/presentations/:presentationId", {
+      params: { presentationId: PresentationId },
+      payload: Schema.Struct({ title: Schema.String }),
+      success: Presentation,
+      error: [InvalidPresentation, PresentationNotFound]
+    })
+  )
+  .add(
+    HttpApiEndpoint.delete("deletePresentation", "/presentations/:presentationId", {
+      params: { presentationId: PresentationId },
+      error: PresentationNotFound
+    })
+  )
+  .add(
     HttpApiEndpoint.post("addMultipleChoicePoll", "/presentations/:presentationId/polls", {
       params: { presentationId: PresentationId },
       payload: Schema.Struct({
@@ -50,6 +65,31 @@ export class FacilitatorApi extends HttpApiGroup.make("facilitator")
     })
   )
   .add(
+    HttpApiEndpoint.put("reorderPolls", "/presentations/:presentationId/polls/order", {
+      params: { presentationId: PresentationId },
+      payload: Schema.Struct({ pollIds: Schema.Array(PollId) }),
+      success: Presentation,
+      error: [InvalidPoll, PresentationNotFound]
+    })
+  )
+  .add(
+    HttpApiEndpoint.patch("editPoll", "/polls/:pollId", {
+      params: { pollId: PollId },
+      payload: Schema.Struct({
+        question: Schema.String,
+        options: Schema.Array(Schema.String)
+      }),
+      success: Poll,
+      error: [InvalidPoll, PollHasResponses, PollNotFound]
+    })
+  )
+  .add(
+    HttpApiEndpoint.delete("deletePoll", "/polls/:pollId", {
+      params: { pollId: PollId },
+      error: PollNotFound
+    })
+  )
+  .add(
     HttpApiEndpoint.post("activatePoll", "/polls/:pollId/activate", {
       params: { pollId: PollId },
       success: Poll,
@@ -58,6 +98,13 @@ export class FacilitatorApi extends HttpApiGroup.make("facilitator")
   )
   .add(
     HttpApiEndpoint.post("closePoll", "/polls/:pollId/close", {
+      params: { pollId: PollId },
+      success: Poll,
+      error: PollNotFound
+    })
+  )
+  .add(
+    HttpApiEndpoint.post("clearResponses", "/polls/:pollId/clear-responses", {
       params: { pollId: PollId },
       success: Poll,
       error: PollNotFound

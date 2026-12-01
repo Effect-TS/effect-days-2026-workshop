@@ -91,6 +91,32 @@ describe("Poll lifecycle", () => {
     })
   )
 
+  it.effect("reopening a Closed Poll keeps its Responses", () =>
+    Effect.gen(function* () {
+      const { makeClient, makeFacilitatorClient } = yield* TestApp.makeApp
+      const { facilitator } = yield* makeFacilitatorClient()
+      const poll = yield* TestApp.addPoll(facilitator, "Reopen?", ["Yes", "No"])
+      const participant = yield* TestApp.makeParticipant(makeClient)
+      yield* facilitator.activatePoll({ params: { pollId: poll.id } })
+      yield* participant.participant.respond({
+        params: { pollId: poll.id },
+        payload: { optionId: poll.options[1]!.id }
+      })
+      yield* facilitator.closePoll({ params: { pollId: poll.id } })
+
+      yield* facilitator.activatePoll({ params: { pollId: poll.id } })
+      const results = yield* participant.results.getResults({ params: { pollId: poll.id } })
+      const snapshot = yield* participant.participant.getSnapshot()
+
+      assert.strictEqual(results.status, "active")
+      assert.deepStrictEqual(
+        results.options.map((option) => option.count),
+        [0, 1]
+      )
+      assert.deepStrictEqual(TestApp.responseOf(snapshot), { pollId: poll.id, optionId: poll.options[1]!.id })
+    })
+  )
+
   it.effect("activating or closing an unknown Poll fails with PollNotFound", () =>
     Effect.gen(function* () {
       const { makeFacilitatorClient } = yield* TestApp.makeApp

@@ -65,6 +65,88 @@ export class ClosePoll extends Command.Service<ClosePoll>()("workshop/ClosePoll"
   )
 }
 
+export class RenamePresentation extends Command.Service<RenamePresentation>()("workshop/RenamePresentation", {
+  args: { presentationId: PresentationId, title: Schema.String },
+  success: ActionResult,
+  invalidates: () => [GetPresentations]
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const client = yield* makeApiClient
+      return ({ presentationId, title }) =>
+        client.facilitator.renamePresentation({ params: { presentationId }, payload: { title } }).pipe(toActionResult)
+    })
+  )
+}
+
+export class DeletePresentation extends Command.Service<DeletePresentation>()("workshop/DeletePresentation", {
+  args: { presentationId: PresentationId },
+  success: ActionResult,
+  invalidates: () => [GetPresentations]
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const client = yield* makeApiClient
+      return ({ presentationId }) =>
+        client.facilitator.deletePresentation({ params: { presentationId } }).pipe(toActionResult)
+    })
+  )
+}
+
+export class ReorderPolls extends Command.Service<ReorderPolls>()("workshop/ReorderPolls", {
+  args: { presentationId: PresentationId, pollIds: Schema.Array(PollId) },
+  success: ActionResult,
+  invalidates: () => [GetPresentations]
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const client = yield* makeApiClient
+      return ({ presentationId, pollIds }) =>
+        client.facilitator.reorderPolls({ params: { presentationId }, payload: { pollIds } }).pipe(toActionResult)
+    })
+  )
+}
+
+export class EditPoll extends Command.Service<EditPoll>()("workshop/EditPoll", {
+  args: { pollId: PollId, question: Schema.String, options: Schema.Array(Schema.String) },
+  success: ActionResult,
+  invalidates: () => [GetPresentations, GetResults]
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const client = yield* makeApiClient
+      return ({ pollId, question, options }) =>
+        client.facilitator.editPoll({ params: { pollId }, payload: { question, options } }).pipe(toActionResult)
+    })
+  )
+}
+
+export class DeletePoll extends Command.Service<DeletePoll>()("workshop/DeletePoll", {
+  args: { pollId: PollId },
+  success: ActionResult,
+  invalidates: () => [GetPresentations]
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const client = yield* makeApiClient
+      return ({ pollId }) => client.facilitator.deletePoll({ params: { pollId } }).pipe(toActionResult)
+    })
+  )
+}
+
+export class ClearResponses extends Command.Service<ClearResponses>()("workshop/ClearResponses", {
+  args: { pollId: PollId },
+  success: ActionResult,
+  invalidates: () => [GetPresentations, GetResults]
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const client = yield* makeApiClient
+      return ({ pollId }) => client.facilitator.clearResponses({ params: { pollId } }).pipe(toActionResult)
+    })
+  )
+}
+
 /** Sets the Participant's Response to the Active Poll. Refetches the snapshot either way, so a closed Poll disappears. */
 export class Respond extends Command.Service<Respond>()("workshop/Respond", {
   args: { pollId: PollId, optionId: PollOptionId },
