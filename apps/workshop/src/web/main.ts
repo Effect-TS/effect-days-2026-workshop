@@ -1,22 +1,16 @@
 import { BrowserHost } from "@effect/ui/html"
-import { PollId, PresentationId } from "@workshop/domain"
+import { DASHBOARD_PATH, EMBED_KEYS_PATH, JOIN_PATH, PollId, PresentationId } from "@workshop/domain"
 import { Effect, Layer } from "effect"
 import { FetchHttpClient } from "effect/http"
 import { makeApiClient, setStandInFacilitatorCookie } from "./ApiClient.ts"
 import { DashboardPage } from "./DashboardPage.ts"
-import { EMBED_KEYS_PATH, EmbedKeysPage } from "./EmbedKeysPage.ts"
+import { EmbedKeysPage } from "./EmbedKeysPage.ts"
 import { EmbedPage } from "./EmbedPage.ts"
 import { ParticipantPage } from "./ParticipantPage.ts"
 import { PresenterPage } from "./PresenterPage.ts"
 import { ResultsPage } from "./ResultsPage.ts"
 
-/**
- * Facilitator pages live under `/dashboard`, the path prefix Cloudflare Access
- * guards. Participants join at `/join`. Embeds (public, frameable) live at
- * `/embed/polls/:pollId`. Any other path goes to the Dashboard.
- */
-const DASHBOARD_PATH = "/dashboard"
-
+/** Routes each page path (`@workshop/domain` `PagePaths.ts`) to its page. Any other path goes to the Dashboard. */
 const app = document.getElementById("app")!
 const isDashboardPath = location.pathname === DASHBOARD_PATH || location.pathname.startsWith(`${DASHBOARD_PATH}/`)
 const resultsMatch = /^\/dashboard\/polls\/(\d+)\/results\/?$/.exec(location.pathname)
@@ -25,7 +19,7 @@ const presentMatch = /^\/dashboard\/presentations\/(\d+)\/present\/?$/.exec(loca
 
 const Main = Layer.unwrap(
   Effect.gen(function* () {
-    if (location.pathname === "/join" || location.pathname === "/join/") {
+    if (location.pathname === JOIN_PATH || location.pathname === `${JOIN_PATH}/`) {
       const joinFailed = yield* joinWithCodeFromUrl
       return BrowserHost.mount(ParticipantPage, { joinFailed }, app)
     }
@@ -68,7 +62,7 @@ const joinWithCodeFromUrl = Effect.gen(function* () {
     Effect.catch(() => Effect.succeed(false))
   )
   if (joined) {
-    history.replaceState(null, "", "/join")
+    history.replaceState(null, "", JOIN_PATH)
   }
   return !joined
 })

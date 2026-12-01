@@ -1,6 +1,15 @@
 import { Command, Component, Subscription, UiSchema } from "@effect/ui"
 import { Html, HtmlSubscription } from "@effect/ui/html"
-import { LivePaths, PollId, PresentationId, PresenterSnapshot, type Presentation, stepPoll } from "@workshop/domain"
+import {
+  DASHBOARD_PATH,
+  joinUrl,
+  LivePaths,
+  PollId,
+  PresentationId,
+  PresenterSnapshot,
+  type Presentation,
+  stepPoll
+} from "@workshop/domain"
 import { Effect, Schema, Stream } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { ActionResult, ActivatePoll, ClosePoll, HideEntry, RevealResults } from "./Commands.ts"
@@ -124,21 +133,21 @@ export const PresenterPage = Html.component({
     ],
     view: (h, model) => {
       const joinScreen = (joinCode: string) => {
-        const joinUrl = `${location.origin}/join?code=${encodeURIComponent(joinCode)}`
-        const qr = encodeQrMatrix(joinUrl)
+        const url = joinUrl(location.origin, joinCode)
+        const qr = encodeQrMatrix(url)
         return h.div.class("presenter-join").children(
           h.div
             .class("presenter-join-text")
             .children(
               h.p.class("presenter-join-lead").children("Join on your phone"),
-              h.p.class("presenter-join-url").children(joinUrl)
+              h.p.class("presenter-join-url").children(url)
             ),
           h.svg
             .class("presenter-qr")
             .attrs({
               viewBox: `0 0 ${qr.size} ${qr.size}`,
               role: "img",
-              "aria-label": `QR code for ${joinUrl}`,
+              "aria-label": `QR code for ${url}`,
               "shape-rendering": "crispEdges"
             })
             .children(
@@ -176,7 +185,7 @@ export const PresenterPage = Html.component({
             .children(
               model.error !== null ? h.span.class("presenter-error").children(model.error) : null,
               h.span.children("← → Poll · J join screen · R reveal results · F full screen"),
-              h.a.attr("href", "/dashboard").children("Dashboard")
+              h.a.attr("href", DASHBOARD_PATH).children("Dashboard")
             )
         )
     }

@@ -1,6 +1,16 @@
 import { Command, Component, UiSchema } from "@effect/ui"
 import { Html } from "@effect/ui/html"
-import { livePollSnippet, PollId, PollKind, PresentationId, type Poll, type Presentation } from "@workshop/domain"
+import {
+  EMBED_KEYS_PATH,
+  livePollSnippet,
+  PollId,
+  PollKind,
+  presentPath,
+  PresentationId,
+  resultsPath,
+  type Poll,
+  type Presentation
+} from "@workshop/domain"
 import { Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import {
@@ -20,7 +30,6 @@ import {
   RevealResults,
   SetHiddenResults
 } from "./Commands.ts"
-import { EMBED_KEYS_PATH } from "./EmbedKeysPage.ts"
 import { GetPresentations } from "./Queries.ts"
 
 const PollDraft = Schema.Struct({
@@ -593,16 +602,6 @@ export const DashboardPage = Html.component({
       CopyToClipboard.layer
     ])
   )
-
-/** The full-screen Presenter View of one Presentation. */
-export function presentPath(presentationId: PresentationId): string {
-  return `/dashboard/presentations/${presentationId}/present`
-}
-
-/** The Dashboard's results page for one Poll. */
-export function resultsPath(pollId: PollId): string {
-  return `/dashboard/polls/${pollId}/results`
-}
 
 // -----------------------------------------------------------------------------
 // Helpers

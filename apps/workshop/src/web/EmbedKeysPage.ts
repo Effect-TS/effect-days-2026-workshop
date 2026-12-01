@@ -1,13 +1,10 @@
 import { Command, Component, UiSchema } from "@effect/ui"
 import { Html } from "@effect/ui/html"
-import { type EmbedKey, EmbedKeyId } from "@workshop/domain"
+import { DASHBOARD_PATH, type EmbedKey, EmbedKeyId } from "@workshop/domain"
 import { Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { ActionResult, CreateEmbedKey, CreatedEmbedKeyResult, RevokeEmbedKey } from "./Commands.ts"
 import { GetEmbedKeys } from "./Queries.ts"
-
-/** The Dashboard page for Embed Keys. */
-export const EMBED_KEYS_PATH = "/dashboard/embed-keys"
 
 const Model = Schema.Struct({
   /** The plain secret of the key just created. It is shown once and gone after leaving the page. */
@@ -100,7 +97,7 @@ export const EmbedKeysPage = Html.component({
       return h.div.class("container").children(
         h.header
           .class("header")
-          .children(h.h1("Embed Keys"), h.a.attr("href", "/dashboard").children("Back to the Dashboard")),
+          .children(h.h1("Embed Keys"), h.a.attr("href", DASHBOARD_PATH).children("Back to the Dashboard")),
         model.error !== null ? h.div.class("error").children(model.error) : null,
         h.section.class("card").children(
           h.p(

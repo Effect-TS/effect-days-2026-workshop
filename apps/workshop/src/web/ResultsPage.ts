@@ -1,6 +1,6 @@
 import { Command, Component, Subscription, UiSchema } from "@effect/ui"
 import { Html } from "@effect/ui/html"
-import { LivePaths, PollId, ResultsSnapshot } from "@workshop/domain"
+import { DASHBOARD_PATH, LivePaths, PollId, ResultsSnapshot } from "@workshop/domain"
 import { Schema, Stream } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { ActionResult, ActivatePoll, ClosePoll, HideEntry, RevealResults } from "./Commands.ts"
@@ -123,7 +123,7 @@ export const ResultsPage = Html.component({
         .children(
           h.header
             .class("header")
-            .children(h.h1("Results"), h.a.attr("href", "/dashboard").children("Back to the Dashboard")),
+            .children(h.h1("Results"), h.a.attr("href", DASHBOARD_PATH).children("Back to the Dashboard")),
           model.error !== null ? h.div.class("error").children(model.error) : null,
           body
         )

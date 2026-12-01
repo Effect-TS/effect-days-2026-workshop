@@ -13,6 +13,7 @@
  */
 import * as Cloudflare from "@alchemy.run/cloudflare"
 import * as Alchemy from "alchemy"
+import { DASHBOARD_PATH } from "@workshop/domain"
 import { Config, Effect } from "effect"
 
 export const WORKSHOP_DOMAIN = "workshop.effect.website"
@@ -21,7 +22,7 @@ export const WORKSHOP_DOMAIN = "workshop.effect.website"
  * Path prefixes behind Access. Each covers everything below it.
  * `/api/live/presentations` is the Presenter View's live socket.
  */
-export const FACILITATOR_PATHS = ["/dashboard", "/api/facilitator", "/api/live/presentations"] as const
+export const FACILITATOR_PATHS = [DASHBOARD_PATH, "/api/facilitator", "/api/live/presentations"] as const
 
 const SESSION_DURATION = "24h"
 
