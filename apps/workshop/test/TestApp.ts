@@ -1,47 +1,45 @@
 /**
- * The test harness: the real API Layer, running in-process against a fresh
- * in-memory SQLite database, called through typed HttpApi clients with
- * per-client cookie jars.
+ * The test harness: the real `ApiLayer`, with the Workshop room service on a
+ * fresh in-memory SQLite database, called through typed HttpApi clients.
  *
  * Requests go through `HttpRouter.toWebHandler`, so routing, cookies,
- * encoding, and decoding are the same as on the Worker. No port is opened.
+ * encoding and decoding are the same as in the Durable Object. No port is
+ * opened. Each client has its own cookie jar, so each one is a separate device.
  */
 import { SqliteClient } from "@effect/sql-sqlite-node"
-import { Api } from "@workshop/domain"
-import { ConfigProvider, Effect, Layer } from "effect"
+import { Api, STAND_IN_FACILITATOR_HEADER } from "@workshop/domain"
+import { Effect, Layer } from "effect"
 import { FetchHttpClient, HttpClient, HttpRouter, HttpServer } from "effect/http"
 import { HttpApiClient } from "effect/http-api"
-import { SqlClient } from "effect/sql"
-import * as Fs from "node:fs"
 import { ApiLayer } from "../src/server/ApiLayer.ts"
+import * as FacilitatorIdentity from "../src/server/FacilitatorIdentity.ts"
+import * as WorkshopRoom from "../src/server/WorkshopRoom.ts"
 
-const migrationsDir = new URL("../migrations/", import.meta.url)
+export const FACILITATOR_EMAIL = "facilitator@example.com"
 
-export const TEST_JOIN_CODE = "test-join-code"
-export const TEST_FACILITATOR_SECRET = "test-facilitator-secret"
+export interface ClientOptions {
+  /** Signs every request in as this Facilitator through the stand-in identity header. */
+  readonly facilitatorEmail?: string | undefined
+}
 
 /**
- * Starts a fresh app with an empty database and returns a factory for
- * independent cookie-aware clients (simulating separate browsers/devices).
+ * Starts a fresh app with an empty Workshop and returns factories for
+ * independent clients.
  */
-export const makeApp = (options?: { readonly joinCode?: string; readonly facilitatorSecret?: string }) =>
-  Effect.gen(function* () {
-    const configProvider = ConfigProvider.fromEnvRecord({
-      JOIN_CODE: options?.joinCode ?? TEST_JOIN_CODE,
-      FACILITATOR_SECRET: options?.facilitatorSecret ?? TEST_FACILITATOR_SECRET
-    })
+export const makeApp = Effect.gen(function* () {
+  const app = HttpRouter.toWebHandler(
+    ApiLayer.pipe(
+      Layer.provide(WorkshopRoom.layer),
+      Layer.provide(SqliteClient.layer({ filename: ":memory:" })),
+      Layer.provide(FacilitatorIdentity.layerStandIn),
+      Layer.provide(HttpServer.layerServices)
+    ),
+    { disableLogger: true }
+  )
+  yield* Effect.addFinalizer(() => Effect.promise(app.dispose))
 
-    const app = HttpRouter.toWebHandler(
-      ApiLayer.pipe(
-        Layer.provide(DatabaseLayer),
-        Layer.provide(HttpServer.layerServices),
-        Layer.provide(ConfigProvider.layer(configProvider))
-      ),
-      { disableLogger: true }
-    )
-    yield* Effect.addFinalizer(() => Effect.promise(app.dispose))
-
-    const makeClient = Effect.gen(function* () {
+  const makeClient = (options?: ClientOptions) =>
+    Effect.gen(function* () {
       const cookies = new Map<string, string>()
 
       const fetchFromApp: typeof fetch = async (input, init) => {
@@ -49,6 +47,9 @@ export const makeApp = (options?: { readonly joinCode?: string; readonly facilit
         const cookieHeader = formatCookieHeader(cookies)
         if (cookieHeader !== undefined) {
           request.headers.set("cookie", cookieHeader)
+        }
+        if (options?.facilitatorEmail !== undefined) {
+          request.headers.set(STAND_IN_FACILITATOR_HEADER, options.facilitatorEmail)
         }
         const response = await app.handler(request)
         applySetCookies(cookies, response.headers)
@@ -61,47 +62,20 @@ export const makeApp = (options?: { readonly joinCode?: string; readonly facilit
       return yield* HttpApiClient.makeWith(Api, { httpClient, baseUrl: "http://localhost" })
     })
 
-    return { makeClient }
-  })
-
-/** Starts a fresh app with an empty database and returns a single client for it. */
-export const makeClient = Effect.gen(function* () {
-  const { makeClient: create } = yield* makeApp()
-  return yield* create
+  return {
+    /** A client with no identity: a stranger, or a Participant once joining exists. */
+    makeClient: makeClient(),
+    /** A client signed in as a Facilitator. */
+    makeFacilitatorClient: (email: string = FACILITATOR_EMAIL) => makeClient({ facilitatorEmail: email })
+  }
 })
 
 // -----------------------------------------------------------------------------
 // Helpers
 // -----------------------------------------------------------------------------
 
-/**
- * Applies `migrations/*.sql` in name order, as Alchemy does for D1.
- * Splits multi-statement migration files on `;` so SQLite runs every statement.
- */
-const MigrationsLayer = Layer.effectDiscard(
-  Effect.gen(function* () {
-    const sql = yield* SqlClient.SqlClient
-    const files = Fs.readdirSync(migrationsDir)
-      .filter((file) => file.endsWith(".sql"))
-      .toSorted()
-    for (const file of files) {
-      const content = Fs.readFileSync(new URL(file, migrationsDir), "utf8")
-      const statements = content
-        .split(";")
-        .map((statement) => statement.trim())
-        .filter((statement) => statement.length > 0)
-      for (const statement of statements) {
-        yield* sql.unsafe(statement)
-      }
-    }
-  })
-)
-
-const DatabaseLayer = MigrationsLayer.pipe(Layer.provideMerge(SqliteClient.layer({ filename: ":memory:" })))
-
 function applySetCookies(jar: Map<string, string>, headers: Headers): void {
-  const setCookies = headers.getSetCookie()
-  for (const header of setCookies) {
+  for (const header of headers.getSetCookie()) {
     const [pair, ...attrs] = header.split(";").map((part) => part.trim())
     if (!pair) continue
     const eq = pair.indexOf("=")

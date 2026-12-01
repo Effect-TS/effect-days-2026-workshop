@@ -1,0 +1,40 @@
+/**
+ * The one SQLite-backed Durable Object that holds the whole Workshop
+ * (ADR 0003). It hosts the HTTP API with the Workshop room service on its own
+ * SQLite storage, through `@effect/sql-sqlite-do`. The room service migrates
+ * the schema each time the object starts.
+ */
+import * as Cloudflare from "@alchemy.run/cloudflare"
+import { SqliteClient } from "@effect/sql-sqlite-do"
+import * as Http from "alchemy/Http"
+import { Effect, Layer } from "effect"
+import { HttpRouter } from "effect/http"
+import { ApiLayer } from "./ApiLayer.ts"
+import * as FacilitatorIdentity from "./FacilitatorIdentity.ts"
+import * as WorkshopRoom from "./WorkshopRoom.ts"
+
+/** There is exactly one Workshop, so there is exactly one object, always addressed by this name. */
+export const WORKSHOP_OBJECT_NAME = "workshop"
+
+/** The venue is in Livorno: create the object in Western Europe. */
+export const WORKSHOP_LOCATION_HINT = "weur"
+
+export default class WorkshopObject extends Cloudflare.DurableObject<WorkshopObject>()(
+  "WorkshopObject",
+  Effect.gen(function* () {
+    const state = yield* Cloudflare.DurableObjectState
+
+    return Effect.gen(function* () {
+      const fetch = yield* HttpRouter.toHttpEffect(
+        ApiLayer.pipe(
+          Layer.provide(WorkshopRoom.layer),
+          // `storage` (not just `storage.sql`) gives the client real transactions.
+          Layer.provide(SqliteClient.layer({ storage: state.raw.storage })),
+          Layer.provide(FacilitatorIdentity.layerStandIn),
+          Layer.provide(Http.Platform)
+        )
+      )
+      return { fetch }
+    })
+  })
+) {}

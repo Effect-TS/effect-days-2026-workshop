@@ -1,0 +1,29 @@
+/**
+ * Who a Facilitator is to the API, and the middleware that guards every
+ * Facilitator endpoint.
+ */
+import { Context, Schema } from "effect"
+import { HttpApiError, HttpApiMiddleware } from "effect/http-api"
+
+export class Facilitator extends Schema.Class<Facilitator>("Facilitator")({
+  email: Schema.String
+}) {}
+
+/** The Facilitator making the current request, provided by `FacilitatorAuthorization`. */
+export class CurrentFacilitator extends Context.Service<CurrentFacilitator, Facilitator>()(
+  "workshop/CurrentFacilitator"
+) {}
+
+/** Fails with `Unauthorized` unless the request comes from a Facilitator. */
+export class FacilitatorAuthorization extends HttpApiMiddleware.Service<
+  FacilitatorAuthorization,
+  { provides: CurrentFacilitator }
+>()("workshop/FacilitatorAuthorization", {
+  error: HttpApiError.Unauthorized
+}) {}
+
+/**
+ * The header the stand-in Facilitator identity trusts, carrying a plain email.
+ * Only for local dev and tests, until Cloudflare Access replaces it.
+ */
+export const STAND_IN_FACILITATOR_HEADER = "x-stand-in-facilitator-email"
