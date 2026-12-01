@@ -65,5 +65,16 @@ export const migrations = {
       )
     `
     yield* sql`INSERT INTO workshop_revision (id, revision) SELECT 1, COALESCE(MAX(revision), 0) FROM polls`
+  }),
+  "0004_hidden_entries": Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient
+    // Word Cloud entries a Facilitator hid, by normalised text, per Poll.
+    yield* sql`
+      CREATE TABLE hidden_entries (
+        poll_id INTEGER NOT NULL REFERENCES polls (id) ON DELETE CASCADE,
+        text TEXT NOT NULL,
+        PRIMARY KEY (poll_id, text)
+      )
+    `
   })
 }

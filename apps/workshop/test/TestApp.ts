@@ -11,6 +11,7 @@ import {
   Api,
   CLOUDFLARE_ACCESS_JWT_HEADER,
   type LiveMessage,
+  type ResultsSnapshot,
   LiveMessageJson,
   type ParticipantSnapshot,
   STAND_IN_FACILITATOR_HEADER
@@ -152,8 +153,17 @@ export const makeParticipant = (makeClient: Effect.Effect<ApiClient>) =>
   })
 
 /** A Participant snapshot's own Response as a plain object, or null. */
-export const responseOf = (snapshot: ParticipantSnapshot) =>
-  snapshot.response === null ? null : { pollId: snapshot.response.pollId, optionId: snapshot.response.optionId }
+export const responseOf = (snapshot: ParticipantSnapshot) => {
+  const response = snapshot.response
+  if (response === null) return null
+  return response.text === null
+    ? { pollId: response.pollId, optionId: response.optionId }
+    : { pollId: response.pollId, text: response.text }
+}
+
+/** A Word Cloud results snapshot's entries as plain objects. */
+export const entriesOf = (results: ResultsSnapshot) =>
+  results.entries.map((entry) => ({ text: entry.text, count: entry.count }))
 
 /** Adds a Multiple Choice Poll to a fresh Presentation. */
 export const addPoll = (facilitator: ApiClient["facilitator"], question: string, options: ReadonlyArray<string>) =>

@@ -6,6 +6,8 @@
  * `@effect/sql-sqlite-node`. Building the layer migrates the schema.
  */
 import {
+  type Answer,
+  EntryResult,
   InvalidPoll,
   InvalidPresentation,
   InvalidResponse,
@@ -13,6 +15,7 @@ import {
   ParticipantPoll,
   ParticipantResponse,
   ParticipantSnapshot,
+  MAX_ENTRY_LENGTH,
   MAX_POLL_OPTIONS,
   MIN_POLL_OPTIONS,
   OptionResult,
@@ -23,6 +26,7 @@ import {
   PollOption,
   Presentation,
   PollId,
+  PollKind,
   PollOptionId,
   type PollStatus,
   PresentationId,
@@ -56,6 +60,11 @@ export class WorkshopRoom extends Context.Service<
       readonly question: string
       readonly options: ReadonlyArray<string>
     }) => Effect.Effect<Poll, InvalidPoll | PresentationNotFound>
+    /** Appends a Word Cloud Poll to the end of a Presentation. */
+    readonly addWordCloudPoll: (input: {
+      readonly presentationId: PresentationId
+      readonly question: string
+    }) => Effect.Effect<Poll, InvalidPoll | PresentationNotFound>
     /** Puts a Presentation's Polls in the given order; `pollIds` must list each of them once. */
     readonly reorderPolls: (input: {
       readonly presentationId: PresentationId
@@ -79,18 +88,30 @@ export class WorkshopRoom extends Context.Service<
     readonly activatePoll: (pollId: PollId) => Effect.Effect<Poll, PollNotFound>
     /** Stops a Poll taking Responses. Closing a Draft or Closed Poll changes nothing. */
     readonly closePoll: (pollId: PollId) => Effect.Effect<Poll, PollNotFound>
-    /** Removes every Response to a Poll, which unlocks editing its options. */
+    /** Removes every Response to a Poll and its hidden entries, which unlocks editing its options. */
     readonly clearResponses: (pollId: PollId) => Effect.Effect<Poll, PollNotFound>
-    /** A Poll's status, question, options with a count each, total and revision. */
+    /**
+     * Leaves a Word Cloud entry (matched after normalising) out of the Poll's
+     * results, now and if it's given again. Returns the results after it.
+     */
+    readonly hideEntry: (input: {
+      readonly pollId: PollId
+      readonly text: string
+    }) => Effect.Effect<ResultsSnapshot, InvalidPoll | PollNotFound>
+    /**
+     * A Poll's status, question, total and revision, with a count per option
+     * (Multiple Choice) or per visible entry (Word Cloud).
+     */
     readonly getResults: (pollId: PollId) => Effect.Effect<ResultsSnapshot, PollNotFound>
     /**
      * Sets this Participant's Response to the Active Poll, replacing any
-     * earlier one (an upsert). Returns the Participant snapshot after it.
+     * earlier one (an upsert). Word Cloud entries are normalised first.
+     * Returns the Participant snapshot after it.
      */
     readonly respond: (input: {
       readonly participantId: ParticipantId
       readonly pollId: PollId
-      readonly optionId: PollOptionId
+      readonly answer: Answer
     }) => Effect.Effect<ParticipantSnapshot, PollNotFound | PollNotActive | InvalidResponse>
     /** The Active Poll (no results), if any, and this Participant's own Response to it. */
     readonly getParticipantSnapshot: (participantId: ParticipantId) => Effect.Effect<ParticipantSnapshot>
@@ -240,6 +261,9 @@ export const make = Effect.gen(function* () {
         DELETE FROM responses WHERE poll_id IN (SELECT id FROM polls WHERE presentation_id = ${presentationId})
       `.pipe(Effect.orDie)
       yield* sql`
+        DELETE FROM hidden_entries WHERE poll_id IN (SELECT id FROM polls WHERE presentation_id = ${presentationId})
+      `.pipe(Effect.orDie)
+      yield* sql`
         DELETE FROM poll_options WHERE poll_id IN (SELECT id FROM polls WHERE presentation_id = ${presentationId})
       `.pipe(Effect.orDie)
       yield* sql`DELETE FROM polls WHERE presentation_id = ${presentationId}`.pipe(Effect.orDie)
@@ -261,7 +285,7 @@ export const make = Effect.gen(function* () {
     readonly question: string
     readonly options: ReadonlyArray<string>
   }) {
-    const { question, labels } = yield* validateMultipleChoicePoll(input)
+    const { question, labels } = yield* validatePoll("multipleChoice", input)
 
     const presentation = yield* findPresentation(input.presentationId).pipe(Effect.orDie)
     if (Option.isNone(presentation)) {
@@ -302,6 +326,39 @@ export const make = Effect.gen(function* () {
     }).pipe(sql.withTransaction, Effect.orDie)
   })
 
+  const addWordCloudPoll = Effect.fn("WorkshopRoom.addWordCloudPoll")(function* (input: {
+    readonly presentationId: PresentationId
+    readonly question: string
+  }) {
+    const question = yield* validateQuestion(input.question)
+    const presentation = yield* findPresentation(input.presentationId).pipe(Effect.orDie)
+    if (Option.isNone(presentation)) {
+      return yield* new PresentationNotFound({ message: "That Presentation doesn't exist." })
+    }
+    const [pollRow] = yield* sql<{ readonly id: number }>`
+      INSERT INTO polls (presentation_id, position, kind, question, status)
+      VALUES (
+        ${input.presentationId},
+        (SELECT COALESCE(MAX(position), -1) + 1 FROM polls WHERE presentation_id = ${input.presentationId}),
+        'wordCloud',
+        ${question},
+        'draft'
+      )
+      RETURNING id
+    `.pipe(Effect.orDie)
+    return toPoll(
+      {
+        id: pollRow!.id,
+        presentation_id: input.presentationId,
+        kind: "wordCloud",
+        question,
+        status: "draft",
+        response_count: 0
+      },
+      []
+    )
+  })
+
   const findActivePoll = SqlSchema.findOneOption({
     Request: Schema.Void,
     Result: PollRow,
@@ -320,10 +377,9 @@ export const make = Effect.gen(function* () {
 
   const findOwnResponse = SqlSchema.findOneOption({
     Request: Schema.Struct({ pollId: Schema.Int, participantId: Schema.String }),
-    Result: Schema.Struct({ option_id: Schema.Int }),
+    Result: Schema.Struct({ option_id: Schema.NullOr(Schema.Int), text: Schema.NullOr(Schema.String) }),
     execute: ({ pollId, participantId }) => sql`
-      SELECT option_id FROM responses
-      WHERE poll_id = ${pollId} AND participant_id = ${participantId} AND option_id IS NOT NULL
+      SELECT option_id, text FROM responses WHERE poll_id = ${pollId} AND participant_id = ${participantId}
     `
   })
 
@@ -346,7 +402,12 @@ export const make = Effect.gen(function* () {
       }),
       response: Option.match(response, {
         onNone: () => null,
-        onSome: (row) => ParticipantResponse.make({ pollId: poll.id, optionId: PollOptionId.make(row.option_id) })
+        onSome: (row) =>
+          ParticipantResponse.make({
+            pollId: poll.id,
+            optionId: row.option_id === null ? null : PollOptionId.make(row.option_id),
+            text: row.text
+          })
       }),
       revision
     })
@@ -403,9 +464,9 @@ export const make = Effect.gen(function* () {
     readonly question: string
     readonly options: ReadonlyArray<string>
   }) {
-    const { question, labels } = yield* validateMultipleChoicePoll(input)
     return yield* Effect.gen(function* () {
       const poll = yield* loadPoll(input.pollId)
+      const { question, labels } = yield* validatePoll(poll.kind, input)
       const optionsChanged =
         labels.length !== poll.options.length || labels.some((label, i) => label !== poll.options[i]!.label)
       if (optionsChanged && (yield* countResponses(poll.id)) > 0) {
@@ -435,6 +496,7 @@ export const make = Effect.gen(function* () {
       const poll = yield* loadPoll(pollId)
       yield* nextRevision
       yield* sql`DELETE FROM responses WHERE poll_id = ${pollId}`
+      yield* sql`DELETE FROM hidden_entries WHERE poll_id = ${pollId}`
       yield* sql`DELETE FROM poll_options WHERE poll_id = ${pollId}`
       yield* sql`DELETE FROM polls WHERE id = ${pollId}`
       return poll
@@ -488,10 +550,35 @@ export const make = Effect.gen(function* () {
     return yield* Effect.gen(function* () {
       const poll = yield* loadPoll(pollId)
       yield* sql`DELETE FROM responses WHERE poll_id = ${pollId}`
+      yield* sql`DELETE FROM hidden_entries WHERE poll_id = ${pollId}`
       const revision = yield* nextRevision
       yield* sql`UPDATE polls SET revision = ${revision} WHERE id = ${pollId}`
       return yield* loadPoll(poll.id)
     }).pipe(sql.withTransaction, Effect.catchTag("SqlError", Effect.die), Effect.tap(publishPollChanged))
+  })
+
+  const hideEntry = Effect.fn("WorkshopRoom.hideEntry")(function* (input: {
+    readonly pollId: PollId
+    readonly text: string
+  }) {
+    const text = yield* normaliseEntry(input.text).pipe(
+      Effect.mapError((error) => new InvalidPoll({ message: error.message }))
+    )
+    const poll = yield* Effect.gen(function* () {
+      const poll = yield* loadPoll(input.pollId)
+      if (poll.kind !== "wordCloud") {
+        return yield* new InvalidPoll({ message: "Only Word Cloud entries can be hidden." })
+      }
+      yield* sql`INSERT INTO hidden_entries (poll_id, text) VALUES (${poll.id}, ${text}) ON CONFLICT DO NOTHING`
+      const revision = yield* nextRevision
+      yield* sql`UPDATE polls SET revision = ${revision} WHERE id = ${poll.id}`
+      return poll
+    }).pipe(sql.withTransaction, Effect.catchTag("SqlError", Effect.die))
+    // Participants never see results, so only results views need the change.
+    yield* publish(
+      WorkshopChange.PollChanged({ poll: { pollId: poll.id, presentationId: poll.presentationId }, wasActive: false })
+    )
+    return yield* getResults(poll.id)
   })
 
   const findRevision = SqlSchema.findOne({
@@ -504,13 +591,31 @@ export const make = Effect.gen(function* () {
     Request: Schema.Int,
     Result: Schema.Struct({ option_id: Schema.Int, count: Schema.Int }),
     execute: (pollId) => sql`
-      SELECT option_id, COUNT(*) AS count FROM responses WHERE poll_id = ${pollId} GROUP BY option_id
+      SELECT option_id, COUNT(*) AS count FROM responses
+      WHERE poll_id = ${pollId} AND option_id IS NOT NULL
+      GROUP BY option_id
+    `
+  })
+
+  const findEntryCounts = SqlSchema.findAll({
+    Request: Schema.Int,
+    Result: Schema.Struct({ text: Schema.String, count: Schema.Int }),
+    execute: (pollId) => sql`
+      SELECT text, COUNT(*) AS count FROM responses
+      WHERE poll_id = ${pollId} AND text IS NOT NULL
+        AND text NOT IN (SELECT text FROM hidden_entries WHERE poll_id = ${pollId})
+      GROUP BY text
+      ORDER BY count DESC, text
     `
   })
 
   const getResults = Effect.fn("WorkshopRoom.getResults")(function* (pollId: PollId) {
     const poll = yield* loadPoll(pollId)
-    const [{ revision }, counts] = yield* Effect.all([findRevision(pollId), findCounts(pollId)]).pipe(Effect.orDie)
+    const [{ revision }, counts, entryCounts] = yield* Effect.all([
+      findRevision(pollId),
+      findCounts(pollId),
+      poll.kind === "wordCloud" ? findEntryCounts(pollId) : Effect.succeed([])
+    ]).pipe(Effect.orDie)
     const countByOption = new Map(counts.map((row) => [row.option_id, row.count]))
     const options = poll.options.map((option) =>
       OptionResult.make({ id: option.id, label: option.label, count: countByOption.get(option.id) ?? 0 })
@@ -521,7 +626,8 @@ export const make = Effect.gen(function* () {
       kind: poll.kind,
       question: poll.question,
       options,
-      total: options.reduce((total, option) => total + option.count, 0),
+      entries: entryCounts.map((row) => EntryResult.make(row)),
+      total: poll.responseCount,
       revision
     })
   })
@@ -529,21 +635,20 @@ export const make = Effect.gen(function* () {
   const respond = Effect.fn("WorkshopRoom.respond")(function* (input: {
     readonly participantId: ParticipantId
     readonly pollId: PollId
-    readonly optionId: PollOptionId
+    readonly answer: Answer
   }) {
     const answered = yield* Effect.gen(function* () {
       const poll = yield* loadPoll(input.pollId)
       if (poll.status !== "active") {
         return yield* new PollNotActive({ message: "This Poll has closed, so your answer wasn't counted." })
       }
-      if (!poll.options.some((option) => option.id === input.optionId)) {
-        return yield* new InvalidResponse({ message: "That isn't one of this Poll's options." })
-      }
+      const { optionId, text } = yield* validateAnswer(poll, input.answer)
       const now = yield* Clock.currentTimeMillis
       yield* sql`
-        INSERT INTO responses (poll_id, participant_id, option_id, updated_at)
-        VALUES (${input.pollId}, ${input.participantId}, ${input.optionId}, ${now})
-        ON CONFLICT (poll_id, participant_id) DO UPDATE SET option_id = excluded.option_id, updated_at = excluded.updated_at
+        INSERT INTO responses (poll_id, participant_id, option_id, text, updated_at)
+        VALUES (${input.pollId}, ${input.participantId}, ${optionId}, ${text}, ${now})
+        ON CONFLICT (poll_id, participant_id) DO UPDATE SET
+          option_id = excluded.option_id, text = excluded.text, updated_at = excluded.updated_at
       `.pipe(Effect.orDie)
       const revision = yield* nextRevision
       yield* sql`UPDATE polls SET revision = ${revision} WHERE id = ${input.pollId}`.pipe(Effect.orDie)
@@ -580,12 +685,14 @@ export const make = Effect.gen(function* () {
     renamePresentation,
     deletePresentation,
     addMultipleChoicePoll,
+    addWordCloudPoll,
     reorderPolls,
     editPoll,
     deletePoll,
     activatePoll,
     closePoll,
     clearResponses,
+    hideEntry,
     getResults,
     respond,
     getParticipantSnapshot,
@@ -608,7 +715,7 @@ const PresentationRow = Schema.Struct({
 const PollRow = Schema.Struct({
   id: Schema.Int,
   presentation_id: Schema.Int,
-  kind: Schema.Literal("multipleChoice"),
+  kind: PollKind,
   question: Schema.String,
   status: Schema.Literals(["draft", "active", "closed"]),
   response_count: Schema.Int
@@ -642,26 +749,66 @@ function validateTitle(input: string): Effect.Effect<string, InvalidPresentation
   return Effect.succeed(title)
 }
 
-function validateMultipleChoicePoll(input: {
-  readonly question: string
-  readonly options: ReadonlyArray<string>
-}): Effect.Effect<{ readonly question: string; readonly labels: ReadonlyArray<string> }, InvalidPoll> {
-  const question = input.question.trim()
+function validateQuestion(input: string): Effect.Effect<string, InvalidPoll> {
+  const question = input.trim()
   if (question.length === 0 || question.length > MAX_QUESTION_LENGTH) {
     return Effect.fail(new InvalidPoll({ message: `A question must be 1 to ${MAX_QUESTION_LENGTH} characters.` }))
   }
-  const labels = input.options.map((label) => label.trim())
-  if (labels.length < MIN_POLL_OPTIONS || labels.length > MAX_POLL_OPTIONS) {
-    return Effect.fail(
-      new InvalidPoll({
-        message: `A Multiple Choice Poll needs ${MIN_POLL_OPTIONS} to ${MAX_POLL_OPTIONS} options.`
-      })
-    )
+  return Effect.succeed(question)
+}
+
+/** A Multiple Choice Poll needs 2 to 10 option labels; a Word Cloud Poll has none. */
+function validatePoll(
+  kind: PollKind,
+  input: { readonly question: string; readonly options: ReadonlyArray<string> }
+): Effect.Effect<{ readonly question: string; readonly labels: ReadonlyArray<string> }, InvalidPoll> {
+  return Effect.flatMap(validateQuestion(input.question), (question) => {
+    const labels = input.options.map((label) => label.trim())
+    if (kind === "wordCloud") {
+      return labels.length === 0
+        ? Effect.succeed({ question, labels })
+        : Effect.fail(new InvalidPoll({ message: "A Word Cloud Poll has no options." }))
+    }
+    if (labels.length < MIN_POLL_OPTIONS || labels.length > MAX_POLL_OPTIONS) {
+      return Effect.fail(
+        new InvalidPoll({
+          message: `A Multiple Choice Poll needs ${MIN_POLL_OPTIONS} to ${MAX_POLL_OPTIONS} options.`
+        })
+      )
+    }
+    if (labels.some((label) => label.length === 0 || label.length > MAX_OPTION_LABEL_LENGTH)) {
+      return Effect.fail(
+        new InvalidPoll({ message: `Each option must be 1 to ${MAX_OPTION_LABEL_LENGTH} characters.` })
+      )
+    }
+    return Effect.succeed({ question, labels })
+  })
+}
+
+/** Checks an answer fits the Poll's kind; a Word Cloud entry comes back normalised. */
+function validateAnswer(
+  poll: Poll,
+  answer: Answer
+): Effect.Effect<{ readonly optionId: number | null; readonly text: string | null }, InvalidResponse> {
+  if (poll.kind === "multipleChoice") {
+    if (!("optionId" in answer) || !poll.options.some((option) => option.id === answer.optionId)) {
+      return Effect.fail(new InvalidResponse({ message: "That isn't one of this Poll's options." }))
+    }
+    return Effect.succeed({ optionId: answer.optionId, text: null })
   }
-  if (labels.some((label) => label.length === 0 || label.length > MAX_OPTION_LABEL_LENGTH)) {
-    return Effect.fail(new InvalidPoll({ message: `Each option must be 1 to ${MAX_OPTION_LABEL_LENGTH} characters.` }))
+  if (!("text" in answer)) {
+    return Effect.fail(new InvalidResponse({ message: "This Poll takes a typed entry, not an option." }))
   }
-  return Effect.succeed({ question, labels })
+  return Effect.map(normaliseEntry(answer.text), (text) => ({ optionId: null, text }))
+}
+
+/** Trims, collapses inner whitespace and lowercases a Word Cloud entry, which must then be 1 to 40 characters. */
+function normaliseEntry(input: string): Effect.Effect<string, InvalidResponse> {
+  const text = input.trim().replace(/\s+/g, " ").toLowerCase()
+  if (text.length === 0 || text.length > MAX_ENTRY_LENGTH) {
+    return Effect.fail(new InvalidResponse({ message: `An entry must be 1 to ${MAX_ENTRY_LENGTH} characters.` }))
+  }
+  return Effect.succeed(text)
 }
 
 function groupBy<A, K>(items: ReadonlyArray<A>, key: (item: A) => K): Map<K, Array<A>> {

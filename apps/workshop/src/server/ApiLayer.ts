@@ -39,13 +39,16 @@ const FacilitatorApiLayer = HttpApiBuilder.group(
         ),
       addMultipleChoicePoll: ({ params, payload }) =>
         room.addMultipleChoicePoll({ presentationId: params.presentationId, ...payload }),
+      addWordCloudPoll: ({ params, payload }) =>
+        room.addWordCloudPoll({ presentationId: params.presentationId, question: payload.question }),
       reorderPolls: ({ params, payload }) =>
         room.reorderPolls({ presentationId: params.presentationId, pollIds: payload.pollIds }),
       editPoll: ({ params, payload }) => room.editPoll({ pollId: params.pollId, ...payload }),
       deletePoll: ({ params }) => room.deletePoll(params.pollId),
       activatePoll: ({ params }) => room.activatePoll(params.pollId),
       closePoll: ({ params }) => room.closePoll(params.pollId),
-      clearResponses: ({ params }) => room.clearResponses(params.pollId)
+      clearResponses: ({ params }) => room.clearResponses(params.pollId),
+      hideEntry: ({ params, payload }) => room.hideEntry({ pollId: params.pollId, text: payload.text })
     })
   })
 )
@@ -62,7 +65,7 @@ const ParticipantApiLayer = HttpApiBuilder.group(
       getSnapshot: () => Effect.flatMap(CurrentParticipant, room.getParticipantSnapshot),
       respond: ({ params, payload }) =>
         Effect.flatMap(CurrentParticipant, (participantId) =>
-          room.respond({ participantId, pollId: params.pollId, optionId: payload.optionId })
+          room.respond({ participantId, pollId: params.pollId, answer: payload })
         )
     })
   })
