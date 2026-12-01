@@ -500,3 +500,27 @@ body:has(.presenter) {
   margin-right: auto;
   color: #991b1b;
 }
+
+.hidden-results {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.5rem 0;
+  font-size: 0.9rem;
+}
+
+.results-hidden {
+  padding: 1.5rem 0;
+  text-align: center;
+}
+
+.results-hidden-label {
+  margin: 0 0 0.5rem;
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+.presenter .results-hidden-label {
+  font-size: 4vw;
+}

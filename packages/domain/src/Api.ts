@@ -120,6 +120,21 @@ export class FacilitatorApi extends HttpApiGroup.make("facilitator")
     })
   )
   .add(
+    HttpApiEndpoint.put("setHiddenResults", "/polls/:pollId/hidden-results", {
+      params: { pollId: PollId },
+      payload: Schema.Struct({ hiddenResults: Schema.Boolean }),
+      success: Poll,
+      error: PollNotFound
+    })
+  )
+  .add(
+    HttpApiEndpoint.post("revealResults", "/polls/:pollId/reveal-results", {
+      params: { pollId: PollId },
+      success: Poll,
+      error: PollNotFound
+    })
+  )
+  .add(
     HttpApiEndpoint.get("listEmbedKeys", "/embed-keys", {
       success: Schema.Array(EmbedKey)
     })

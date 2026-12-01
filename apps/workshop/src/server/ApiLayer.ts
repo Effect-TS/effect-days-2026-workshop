@@ -49,6 +49,9 @@ const FacilitatorApiLayer = HttpApiBuilder.group(
       activatePoll: ({ params }) => room.activatePoll(params.pollId),
       closePoll: ({ params }) => room.closePoll(params.pollId),
       clearResponses: ({ params }) => room.clearResponses(params.pollId),
+      setHiddenResults: ({ params, payload }) =>
+        room.setHiddenResults({ pollId: params.pollId, hiddenResults: payload.hiddenResults }),
+      revealResults: ({ params }) => room.revealResults(params.pollId),
       listEmbedKeys: () => embedKeys.list,
       createEmbedKey: () => embedKeys.create,
       revokeEmbedKey: ({ params }) => embedKeys.revoke(params.embedKeyId)

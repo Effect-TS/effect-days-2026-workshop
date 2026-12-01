@@ -31,7 +31,11 @@ export class Poll extends Schema.Class<Poll>("Poll")({
   question: Schema.String,
   options: Schema.Array(PollOption),
   status: PollStatus,
-  responseCount: Schema.Int
+  responseCount: Schema.Int,
+  /** Results views show only the total until a Facilitator reveals them. */
+  hiddenResults: Schema.Boolean,
+  /** Revealed since Hidden Results was last turned on. */
+  resultsRevealed: Schema.Boolean
 }) {}
 
 export class Presentation extends Schema.Class<Presentation>("Presentation")({
@@ -71,23 +75,28 @@ export class PollNotFound extends Schema.TaggedError<PollNotFound>()(
   { httpApiStatus: 404 }
 ) {}
 
-/** One option of a Multiple Choice Poll with how many Responses chose it. */
+/**
+ * One option of a Multiple Choice Poll with how many Responses chose it.
+ * `count` is left out while results are hidden.
+ */
 export class OptionResult extends Schema.Class<OptionResult>("OptionResult")({
   id: PollOptionId,
   label: Schema.String,
-  count: Schema.Int
+  count: Schema.optionalKey(Schema.Int)
 }) {}
 
 /**
  * A Poll's results as the Presenter View, the Embed and the Dashboard show
  * them. `revision` goes up with every change, so clients can ignore older
- * snapshots.
+ * snapshots. While `hidden` (Hidden Results on and not yet revealed) only the
+ * total is sent: no per-option counts and no entries.
  */
 export class ResultsSnapshot extends Schema.Class<ResultsSnapshot>("ResultsSnapshot")({
   pollId: PollId,
   status: PollStatus,
   kind: Schema.Literal("multipleChoice"),
   question: Schema.String,
+  hidden: Schema.Boolean,
   options: Schema.Array(OptionResult),
   total: Schema.Int,
   revision: Schema.Int

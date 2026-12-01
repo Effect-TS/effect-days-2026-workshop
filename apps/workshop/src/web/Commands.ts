@@ -147,6 +147,33 @@ export class ClearResponses extends Command.Service<ClearResponses>()("workshop/
   )
 }
 
+export class SetHiddenResults extends Command.Service<SetHiddenResults>()("workshop/SetHiddenResults", {
+  args: { pollId: PollId, hiddenResults: Schema.Boolean },
+  success: ActionResult,
+  invalidates: () => [GetPresentations, GetResults, GetPresenter]
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const client = yield* makeApiClient
+      return ({ pollId, hiddenResults }) =>
+        client.facilitator.setHiddenResults({ params: { pollId }, payload: { hiddenResults } }).pipe(toActionResult)
+    })
+  )
+}
+
+export class RevealResults extends Command.Service<RevealResults>()("workshop/RevealResults", {
+  args: { pollId: PollId },
+  success: ActionResult,
+  invalidates: () => [GetPresentations, GetResults, GetPresenter]
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const client = yield* makeApiClient
+      return ({ pollId }) => client.facilitator.revealResults({ params: { pollId } }).pipe(toActionResult)
+    })
+  )
+}
+
 /** Sets the Participant's Response to the Active Poll. Refetches the snapshot either way, so a closed Poll disappears. */
 export class Respond extends Command.Service<Respond>()("workshop/Respond", {
   args: { pollId: PollId, optionId: PollOptionId },

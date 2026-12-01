@@ -5,7 +5,7 @@ import { Schema, Stream } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import * as EmbedControl from "./EmbedControl.ts"
 import * as LiveSocket from "./LiveSocket.ts"
-import { resultsBars } from "./ResultsBars.ts"
+import { resultsView } from "./ResultsBars.ts"
 import { GetResults } from "./Queries.ts"
 
 const Props = Schema.Struct({ pollId: PollId })
@@ -63,7 +63,7 @@ export const EmbedPage = Html.component({
       const renderResults = (results: ResultsSnapshot) =>
         h.section
           .class("embed-results")
-          .children(h.h2.class("embed-question").children(results.question), resultsBars(h, results))
+          .children(h.h2.class("embed-question").children(results.question), resultsView(h, results))
 
       const body = AsyncResult.match(h.queries.results, {
         onInitial: () => h.p.class("notice").children("Loading..."),
