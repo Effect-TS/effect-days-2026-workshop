@@ -10,7 +10,7 @@
 import * as Cloudflare from "@alchemy.run/cloudflare"
 import { SqliteClient } from "@effect/sql-sqlite-do"
 import * as Http from "alchemy/Http"
-import { Effect, Layer } from "effect"
+import { ConfigProvider, Effect, Layer } from "effect"
 import { HttpRouter } from "effect/http"
 import { ApiLayer } from "./ApiLayer.ts"
 import * as FacilitatorIdentity from "./FacilitatorIdentity.ts"
@@ -34,6 +34,8 @@ export default class WorkshopObject extends Cloudflare.DurableObject<WorkshopObj
     const config = yield* WorkshopConfig.config.pipe(Effect.orDie)
 
     return Effect.gen(function* () {
+      // Facilitator identity config comes from the Worker's env (`Worker.ts`, `FacilitatorAccess.ts`).
+      const env = yield* Cloudflare.WorkerConfigProvider()
       const fetch = yield* HttpRouter.toHttpEffect(
         Layer.mergeAll(ApiLayer, LiveUpdatesLayer).pipe(
           Layer.provide([WorkshopRoom.layer, ParticipantIdentity.layer]),
@@ -41,7 +43,7 @@ export default class WorkshopObject extends Cloudflare.DurableObject<WorkshopObj
           Layer.provide(LiveSockets.layerDurableObject(state.raw)),
           // `storage` (not just `storage.sql`) gives the client real transactions.
           Layer.provide(SqliteClient.layer({ storage: state.raw.storage })),
-          Layer.provide(FacilitatorIdentity.layerStandIn),
+          Layer.provide(FacilitatorIdentity.layer.pipe(Layer.provide(ConfigProvider.layer(env)))),
           Layer.provide(Layer.succeed(WorkshopConfig.WorkshopConfig, config)),
           Layer.provide(Http.Platform)
         )

@@ -30,7 +30,8 @@ export class Poll extends Schema.Class<Poll>("Poll")({
   kind: Schema.Literal("multipleChoice"),
   question: Schema.String,
   options: Schema.Array(PollOption),
-  status: PollStatus
+  status: PollStatus,
+  responseCount: Schema.Int
 }) {}
 
 export class Presentation extends Schema.Class<Presentation>("Presentation")({
@@ -55,6 +56,13 @@ export class PresentationNotFound extends Schema.TaggedError<PresentationNotFoun
   "PresentationNotFound",
   { message: Schema.String },
   { httpApiStatus: 404 }
+) {}
+
+/** A Poll's options can't change while it has Responses; clearing them unlocks it. */
+export class PollHasResponses extends Schema.TaggedError<PollHasResponses>()(
+  "PollHasResponses",
+  { message: Schema.String },
+  { httpApiStatus: 409 }
 ) {}
 
 export class PollNotFound extends Schema.TaggedError<PollNotFound>()(

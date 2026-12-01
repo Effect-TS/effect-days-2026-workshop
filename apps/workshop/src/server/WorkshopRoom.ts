@@ -17,6 +17,7 @@ import {
   MIN_POLL_OPTIONS,
   OptionResult,
   Poll,
+  PollHasResponses,
   PollNotActive,
   PollNotFound,
   PollOption,
@@ -43,12 +44,34 @@ export class WorkshopRoom extends Context.Service<
     /** Every Presentation with its Polls in order, oldest Presentation first. */
     readonly listPresentations: Effect.Effect<ReadonlyArray<Presentation>>
     readonly createPresentation: (input: { readonly title: string }) => Effect.Effect<Presentation, InvalidPresentation>
+    readonly renamePresentation: (input: {
+      readonly presentationId: PresentationId
+      readonly title: string
+    }) => Effect.Effect<Presentation, InvalidPresentation | PresentationNotFound>
+    /** Deletes a Presentation with its Polls and their Responses. */
+    readonly deletePresentation: (presentationId: PresentationId) => Effect.Effect<void, PresentationNotFound>
     /** Appends a Multiple Choice Poll to the end of a Presentation. */
     readonly addMultipleChoicePoll: (input: {
       readonly presentationId: PresentationId
       readonly question: string
       readonly options: ReadonlyArray<string>
     }) => Effect.Effect<Poll, InvalidPoll | PresentationNotFound>
+    /** Puts a Presentation's Polls in the given order; `pollIds` must list each of them once. */
+    readonly reorderPolls: (input: {
+      readonly presentationId: PresentationId
+      readonly pollIds: ReadonlyArray<PollId>
+    }) => Effect.Effect<Presentation, InvalidPoll | PresentationNotFound>
+    /**
+     * Changes a Poll's question and option labels. Options keep their ids by
+     * position. The options can't change while the Poll has Responses.
+     */
+    readonly editPoll: (input: {
+      readonly pollId: PollId
+      readonly question: string
+      readonly options: ReadonlyArray<string>
+    }) => Effect.Effect<Poll, InvalidPoll | PollHasResponses | PollNotFound>
+    /** Deletes a Poll with its Responses. */
+    readonly deletePoll: (pollId: PollId) => Effect.Effect<void, PollNotFound>
     /**
      * Makes a Poll the Active Poll, closing the current one in the same
      * transaction. Reopens a Closed Poll. Activating the Active Poll changes nothing.
@@ -56,6 +79,8 @@ export class WorkshopRoom extends Context.Service<
     readonly activatePoll: (pollId: PollId) => Effect.Effect<Poll, PollNotFound>
     /** Stops a Poll taking Responses. Closing a Draft or Closed Poll changes nothing. */
     readonly closePoll: (pollId: PollId) => Effect.Effect<Poll, PollNotFound>
+    /** Removes every Response to a Poll, which unlocks editing its options. */
+    readonly clearResponses: (pollId: PollId) => Effect.Effect<Poll, PollNotFound>
     /** A Poll's status, question, options with a count each, total and revision. */
     readonly getResults: (pollId: PollId) => Effect.Effect<ResultsSnapshot, PollNotFound>
     /**
@@ -90,6 +115,11 @@ export type WorkshopChange = Data.TaggedEnum<{
   ActivePollChanged: { readonly polls: ReadonlyArray<PollRef> }
   /** A Participant set or changed their Response to a Poll. */
   ResponseChanged: { readonly poll: PollRef; readonly participantId: ParticipantId }
+  /**
+   * A Poll's question, options or Responses changed, or it was deleted.
+   * `wasActive` means Participants see the change too.
+   */
+  PollChanged: { readonly poll: PollRef; readonly wasActive: boolean }
 }>
 export const WorkshopChange = Data.taggedEnum<WorkshopChange>()
 
@@ -97,6 +127,14 @@ export const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient
   const changes = yield* PubSub.unbounded<WorkshopChange>()
   const publish = (change: WorkshopChange) => PubSub.publish(changes, change)
+
+  const publishPollChanged = (poll: Poll) =>
+    publish(
+      WorkshopChange.PollChanged({
+        poll: { pollId: poll.id, presentationId: poll.presentationId },
+        wasActive: poll.status === "active"
+      })
+    )
 
   /** Takes the next Workshop revision. Call it inside the change's transaction. */
   const nextRevision = sql<{ readonly revision: number }>`
@@ -129,7 +167,8 @@ export const make = Effect.gen(function* () {
     Request: Schema.Void,
     Result: PollRow,
     execute: () => sql`
-      SELECT id, presentation_id, kind, question, status
+      SELECT id, presentation_id, kind, question, status,
+        (SELECT COUNT(*) FROM responses WHERE responses.poll_id = polls.id) AS response_count
       FROM polls
       ORDER BY presentation_id, position
     `
@@ -165,16 +204,56 @@ export const make = Effect.gen(function* () {
   const createPresentation = Effect.fn("WorkshopRoom.createPresentation")(function* (input: {
     readonly title: string
   }) {
-    const title = input.title.trim()
-    if (title.length === 0 || title.length > MAX_TITLE_LENGTH) {
-      return yield* new InvalidPresentation({
-        message: `A Presentation title must be 1 to ${MAX_TITLE_LENGTH} characters.`
-      })
-    }
+    const title = yield* validateTitle(input.title)
     const [row] = yield* sql<{ readonly id: number }>`
       INSERT INTO presentations (title) VALUES (${title}) RETURNING id
     `.pipe(Effect.orDie)
     return new Presentation({ id: PresentationId.make(row!.id), title, polls: [] })
+  })
+
+  const loadPresentation = (presentationId: PresentationId) =>
+    Effect.gen(function* () {
+      const presentations = yield* listPresentations
+      const presentation = presentations.find((p) => p.id === presentationId)
+      if (presentation === undefined) {
+        return yield* new PresentationNotFound({ message: "That Presentation doesn't exist." })
+      }
+      return presentation
+    })
+
+  const renamePresentation = Effect.fn("WorkshopRoom.renamePresentation")(function* (input: {
+    readonly presentationId: PresentationId
+    readonly title: string
+  }) {
+    const title = yield* validateTitle(input.title)
+    yield* loadPresentation(input.presentationId)
+    yield* sql`UPDATE presentations SET title = ${title} WHERE id = ${input.presentationId}`.pipe(Effect.orDie)
+    return yield* loadPresentation(input.presentationId)
+  })
+
+  const deletePresentation = Effect.fn("WorkshopRoom.deletePresentation")(function* (presentationId: PresentationId) {
+    const active = yield* Effect.gen(function* () {
+      yield* loadPresentation(presentationId)
+      const active = yield* findActivePoll(undefined).pipe(Effect.orDie)
+      yield* nextRevision
+      yield* sql`
+        DELETE FROM responses WHERE poll_id IN (SELECT id FROM polls WHERE presentation_id = ${presentationId})
+      `.pipe(Effect.orDie)
+      yield* sql`
+        DELETE FROM poll_options WHERE poll_id IN (SELECT id FROM polls WHERE presentation_id = ${presentationId})
+      `.pipe(Effect.orDie)
+      yield* sql`DELETE FROM polls WHERE presentation_id = ${presentationId}`.pipe(Effect.orDie)
+      yield* sql`DELETE FROM presentations WHERE id = ${presentationId}`.pipe(Effect.orDie)
+      return active
+    }).pipe(sql.withTransaction, Effect.catchTag("SqlError", Effect.die))
+    if (Option.isSome(active) && active.value.presentation_id === presentationId) {
+      yield* publish(
+        WorkshopChange.PollChanged({
+          poll: { pollId: PollId.make(active.value.id), presentationId },
+          wasActive: true
+        })
+      )
+    }
   })
 
   const addMultipleChoicePoll = Effect.fn("WorkshopRoom.addMultipleChoicePoll")(function* (input: {
@@ -210,7 +289,14 @@ export const make = Effect.gen(function* () {
         options.push({ id: optionRow!.id, poll_id: pollId, label })
       }
       return toPoll(
-        { id: pollId, presentation_id: input.presentationId, kind: "multipleChoice", question, status: "draft" },
+        {
+          id: pollId,
+          presentation_id: input.presentationId,
+          kind: "multipleChoice",
+          question,
+          status: "draft",
+          response_count: 0
+        },
         options
       )
     }).pipe(sql.withTransaction, Effect.orDie)
@@ -220,7 +306,9 @@ export const make = Effect.gen(function* () {
     Request: Schema.Void,
     Result: PollRow,
     execute: () => sql`
-      SELECT id, presentation_id, kind, question, status FROM polls WHERE status = 'active' LIMIT 1
+      SELECT id, presentation_id, kind, question, status,
+        (SELECT COUNT(*) FROM responses WHERE responses.poll_id = polls.id) AS response_count
+      FROM polls WHERE status = 'active' LIMIT 1
     `
   })
 
@@ -267,7 +355,11 @@ export const make = Effect.gen(function* () {
   const findPoll = SqlSchema.findOneOption({
     Request: Schema.Int,
     Result: PollRow,
-    execute: (pollId) => sql`SELECT id, presentation_id, kind, question, status FROM polls WHERE id = ${pollId}`
+    execute: (pollId) => sql`
+      SELECT id, presentation_id, kind, question, status,
+        (SELECT COUNT(*) FROM responses WHERE responses.poll_id = polls.id) AS response_count
+      FROM polls WHERE id = ${pollId}
+    `
   })
 
   const loadPoll = (pollId: PollId) =>
@@ -278,6 +370,77 @@ export const make = Effect.gen(function* () {
       }
       return toPoll(row.value, yield* findPollOptions(pollId).pipe(Effect.orDie))
     })
+
+  const reorderPolls = Effect.fn("WorkshopRoom.reorderPolls")(function* (input: {
+    readonly presentationId: PresentationId
+    readonly pollIds: ReadonlyArray<PollId>
+  }) {
+    return yield* Effect.gen(function* () {
+      const presentation = yield* loadPresentation(input.presentationId)
+      const current = new Set<number>(presentation.polls.map((poll) => poll.id))
+      const requested = new Set<number>(input.pollIds)
+      if (
+        requested.size !== input.pollIds.length ||
+        requested.size !== current.size ||
+        input.pollIds.some((id) => !current.has(id))
+      ) {
+        return yield* new InvalidPoll({ message: "List each of this Presentation's Polls exactly once." })
+      }
+      for (const [position, pollId] of input.pollIds.entries()) {
+        yield* sql`UPDATE polls SET position = ${position} WHERE id = ${pollId}`
+      }
+      return yield* loadPresentation(input.presentationId)
+    }).pipe(sql.withTransaction, Effect.catchTag("SqlError", Effect.die))
+  })
+
+  const countResponses = (pollId: PollId) =>
+    sql<{ readonly count: number }>`SELECT COUNT(*) AS count FROM responses WHERE poll_id = ${pollId}`.pipe(
+      Effect.map(([row]) => row?.count ?? 0)
+    )
+
+  const editPoll = Effect.fn("WorkshopRoom.editPoll")(function* (input: {
+    readonly pollId: PollId
+    readonly question: string
+    readonly options: ReadonlyArray<string>
+  }) {
+    const { question, labels } = yield* validateMultipleChoicePoll(input)
+    return yield* Effect.gen(function* () {
+      const poll = yield* loadPoll(input.pollId)
+      const optionsChanged =
+        labels.length !== poll.options.length || labels.some((label, i) => label !== poll.options[i]!.label)
+      if (optionsChanged && (yield* countResponses(poll.id)) > 0) {
+        return yield* new PollHasResponses({
+          message: "This Poll already has Responses, so its options can't change. Clear Responses first."
+        })
+      }
+      const revision = yield* nextRevision
+      yield* sql`UPDATE polls SET question = ${question}, revision = ${revision} WHERE id = ${poll.id}`
+      for (const [position, label] of labels.entries()) {
+        const existing = poll.options[position]
+        if (existing === undefined) {
+          yield* sql`INSERT INTO poll_options (poll_id, position, label) VALUES (${poll.id}, ${position}, ${label})`
+        } else {
+          yield* sql`UPDATE poll_options SET label = ${label} WHERE id = ${existing.id}`
+        }
+      }
+      for (const removed of poll.options.slice(labels.length)) {
+        yield* sql`DELETE FROM poll_options WHERE id = ${removed.id}`
+      }
+      return yield* loadPoll(poll.id)
+    }).pipe(sql.withTransaction, Effect.catchTag("SqlError", Effect.die), Effect.tap(publishPollChanged))
+  })
+
+  const deletePoll = Effect.fn("WorkshopRoom.deletePoll")(function* (pollId: PollId) {
+    const deleted = yield* Effect.gen(function* () {
+      const poll = yield* loadPoll(pollId)
+      yield* nextRevision
+      yield* sql`DELETE FROM responses WHERE poll_id = ${pollId}`
+      yield* sql`DELETE FROM poll_options WHERE poll_id = ${pollId}`
+      yield* sql`DELETE FROM polls WHERE id = ${pollId}`
+      return poll
+    }).pipe(sql.withTransaction, Effect.catchTag("SqlError", Effect.die))
+    yield* publishPollChanged(deleted)
+  })
 
   const activatePoll = Effect.fn("WorkshopRoom.activatePoll")(function* (pollId: PollId) {
     const { activated, changed } = yield* Effect.gen(function* () {
@@ -319,6 +482,16 @@ export const make = Effect.gen(function* () {
       WorkshopChange.ActivePollChanged({ polls: [{ pollId: poll.id, presentationId: poll.presentationId }] })
     )
     return withStatus(poll, "closed")
+  })
+
+  const clearResponses = Effect.fn("WorkshopRoom.clearResponses")(function* (pollId: PollId) {
+    return yield* Effect.gen(function* () {
+      const poll = yield* loadPoll(pollId)
+      yield* sql`DELETE FROM responses WHERE poll_id = ${pollId}`
+      const revision = yield* nextRevision
+      yield* sql`UPDATE polls SET revision = ${revision} WHERE id = ${pollId}`
+      return yield* loadPoll(poll.id)
+    }).pipe(sql.withTransaction, Effect.catchTag("SqlError", Effect.die), Effect.tap(publishPollChanged))
   })
 
   const findRevision = SqlSchema.findOne({
@@ -404,9 +577,15 @@ export const make = Effect.gen(function* () {
   return WorkshopRoom.of({
     listPresentations,
     createPresentation,
+    renamePresentation,
+    deletePresentation,
     addMultipleChoicePoll,
+    reorderPolls,
+    editPoll,
+    deletePoll,
     activatePoll,
     closePoll,
+    clearResponses,
     getResults,
     respond,
     getParticipantSnapshot,
@@ -431,7 +610,8 @@ const PollRow = Schema.Struct({
   presentation_id: Schema.Int,
   kind: Schema.Literal("multipleChoice"),
   question: Schema.String,
-  status: Schema.Literals(["draft", "active", "closed"])
+  status: Schema.Literals(["draft", "active", "closed"]),
+  response_count: Schema.Int
 })
 
 const OptionRow = Schema.Struct({
@@ -447,8 +627,19 @@ function toPoll(row: typeof PollRow.Type, options: ReadonlyArray<typeof OptionRo
     kind: row.kind,
     question: row.question,
     status: row.status,
+    responseCount: row.response_count,
     options: options.map((option) => PollOption.make({ id: PollOptionId.make(option.id), label: option.label }))
   })
+}
+
+function validateTitle(input: string): Effect.Effect<string, InvalidPresentation> {
+  const title = input.trim()
+  if (title.length === 0 || title.length > MAX_TITLE_LENGTH) {
+    return Effect.fail(
+      new InvalidPresentation({ message: `A Presentation title must be 1 to ${MAX_TITLE_LENGTH} characters.` })
+    )
+  }
+  return Effect.succeed(title)
 }
 
 function validateMultipleChoicePoll(input: {
@@ -494,6 +685,7 @@ function withStatus(poll: Poll, status: PollStatus): Poll {
     kind: poll.kind,
     question: poll.question,
     options: poll.options,
-    status
+    status,
+    responseCount: poll.responseCount
   })
 }

@@ -143,6 +143,74 @@ describe("Live updates", () => {
       assert.strictEqual(yield* refused(facilitatorClient, "/api/live/presentations/999"), 404)
     })
   )
+
+  it.effect("clearing the Active Poll's Responses reaches its results view and every Participant", () =>
+    Effect.gen(function* () {
+      const { makeClient, makeFacilitatorClient, openSocket } = yield* TestApp.makeApp
+      const { facilitator } = yield* makeFacilitatorClient()
+      const ada = yield* TestApp.makeParticipant(makeClient)
+      const poll = yield* TestApp.addPoll(facilitator, "Tabs or spaces?", ["Tabs", "Spaces"])
+      yield* facilitator.activatePoll({ params: { pollId: poll.id } })
+      yield* ada.participant.respond({ params: { pollId: poll.id }, payload: { optionId: poll.options[0]!.id } })
+      yield* settle
+      const adaSocket = yield* openSocket(ada, "/api/live/participant")
+      const resultsSocket = yield* openSocket(yield* makeClient, `/api/live/polls/${poll.id}`)
+
+      yield* facilitator.clearResponses({ params: { pollId: poll.id } })
+      yield* settle
+
+      assert.deepStrictEqual(resultsTotals(yield* resultsSocket.messages), [1, 0])
+      assert.deepStrictEqual(participantSnapshots(yield* adaSocket.messages).map(TestApp.responseOf), [
+        { pollId: poll.id, optionId: poll.options[0]!.id },
+        null
+      ])
+    })
+  )
+
+  it.effect("editing or deleting the Active Poll reaches every Participant", () =>
+    Effect.gen(function* () {
+      const { makeClient, makeFacilitatorClient, openSocket } = yield* TestApp.makeApp
+      const { facilitator } = yield* makeFacilitatorClient()
+      const ada = yield* TestApp.makeParticipant(makeClient)
+      const poll = yield* TestApp.addPoll(facilitator, "Tabs or spaces?", ["Tabs", "Spaces"])
+      yield* facilitator.activatePoll({ params: { pollId: poll.id } })
+      yield* settle
+      const adaSocket = yield* openSocket(ada, "/api/live/participant")
+
+      yield* facilitator.editPoll({
+        params: { pollId: poll.id },
+        payload: { question: "Tabs or spaces, really?", options: ["Tabs", "Spaces"] }
+      })
+      yield* settle
+      yield* facilitator.deletePoll({ params: { pollId: poll.id } })
+      yield* settle
+
+      assert.deepStrictEqual(
+        participantSnapshots(yield* adaSocket.messages).map((snapshot) => snapshot.activePoll?.question ?? null),
+        ["Tabs or spaces?", "Tabs or spaces, really?", null]
+      )
+    })
+  )
+
+  it.effect("deleting the Presentation holding the Active Poll sends Participants to the waiting screen", () =>
+    Effect.gen(function* () {
+      const { makeClient, makeFacilitatorClient, openSocket } = yield* TestApp.makeApp
+      const { facilitator } = yield* makeFacilitatorClient()
+      const ada = yield* TestApp.makeParticipant(makeClient)
+      const poll = yield* TestApp.addPoll(facilitator, "Tabs or spaces?", ["Tabs", "Spaces"])
+      yield* facilitator.activatePoll({ params: { pollId: poll.id } })
+      yield* settle
+      const adaSocket = yield* openSocket(ada, "/api/live/participant")
+
+      yield* facilitator.deletePresentation({ params: { presentationId: poll.presentationId } })
+      yield* settle
+
+      assert.deepStrictEqual(
+        participantSnapshots(yield* adaSocket.messages).map((snapshot) => snapshot.activePoll?.id ?? null),
+        [poll.id, null]
+      )
+    })
+  )
 })
 
 /** Lets the broadcaster see the change, then runs one batch window. */

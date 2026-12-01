@@ -26,10 +26,18 @@ const FacilitatorApiLayer = HttpApiBuilder.group(
     return handlers.handleAll({
       listPresentations: () => room.listPresentations,
       createPresentation: ({ payload }) => room.createPresentation(payload),
+      renamePresentation: ({ params, payload }) =>
+        room.renamePresentation({ presentationId: params.presentationId, title: payload.title }),
+      deletePresentation: ({ params }) => room.deletePresentation(params.presentationId),
       addMultipleChoicePoll: ({ params, payload }) =>
         room.addMultipleChoicePoll({ presentationId: params.presentationId, ...payload }),
+      reorderPolls: ({ params, payload }) =>
+        room.reorderPolls({ presentationId: params.presentationId, pollIds: payload.pollIds }),
+      editPoll: ({ params, payload }) => room.editPoll({ pollId: params.pollId, ...payload }),
+      deletePoll: ({ params }) => room.deletePoll(params.pollId),
       activatePoll: ({ params }) => room.activatePoll(params.pollId),
-      closePoll: ({ params }) => room.closePoll(params.pollId)
+      closePoll: ({ params }) => room.closePoll(params.pollId),
+      clearResponses: ({ params }) => room.clearResponses(params.pollId)
     })
   })
 )

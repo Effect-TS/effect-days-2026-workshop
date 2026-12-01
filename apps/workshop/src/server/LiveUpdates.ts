@@ -204,6 +204,11 @@ function addChange(pending: Pending, change: WorkshopChange): void {
         pending.presentations.add(poll.presentationId)
       }
       return
+    case "PollChanged":
+      pending.allParticipants ||= change.wasActive
+      pending.polls.add(change.poll.pollId)
+      pending.presentations.add(change.poll.presentationId)
+      return
     case "ResponseChanged":
       pending.participants.add(change.participantId)
       pending.polls.add(change.poll.pollId)

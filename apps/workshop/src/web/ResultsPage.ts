@@ -115,7 +115,9 @@ export const ResultsPage = Html.component({
       return h.div
         .class("container")
         .children(
-          h.header.class("header").children(h.h1("Results"), h.a.attr("href", "/").children("Back to the Dashboard")),
+          h.header
+            .class("header")
+            .children(h.h1("Results"), h.a.attr("href", "/dashboard").children("Back to the Dashboard")),
           model.error !== null ? h.div.class("error").children(model.error) : null,
           body
         )

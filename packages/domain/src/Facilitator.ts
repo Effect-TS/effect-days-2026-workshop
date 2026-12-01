@@ -27,3 +27,9 @@ export class FacilitatorAuthorization extends HttpApiMiddleware.Service<
  * Only for local dev and tests, until Cloudflare Access replaces it.
  */
 export const STAND_IN_FACILITATOR_HEADER = "x-stand-in-facilitator-email"
+
+/**
+ * The header Cloudflare Access adds to every request it lets through, carrying
+ * the signed Access JWT for the signed-in Facilitator.
+ */
+export const CLOUDFLARE_ACCESS_JWT_HEADER = "cf-access-jwt-assertion"
