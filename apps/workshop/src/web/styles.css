@@ -439,3 +439,103 @@ body:has(.presenter) {
   margin-right: auto;
   color: #991b1b;
 }
+
+/* Word Cloud */
+
+.results-cloud {
+  margin-bottom: 1rem;
+}
+
+.cloud {
+  list-style: none;
+  padding: 1rem 0;
+  margin: 0 0 1rem;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 0.25em 0.75em;
+  line-height: 1.1;
+}
+
+.cloud-entry {
+  display: inline-flex;
+  align-items: flex-start;
+  font-weight: 700;
+  color: #111827;
+}
+
+.cloud-entry:nth-child(3n + 2) {
+  color: #374151;
+}
+
+.cloud-entry:nth-child(3n) {
+  color: #6b7280;
+}
+
+.cloud-hide {
+  font-size: 0.875rem;
+  line-height: 1;
+  margin-left: 0.15rem;
+  padding: 0.1rem 0.3rem;
+  border: 1px solid #fecaca;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #991b1b;
+  cursor: pointer;
+}
+
+.cloud-empty {
+  color: #6b7280;
+}
+
+.presenter .cloud {
+  font-size: 2.6vw;
+  gap: 1vh 2vw;
+}
+
+.presenter .cloud-empty {
+  font-size: 2.2vw;
+}
+
+/* On the projector, hide buttons appear only under the mouse. */
+.presenter .cloud-hide {
+  font-size: 1rem;
+  visibility: hidden;
+}
+
+.presenter .cloud-entry:hover .cloud-hide,
+.presenter .cloud-hide:focus-visible {
+  visibility: visible;
+}
+
+.poll-kind {
+  font-size: 0.75rem;
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  background: #ede9fe;
+  color: #5b21b6;
+}
+
+.entry-form {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.entry-form input {
+  flex: 1;
+  min-width: 0;
+  font-size: 1.125rem;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid #d1d5db;
+  border-radius: 0.5rem;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}

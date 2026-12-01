@@ -4,12 +4,12 @@
 
 **Blocked by:** 04
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] Facilitators can create a Word Cloud Poll with a question
-- [ ] Entries are normalised before storing (trimmed, inner whitespace collapsed, lowercased) and must be 1 to 40 characters; invalid entries fail with a clear error
-- [ ] Each Participant has one entry per Poll and can change it while the Poll is active
-- [ ] The results snapshot lists entries with their counts, leaving hidden entries out
-- [ ] A weighted cloud renders wherever results show
-- [ ] Facilitators can hide an entry from the Dashboard results page and the Presenter View; clearing Responses also clears hidden entries
-- [ ] Tests cover normalisation (so "Effect " and "effect" count together), the length limit, editing an entry and hiding one
+- [x] Facilitators can create a Word Cloud Poll with a question
+- [x] Entries are normalised before storing (trimmed, inner whitespace collapsed, lowercased) and must be 1 to 40 characters; invalid entries fail with a clear error
+- [x] Each Participant has one entry per Poll and can change it while the Poll is active
+- [x] The results snapshot lists entries with their counts, leaving hidden entries out
+- [x] A weighted cloud renders wherever results show
+- [x] Facilitators can hide an entry from the Dashboard results page and the Presenter View; clearing Responses also clears hidden entries
+- [x] Tests cover normalisation (so "Effect " and "effect" count together), the length limit, editing an entry and hiding one
