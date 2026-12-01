@@ -2,19 +2,26 @@
  * The stateless Cloudflare Worker. It serves the built frontend from `dist/`
  * as static assets and forwards `/api/*` to the Workshop Durable Object.
  *
+ * Deployed, Cloudflare Access guards the Facilitator paths
+ * (`FacilitatorAccess.ts`) and the Durable Object verifies the Access JWT.
  * `alchemy dev` runs this same Worker and Durable Object locally in workerd,
- * with local SQLite storage for the object.
+ * with local SQLite storage for the object, no Access, and the stand-in
+ * Facilitator identity.
  */
 import * as Cloudflare from "@alchemy.run/cloudflare"
+import * as Alchemy from "alchemy"
 import { Effect } from "effect"
 import { HttpServerRequest } from "effect/http"
+import { WORKSHOP_DOMAIN } from "./FacilitatorAccess.ts"
 import WorkshopObject, { WORKSHOP_LOCATION_HINT, WORKSHOP_OBJECT_NAME } from "./WorkshopObject.ts"
 
 export default class Worker extends Cloudflare.Worker<Worker>()(
   "Worker",
   {
     main: import.meta.url,
-    domain: "workshop.effect.website",
+    domain: WORKSHOP_DOMAIN,
+    // True only under `alchemy dev`, where it turns on the stand-in Facilitator identity.
+    env: { ALCHEMY_DEV: Alchemy.ALCHEMY_DEV },
     assets: { directory: "./dist", notFoundHandling: "single-page-application", runWorkerFirst: ["/api/*"] }
   },
   Effect.gen(function* () {

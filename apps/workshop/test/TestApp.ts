@@ -7,7 +7,7 @@
  * opened. Each client has its own cookie jar, so each one is a separate device.
  */
 import { SqliteClient } from "@effect/sql-sqlite-node"
-import { Api, STAND_IN_FACILITATOR_HEADER } from "@workshop/domain"
+import { Api, CLOUDFLARE_ACCESS_JWT_HEADER, STAND_IN_FACILITATOR_HEADER } from "@workshop/domain"
 import { Effect, Layer } from "effect"
 import { FetchHttpClient, HttpClient, HttpRouter, HttpServer } from "effect/http"
 import { HttpApiClient } from "effect/http-api"
@@ -17,21 +17,28 @@ import * as WorkshopRoom from "../src/server/WorkshopRoom.ts"
 
 export const FACILITATOR_EMAIL = "facilitator@example.com"
 
+export interface AppOptions {
+  /** How the app identifies Facilitators. Defaults to the stand-in identity. */
+  readonly identity?: Layer.Layer<FacilitatorIdentity.FacilitatorIdentity> | undefined
+}
+
 export interface ClientOptions {
   /** Signs every request in as this Facilitator through the stand-in identity header. */
   readonly facilitatorEmail?: string | undefined
+  /** Sends this Cloudflare Access JWT on every request, as the Access edge does. */
+  readonly accessJwt?: string | undefined
 }
 
 /**
  * Starts a fresh app with an empty Workshop and returns factories for
  * independent clients.
  */
-export const makeApp = Effect.gen(function* () {
+export const makeAppWith = Effect.fnUntraced(function* (appOptions?: AppOptions) {
   const app = HttpRouter.toWebHandler(
     ApiLayer.pipe(
       Layer.provide(WorkshopRoom.layer),
       Layer.provide(SqliteClient.layer({ filename: ":memory:" })),
-      Layer.provide(FacilitatorIdentity.layerStandIn),
+      Layer.provide(appOptions?.identity ?? FacilitatorIdentity.layerStandIn),
       Layer.provide(HttpServer.layerServices)
     ),
     { disableLogger: true }
@@ -51,6 +58,9 @@ export const makeApp = Effect.gen(function* () {
         if (options?.facilitatorEmail !== undefined) {
           request.headers.set(STAND_IN_FACILITATOR_HEADER, options.facilitatorEmail)
         }
+        if (options?.accessJwt !== undefined) {
+          request.headers.set(CLOUDFLARE_ACCESS_JWT_HEADER, options.accessJwt)
+        }
         const response = await app.handler(request)
         applySetCookies(cookies, response.headers)
         return response
@@ -66,9 +76,14 @@ export const makeApp = Effect.gen(function* () {
     /** A client with no identity: a stranger, or a Participant once joining exists. */
     makeClient: makeClient(),
     /** A client signed in as a Facilitator. */
-    makeFacilitatorClient: (email: string = FACILITATOR_EMAIL) => makeClient({ facilitatorEmail: email })
+    makeFacilitatorClient: (email: string = FACILITATOR_EMAIL) => makeClient({ facilitatorEmail: email }),
+    /** A client whose requests carry `jwt`, as if they came through Cloudflare Access. */
+    makeAccessClient: (jwt: string) => makeClient({ accessJwt: jwt })
   }
 })
+
+/** {@link makeAppWith} with the stand-in Facilitator identity. */
+export const makeApp = makeAppWith()
 
 // -----------------------------------------------------------------------------
 // Helpers
