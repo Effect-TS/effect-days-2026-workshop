@@ -1,5 +1,13 @@
 import { Query } from "@effect/ui"
-import { EmbedKey, ParticipantSnapshot, PollId, Presentation, ResultsSnapshot } from "@workshop/domain"
+import {
+  EmbedKey,
+  ParticipantSnapshot,
+  PollId,
+  Presentation,
+  PresentationId,
+  PresenterView,
+  ResultsSnapshot
+} from "@workshop/domain"
 import { Effect, Schema } from "effect"
 import { makeApiClient } from "./ApiClient.ts"
 
@@ -50,6 +58,24 @@ export class GetResults extends Query.Service<GetResults>()("workshop/GetResults
       return ({ pollId }) =>
         client.results.getResults({ params: { pollId } }).pipe(
           Effect.catchTag("PollNotFound", () => Effect.succeed(null)),
+          Effect.orDie
+        )
+    })
+  )
+}
+
+/** A Presentation's Presenter View (Join Code and current snapshot), or `null` when the Presentation doesn't exist. */
+export class GetPresenter extends Query.Service<GetPresenter>()("workshop/GetPresenter", {
+  args: { presentationId: PresentationId },
+  success: Schema.NullOr(PresenterView),
+  staleTime: "0 seconds"
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const client = yield* makeApiClient
+      return ({ presentationId }) =>
+        client.facilitator.getPresenter({ params: { presentationId } }).pipe(
+          Effect.catchTag("PresentationNotFound", () => Effect.succeed(null)),
           Effect.orDie
         )
     })

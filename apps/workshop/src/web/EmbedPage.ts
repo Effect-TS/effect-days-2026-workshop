@@ -5,6 +5,7 @@ import { Schema, Stream } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import * as EmbedControl from "./EmbedControl.ts"
 import * as LiveSocket from "./LiveSocket.ts"
+import { resultsBars } from "./ResultsBars.ts"
 import { GetResults } from "./Queries.ts"
 
 const Props = Schema.Struct({ pollId: PollId })
@@ -62,27 +63,7 @@ export const EmbedPage = Html.component({
       const renderResults = (results: ResultsSnapshot) =>
         h.section
           .class("embed-results")
-          .children(
-            h.h2.class("embed-question").children(results.question),
-            h.ol
-              .class("results")
-              .children(
-                ...results.options.map((option) =>
-                  h.li
-                    .class("result")
-                    .children(
-                      h.div.class("result-label").children(option.label),
-                      h.div
-                        .class("result-bar")
-                        .children(
-                          h.div.class("result-fill").attr("style", `width: ${percent(option.count, results.total)}%`)
-                        ),
-                      h.div.class("result-count").children(`${option.count} (${percent(option.count, results.total)}%)`)
-                    )
-                )
-              ),
-            h.p.class("notice").children(`${results.total} ${results.total === 1 ? "Response" : "Responses"}`)
-          )
+          .children(h.h2.class("embed-question").children(results.question), resultsBars(h, results))
 
       const body = AsyncResult.match(h.queries.results, {
         onInitial: () => h.p.class("notice").children("Loading..."),
@@ -99,11 +80,3 @@ export const EmbedPage = Html.component({
     }
   })
   .pipe(Component.provide([GetResults.layer, LiveSocket.layer]))
-
-// -----------------------------------------------------------------------------
-// Helpers
-// -----------------------------------------------------------------------------
-
-function percent(count: number, total: number): number {
-  return total === 0 ? 0 : Math.round((count / total) * 100)
-}

@@ -6,6 +6,7 @@ import { Schema } from "effect"
 import { HttpApi, HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
 import { CreatedEmbedKey, EmbedKey, EmbedKeyAuthorization, EmbedKeyId, EmbedKeyNotFound } from "./Embed.ts"
 import { FacilitatorAuthorization } from "./Facilitator.ts"
+import { PresenterView } from "./Live.ts"
 import {
   InvalidJoinCode,
   InvalidResponse,
@@ -51,6 +52,13 @@ export class FacilitatorApi extends HttpApiGroup.make("facilitator")
   .add(
     HttpApiEndpoint.delete("deletePresentation", "/presentations/:presentationId", {
       params: { presentationId: PresentationId },
+      error: PresentationNotFound
+    })
+  )
+  .add(
+    HttpApiEndpoint.get("getPresenter", "/presentations/:presentationId/presenter", {
+      params: { presentationId: PresentationId },
+      success: PresenterView,
       error: PresentationNotFound
     })
   )

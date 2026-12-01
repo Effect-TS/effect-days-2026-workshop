@@ -4,9 +4,14 @@
  * In production Cloudflare Access signs the Facilitator in and adds a signed
  * JWT to each request; `layerCloudflareAccess` verifies it. In local dev and
  * tests there is no Access in front of the app, so `layerStandIn` trusts a
- * plain header carrying an email instead.
+ * plain header (or, for WebSockets, a cookie) carrying an email instead.
  */
-import { CLOUDFLARE_ACCESS_JWT_HEADER, Facilitator, STAND_IN_FACILITATOR_HEADER } from "@workshop/domain"
+import {
+  CLOUDFLARE_ACCESS_JWT_HEADER,
+  Facilitator,
+  STAND_IN_FACILITATOR_COOKIE,
+  STAND_IN_FACILITATOR_HEADER
+} from "@workshop/domain"
 import { Config, Context, Effect, Layer, Option, Schema } from "effect"
 import { SecureRandom, Signature } from "effect/crypto"
 import { FetchHttpClient, type HttpServerRequest } from "effect/http"
@@ -47,13 +52,19 @@ export const layer = Layer.unwrap(
   })
 ).pipe(Layer.orDie)
 
-/** Trusts `STAND_IN_FACILITATOR_HEADER`. For local dev and tests only. */
+/**
+ * Trusts `STAND_IN_FACILITATOR_HEADER`, or `STAND_IN_FACILITATOR_COOKIE` when
+ * the header is missing (a browser's WebSocket upgrade). For local dev and
+ * tests only.
+ */
 export const layerStandIn = Layer.succeed(
   FacilitatorIdentity,
   FacilitatorIdentity.of({
     identify: (request) =>
       Effect.succeed(
-        Option.fromNullishOr(request.headers[STAND_IN_FACILITATOR_HEADER]).pipe(
+        Option.fromNullishOr(
+          request.headers[STAND_IN_FACILITATOR_HEADER] ?? request.cookies[STAND_IN_FACILITATOR_COOKIE]
+        ).pipe(
           Option.map((email) => email.trim()),
           Option.filter((email) => email.length > 0),
           Option.map((email) => new Facilitator({ email }))

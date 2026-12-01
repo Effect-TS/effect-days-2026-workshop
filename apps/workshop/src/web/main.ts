@@ -1,12 +1,13 @@
 import { BrowserHost } from "@effect/ui/html"
-import { PollId } from "@workshop/domain"
+import { PollId, PresentationId } from "@workshop/domain"
 import { Effect, Layer } from "effect"
 import { FetchHttpClient } from "effect/http"
-import { makeApiClient } from "./ApiClient.ts"
+import { makeApiClient, setStandInFacilitatorCookie } from "./ApiClient.ts"
 import { DashboardPage } from "./DashboardPage.ts"
 import { EMBED_KEYS_PATH, EmbedKeysPage } from "./EmbedKeysPage.ts"
 import { EmbedPage } from "./EmbedPage.ts"
 import { ParticipantPage } from "./ParticipantPage.ts"
+import { PresenterPage } from "./PresenterPage.ts"
 import { ResultsPage } from "./ResultsPage.ts"
 
 /**
@@ -20,6 +21,7 @@ const app = document.getElementById("app")!
 const isDashboardPath = location.pathname === DASHBOARD_PATH || location.pathname.startsWith(`${DASHBOARD_PATH}/`)
 const resultsMatch = /^\/dashboard\/polls\/(\d+)\/results\/?$/.exec(location.pathname)
 const embedMatch = /^\/embed\/polls\/(\d+)\/?$/.exec(location.pathname)
+const presentMatch = /^\/dashboard\/presentations\/(\d+)\/present\/?$/.exec(location.pathname)
 
 const Main = Layer.unwrap(
   Effect.gen(function* () {
@@ -36,6 +38,10 @@ const Main = Layer.unwrap(
     }
     if (resultsMatch !== null) {
       return BrowserHost.mount(ResultsPage, { pollId: PollId.make(Number(resultsMatch[1])) }, app)
+    }
+    if (presentMatch !== null) {
+      setStandInFacilitatorCookie()
+      return BrowserHost.mount(PresenterPage, { presentationId: PresentationId.make(Number(presentMatch[1])) }, app)
     }
     if (!isDashboardPath) {
       location.replace(DASHBOARD_PATH)

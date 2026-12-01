@@ -411,6 +411,7 @@ export const DashboardPage = Html.component({
                         Message.ClickedRename({ presentationId: presentation.id, title: presentation.title }),
                         "secondary"
                       ),
+                      h.a.class("button").attr("href", presentPath(presentation.id)).children("Present"),
                       button("Delete", Message.ClickedDestructive({ pending: deletePresentation }), "danger")
                     )
                 )
@@ -487,6 +488,11 @@ export const DashboardPage = Html.component({
       ClosePoll.layer
     ])
   )
+
+/** The full-screen Presenter View of one Presentation. */
+export function presentPath(presentationId: PresentationId): string {
+  return `/dashboard/presentations/${presentationId}/present`
+}
 
 /** The Dashboard's results page for one Poll. */
 export function resultsPath(pollId: PollId): string {
