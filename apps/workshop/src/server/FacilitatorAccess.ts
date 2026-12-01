@@ -35,13 +35,16 @@ const FacilitatorEmails = Config.String("FACILITATOR_EMAILS").pipe(
   )
 )
 
-/** The account's email one-time PIN login method. Cloudflare allows one per account; Alchemy adopts it. */
-export const OneTimePin = Cloudflare.Access.IdentityProvider("OneTimePin", { type: "onetimepin" })
+/**
+ * The account's email one-time PIN login method. Cloudflare allows one per
+ * account and it already exists, so the stack looks it up rather than owning
+ * it: deploys never change it and `alchemy destroy` never deletes it.
+ */
+export const OneTimePin = Cloudflare.Access.IdentityProvider.lookup({ type: "onetimepin" })
 
 export const FacilitatorAccess = Cloudflare.Access.Application(
   "FacilitatorAccess",
   Effect.gen(function* () {
-    const oneTimePin = yield* OneTimePin
     const emails = yield* FacilitatorEmails.pipe(Effect.orDie)
     const destinations = FACILITATOR_PATHS.map((path) => ({
       type: "public" as const,
@@ -53,7 +56,7 @@ export const FacilitatorAccess = Cloudflare.Access.Application(
       domain: `${WORKSHOP_DOMAIN}${FACILITATOR_PATHS[0]}`,
       destinations,
       sessionDuration: SESSION_DURATION,
-      allowedIdps: [oneTimePin.identityProviderId],
+      allowedIdps: [OneTimePin.identityProviderId],
       autoRedirectToIdentity: true,
       policies: [
         {
