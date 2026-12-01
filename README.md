@@ -67,7 +67,9 @@ pnpm run deploy -- --stage prod
 ```
 
 Use `pnpm run deploy`, not `pnpm deploy`, which is a built-in pnpm command. Ongoing deploys also run from
-`.github/workflows/deploy.yml` on pushes to `main` (or manual dispatch). After the workshop, run
+`.github/workflows/deploy.yml` on pushes to `main` (or manual dispatch). CI can't answer Alchemy's approval prompt, so
+it passes `--yes` and applies the whole plan, deletions included: check `alchemy plan --stage prod` before merging a
+change that removes resources. After the workshop, run
 `pnpm --filter @workshop/app exec alchemy destroy --stage prod` to tear down the Worker and the Durable Object.
 
 ## Test
