@@ -3,6 +3,9 @@
  * (ADR 0003). It hosts the HTTP API with the Workshop room service on its own
  * SQLite storage, through `@effect/sql-sqlite-do`. The room service migrates
  * the schema each time the object starts.
+ *
+ * It also keeps every live WebSocket with the hibernation API and pushes
+ * snapshots down them after changes (see `LiveUpdates.ts`).
  */
 import * as Cloudflare from "@alchemy.run/cloudflare"
 import { SqliteClient } from "@effect/sql-sqlite-do"
@@ -11,6 +14,8 @@ import { Effect, Layer } from "effect"
 import { HttpRouter } from "effect/http"
 import { ApiLayer } from "./ApiLayer.ts"
 import * as FacilitatorIdentity from "./FacilitatorIdentity.ts"
+import * as LiveSockets from "./LiveSockets.ts"
+import { LiveUpdatesLayer } from "./LiveUpdates.ts"
 import * as ParticipantIdentity from "./ParticipantIdentity.ts"
 import * as WorkshopConfig from "./WorkshopConfig.ts"
 import * as WorkshopRoom from "./WorkshopRoom.ts"
@@ -30,8 +35,10 @@ export default class WorkshopObject extends Cloudflare.DurableObject<WorkshopObj
 
     return Effect.gen(function* () {
       const fetch = yield* HttpRouter.toHttpEffect(
-        ApiLayer.pipe(
+        Layer.mergeAll(ApiLayer, LiveUpdatesLayer).pipe(
           Layer.provide([WorkshopRoom.layer, ParticipantIdentity.layer]),
+          // Hibernatable WebSockets: found again by tag after the object wakes up.
+          Layer.provide(LiveSockets.layerDurableObject(state.raw)),
           // `storage` (not just `storage.sql`) gives the client real transactions.
           Layer.provide(SqliteClient.layer({ storage: state.raw.storage })),
           Layer.provide(FacilitatorIdentity.layerStandIn),
@@ -39,7 +46,13 @@ export default class WorkshopObject extends Cloudflare.DurableObject<WorkshopObj
           Layer.provide(Http.Platform)
         )
       )
-      return { fetch }
+      return {
+        fetch,
+        // Clients only send pings, which the runtime answers without waking the object.
+        webSocketMessage: () => Effect.void,
+        webSocketClose: (socket, code, reason) => socket.close(code === 1005 ? 1000 : code, reason),
+        webSocketError: () => Effect.void
+      }
     })
   })
 ) {}

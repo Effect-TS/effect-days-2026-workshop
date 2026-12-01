@@ -53,5 +53,17 @@ export const migrations = {
         PRIMARY KEY (poll_id, participant_id)
       )
     `
+  }),
+  "0003_workshop_revision": Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient
+    // One counter for the whole Workshop. Every change takes the next value,
+    // and a changed Poll's revision is set to it, so revisions only go up.
+    yield* sql`
+      CREATE TABLE workshop_revision (
+        id INTEGER PRIMARY KEY CHECK (id = 1),
+        revision INTEGER NOT NULL
+      )
+    `
+    yield* sql`INSERT INTO workshop_revision (id, revision) SELECT 1, COALESCE(MAX(revision), 0) FROM polls`
   })
 }

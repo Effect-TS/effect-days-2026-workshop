@@ -37,10 +37,15 @@ export class ParticipantResponse extends Schema.Class<ParticipantResponse>("Part
   optionId: PollOptionId
 }) {}
 
-/** Everything the Participant View shows: the Active Poll, if any, and the Participant's own Response to it. */
+/**
+ * Everything the Participant View shows: the Active Poll, if any, and the
+ * Participant's own Response to it. `revision` goes up with every change to
+ * the Workshop, so a client can drop a snapshot older than the one it shows.
+ */
 export class ParticipantSnapshot extends Schema.Class<ParticipantSnapshot>("ParticipantSnapshot")({
   activePoll: Schema.NullOr(ParticipantPoll),
-  response: Schema.NullOr(ParticipantResponse)
+  response: Schema.NullOr(ParticipantResponse),
+  revision: Schema.Int
 }) {}
 
 export class InvalidJoinCode extends Schema.TaggedError<InvalidJoinCode>()(

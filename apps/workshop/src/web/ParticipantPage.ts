@@ -1,9 +1,10 @@
-import { Command, Component, UiSchema } from "@effect/ui"
+import { Command, Component, Subscription, UiSchema } from "@effect/ui"
 import { Html } from "@effect/ui/html"
-import { PollId, PollOptionId, type ParticipantPoll, type ParticipantSnapshot } from "@workshop/domain"
-import { Schema } from "effect"
+import { LivePaths, PollId, PollOptionId, type ParticipantPoll, ParticipantSnapshot } from "@workshop/domain"
+import { Schema, Stream } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { ActionResult, Respond } from "./Commands.ts"
+import * as LiveSocket from "./LiveSocket.ts"
 import { GetParticipantSnapshot } from "./Queries.ts"
 
 const Props = Schema.Struct({
@@ -13,13 +14,16 @@ const Props = Schema.Struct({
 
 const Model = Schema.Struct({
   busy: Schema.Boolean,
-  error: Schema.NullOr(Schema.String)
+  error: Schema.NullOr(Schema.String),
+  /** The newest snapshot pushed over the live socket. */
+  live: Schema.NullOr(ParticipantSnapshot)
 })
 type Model = typeof Model.Type
 
 const Message = UiSchema.TaggedEnum({
   ChoseOption: { pollId: PollId, optionId: PollOptionId },
-  CompletedRespond: { result: ActionResult }
+  CompletedRespond: { result: ActionResult },
+  ReceivedSnapshot: { snapshot: ParticipantSnapshot }
 })
 
 const INVALID_LINK = "This link isn't valid. Scan the QR code on the screen again."
@@ -27,7 +31,7 @@ const INVALID_LINK = "This link isn't valid. Scan the QR code on the screen agai
 /**
  * The Participant View: the Active Poll's answer form with the Participant's
  * own Response, a waiting screen, or the invalid-link message. Never shows
- * results.
+ * results. Follows the Active Poll live over the Participant's socket.
  */
 export const ParticipantPage = Html.component({
   name: "ParticipantPage",
@@ -39,7 +43,7 @@ export const ParticipantPage = Html.component({
   }
 })
   .make({
-    init: (): Model => ({ busy: false, error: null }),
+    init: (): Model => ({ busy: false, error: null, live: null }),
     update: ($, message) => {
       switch (message._tag) {
         case "ChoseOption":
@@ -50,8 +54,21 @@ export const ParticipantPage = Html.component({
           )
         case "CompletedRespond":
           return { ...$.model, busy: false, error: message.result.ok ? null : message.result.error }
+        case "ReceivedSnapshot":
+          return LiveSocket.isNewer(message.snapshot, $.model.live) ? { ...$.model, live: message.snapshot } : $.model
       }
     },
+    subscriptions: ({ props, queries }) => [
+      !props.joinFailed &&
+        AsyncResult.isSuccess(queries.snapshot) &&
+        queries.snapshot.value !== null &&
+        Subscription.make(
+          "live",
+          LiveSocket.snapshots(LivePaths.participant, (message) =>
+            message._tag === "ParticipantSnapshot" ? message.snapshot : undefined
+          ).pipe(Stream.map((snapshot) => Message.ReceivedSnapshot({ snapshot })))
+        )
+    ],
     view: (h, model) => {
       const disabledAttr = model.busy ? "" : undefined
 
@@ -88,10 +105,11 @@ export const ParticipantPage = Html.component({
       const body = AsyncResult.match(h.queries.snapshot, {
         onInitial: () => h.div.class("card").children("Loading..."),
         onFailure: () => h.div.class("card").children("Can't reach the Workshop. Check your connection and reload."),
-        onSuccess: ({ value: snapshot }) => {
-          if (h.props.joinFailed || snapshot === null) {
+        onSuccess: ({ value }) => {
+          if (h.props.joinFailed || value === null) {
             return invalidLink()
           }
+          const snapshot = LiveSocket.newest(value, model.live)!
           return snapshot.activePoll === null ? waiting() : answerForm(snapshot.activePoll, snapshot)
         }
       })
@@ -105,4 +123,4 @@ export const ParticipantPage = Html.component({
         )
     }
   })
-  .pipe(Component.provide([GetParticipantSnapshot.layer, Respond.layer]))
+  .pipe(Component.provide([GetParticipantSnapshot.layer, Respond.layer, LiveSocket.layer]))

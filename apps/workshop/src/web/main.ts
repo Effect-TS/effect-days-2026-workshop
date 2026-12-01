@@ -23,8 +23,6 @@ const Main = Layer.unwrap(
   })
 ).pipe(Layer.provide(FetchHttpClient.layer))
 
-Layer.launch(Main).pipe(Effect.runFork)
-
 /**
  * The join URL is `/join?code=<Join Code>`. With a code, joins (setting the
  * Participant cookie) and drops the code from the address bar, so reloading
@@ -46,3 +44,6 @@ const joinWithCodeFromUrl = Effect.gen(function* () {
   }
   return !joined
 })
+
+// Last, so everything above is defined before the app starts running.
+Layer.launch(Main).pipe(Effect.runFork)

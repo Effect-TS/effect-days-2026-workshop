@@ -1,26 +1,30 @@
-import { Command, Component, UiSchema } from "@effect/ui"
+import { Command, Component, Subscription, UiSchema } from "@effect/ui"
 import { Html } from "@effect/ui/html"
-import { PollId, type ResultsSnapshot } from "@workshop/domain"
-import { Schema } from "effect"
+import { LivePaths, PollId, ResultsSnapshot } from "@workshop/domain"
+import { Schema, Stream } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { ActionResult, ActivatePoll, ClosePoll } from "./Commands.ts"
+import * as LiveSocket from "./LiveSocket.ts"
 import { GetResults } from "./Queries.ts"
 
 const Props = Schema.Struct({ pollId: PollId })
 
 const Model = Schema.Struct({
   busy: Schema.Boolean,
-  error: Schema.NullOr(Schema.String)
+  error: Schema.NullOr(Schema.String),
+  /** The newest results pushed over the live socket. */
+  live: Schema.NullOr(ResultsSnapshot)
 })
 type Model = typeof Model.Type
 
 const Message = UiSchema.TaggedEnum({
   ClickedActivate: {},
   ClickedClose: {},
-  CompletedAction: { result: ActionResult }
+  CompletedAction: { result: ActionResult },
+  ReceivedResults: { snapshot: ResultsSnapshot }
 })
 
-/** The Dashboard's results page for one Poll: counts per option and the total. Refreshes on load. */
+/** The Dashboard's results page for one Poll: counts per option and the total, updating live. */
 export const ResultsPage = Html.component({
   name: "ResultsPage",
   props: Props,
@@ -31,7 +35,7 @@ export const ResultsPage = Html.component({
   }
 })
   .make({
-    init: (): Model => ({ busy: false, error: null }),
+    init: (): Model => ({ busy: false, error: null, live: null }),
     update: ($, message) => {
       const complete = (result: ActionResult) => Message.CompletedAction({ result })
       switch (message._tag) {
@@ -45,8 +49,17 @@ export const ResultsPage = Html.component({
           )
         case "CompletedAction":
           return { ...$.model, busy: false, error: message.result.ok ? null : message.result.error }
+        case "ReceivedResults":
+          return LiveSocket.isNewer(message.snapshot, $.model.live) ? { ...$.model, live: message.snapshot } : $.model
       }
     },
+    subscriptions: ({ props }) => [
+      Subscription.make("live", props.pollId, (pollId) =>
+        LiveSocket.snapshots(LivePaths.poll(PollId.make(pollId)), (message) =>
+          message._tag === "ResultsSnapshot" ? message.snapshot : undefined
+        ).pipe(Stream.map((snapshot) => Message.ReceivedResults({ snapshot })))
+      )
+    ],
     view: (h, model) => {
       const disabledAttr = model.busy ? "" : undefined
 
@@ -94,7 +107,9 @@ export const ResultsPage = Html.component({
         onInitial: () => h.div.class("card").children("Loading..."),
         onFailure: () => h.div.class("card").children("The API is unavailable."),
         onSuccess: ({ value }) =>
-          value === null ? h.div.class("card").children("That Poll doesn't exist.") : renderResults(value)
+          value === null
+            ? h.div.class("card").children("That Poll doesn't exist.")
+            : renderResults(LiveSocket.newest(value, model.live)!)
       })
 
       return h.div
@@ -106,7 +121,7 @@ export const ResultsPage = Html.component({
         )
     }
   })
-  .pipe(Component.provide([GetResults.layer, ActivatePoll.layer, ClosePoll.layer]))
+  .pipe(Component.provide([GetResults.layer, ActivatePoll.layer, ClosePoll.layer, LiveSocket.layer]))
 
 // -----------------------------------------------------------------------------
 // Helpers

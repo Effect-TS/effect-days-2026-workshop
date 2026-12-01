@@ -26,9 +26,10 @@ import {
   type PollStatus,
   PresentationId,
   PresentationNotFound,
+  PresenterSnapshot,
   ResultsSnapshot
 } from "@workshop/domain"
-import { Clock, Context, Effect, Layer, Option, Schema } from "effect"
+import { Clock, Context, Data, Effect, Layer, Option, PubSub, Schema, Stream } from "effect"
 import { Migrator, SqlClient, SqlSchema } from "effect/sql"
 import { migrations } from "./WorkshopRoomMigrations.ts"
 
@@ -68,11 +69,47 @@ export class WorkshopRoom extends Context.Service<
     }) => Effect.Effect<ParticipantSnapshot, PollNotFound | PollNotActive | InvalidResponse>
     /** The Active Poll (no results), if any, and this Participant's own Response to it. */
     readonly getParticipantSnapshot: (participantId: ParticipantId) => Effect.Effect<ParticipantSnapshot>
+    /** The Active Poll's results, if the Active Poll belongs to this Presentation. */
+    readonly getPresenterSnapshot: (
+      presentationId: PresentationId
+    ) => Effect.Effect<PresenterSnapshot, PresentationNotFound>
+    /** Every committed change that can alter a snapshot, as it happens. */
+    readonly changes: Stream.Stream<WorkshopChange>
   }
 >()("workshop/WorkshopRoom") {}
 
+/** Which Poll a change touched, and the Presentation it belongs to. */
+export interface PollRef {
+  readonly pollId: PollId
+  readonly presentationId: PresentationId
+}
+
+/** A committed change that can alter a snapshot, published on `WorkshopRoom.changes`. */
+export type WorkshopChange = Data.TaggedEnum<{
+  /** The Active Poll changed: these Polls were activated or closed. */
+  ActivePollChanged: { readonly polls: ReadonlyArray<PollRef> }
+  /** A Participant set or changed their Response to a Poll. */
+  ResponseChanged: { readonly poll: PollRef; readonly participantId: ParticipantId }
+}>
+export const WorkshopChange = Data.taggedEnum<WorkshopChange>()
+
 export const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient
+  const changes = yield* PubSub.unbounded<WorkshopChange>()
+  const publish = (change: WorkshopChange) => PubSub.publish(changes, change)
+
+  /** Takes the next Workshop revision. Call it inside the change's transaction. */
+  const nextRevision = sql<{ readonly revision: number }>`
+    UPDATE workshop_revision SET revision = revision + 1 WHERE id = 1 RETURNING revision
+  `.pipe(
+    Effect.map(([row]) => row!.revision),
+    Effect.orDie
+  )
+
+  const currentRevision = sql<{ readonly revision: number }>`SELECT revision FROM workshop_revision WHERE id = 1`.pipe(
+    Effect.map(([row]) => row!.revision),
+    Effect.orDie
+  )
 
   yield* Migrator.make({})({ loader: Migrator.fromRecord(migrations) }).pipe(Effect.orDie)
 
@@ -205,9 +242,10 @@ export const make = Effect.gen(function* () {
   const getParticipantSnapshot = Effect.fn("WorkshopRoom.getParticipantSnapshot")(function* (
     participantId: ParticipantId
   ) {
+    const revision = yield* currentRevision
     const active = yield* findActivePoll(undefined)
     if (Option.isNone(active)) {
-      return ParticipantSnapshot.make({ activePoll: null, response: null })
+      return ParticipantSnapshot.make({ activePoll: null, response: null, revision })
     }
     const poll = toPoll(active.value, yield* findPollOptions(active.value.id))
     const response = yield* findOwnResponse({ pollId: poll.id, participantId })
@@ -221,7 +259,8 @@ export const make = Effect.gen(function* () {
       response: Option.match(response, {
         onNone: () => null,
         onSome: (row) => ParticipantResponse.make({ pollId: poll.id, optionId: PollOptionId.make(row.option_id) })
-      })
+      }),
+      revision
     })
   }, Effect.orDie)
 
@@ -241,17 +280,30 @@ export const make = Effect.gen(function* () {
     })
 
   const activatePoll = Effect.fn("WorkshopRoom.activatePoll")(function* (pollId: PollId) {
-    return yield* Effect.gen(function* () {
+    const { activated, changed } = yield* Effect.gen(function* () {
       const poll = yield* loadPoll(pollId)
       if (poll.status === "active") {
-        return poll
+        return { activated: poll, changed: [] }
       }
+      const previous = yield* findActivePoll(undefined).pipe(Effect.orDie)
+      const revision = yield* nextRevision
       yield* sql`
-        UPDATE polls SET status = 'closed', revision = revision + 1 WHERE status = 'active'
+        UPDATE polls SET status = 'closed', revision = ${revision} WHERE status = 'active'
       `.pipe(Effect.orDie)
-      yield* sql`UPDATE polls SET status = 'active', revision = revision + 1 WHERE id = ${pollId}`.pipe(Effect.orDie)
-      return withStatus(poll, "active")
+      yield* sql`UPDATE polls SET status = 'active', revision = ${revision} WHERE id = ${pollId}`.pipe(Effect.orDie)
+      const closed: Array<PollRef> = Option.match(previous, {
+        onNone: () => [],
+        onSome: (row) => [{ pollId: PollId.make(row.id), presentationId: PresentationId.make(row.presentation_id) }]
+      })
+      return {
+        activated: withStatus(poll, "active"),
+        changed: [...closed, { pollId: poll.id, presentationId: poll.presentationId }]
+      }
     }).pipe(sql.withTransaction, Effect.catchTag("SqlError", Effect.die))
+    if (changed.length > 0) {
+      yield* publish(WorkshopChange.ActivePollChanged({ polls: changed }))
+    }
+    return activated
   })
 
   const closePoll = Effect.fn("WorkshopRoom.closePoll")(function* (pollId: PollId) {
@@ -259,7 +311,13 @@ export const make = Effect.gen(function* () {
     if (poll.status !== "active") {
       return poll
     }
-    yield* sql`UPDATE polls SET status = 'closed', revision = revision + 1 WHERE id = ${pollId}`.pipe(Effect.orDie)
+    yield* Effect.gen(function* () {
+      const revision = yield* nextRevision
+      yield* sql`UPDATE polls SET status = 'closed', revision = ${revision} WHERE id = ${pollId}`.pipe(Effect.orDie)
+    }).pipe(sql.withTransaction, Effect.orDie)
+    yield* publish(
+      WorkshopChange.ActivePollChanged({ polls: [{ pollId: poll.id, presentationId: poll.presentationId }] })
+    )
     return withStatus(poll, "closed")
   })
 
@@ -300,7 +358,7 @@ export const make = Effect.gen(function* () {
     readonly pollId: PollId
     readonly optionId: PollOptionId
   }) {
-    yield* Effect.gen(function* () {
+    const answered = yield* Effect.gen(function* () {
       const poll = yield* loadPoll(input.pollId)
       if (poll.status !== "active") {
         return yield* new PollNotActive({ message: "This Poll has closed, so your answer wasn't counted." })
@@ -314,9 +372,33 @@ export const make = Effect.gen(function* () {
         VALUES (${input.pollId}, ${input.participantId}, ${input.optionId}, ${now})
         ON CONFLICT (poll_id, participant_id) DO UPDATE SET option_id = excluded.option_id, updated_at = excluded.updated_at
       `.pipe(Effect.orDie)
-      yield* sql`UPDATE polls SET revision = revision + 1 WHERE id = ${input.pollId}`.pipe(Effect.orDie)
+      const revision = yield* nextRevision
+      yield* sql`UPDATE polls SET revision = ${revision} WHERE id = ${input.pollId}`.pipe(Effect.orDie)
+      return poll
     }).pipe(sql.withTransaction, Effect.catchTag("SqlError", Effect.die))
+    yield* publish(
+      WorkshopChange.ResponseChanged({
+        poll: { pollId: answered.id, presentationId: answered.presentationId },
+        participantId: input.participantId
+      })
+    )
     return yield* getParticipantSnapshot(input.participantId)
+  })
+
+  const getPresenterSnapshot = Effect.fn("WorkshopRoom.getPresenterSnapshot")(function* (
+    presentationId: PresentationId
+  ) {
+    const presentation = yield* findPresentation(presentationId).pipe(Effect.orDie)
+    if (Option.isNone(presentation)) {
+      return yield* new PresentationNotFound({ message: "That Presentation doesn't exist." })
+    }
+    const revision = yield* currentRevision
+    const active = yield* findActivePoll(undefined).pipe(Effect.orDie)
+    const activePoll =
+      Option.isSome(active) && active.value.presentation_id === presentationId
+        ? yield* getResults(PollId.make(active.value.id)).pipe(Effect.orDie)
+        : null
+    return PresenterSnapshot.make({ presentationId, activePoll, revision })
   })
 
   return WorkshopRoom.of({
@@ -327,7 +409,9 @@ export const make = Effect.gen(function* () {
     closePoll,
     getResults,
     respond,
-    getParticipantSnapshot
+    getParticipantSnapshot,
+    getPresenterSnapshot,
+    changes: Stream.fromPubSub(changes)
   })
 })
 

@@ -7,12 +7,20 @@
  * opened. Each client has its own cookie jar, so each one is a separate device.
  */
 import { SqliteClient } from "@effect/sql-sqlite-node"
-import { Api, type ParticipantSnapshot, STAND_IN_FACILITATOR_HEADER } from "@workshop/domain"
-import { Clock, Context, Effect, Layer, Redacted } from "effect"
-import { FetchHttpClient, HttpClient, HttpRouter, HttpServer } from "effect/http"
+import {
+  Api,
+  type LiveMessage,
+  LiveMessageJson,
+  type ParticipantSnapshot,
+  STAND_IN_FACILITATOR_HEADER
+} from "@workshop/domain"
+import { Clock, Context, Data, Effect, Layer, Redacted, Schema } from "effect"
+import { FetchHttpClient, HttpClient, HttpRouter, HttpServer, HttpServerResponse } from "effect/http"
 import { HttpApiClient } from "effect/http-api"
 import { ApiLayer } from "../src/server/ApiLayer.ts"
 import * as FacilitatorIdentity from "../src/server/FacilitatorIdentity.ts"
+import { LiveSockets } from "../src/server/LiveSockets.ts"
+import { LiveUpdatesLayer } from "../src/server/LiveUpdates.ts"
 import * as ParticipantIdentity from "../src/server/ParticipantIdentity.ts"
 import { WorkshopConfig } from "../src/server/WorkshopConfig.ts"
 import * as WorkshopRoom from "../src/server/WorkshopRoom.ts"
@@ -33,19 +41,25 @@ export interface ClientOptions {
  * app's time too.
  */
 export const makeApp = Effect.gen(function* () {
+  const clock = yield* Clock.Clock
+  const sockets: Array<FakeSocket> = []
   const app = HttpRouter.toWebHandler(
-    ApiLayer.pipe(
+    Layer.mergeAll(ApiLayer, LiveUpdatesLayer).pipe(
       Layer.provide([WorkshopRoom.layer, ParticipantIdentity.layer]),
       Layer.provide(SqliteClient.layer({ filename: ":memory:" })),
       Layer.provide(FacilitatorIdentity.layerStandIn),
       Layer.provide(TestConfigLayer),
-      Layer.provide(HttpServer.layerServices)
+      Layer.provide(fakeLiveSockets(sockets)),
+      Layer.provide(HttpServer.layerServices),
+      // The live broadcaster runs in the app's own fibers: give them the test's clock too.
+      Layer.provide(Layer.succeed(Clock.Clock, clock))
     ),
     { disableLogger: true }
   )
   yield* Effect.addFinalizer(() => Effect.promise(app.dispose))
-  const requestContext = Context.make(Clock.Clock, yield* Clock.Clock)
+  const requestContext = Context.make(Clock.Clock, clock)
   const handle = (request: Request) => app.handler(request, requestContext)
+  const fetchers = new WeakMap<ApiClient, typeof fetch>()
 
   /** Sends a raw request, for checking what a browser would see (headers, cookies). */
   const fetchRaw = (path: string, init?: RequestInit) =>
@@ -72,7 +86,33 @@ export const makeApp = Effect.gen(function* () {
       const httpClient = (yield* HttpClient.HttpClient.pipe(Effect.provide(FetchHttpClient.layer))).pipe(
         HttpClient.transformResponse(Effect.provideService(FetchHttpClient.Fetch, fetchFromApp))
       )
-      return yield* HttpApiClient.makeWith(Api, { httpClient, baseUrl: "http://localhost" })
+      const client = yield* HttpApiClient.makeWith(Api, { httpClient, baseUrl: "http://localhost" })
+      fetchers.set(client, fetchFromApp)
+      return client
+    })
+
+  /**
+   * Opens a live WebSocket as `client` (same cookies and identity). Fails with
+   * `SocketRefused` if the upgrade is refused. `messages` is everything the
+   * socket has received so far, oldest first.
+   */
+  const openSocket = (client: ApiClient, path: string) =>
+    Effect.gen(function* () {
+      const fetchFromApp = fetchers.get(client)!
+      const response = yield* Effect.promise(() =>
+        fetchFromApp(new URL(path, "http://localhost"), { headers: { upgrade: "websocket" } })
+      )
+      const id = response.headers.get(FAKE_SOCKET_HEADER)
+      if (id === null) {
+        return yield* new SocketRefused({ status: response.status })
+      }
+      const socket = sockets[Number(id)]!
+      return {
+        messages: Effect.sync(() => socket.messages.map((text) => Schema.decodeSync(LiveMessageJson)(text))),
+        close: Effect.sync(() => {
+          socket.open = false
+        })
+      }
     })
 
   return {
@@ -80,7 +120,8 @@ export const makeApp = Effect.gen(function* () {
     makeClient: makeClient(),
     /** A client signed in as a Facilitator. */
     makeFacilitatorClient: (email: string = FACILITATOR_EMAIL) => makeClient({ facilitatorEmail: email }),
-    fetchRaw
+    fetchRaw,
+    openSocket
   }
 })
 
@@ -114,9 +155,44 @@ export const pollStatuses = (facilitator: ApiClient["facilitator"]) =>
     presentations.flatMap((presentation) => presentation.polls.map((poll) => poll.status))
   )
 
+export class SocketRefused extends Data.TaggedError("SocketRefused")<{ readonly status: number }> {}
+
+export type { LiveMessage }
+
 // -----------------------------------------------------------------------------
 // Helpers
 // -----------------------------------------------------------------------------
+
+const FAKE_SOCKET_HEADER = "x-test-socket"
+
+interface FakeSocket {
+  readonly tags: ReadonlyArray<string>
+  readonly messages: Array<string>
+  open: boolean
+}
+
+/** Keeps sockets in memory, like the Durable Object's tagged hibernatable sockets. */
+function fakeLiveSockets(sockets: Array<FakeSocket>) {
+  return Layer.succeed(
+    LiveSockets,
+    LiveSockets.of({
+      accept: (tags, firstMessage) =>
+        Effect.sync(() => {
+          const id = sockets.push({ tags, messages: [firstMessage], open: true }) - 1
+          return HttpServerResponse.empty({ status: 204, headers: { [FAKE_SOCKET_HEADER]: String(id) } })
+        }),
+      withTag: (tag) =>
+        Effect.sync(() =>
+          sockets
+            .filter((socket) => socket.open && socket.tags.includes(tag))
+            .map((socket) => ({
+              tags: socket.tags,
+              send: (message: string) => Effect.sync(() => socket.messages.push(message))
+            }))
+        )
+    })
+  )
+}
 
 const TestConfigLayer = Layer.succeed(
   WorkshopConfig,
