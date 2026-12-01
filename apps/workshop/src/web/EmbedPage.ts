@@ -79,4 +79,4 @@ export const EmbedPage = Html.component({
         .children(body, model.controlError !== null ? h.p.class("embed-error").children(model.controlError) : null)
     }
   })
-  .pipe(Component.provide([GetResults.layer, LiveSocket.layer]))
+  .pipe(Component.provide([GetResults.layer, LiveSocket.LiveSocketLayer]))

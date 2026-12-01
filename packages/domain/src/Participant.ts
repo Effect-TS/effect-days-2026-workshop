@@ -38,9 +38,12 @@ export class ParticipantResponse extends Schema.Class<ParticipantResponse>("Part
   text: Schema.NullOr(Schema.String)
 }) {}
 
-/** What a Participant sends: an option id for a Multiple Choice Poll, or free text for a Word Cloud Poll. */
-export const Answer = Schema.Union([Schema.Struct({ optionId: PollOptionId }), Schema.Struct({ text: Schema.String })])
-export type Answer = typeof Answer.Type
+/** The Response a Participant sends: an option id for a Multiple Choice Poll, or free text for a Word Cloud Poll. */
+export const ResponseInput = Schema.Union([
+  Schema.Struct({ optionId: PollOptionId }),
+  Schema.Struct({ text: Schema.String })
+])
+export type ResponseInput = typeof ResponseInput.Type
 
 /**
  * Everything the Participant View shows: the Active Poll, if any, and the

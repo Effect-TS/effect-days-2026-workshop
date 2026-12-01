@@ -83,7 +83,7 @@ export const make = Effect.gen(function* () {
   return ParticipantIdentity.of({ join, identify })
 })
 
-export const layer = Layer.effect(ParticipantIdentity, make).pipe(
+export const ParticipantIdentityLayer = Layer.effect(ParticipantIdentity, make).pipe(
   Layer.provide([Mac.layerWebCrypto, Digest.layerWebCrypto]),
   Layer.provide(SecureRandom.layerWebCrypto)
 )

@@ -6,7 +6,6 @@
  * `@effect/sql-sqlite-node`. Building the layer migrates the schema.
  */
 import {
-  type Answer,
   EntryResult,
   InvalidPoll,
   InvalidPresentation,
@@ -15,6 +14,7 @@ import {
   ParticipantPoll,
   ParticipantResponse,
   ParticipantSnapshot,
+  type ResponseInput,
   MAX_ENTRY_LENGTH,
   MAX_POLL_OPTIONS,
   MIN_POLL_OPTIONS,
@@ -122,7 +122,7 @@ export class WorkshopRoom extends Context.Service<
     readonly respond: (input: {
       readonly participantId: ParticipantId
       readonly pollId: PollId
-      readonly answer: Answer
+      readonly response: ResponseInput
     }) => Effect.Effect<ParticipantSnapshot, PollNotFound | PollNotActive | InvalidResponse>
     /** The Active Poll (no results), if any, and this Participant's own Response to it. */
     readonly getParticipantSnapshot: (participantId: ParticipantId) => Effect.Effect<ParticipantSnapshot>
@@ -686,14 +686,14 @@ export const make = Effect.gen(function* () {
   const respond = Effect.fn("WorkshopRoom.respond")(function* (input: {
     readonly participantId: ParticipantId
     readonly pollId: PollId
-    readonly answer: Answer
+    readonly response: ResponseInput
   }) {
     const answered = yield* Effect.gen(function* () {
       const poll = yield* loadPoll(input.pollId)
       if (poll.status !== "active") {
-        return yield* new PollNotActive({ message: "This Poll has closed, so your answer wasn't counted." })
+        return yield* new PollNotActive({ message: "This Poll has closed, so your Response wasn't counted." })
       }
-      const { optionId, text } = yield* validateAnswer(poll, input.answer)
+      const { optionId, text } = yield* validateResponse(poll, input.response)
       const now = yield* Clock.currentTimeMillis
       yield* sql`
         INSERT INTO responses (poll_id, participant_id, option_id, text, updated_at)
@@ -754,7 +754,7 @@ export const make = Effect.gen(function* () {
   })
 })
 
-export const layer = Layer.effect(WorkshopRoom, make)
+export const WorkshopRoomLayer = Layer.effect(WorkshopRoom, make)
 
 // -----------------------------------------------------------------------------
 // Helpers
@@ -842,21 +842,21 @@ function validatePoll(
   })
 }
 
-/** Checks an answer fits the Poll's kind; a Word Cloud entry comes back normalised. */
-function validateAnswer(
+/** Checks a Response fits the Poll's kind; a Word Cloud entry comes back normalised. */
+function validateResponse(
   poll: Poll,
-  answer: Answer
+  response: ResponseInput
 ): Effect.Effect<{ readonly optionId: number | null; readonly text: string | null }, InvalidResponse> {
   if (poll.kind === "multipleChoice") {
-    if (!("optionId" in answer) || !poll.options.some((option) => option.id === answer.optionId)) {
+    if (!("optionId" in response) || !poll.options.some((option) => option.id === response.optionId)) {
       return Effect.fail(new InvalidResponse({ message: "That isn't one of this Poll's options." }))
     }
-    return Effect.succeed({ optionId: answer.optionId, text: null })
+    return Effect.succeed({ optionId: response.optionId, text: null })
   }
-  if (!("text" in answer)) {
+  if (!("text" in response)) {
     return Effect.fail(new InvalidResponse({ message: "This Poll takes a typed entry, not an option." }))
   }
-  return Effect.map(normaliseEntry(answer.text), (text) => ({ optionId: null, text }))
+  return Effect.map(normaliseEntry(response.text), (text) => ({ optionId: null, text }))
 }
 
 /** Trims, collapses inner whitespace and lowercases a Word Cloud entry, which must then be 1 to 40 characters. */

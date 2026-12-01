@@ -13,7 +13,7 @@ import {
   ParticipantAuthorization,
   PresenterView
 } from "@workshop/domain"
-import { Effect, Layer, Option, Redacted } from "effect"
+import { Context, Effect, Layer, Option, Redacted } from "effect"
 import { HttpServerRequest } from "effect/http"
 import { HttpApiBuilder, HttpApiError } from "effect/http-api"
 import { EmbedKeys } from "./EmbedKeys.ts"
@@ -21,6 +21,14 @@ import { FacilitatorIdentity } from "./FacilitatorIdentity.ts"
 import { ParticipantIdentity } from "./ParticipantIdentity.ts"
 import { WorkshopConfig } from "./WorkshopConfig.ts"
 import { WorkshopRoom } from "./WorkshopRoom.ts"
+
+/** Every HttpApi group's handlers and middleware. Sub-layers are defined below, hence `Layer.suspend`. */
+export const ApiLayer = Layer.suspend(() =>
+  HttpApiBuilder.layer(Api).pipe(
+    Layer.provide([FacilitatorApiLayer, ParticipantApiLayer, ResultsApiLayer, EmbedApiLayer]),
+    Layer.provide([FacilitatorAuthorizationLayer, ParticipantAuthorizationLayer, EmbedKeyAuthorizationLayer])
+  )
+)
 
 const FacilitatorApiLayer = HttpApiBuilder.group(
   Api,
@@ -74,7 +82,7 @@ const ParticipantApiLayer = HttpApiBuilder.group(
       getSnapshot: () => Effect.flatMap(CurrentParticipant, room.getParticipantSnapshot),
       respond: ({ params, payload }) =>
         Effect.flatMap(CurrentParticipant, (participantId) =>
-          room.respond({ participantId, pollId: params.pollId, answer: payload })
+          room.respond({ participantId, pollId: params.pollId, response: payload })
         )
     })
   })
@@ -125,39 +133,37 @@ const EmbedKeyAuthorizationLayer = Layer.effect(
 
 const ParticipantAuthorizationLayer = Layer.effect(
   ParticipantAuthorization,
-  Effect.gen(function* () {
-    const identity = yield* ParticipantIdentity
-    return ParticipantAuthorization.of((httpEffect) =>
-      Effect.gen(function* () {
-        const request = yield* HttpServerRequest.HttpServerRequest
-        const participantId = yield* identity.identify(request)
-        if (Option.isNone(participantId)) {
-          return yield* new HttpApiError.Unauthorized()
-        }
-        return yield* Effect.provideService(httpEffect, CurrentParticipant, participantId.value)
-      })
-    )
-  })
+  Effect.map(ParticipantIdentity, (identity) =>
+    ParticipantAuthorization.of(requireIdentity(identity.identify, CurrentParticipant))
+  )
 )
 
 const FacilitatorAuthorizationLayer = Layer.effect(
   FacilitatorAuthorization,
-  Effect.gen(function* () {
-    const identity = yield* FacilitatorIdentity
-    return FacilitatorAuthorization.of((httpEffect) =>
-      Effect.gen(function* () {
-        const request = yield* HttpServerRequest.HttpServerRequest
-        const facilitator = yield* identity.identify(request)
-        if (Option.isNone(facilitator)) {
-          return yield* new HttpApiError.Unauthorized()
-        }
-        return yield* Effect.provideService(httpEffect, CurrentFacilitator, facilitator.value)
-      })
-    )
-  })
+  Effect.map(FacilitatorIdentity, (identity) =>
+    FacilitatorAuthorization.of(requireIdentity(identity.identify, CurrentFacilitator))
+  )
 )
 
-export const ApiLayer = HttpApiBuilder.layer(Api).pipe(
-  Layer.provide([FacilitatorApiLayer, ParticipantApiLayer, ResultsApiLayer, EmbedApiLayer]),
-  Layer.provide([FacilitatorAuthorizationLayer, ParticipantAuthorizationLayer, EmbedKeyAuthorizationLayer])
-)
+// -----------------------------------------------------------------------------
+// Helpers
+// -----------------------------------------------------------------------------
+
+/**
+ * Middleware body: runs `httpEffect` with whoever `identify` finds in the
+ * request provided as `current`, or fails with `Unauthorized`.
+ */
+const requireIdentity =
+  <I, S>(
+    identify: (request: HttpServerRequest.HttpServerRequest) => Effect.Effect<Option.Option<S>>,
+    current: Context.Key<I, S>
+  ) =>
+  <A, E, R>(httpEffect: Effect.Effect<A, E, R>) =>
+    Effect.gen(function* () {
+      const request = yield* HttpServerRequest.HttpServerRequest
+      const identity = yield* identify(request)
+      if (Option.isNone(identity)) {
+        return yield* new HttpApiError.Unauthorized()
+      }
+      return yield* Effect.provideService(httpEffect, current, identity.value)
+    })

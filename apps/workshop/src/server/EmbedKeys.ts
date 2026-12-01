@@ -102,7 +102,7 @@ export const make = Effect.gen(function* () {
   return EmbedKeys.of({ create, list, revoke, verify })
 })
 
-export const layer = Layer.effect(EmbedKeys, make).pipe(
+export const EmbedKeysLayer = Layer.effect(EmbedKeys, make).pipe(
   Layer.provide([Digest.layerWebCrypto, SecureRandom.layerWebCrypto])
 )
 

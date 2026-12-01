@@ -39,12 +39,16 @@ export default class WorkshopObject extends Cloudflare.DurableObject<WorkshopObj
       const env = yield* Cloudflare.WorkerConfigProvider()
       const fetch = yield* HttpRouter.toHttpEffect(
         Layer.mergeAll(ApiLayer, LiveUpdatesLayer).pipe(
-          Layer.provide([WorkshopRoom.layer, ParticipantIdentity.layer, EmbedKeys.layer]),
+          Layer.provide([
+            WorkshopRoom.WorkshopRoomLayer,
+            ParticipantIdentity.ParticipantIdentityLayer,
+            EmbedKeys.EmbedKeysLayer
+          ]),
           // Hibernatable WebSockets: found again by tag after the object wakes up.
-          Layer.provide(LiveSockets.layerDurableObject(state.raw)),
+          Layer.provide(LiveSockets.DurableObjectLiveSocketsLayer(state.raw)),
           // `storage` (not just `storage.sql`) gives the client real transactions.
           Layer.provide(SqliteClient.layer({ storage: state.raw.storage })),
-          Layer.provide(FacilitatorIdentity.layer.pipe(Layer.provide(ConfigProvider.layer(env)))),
+          Layer.provide(FacilitatorIdentity.FacilitatorIdentityLayer.pipe(Layer.provide(ConfigProvider.layer(env)))),
           Layer.provide(Layer.succeed(WorkshopConfig.WorkshopConfig, config)),
           Layer.provide(Http.Platform)
         )

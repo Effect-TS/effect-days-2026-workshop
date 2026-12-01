@@ -68,7 +68,7 @@ export const FacilitatorAccess = Cloudflare.Access.Application(
 
 /**
  * Puts Cloudflare Access in front of `worker`'s Facilitator paths and binds
- * what `FacilitatorIdentity.layer` reads into its env (shared by the Durable
+ * what `FacilitatorIdentity.FacilitatorIdentityLayer` reads into its env (shared by the Durable
  * Object): the team domain from config as `CLOUDFLARE_ACCESS_TEAM_DOMAIN`, and
  * this application's audience as `CLOUDFLARE_ACCESS_AUD`.
  *

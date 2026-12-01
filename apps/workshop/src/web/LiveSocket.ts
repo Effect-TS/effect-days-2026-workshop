@@ -22,7 +22,7 @@ export class LiveSocket extends Context.Service<
   }
 >()("workshop/LiveSocket") {}
 
-export const layer = Layer.succeed(
+export const LiveSocketLayer = Layer.succeed(
   LiveSocket,
   LiveSocket.of({
     connect: (path) =>

@@ -59,7 +59,7 @@ export const ParticipantPage = Html.component({
       switch (message._tag) {
         case "ChoseOption":
           return $.set({ ...$.model, busy: true, error: null }).run(
-            Command.map(Respond.make({ pollId: message.pollId, answer: { optionId: message.optionId } }), (result) =>
+            Command.map(Respond.make({ pollId: message.pollId, response: { optionId: message.optionId } }), (result) =>
               Message.CompletedRespond({ result })
             )
           )
@@ -67,7 +67,7 @@ export const ParticipantPage = Html.component({
           return { ...$.model, entryDraft: { pollId: message.pollId, text: message.text }, error: null }
         case "SubmittedEntry":
           return $.set({ ...$.model, busy: true, error: null }).run(
-            Command.map(Respond.make({ pollId: message.pollId, answer: { text: message.text } }), (result) =>
+            Command.map(Respond.make({ pollId: message.pollId, response: { text: message.text } }), (result) =>
               Message.CompletedRespond({ result })
             )
           )
@@ -153,7 +153,7 @@ export const ParticipantPage = Html.component({
         )
       }
 
-      const answerForm = (poll: ParticipantPoll, snapshot: ParticipantSnapshot) =>
+      const responseForm = (poll: ParticipantPoll, snapshot: ParticipantSnapshot) =>
         poll.kind === "wordCloud" ? entryForm(poll, snapshot) : optionsForm(poll, snapshot)
 
       const body = AsyncResult.match(h.queries.snapshot, {
@@ -164,7 +164,7 @@ export const ParticipantPage = Html.component({
             return invalidLink()
           }
           const snapshot = LiveSocket.newest(value, model.live)!
-          return snapshot.activePoll === null ? waiting() : answerForm(snapshot.activePoll, snapshot)
+          return snapshot.activePoll === null ? waiting() : responseForm(snapshot.activePoll, snapshot)
         }
       })
 
@@ -177,4 +177,4 @@ export const ParticipantPage = Html.component({
         )
     }
   })
-  .pipe(Component.provide([GetParticipantSnapshot.layer, Respond.layer, LiveSocket.layer]))
+  .pipe(Component.provide([GetParticipantSnapshot.layer, Respond.layer, LiveSocket.LiveSocketLayer]))

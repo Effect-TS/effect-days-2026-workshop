@@ -57,9 +57,13 @@ export const makeAppWith = Effect.fnUntraced(function* (appOptions?: AppOptions)
   const sockets: Array<FakeSocket> = []
   const app = HttpRouter.toWebHandler(
     Layer.mergeAll(ApiLayer, LiveUpdatesLayer).pipe(
-      Layer.provide([WorkshopRoom.layer, ParticipantIdentity.layer, EmbedKeys.layer]),
+      Layer.provide([
+        WorkshopRoom.WorkshopRoomLayer,
+        ParticipantIdentity.ParticipantIdentityLayer,
+        EmbedKeys.EmbedKeysLayer
+      ]),
       Layer.provide(SqliteClient.layer({ filename: ":memory:" })),
-      Layer.provide(appOptions?.identity ?? FacilitatorIdentity.layerStandIn),
+      Layer.provide(appOptions?.identity ?? FacilitatorIdentity.StandInIdentityLayer),
       Layer.provide(TestConfigLayer),
       Layer.provide(fakeLiveSockets(sockets)),
       Layer.provide(HttpServer.layerServices),

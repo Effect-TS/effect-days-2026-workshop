@@ -8,11 +8,11 @@ import { CreatedEmbedKey, EmbedKey, EmbedKeyAuthorization, EmbedKeyId, EmbedKeyN
 import { FacilitatorAuthorization } from "./Facilitator.ts"
 import { PresenterView } from "./Live.ts"
 import {
-  Answer,
   InvalidJoinCode,
   InvalidResponse,
   ParticipantAuthorization,
   ParticipantSnapshot,
+  ResponseInput,
   PollNotActive
 } from "./Participant.ts"
 import {
@@ -189,7 +189,7 @@ export class ParticipantApi extends HttpApiGroup.make("participant")
   .add(
     HttpApiEndpoint.put("respond", "/polls/:pollId/response", {
       params: { pollId: PollId },
-      payload: Answer,
+      payload: ResponseInput,
       success: ParticipantSnapshot,
       error: [PollNotFound, PollNotActive, InvalidResponse]
     }).middleware(ParticipantAuthorization)

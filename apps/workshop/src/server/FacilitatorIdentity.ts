@@ -2,8 +2,8 @@
  * Decides whether a request comes from a Facilitator (ADR 0004).
  *
  * In production Cloudflare Access signs the Facilitator in and adds a signed
- * JWT to each request; `layerCloudflareAccess` verifies it. In local dev and
- * tests there is no Access in front of the app, so `layerStandIn` trusts a
+ * JWT to each request; `CloudflareAccessIdentityLayer` verifies it. In local dev and
+ * tests there is no Access in front of the app, so `StandInIdentityLayer` trusts a
  * plain header (or, for WebSockets, a cookie) carrying an email instead.
  */
 import {
@@ -32,17 +32,17 @@ export class FacilitatorIdentity extends Context.Service<
  * Missing Access config is a defect: the API stays closed rather than letting
  * anyone in.
  */
-export const layer = Layer.unwrap(
+export const FacilitatorIdentityLayer = Layer.unwrap(
   Effect.gen(function* () {
     const standIn = yield* Config.Boolean("ALCHEMY_DEV").pipe(Config.withDefault(false))
     if (standIn) {
-      return layerStandIn
+      return StandInIdentityLayer
     }
     const options = yield* Config.all({
       teamDomain: Config.String("CLOUDFLARE_ACCESS_TEAM_DOMAIN"),
       audience: Config.String("CLOUDFLARE_ACCESS_AUD")
     })
-    return layerCloudflareAccess(options).pipe(
+    return CloudflareAccessIdentityLayer(options).pipe(
       Layer.provide(Jwks.layerRemote({ url: `https://${options.teamDomain}/cdn-cgi/access/certs` })),
       // The key set must come from the team domain itself, never a redirect.
       Layer.provide(FetchHttpClient.layer),
@@ -57,7 +57,7 @@ export const layer = Layer.unwrap(
  * the header is missing (a browser's WebSocket upgrade). For local dev and
  * tests only.
  */
-export const layerStandIn = Layer.succeed(
+export const StandInIdentityLayer = Layer.succeed(
   FacilitatorIdentity,
   FacilitatorIdentity.of({
     identify: (request) =>
@@ -85,7 +85,7 @@ export interface CloudflareAccessOptions {
  * against the team's signing keys (`Jwks`) and the application audience, and
  * reads the Facilitator's email from it. Anything else is not a Facilitator.
  */
-export const layerCloudflareAccess = (options: CloudflareAccessOptions) =>
+export const CloudflareAccessIdentityLayer = (options: CloudflareAccessOptions) =>
   Layer.effect(
     FacilitatorIdentity,
     Effect.gen(function* () {

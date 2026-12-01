@@ -38,10 +38,10 @@ export const makeTeam = Effect.gen(function* () {
   const teamSigningKey = yield* Jwk.importPrivate(teamKeys.privateKey, "RS256")
   const strangerSigningKey = yield* Jwk.importPrivate(strangerKeys.privateKey, "RS256")
 
-  const identity = FacilitatorIdentity.layerCloudflareAccess({ teamDomain: TEAM_DOMAIN, audience: AUDIENCE }).pipe(
-    Layer.provide(Jwks.layerLocal({ keys: [teamKeys.publicKey] })),
-    Layer.provide(SignatureLayer)
-  )
+  const identity = FacilitatorIdentity.CloudflareAccessIdentityLayer({
+    teamDomain: TEAM_DOMAIN,
+    audience: AUDIENCE
+  }).pipe(Layer.provide(Jwks.layerLocal({ keys: [teamKeys.publicKey] })), Layer.provide(SignatureLayer))
 
   const signToken = (options: TokenOptions) =>
     Effect.gen(function* () {

@@ -6,7 +6,9 @@ import * as TestAccess from "./TestAccess.ts"
 import * as TestApp from "./TestApp.ts"
 
 const configuredIdentity = (env: Record<string, string>) =>
-  FacilitatorIdentity.layer.pipe(Layer.provide(ConfigProvider.layer(ConfigProvider.fromUnknown(env))))
+  FacilitatorIdentity.FacilitatorIdentityLayer.pipe(
+    Layer.provide(ConfigProvider.layer(ConfigProvider.fromUnknown(env)))
+  )
 
 describe("Facilitator identity", () => {
   it.effect("Facilitator endpoints reject a client with no Facilitator identity", () =>

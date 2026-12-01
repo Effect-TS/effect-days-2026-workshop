@@ -136,6 +136,6 @@ export const ResultsPage = Html.component({
       ClosePoll.layer,
       HideEntry.layer,
       RevealResults.layer,
-      LiveSocket.layer
+      LiveSocket.LiveSocketLayer
     ])
   )

@@ -32,7 +32,7 @@ export class LiveSockets extends Context.Service<
  * Hibernatable WebSockets on a Durable Object's state. Also makes the
  * runtime answer `LIVE_PING` with `LIVE_PONG` without waking the object.
  */
-export const layerDurableObject = (state: cf.DurableObjectState) =>
+export const DurableObjectLiveSocketsLayer = (state: cf.DurableObjectState) =>
   Layer.effect(
     LiveSockets,
     Effect.sync(() => {

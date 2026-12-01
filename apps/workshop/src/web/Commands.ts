@@ -1,5 +1,5 @@
 import { Command } from "@effect/ui"
-import { Answer, EmbedKeyId, PollId, PresentationId } from "@workshop/domain"
+import { EmbedKeyId, PollId, PresentationId, ResponseInput } from "@workshop/domain"
 import { Effect, Schema } from "effect"
 import { makeApiClient } from "./ApiClient.ts"
 import { GetEmbedKeys, GetParticipantSnapshot, GetPresentations, GetPresenter, GetResults } from "./Queries.ts"
@@ -205,15 +205,15 @@ export class RevealResults extends Command.Service<RevealResults>()("workshop/Re
 
 /** Sets the Participant's Response to the Active Poll. Refetches the snapshot either way, so a closed Poll disappears. */
 export class Respond extends Command.Service<Respond>()("workshop/Respond", {
-  args: { pollId: PollId, answer: Answer },
+  args: { pollId: PollId, response: ResponseInput },
   success: ActionResult,
   invalidates: () => [GetParticipantSnapshot]
 }) {
   static readonly layer = this.toLayer(
     Effect.gen(function* () {
       const client = yield* makeApiClient
-      return ({ pollId, answer }) =>
-        client.participant.respond({ params: { pollId }, payload: answer }).pipe(toActionResult)
+      return ({ pollId, response }) =>
+        client.participant.respond({ params: { pollId }, payload: response }).pipe(toActionResult)
     })
   )
 }
