@@ -107,4 +107,23 @@ describe("Joining as a Participant", () => {
       assert.strictEqual(afterExpiry._tag, "Unauthorized")
     })
   )
+
+  it.effect("re-joining (scanning the QR code again) keeps the same Participant and their Response", () =>
+    Effect.gen(function* () {
+      const { makeClient, makeFacilitatorClient } = yield* TestApp.makeApp
+      const { facilitator } = yield* makeFacilitatorClient()
+      const ada = yield* TestApp.makeParticipant(makeClient)
+      const poll = yield* TestApp.addPoll(facilitator, "Tabs or spaces?", ["Tabs", "Spaces"])
+      yield* facilitator.activatePoll({ params: { pollId: poll.id } })
+      const [tabs] = poll.options
+      yield* ada.participant.respond({ params: { pollId: poll.id }, payload: { optionId: tabs!.id } })
+
+      yield* ada.participant.join({ payload: { joinCode: TestApp.TEST_JOIN_CODE } })
+      const snapshot = yield* ada.participant.getSnapshot()
+      const results = yield* ada.results.getResults({ params: { pollId: poll.id } })
+
+      assert.deepStrictEqual(TestApp.responseOf(snapshot), { pollId: poll.id, optionId: tabs!.id })
+      assert.strictEqual(results.total, 1)
+    })
+  )
 })

@@ -3,8 +3,9 @@
  * production. The Durable Object reads them in its Init phase, which also
  * makes Alchemy bind them to the Worker at deploy time.
  *
- * Local defaults let `pnpm dev` work with zero setup. Set both in Infisical
- * before deploying.
+ * Under `alchemy dev` (`ALCHEMY_DEV` true) public defaults let `pnpm dev`
+ * work with zero setup. Anywhere else a missing value fails, like the Access
+ * config in `FacilitatorIdentity.ts`: set both in Infisical before deploying.
  */
 import { Config, Context, Redacted } from "effect"
 
@@ -18,9 +19,20 @@ export class WorkshopConfig extends Context.Service<
   }
 >()("workshop/WorkshopConfig") {}
 
-export const config = Config.all({
-  joinCode: Config.Redacted("JOIN_CODE").pipe(Config.withDefault(Redacted.make("effect-days-2026"))),
-  participantCookieKey: Config.Redacted("PARTICIPANT_COOKIE_KEY").pipe(
-    Config.withDefault(Redacted.make("dev-participant-cookie-key"))
+export const config = Config.Boolean("ALCHEMY_DEV").pipe(
+  Config.withDefault(false),
+  Config.flatMap((dev) =>
+    Config.all({
+      joinCode: secret("JOIN_CODE", dev, "effect-days-2026"),
+      participantCookieKey: secret("PARTICIPANT_COOKIE_KEY", dev, "dev-participant-cookie-key")
+    })
   )
-})
+)
+
+// -----------------------------------------------------------------------------
+// Helpers
+// -----------------------------------------------------------------------------
+
+/** A secret that falls back to a public `devDefault` only under `alchemy dev`. */
+const secret = (name: string, dev: boolean, devDefault: string) =>
+  dev ? Config.Redacted(name).pipe(Config.withDefault(Redacted.make(devDefault))) : Config.Redacted(name)

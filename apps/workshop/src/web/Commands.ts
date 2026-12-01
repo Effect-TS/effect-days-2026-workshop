@@ -257,6 +257,23 @@ export class RevokeEmbedKey extends Command.Service<RevokeEmbedKey>()("workshop/
   )
 }
 
+/** Puts `text` on the clipboard. False when the browser refuses (no permission, insecure origin). */
+export class CopyToClipboard extends Command.Service<CopyToClipboard>()("workshop/CopyToClipboard", {
+  args: { text: Schema.String },
+  success: Schema.Boolean
+}) {
+  static readonly layer = this.toLayer(
+    Effect.succeed(({ text }) =>
+      Effect.promise(() =>
+        navigator.clipboard.writeText(text).then(
+          () => true,
+          () => false
+        )
+      )
+    )
+  )
+}
+
 // -----------------------------------------------------------------------------
 // Helpers
 // -----------------------------------------------------------------------------

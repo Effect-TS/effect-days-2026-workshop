@@ -20,7 +20,7 @@ export const PARTICIPANT_COOKIE_LIFETIME = Duration.hours(24)
 export class ParticipantIdentity extends Context.Service<
   ParticipantIdentity,
   {
-    /** Checks the Join Code and sets a fresh Participant cookie on the response. */
+    /** Checks the Join Code and sets a fresh Participant cookie, keeping the id of a valid existing one. */
     readonly join: (
       joinCode: string
     ) => Effect.Effect<ParticipantId, InvalidJoinCode, HttpServerRequest.HttpServerRequest>
@@ -48,7 +48,9 @@ export const make = Effect.gen(function* () {
     if (joinCode.trim().length === 0 || !Mac.timingSafeEqual(given, expectedJoinCode)) {
       return yield* new InvalidJoinCode({ message: "This link isn't valid. Scan the QR code on the screen again." })
     }
-    const participantId = ParticipantId.make(yield* random.uuidV4())
+    // A device that is already a Participant (scanning the QR code again) stays the same Participant.
+    const existing = yield* identify(yield* HttpServerRequest.HttpServerRequest)
+    const participantId = Option.isSome(existing) ? existing.value : ParticipantId.make(yield* random.uuidV4())
     const expiresAt = (yield* Clock.currentTimeMillis) + lifetimeMillis
     const payload = `${participantId}.${expiresAt}`
     const value = `${payload}.${yield* sign(payload).pipe(Effect.orDie)}`

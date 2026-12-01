@@ -10,6 +10,7 @@ import {
   AddWordCloudPoll,
   ClearResponses,
   ClosePoll,
+  CopyToClipboard,
   CreatePresentation,
   DeletePoll,
   DeletePresentation,
@@ -47,6 +48,8 @@ const Model = Schema.Struct({
   /** The Poll being edited, if any. */
   editing: Schema.NullOr(Schema.Struct({ pollId: PollId, kind: PollKind, draft: PollDraft })),
   confirming: Schema.NullOr(PendingConfirmation),
+  /** The Poll whose Slidev snippet was just copied, if any. */
+  copiedSnippet: Schema.NullOr(PollId),
   busy: Schema.Boolean,
   error: Schema.NullOr(Schema.String)
 })
@@ -75,6 +78,8 @@ const Message = UiSchema.TaggedEnum({
   ClickedDestructive: { pending: PendingConfirmation },
   ConfirmedDestructive: {},
   ClickedCancel: {},
+  ClickedCopySnippet: { pollId: PollId, text: Schema.String },
+  CompletedCopySnippet: { pollId: PollId, copied: Schema.Boolean },
   CompletedPollAction: { result: ActionResult },
   CompletedCreatePresentation: { result: ActionResult },
   CompletedAddPoll: { presentationId: PresentationId, result: ActionResult },
@@ -101,6 +106,7 @@ export const DashboardPage = Html.component({
       renaming: null,
       editing: null,
       confirming: null,
+      copiedSnippet: null,
       busy: false,
       error: null
     }),
@@ -233,6 +239,16 @@ export const DashboardPage = Html.component({
               )
         case "ClickedCancel":
           return { ...$.model, renaming: null, editing: null, confirming: null, error: null }
+        case "ClickedCopySnippet":
+          return $.run(
+            Command.map(CopyToClipboard.make({ text: message.text }), (copied) =>
+              Message.CompletedCopySnippet({ pollId: message.pollId, copied })
+            )
+          )
+        case "CompletedCopySnippet":
+          return message.copied
+            ? { ...$.model, error: null, copiedSnippet: message.pollId }
+            : { ...$.model, error: "Couldn't copy. Select the snippet and copy it by hand." }
         case "CompletedPollAction":
           return { ...$.model, busy: false, error: message.result.ok ? null : message.result.error }
         case "CompletedEdit":
@@ -336,6 +352,7 @@ export const DashboardPage = Html.component({
         const pollIds = presentation.polls.map((p) => p.id)
         const deletePoll: PendingConfirmation = { action: "deletePoll", pollId: poll.id }
         const clearResponses: PendingConfirmation = { action: "clearResponses", pollId: poll.id }
+        const snippet = livePollSnippet(location.origin, poll.id)
 
         if (model.editing !== null && model.editing.pollId === poll.id) {
           return h.li.class("poll").children(
@@ -392,17 +409,20 @@ export const DashboardPage = Html.component({
                   ),
               h.a.attr("href", resultsPath(poll.id)).children("Results")
             ),
-          h.div
-            .class("live-poll-snippet")
-            .children(
-              h.label.attr("for", `snippet-${poll.id}`).children("Slidev snippet"),
-              h.input
-                .class("snippet")
-                .attr("id", `snippet-${poll.id}`)
-                .attr("type", "text")
-                .attr("readonly", "")
-                .value(livePollSnippet(location.origin, poll.id))
-            ),
+          h.div.class("live-poll-snippet").children(
+            h.label.attr("for", `snippet-${poll.id}`).children("Slidev snippet"),
+            h.input
+              .class("snippet")
+              .attr("id", `snippet-${poll.id}`)
+              .attr("type", "text")
+              .attr("readonly", "")
+              .value(snippet),
+            h.button
+              .class("button secondary")
+              .attr("type", "button")
+              .on("click", () => Message.ClickedCopySnippet({ pollId: poll.id, text: snippet }))
+              .children(model.copiedSnippet === poll.id ? "Copied" : "Copy")
+          ),
           h.div.class("actions").children(
             button(
               "Edit",
@@ -569,7 +589,8 @@ export const DashboardPage = Html.component({
       ActivatePoll.layer,
       ClosePoll.layer,
       SetHiddenResults.layer,
-      RevealResults.layer
+      RevealResults.layer,
+      CopyToClipboard.layer
     ])
   )
 
