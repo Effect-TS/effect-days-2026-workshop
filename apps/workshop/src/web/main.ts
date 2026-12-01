@@ -7,7 +7,14 @@ import { DashboardPage } from "./DashboardPage.ts"
 import { ParticipantPage } from "./ParticipantPage.ts"
 import { ResultsPage } from "./ResultsPage.ts"
 
+/**
+ * Facilitator pages live under `/dashboard`, the path prefix Cloudflare Access
+ * guards. Participants join at `/join`. Any other path goes to the Dashboard.
+ */
+const DASHBOARD_PATH = "/dashboard"
+
 const app = document.getElementById("app")!
+const isDashboardPath = location.pathname === DASHBOARD_PATH || location.pathname.startsWith(`${DASHBOARD_PATH}/`)
 const resultsMatch = /^\/dashboard\/polls\/(\d+)\/results\/?$/.exec(location.pathname)
 
 const Main = Layer.unwrap(
@@ -18,6 +25,10 @@ const Main = Layer.unwrap(
     }
     if (resultsMatch !== null) {
       return BrowserHost.mount(ResultsPage, { pollId: PollId.make(Number(resultsMatch[1])) }, app)
+    }
+    if (!isDashboardPath) {
+      location.replace(DASHBOARD_PATH)
+      return Layer.empty
     }
     return BrowserHost.mount(DashboardPage, {}, app)
   })

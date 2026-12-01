@@ -4,7 +4,8 @@ import { HttpApiClient } from "effect/http-api"
 
 /**
  * The email the Dashboard signs in with through the stand-in Facilitator
- * identity. Goes away when Cloudflare Access identifies Facilitators.
+ * identity in local dev. The deployed Worker ignores it: there Cloudflare
+ * Access signs the Facilitator in and adds its own JWT to each request.
  */
 export const STAND_IN_FACILITATOR_EMAIL = "facilitator@localhost"
 

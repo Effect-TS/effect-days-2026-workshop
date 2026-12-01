@@ -29,12 +29,13 @@ pnpm dev
 ```
 
 This builds the frontend and starts `alchemy dev`, which runs the Worker and the Durable Object on your machine in
-workerd, with local Durable Object SQLite storage, at http://localhost:1337. The Dashboard is the home page. It needs
+workerd, with local Durable Object SQLite storage, at http://localhost:1337. The Dashboard is at http://localhost:1337/dashboard. It needs
 no Cloudflare account. Local data lives in `apps/workshop/.alchemy/`; delete that folder to start from an empty
 Workshop.
 
-Until Cloudflare Access is wired up, Facilitators are identified by a stand-in that trusts the
-`x-stand-in-facilitator-email` header, which the Dashboard always sends.
+Local dev has no Cloudflare Access in front of it, so Facilitators are identified by a stand-in that trusts the
+`x-stand-in-facilitator-email` header, which the Dashboard always sends. Only `alchemy dev` turns the stand-in on
+(through `ALCHEMY_DEV`); deployed, the header is ignored.
 
 Participants join at http://localhost:1337/join?code=effect-days-2026. Locally the Join Code defaults to
 `effect-days-2026` and the Participant cookie key to a dev value; set `JOIN_CODE` and `PARTICIPANT_COOKIE_KEY` in
@@ -46,6 +47,16 @@ The Worker reloads when server code changes. After changing frontend code, stop 
 
 Production (`--stage prod`) stores Alchemy state on Cloudflare (`Cloudflare.state()`), loads secrets from Infisical
 (`effect-days-2026-workshop-x6rz` / `prod`), and attaches the custom domain `workshop.effect.website`.
+
+It also puts Cloudflare Access in front of `/dashboard` (which includes the Presenter View) and `/api/facilitator`,
+with an email one-time PIN login and 24-hour sessions (`apps/workshop/src/server/FacilitatorAccess.ts`). Everything
+else stays public. The Durable Object verifies the Access JWT on Facilitator requests. Infisical needs:
+
+- `FACILITATOR_EMAILS`: the two Facilitators' addresses, comma separated.
+- `CLOUDFLARE_ACCESS_TEAM_DOMAIN`: the Zero Trust team domain, e.g. `<team>.cloudflareaccess.com`.
+
+The application audience is taken from the Access application Alchemy creates. The Cloudflare API token needs Access
+edit permissions (applications and policies, identity providers) on top of Workers.
 
 For the first manual deploy, configure both Alchemy profiles and run:
 
