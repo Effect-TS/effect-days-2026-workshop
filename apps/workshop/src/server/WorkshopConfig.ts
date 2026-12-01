@@ -1,12 +1,38 @@
 /**
- * Workshop configuration read through Effect Config.
+ * Workshop secrets read through Effect Config: `.env` locally, Infisical in
+ * production. The Durable Object reads them in its Init phase, which also
+ * makes Alchemy bind them to the Worker at deploy time.
  *
- * Local defaults let `pnpm dev` work with zero setup. Set `JOIN_CODE` and
- * `FACILITATOR_SECRET` in the environment before deploying live.
+ * Under `alchemy dev` (`ALCHEMY_DEV` true) public defaults let `pnpm dev`
+ * work with zero setup. Anywhere else a missing value fails, like the Access
+ * config in `FacilitatorIdentity.ts`: set both in Infisical before deploying.
  */
-import { Config, Redacted } from "effect"
+import { Config, Context, Redacted } from "effect"
 
-export const WorkshopConfig = Config.all({
-  joinCode: Config.String("JOIN_CODE").pipe(Config.withDefault("effect-days-2026")),
-  facilitatorSecret: Config.Redacted("FACILITATOR_SECRET").pipe(Config.withDefault(Redacted.make("dev-facilitator")))
-})
+export class WorkshopConfig extends Context.Service<
+  WorkshopConfig,
+  {
+    /** The secret every device needs to join as a Participant. */
+    readonly joinCode: Redacted.Redacted<string>
+    /** The HMAC key that signs Participant cookies. */
+    readonly participantCookieKey: Redacted.Redacted<string>
+  }
+>()("workshop/WorkshopConfig") {}
+
+export const config = Config.Boolean("ALCHEMY_DEV").pipe(
+  Config.withDefault(false),
+  Config.flatMap((dev) =>
+    Config.all({
+      joinCode: secret("JOIN_CODE", dev, "effect-days-2026"),
+      participantCookieKey: secret("PARTICIPANT_COOKIE_KEY", dev, "dev-participant-cookie-key")
+    })
+  )
+)
+
+// -----------------------------------------------------------------------------
+// Helpers
+// -----------------------------------------------------------------------------
+
+/** A secret that falls back to a public `devDefault` only under `alchemy dev`. */
+const secret = (name: string, dev: boolean, devDefault: string) =>
+  dev ? Config.Redacted(name).pipe(Config.withDefault(Redacted.make(devDefault))) : Config.Redacted(name)

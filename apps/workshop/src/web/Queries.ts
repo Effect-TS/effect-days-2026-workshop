@@ -1,19 +1,44 @@
 import { Query } from "@effect/ui"
+import {
+  EmbedKey,
+  ParticipantSnapshot,
+  PollId,
+  Presentation,
+  PresentationId,
+  PresenterView,
+  ResultsSnapshot
+} from "@workshop/domain"
 import { Effect, Schema } from "effect"
-import { Me, RegistrationStatus } from "@workshop/domain"
 import { makeApiClient } from "./ApiClient.ts"
 
-/** Loads the current signed-in Participant or Facilitator, or `null` when signed out. */
-export class GetMe extends Query.Service<GetMe>()("workshop/GetMe", {
+/** Every Presentation with its Polls in order. */
+export class GetPresentations extends Query.Service<GetPresentations>()("workshop/GetPresentations", {
   args: {},
-  success: Schema.NullOr(Me),
-  staleTime: "30 seconds"
+  success: Schema.Array(Presentation),
+  staleTime: "10 seconds"
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const client = yield* makeApiClient
+      return () => client.facilitator.listPresentations().pipe(Effect.orDie)
+    })
+  )
+}
+
+/**
+ * What the Participant View shows, or `null` when this device isn't a
+ * Participant (no cookie, or it expired).
+ */
+export class GetParticipantSnapshot extends Query.Service<GetParticipantSnapshot>()("workshop/GetParticipantSnapshot", {
+  args: {},
+  success: Schema.NullOr(ParticipantSnapshot),
+  staleTime: "0 seconds"
 }) {
   static readonly layer = this.toLayer(
     Effect.gen(function* () {
       const client = yield* makeApiClient
       return () =>
-        client.auth.me().pipe(
+        client.participant.getSnapshot().pipe(
           Effect.catchTag("Unauthorized", () => Effect.succeed(null)),
           Effect.orDie
         )
@@ -21,22 +46,52 @@ export class GetMe extends Query.Service<GetMe>()("workshop/GetMe", {
   )
 }
 
-/** Loads Registration status and live Participant count for the Facilitator Join Screen. */
-export class GetRegistrationStatus extends Query.Service<GetRegistrationStatus>()("workshop/GetRegistrationStatus", {
-  args: {},
-  success: Schema.NullOr(RegistrationStatus),
-  staleTime: "2 seconds",
-  refetchInterval: "3 seconds"
+/** One Poll's results, or `null` when the Poll doesn't exist. */
+export class GetResults extends Query.Service<GetResults>()("workshop/GetResults", {
+  args: { pollId: PollId },
+  success: Schema.NullOr(ResultsSnapshot),
+  staleTime: "0 seconds"
 }) {
   static readonly layer = this.toLayer(
     Effect.gen(function* () {
       const client = yield* makeApiClient
-      return () =>
-        client.registration.status().pipe(
-          Effect.catchTag("Unauthorized", () => Effect.succeed(null)),
-          Effect.catchTag("Forbidden", () => Effect.succeed(null)),
+      return ({ pollId }) =>
+        client.results.getResults({ params: { pollId } }).pipe(
+          Effect.catchTag("PollNotFound", () => Effect.succeed(null)),
           Effect.orDie
         )
+    })
+  )
+}
+
+/** A Presentation's Presenter View (Join Code and current snapshot), or `null` when the Presentation doesn't exist. */
+export class GetPresenter extends Query.Service<GetPresenter>()("workshop/GetPresenter", {
+  args: { presentationId: PresentationId },
+  success: Schema.NullOr(PresenterView),
+  staleTime: "0 seconds"
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const client = yield* makeApiClient
+      return ({ presentationId }) =>
+        client.facilitator.getPresenter({ params: { presentationId } }).pipe(
+          Effect.catchTag("PresentationNotFound", () => Effect.succeed(null)),
+          Effect.orDie
+        )
+    })
+  )
+}
+
+/** Every Embed Key, newest first. The secrets are never listed. */
+export class GetEmbedKeys extends Query.Service<GetEmbedKeys>()("workshop/GetEmbedKeys", {
+  args: {},
+  success: Schema.Array(EmbedKey),
+  staleTime: "10 seconds"
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const client = yield* makeApiClient
+      return () => client.facilitator.listEmbedKeys().pipe(Effect.orDie)
     })
   )
 }

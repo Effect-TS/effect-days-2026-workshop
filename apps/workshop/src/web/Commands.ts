@@ -1,8 +1,8 @@
 import { Command } from "@effect/ui"
+import { EmbedKeyId, PollId, PresentationId, ResponseInput } from "@workshop/domain"
 import { Effect, Schema } from "effect"
-import { TransferCode } from "@workshop/domain"
 import { makeApiClient } from "./ApiClient.ts"
-import { GetMe, GetRegistrationStatus } from "./Queries.ts"
+import { GetEmbedKeys, GetParticipantSnapshot, GetPresentations, GetPresenter, GetResults } from "./Queries.ts"
 
 export const ActionResult = Schema.Union([
   Schema.Struct({ ok: Schema.Literal(true) }),
@@ -10,106 +10,267 @@ export const ActionResult = Schema.Union([
 ])
 export type ActionResult = typeof ActionResult.Type
 
-export const TransferCodeResult = Schema.Union([
-  Schema.Struct({ ok: Schema.Literal(true), transferCode: TransferCode }),
+export class CreatePresentation extends Command.Service<CreatePresentation>()("workshop/CreatePresentation", {
+  args: { title: Schema.String },
+  success: ActionResult,
+  invalidates: () => [GetPresentations]
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const client = yield* makeApiClient
+      return ({ title }) => client.facilitator.createPresentation({ payload: { title } }).pipe(toActionResult)
+    })
+  )
+}
+
+export class AddMultipleChoicePoll extends Command.Service<AddMultipleChoicePoll>()("workshop/AddMultipleChoicePoll", {
+  args: { presentationId: PresentationId, question: Schema.String, options: Schema.Array(Schema.String) },
+  success: ActionResult,
+  invalidates: () => [GetPresentations]
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const client = yield* makeApiClient
+      return ({ presentationId, question, options }) =>
+        client.facilitator
+          .addMultipleChoicePoll({ params: { presentationId }, payload: { question, options } })
+          .pipe(toActionResult)
+    })
+  )
+}
+
+export class AddWordCloudPoll extends Command.Service<AddWordCloudPoll>()("workshop/AddWordCloudPoll", {
+  args: { presentationId: PresentationId, question: Schema.String },
+  success: ActionResult,
+  invalidates: () => [GetPresentations]
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const client = yield* makeApiClient
+      return ({ presentationId, question }) =>
+        client.facilitator.addWordCloudPoll({ params: { presentationId }, payload: { question } }).pipe(toActionResult)
+    })
+  )
+}
+
+/** Leaves a Word Cloud entry out of its Poll's results. Live results views update over their sockets. */
+export class HideEntry extends Command.Service<HideEntry>()("workshop/HideEntry", {
+  args: { pollId: PollId, text: Schema.String },
+  success: ActionResult,
+  invalidates: () => [GetResults, GetPresenter]
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const client = yield* makeApiClient
+      return ({ pollId, text }) =>
+        client.facilitator.hideEntry({ params: { pollId }, payload: { text } }).pipe(toActionResult)
+    })
+  )
+}
+
+export class ActivatePoll extends Command.Service<ActivatePoll>()("workshop/ActivatePoll", {
+  args: { pollId: PollId },
+  success: ActionResult,
+  invalidates: () => [GetPresentations, GetResults, GetPresenter]
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const client = yield* makeApiClient
+      return ({ pollId }) => client.facilitator.activatePoll({ params: { pollId } }).pipe(toActionResult)
+    })
+  )
+}
+
+export class ClosePoll extends Command.Service<ClosePoll>()("workshop/ClosePoll", {
+  args: { pollId: PollId },
+  success: ActionResult,
+  invalidates: () => [GetPresentations, GetResults, GetPresenter]
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const client = yield* makeApiClient
+      return ({ pollId }) => client.facilitator.closePoll({ params: { pollId } }).pipe(toActionResult)
+    })
+  )
+}
+
+export class RenamePresentation extends Command.Service<RenamePresentation>()("workshop/RenamePresentation", {
+  args: { presentationId: PresentationId, title: Schema.String },
+  success: ActionResult,
+  invalidates: () => [GetPresentations]
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const client = yield* makeApiClient
+      return ({ presentationId, title }) =>
+        client.facilitator.renamePresentation({ params: { presentationId }, payload: { title } }).pipe(toActionResult)
+    })
+  )
+}
+
+export class DeletePresentation extends Command.Service<DeletePresentation>()("workshop/DeletePresentation", {
+  args: { presentationId: PresentationId },
+  success: ActionResult,
+  invalidates: () => [GetPresentations]
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const client = yield* makeApiClient
+      return ({ presentationId }) =>
+        client.facilitator.deletePresentation({ params: { presentationId } }).pipe(toActionResult)
+    })
+  )
+}
+
+export class ReorderPolls extends Command.Service<ReorderPolls>()("workshop/ReorderPolls", {
+  args: { presentationId: PresentationId, pollIds: Schema.Array(PollId) },
+  success: ActionResult,
+  invalidates: () => [GetPresentations]
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const client = yield* makeApiClient
+      return ({ presentationId, pollIds }) =>
+        client.facilitator.reorderPolls({ params: { presentationId }, payload: { pollIds } }).pipe(toActionResult)
+    })
+  )
+}
+
+export class EditPoll extends Command.Service<EditPoll>()("workshop/EditPoll", {
+  args: { pollId: PollId, question: Schema.String, options: Schema.Array(Schema.String) },
+  success: ActionResult,
+  invalidates: () => [GetPresentations, GetResults]
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const client = yield* makeApiClient
+      return ({ pollId, question, options }) =>
+        client.facilitator.editPoll({ params: { pollId }, payload: { question, options } }).pipe(toActionResult)
+    })
+  )
+}
+
+export class DeletePoll extends Command.Service<DeletePoll>()("workshop/DeletePoll", {
+  args: { pollId: PollId },
+  success: ActionResult,
+  invalidates: () => [GetPresentations]
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const client = yield* makeApiClient
+      return ({ pollId }) => client.facilitator.deletePoll({ params: { pollId } }).pipe(toActionResult)
+    })
+  )
+}
+
+export class ClearResponses extends Command.Service<ClearResponses>()("workshop/ClearResponses", {
+  args: { pollId: PollId },
+  success: ActionResult,
+  invalidates: () => [GetPresentations, GetResults]
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const client = yield* makeApiClient
+      return ({ pollId }) => client.facilitator.clearResponses({ params: { pollId } }).pipe(toActionResult)
+    })
+  )
+}
+
+export class SetHiddenResults extends Command.Service<SetHiddenResults>()("workshop/SetHiddenResults", {
+  args: { pollId: PollId, hiddenResults: Schema.Boolean },
+  success: ActionResult,
+  invalidates: () => [GetPresentations, GetResults, GetPresenter]
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const client = yield* makeApiClient
+      return ({ pollId, hiddenResults }) =>
+        client.facilitator.setHiddenResults({ params: { pollId }, payload: { hiddenResults } }).pipe(toActionResult)
+    })
+  )
+}
+
+export class RevealResults extends Command.Service<RevealResults>()("workshop/RevealResults", {
+  args: { pollId: PollId },
+  success: ActionResult,
+  invalidates: () => [GetPresentations, GetResults, GetPresenter]
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const client = yield* makeApiClient
+      return ({ pollId }) => client.facilitator.revealResults({ params: { pollId } }).pipe(toActionResult)
+    })
+  )
+}
+
+/** Sets the Participant's Response to the Active Poll. Refetches the snapshot either way, so a closed Poll disappears. */
+export class Respond extends Command.Service<Respond>()("workshop/Respond", {
+  args: { pollId: PollId, response: ResponseInput },
+  success: ActionResult,
+  invalidates: () => [GetParticipantSnapshot]
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const client = yield* makeApiClient
+      return ({ pollId, response }) =>
+        client.participant.respond({ params: { pollId }, payload: response }).pipe(toActionResult)
+    })
+  )
+}
+
+/** The plain secret of a new Embed Key, which the server returns only once, or the error. */
+export const CreatedEmbedKeyResult = Schema.Union([
+  Schema.Struct({ ok: Schema.Literal(true), secret: Schema.String }),
   Schema.Struct({ ok: Schema.Literal(false), error: Schema.String })
 ])
-export type TransferCodeResult = typeof TransferCodeResult.Type
+export type CreatedEmbedKeyResult = typeof CreatedEmbedKeyResult.Type
 
-export class Register extends Command.Service<Register>()("workshop/Register", {
-  args: { joinCode: Schema.String, displayName: Schema.String },
-  success: ActionResult,
-  invalidates: () => [GetMe]
-}) {
-  static readonly layer = this.toLayer(
-    Effect.gen(function* () {
-      const client = yield* makeApiClient
-      return ({ joinCode, displayName }) =>
-        client.auth.register({ payload: { joinCode, displayName } }).pipe(toActionResult)
-    })
-  )
-}
-
-export class RedeemTransferCode extends Command.Service<RedeemTransferCode>()("workshop/RedeemTransferCode", {
-  args: { code: Schema.String },
-  success: ActionResult,
-  invalidates: () => [GetMe]
-}) {
-  static readonly layer = this.toLayer(
-    Effect.gen(function* () {
-      const client = yield* makeApiClient
-      return ({ code }) => client.auth.redeemTransferCode({ payload: { code } }).pipe(toActionResult)
-    })
-  )
-}
-
-export class CreateTransferCode extends Command.Service<CreateTransferCode>()("workshop/CreateTransferCode", {
+export class CreateEmbedKey extends Command.Service<CreateEmbedKey>()("workshop/CreateEmbedKey", {
   args: {},
-  success: TransferCodeResult
+  success: CreatedEmbedKeyResult,
+  invalidates: () => [GetEmbedKeys]
 }) {
   static readonly layer = this.toLayer(
     Effect.gen(function* () {
       const client = yield* makeApiClient
       return () =>
-        client.auth.createTransferCode().pipe(
+        client.facilitator.createEmbedKey().pipe(
           Effect.match({
-            onSuccess: (transferCode): TransferCodeResult => ({ ok: true, transferCode }),
-            onFailure: (error): TransferCodeResult => ({ ok: false, error: errorMessage(error) })
+            onSuccess: (created): CreatedEmbedKeyResult => ({ ok: true, secret: created.secret }),
+            onFailure: (error): CreatedEmbedKeyResult => ({ ok: false, error: errorMessage(error) })
           })
         )
     })
   )
 }
 
-export class FacilitatorSignIn extends Command.Service<FacilitatorSignIn>()("workshop/FacilitatorSignIn", {
-  args: { secret: Schema.String },
+export class RevokeEmbedKey extends Command.Service<RevokeEmbedKey>()("workshop/RevokeEmbedKey", {
+  args: { embedKeyId: EmbedKeyId },
   success: ActionResult,
-  invalidates: () => [GetMe, GetRegistrationStatus]
+  invalidates: () => [GetEmbedKeys]
 }) {
   static readonly layer = this.toLayer(
     Effect.gen(function* () {
       const client = yield* makeApiClient
-      return ({ secret }) => client.auth.facilitatorSignIn({ payload: { secret } }).pipe(toActionResult)
+      return ({ embedKeyId }) => client.facilitator.revokeEmbedKey({ params: { embedKeyId } }).pipe(toActionResult)
     })
   )
 }
 
-export class UpdateDisplayName extends Command.Service<UpdateDisplayName>()("workshop/UpdateDisplayName", {
-  args: { displayName: Schema.String },
-  success: ActionResult,
-  invalidates: () => [GetMe]
+/** Puts `text` on the clipboard. False when the browser refuses (no permission, insecure origin). */
+export class CopyToClipboard extends Command.Service<CopyToClipboard>()("workshop/CopyToClipboard", {
+  args: { text: Schema.String },
+  success: Schema.Boolean
 }) {
   static readonly layer = this.toLayer(
-    Effect.gen(function* () {
-      const client = yield* makeApiClient
-      return ({ displayName }) => client.auth.updateDisplayName({ payload: { displayName } }).pipe(toActionResult)
-    })
-  )
-}
-
-export class SignOut extends Command.Service<SignOut>()("workshop/SignOut", {
-  args: {},
-  success: ActionResult,
-  invalidates: () => [GetMe, GetRegistrationStatus]
-}) {
-  static readonly layer = this.toLayer(
-    Effect.gen(function* () {
-      const client = yield* makeApiClient
-      return () => client.auth.signOut().pipe(toActionResult)
-    })
-  )
-}
-
-export class SetRegistrationOpen extends Command.Service<SetRegistrationOpen>()("workshop/SetRegistrationOpen", {
-  args: { isOpen: Schema.Boolean },
-  success: ActionResult,
-  invalidates: () => [GetRegistrationStatus]
-}) {
-  static readonly layer = this.toLayer(
-    Effect.gen(function* () {
-      const client = yield* makeApiClient
-      return ({ isOpen }) => client.registration.setOpen({ payload: { isOpen } }).pipe(toActionResult)
-    })
+    Effect.succeed(({ text }) =>
+      Effect.promise(() =>
+        navigator.clipboard.writeText(text).then(
+          () => true,
+          () => false
+        )
+      )
+    )
   )
 }
 

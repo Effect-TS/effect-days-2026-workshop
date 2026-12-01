@@ -1,296 +1,169 @@
 /**
- * The server side of the HTTP API. It only needs a `SqlClient`, so the same
- * Layer runs on D1 in the Worker and on SQLite in the tests.
- *
- * D1 has no transactions: never use `sql.withTransaction` here.
+ * The server side of the HTTP API. It needs the Workshop room service, a
+ * Facilitator identity, a Participant identity and the Workshop config (the
+ * Presenter View shows the Join Code), so the same Layer runs in the Durable
+ * Object and in the tests.
  */
 import {
   Api,
-  Facilitator,
-  InvalidDisplayName,
-  InvalidFacilitatorSecret,
-  InvalidJoinCode,
-  InvalidTransferCode,
-  MAX_DISPLAY_NAME_LENGTH,
-  Participant,
-  RegistrationClosed,
-  RegistrationStatus,
-  TransferCode,
-  Workshop
+  CurrentFacilitator,
+  CurrentParticipant,
+  EmbedKeyAuthorization,
+  FacilitatorAuthorization,
+  ParticipantAuthorization,
+  PresenterView
 } from "@workshop/domain"
-import { Clock, Effect, Layer, Option, Redacted, Schema } from "effect"
-import { Digest, SecureRandom } from "effect/crypto"
-import { HttpApiBuilder } from "effect/http-api"
-import { SqlClient, SqlSchema } from "effect/sql"
-import * as AuthCrypto from "./AuthCrypto.ts"
-import * as Sessions from "./Sessions.ts"
+import { Context, Effect, Layer, Option, Redacted } from "effect"
+import { HttpServerRequest } from "effect/http"
+import { HttpApiBuilder, HttpApiError } from "effect/http-api"
+import { EmbedKeys } from "./EmbedKeys.ts"
+import { FacilitatorIdentity } from "./FacilitatorIdentity.ts"
+import { ParticipantIdentity } from "./ParticipantIdentity.ts"
 import { WorkshopConfig } from "./WorkshopConfig.ts"
+import { WorkshopRoom } from "./WorkshopRoom.ts"
 
-const TRANSFER_CODE_TTL_MS = 5 * 60 * 1000
+/** Every HttpApi group's handlers and middleware. Sub-layers are defined below, hence `Layer.suspend`. */
+export const ApiLayer = Layer.suspend(() =>
+  HttpApiBuilder.layer(Api).pipe(
+    Layer.provide([FacilitatorApiLayer, ParticipantApiLayer, ResultsApiLayer, EmbedApiLayer]),
+    Layer.provide([FacilitatorAuthorizationLayer, ParticipantAuthorizationLayer, EmbedKeyAuthorizationLayer])
+  )
+)
 
-const WorkshopApiLayer = HttpApiBuilder.group(
+const FacilitatorApiLayer = HttpApiBuilder.group(
   Api,
-  "workshop",
+  "facilitator",
   Effect.fn(function* (handlers) {
-    const sql = yield* SqlClient.SqlClient
-
-    const findWorkshop = SqlSchema.findOne({
-      Request: Schema.Void,
-      Result: Workshop,
-      execute: () => sql`SELECT name FROM workshop LIMIT 1`
-    })
+    const room = yield* WorkshopRoom
+    const embedKeys = yield* EmbedKeys
+    const config = yield* WorkshopConfig
 
     return handlers.handleAll({
-      get: () => findWorkshop(undefined).pipe(Effect.orDie)
+      listPresentations: () => room.listPresentations,
+      createPresentation: ({ payload }) => room.createPresentation(payload),
+      renamePresentation: ({ params, payload }) =>
+        room.renamePresentation({ presentationId: params.presentationId, title: payload.title }),
+      deletePresentation: ({ params }) => room.deletePresentation(params.presentationId),
+      getPresenter: ({ params }) =>
+        Effect.map(room.getPresenterSnapshot(params.presentationId), (snapshot) =>
+          PresenterView.make({ joinCode: Redacted.value(config.joinCode), snapshot })
+        ),
+      addMultipleChoicePoll: ({ params, payload }) =>
+        room.addMultipleChoicePoll({ presentationId: params.presentationId, ...payload }),
+      addWordCloudPoll: ({ params, payload }) =>
+        room.addWordCloudPoll({ presentationId: params.presentationId, question: payload.question }),
+      reorderPolls: ({ params, payload }) =>
+        room.reorderPolls({ presentationId: params.presentationId, pollIds: payload.pollIds }),
+      editPoll: ({ params, payload }) => room.editPoll({ pollId: params.pollId, ...payload }),
+      deletePoll: ({ params }) => room.deletePoll(params.pollId),
+      activatePoll: ({ params }) => room.activatePoll(params.pollId),
+      closePoll: ({ params }) => room.closePoll(params.pollId),
+      clearResponses: ({ params }) => room.clearResponses(params.pollId),
+      hideEntry: ({ params, payload }) => room.hideEntry({ pollId: params.pollId, text: payload.text }),
+      setHiddenResults: ({ params, payload }) =>
+        room.setHiddenResults({ pollId: params.pollId, hiddenResults: payload.hiddenResults }),
+      revealResults: ({ params }) => room.revealResults(params.pollId),
+      listEmbedKeys: () => embedKeys.list,
+      createEmbedKey: () => embedKeys.create,
+      revokeEmbedKey: ({ params }) => embedKeys.revoke(params.embedKeyId)
     })
   })
 )
 
-const AuthApiLayer = HttpApiBuilder.group(
+const ParticipantApiLayer = HttpApiBuilder.group(
   Api,
-  "auth",
+  "participant",
   Effect.fn(function* (handlers) {
-    const sql = yield* SqlClient.SqlClient
-    const config = yield* WorkshopConfig
-    const authCrypto = yield* AuthCrypto.make
-    const sessions = yield* Sessions.make(authCrypto)
-    const isRegistrationOpen = makeIsRegistrationOpen(sql)
-
-    const findParticipantById = SqlSchema.findOneOption({
-      Request: Schema.String,
-      Result: ParticipantRow,
-      execute: (id) => sql`SELECT id, display_name FROM participants WHERE id = ${id} LIMIT 1`
-    })
-
-    const redeemTransferCodeRow = SqlSchema.findOneOption({
-      Request: Schema.Struct({ codeHash: Schema.String, now: Schema.Number }),
-      Result: RedeemedTransferRow,
-      execute: ({ codeHash, now }) => sql`
-        UPDATE transfer_codes
-        SET used_at = ${now}
-        WHERE code_hash = ${codeHash} AND used_at IS NULL AND expires_at > ${now}
-        RETURNING participant_id
-      `
-    })
+    const room = yield* WorkshopRoom
+    const identity = yield* ParticipantIdentity
 
     return handlers.handleAll({
-      register: ({ payload }) =>
-        Effect.gen(function* () {
-          if (!(yield* isRegistrationOpen)) {
-            return yield* new RegistrationClosed({
-              message: "Registration is closed. Ask a Facilitator if you still need to join."
-            })
-          }
-
-          const codeMatches = yield* authCrypto.constantTimeEqual(payload.joinCode.trim(), config.joinCode)
-          if (!codeMatches) {
-            return yield* new InvalidJoinCode({
-              message: "That Join Code isn't valid. Ask a Facilitator for the link."
-            })
-          }
-
-          const displayName = yield* validateDisplayName(payload.displayName)
-          const id = yield* authCrypto.uuidV4()
-          const now = yield* Clock.currentTimeMillis
-
-          yield* sql`
-            INSERT INTO participants (id, display_name, created_at)
-            VALUES (${id}, ${displayName}, ${now})
-          `.pipe(Effect.orDie)
-
-          yield* sessions.create({ role: "participant", participantId: id })
-
-          return new Participant({ role: "participant", id, displayName })
-        }),
-
-      createTransferCode: () =>
-        Effect.gen(function* () {
-          const participant = yield* sessions.require("participant")
-          const code = yield* authCrypto.generateTransferCode()
-          const codeHash = yield* authCrypto.sha256Hex(AuthCrypto.normalizeTransferCode(code))
-          const now = yield* Clock.currentTimeMillis
-          const expiresAt = now + TRANSFER_CODE_TTL_MS
-
-          yield* sql`
-            INSERT INTO transfer_codes (code_hash, participant_id, expires_at)
-            VALUES (${codeHash}, ${participant.id}, ${expiresAt})
-          `.pipe(Effect.orDie)
-
-          return new TransferCode({ code, expiresAt })
-        }),
-
-      redeemTransferCode: ({ payload }) =>
-        Effect.gen(function* () {
-          const normalized = AuthCrypto.normalizeTransferCode(payload.code)
-          if (normalized.length === 0) {
-            return yield* new InvalidTransferCode({
-              message: "Enter a Transfer Code to sign in."
-            })
-          }
-
-          const codeHash = yield* authCrypto.sha256Hex(normalized)
-          const now = yield* Clock.currentTimeMillis
-          const redeemed = yield* redeemTransferCodeRow({ codeHash, now }).pipe(Effect.orDie)
-
-          if (Option.isNone(redeemed)) {
-            return yield* new InvalidTransferCode({
-              message: "That Transfer Code is invalid, expired, or already used."
-            })
-          }
-
-          const participantRow = yield* findParticipantById(redeemed.value.participant_id).pipe(Effect.orDie)
-          if (Option.isNone(participantRow)) {
-            return yield* new InvalidTransferCode({
-              message: "That Transfer Code is no longer valid."
-            })
-          }
-
-          yield* sessions.create({ role: "participant", participantId: participantRow.value.id })
-
-          return new Participant({
-            role: "participant",
-            id: participantRow.value.id,
-            displayName: participantRow.value.display_name
-          })
-        }),
-
-      facilitatorSignIn: ({ payload }) =>
-        Effect.gen(function* () {
-          const secretMatches = yield* authCrypto.constantTimeEqual(
-            payload.secret,
-            Redacted.value(config.facilitatorSecret)
-          )
-          if (!secretMatches) {
-            return yield* new InvalidFacilitatorSecret({
-              message: "Invalid Facilitator Secret."
-            })
-          }
-
-          yield* sessions.create({ role: "facilitator" })
-
-          return new Facilitator({ role: "facilitator" })
-        }),
-
-      me: () => sessions.current,
-
-      updateDisplayName: ({ payload }) =>
-        Effect.gen(function* () {
-          const participant = yield* sessions.require("participant")
-          const displayName = yield* validateDisplayName(payload.displayName)
-
-          yield* sql`
-            UPDATE participants
-            SET display_name = ${displayName}
-            WHERE id = ${participant.id}
-          `.pipe(Effect.orDie)
-
-          return new Participant({
-            role: "participant",
-            id: participant.id,
-            displayName
-          })
-        }),
-
-      signOut: () => sessions.end
+      join: ({ payload }) => Effect.asVoid(identity.join(payload.joinCode)),
+      getSnapshot: () => Effect.flatMap(CurrentParticipant, room.getParticipantSnapshot),
+      respond: ({ params, payload }) =>
+        Effect.flatMap(CurrentParticipant, (participantId) =>
+          room.respond({ participantId, pollId: params.pollId, response: payload })
+        )
     })
   })
 )
 
-const RegistrationApiLayer = HttpApiBuilder.group(
+const ResultsApiLayer = HttpApiBuilder.group(
   Api,
-  "registration",
+  "results",
   Effect.fn(function* (handlers) {
-    const sql = yield* SqlClient.SqlClient
-    const config = yield* WorkshopConfig
-    const sessions = yield* Sessions.make(yield* AuthCrypto.make)
-    const isRegistrationOpen = makeIsRegistrationOpen(sql)
+    const room = yield* WorkshopRoom
 
-    const countParticipants = SqlSchema.findOne({
-      Request: Schema.Void,
-      Result: CountRow,
-      execute: () => sql`SELECT COUNT(*) AS count FROM participants`
+    return handlers.handleAll({
+      getResults: ({ params }) => room.getResults(params.pollId)
     })
+  })
+)
 
-    const readStatus = Effect.gen(function* () {
-      const [isOpen, count] = yield* Effect.all([isRegistrationOpen, countParticipants(undefined).pipe(Effect.orDie)])
-      return new RegistrationStatus({
-        isOpen,
-        participantCount: count.count,
-        joinCode: config.joinCode
+const EmbedApiLayer = HttpApiBuilder.group(
+  Api,
+  "embed",
+  Effect.fn(function* (handlers) {
+    const room = yield* WorkshopRoom
+
+    return handlers.handleAll({
+      activatePoll: ({ params }) => room.activatePoll(params.pollId),
+      closePoll: ({ params }) => room.closePoll(params.pollId)
+    })
+  })
+)
+
+/** Embed control carries the Embed Key as `Authorization: Bearer <secret>`. */
+const EmbedKeyAuthorizationLayer = Layer.effect(
+  EmbedKeyAuthorization,
+  Effect.gen(function* () {
+    const embedKeys = yield* EmbedKeys
+    return EmbedKeyAuthorization.of((httpEffect) =>
+      Effect.gen(function* () {
+        const request = yield* HttpServerRequest.HttpServerRequest
+        const match = /^Bearer\s+(\S+)$/i.exec(request.headers.authorization ?? "")
+        if (match === null || !(yield* embedKeys.verify(match[1]!))) {
+          return yield* new HttpApiError.Unauthorized()
+        }
+        return yield* httpEffect
       })
-    })
-
-    return handlers.handleAll({
-      status: () =>
-        Effect.gen(function* () {
-          yield* sessions.require("facilitator")
-          return yield* readStatus
-        }),
-
-      setOpen: ({ payload }) =>
-        Effect.gen(function* () {
-          yield* sessions.require("facilitator")
-          const value = payload.isOpen ? 1 : 0
-          yield* sql`UPDATE workshop SET registration_open = ${value} WHERE id = 1`.pipe(Effect.orDie)
-          return yield* readStatus
-        })
-    })
+    )
   })
 )
 
-export const ApiLayer = HttpApiBuilder.layer(Api).pipe(
-  Layer.provide(WorkshopApiLayer),
-  Layer.provide(AuthApiLayer),
-  Layer.provide(RegistrationApiLayer),
-  Layer.provide(Digest.layerWebCrypto),
-  Layer.provide(SecureRandom.layerWebCrypto)
+const ParticipantAuthorizationLayer = Layer.effect(
+  ParticipantAuthorization,
+  Effect.map(ParticipantIdentity, (identity) =>
+    ParticipantAuthorization.of(requireIdentity(identity.identify, CurrentParticipant))
+  )
+)
+
+const FacilitatorAuthorizationLayer = Layer.effect(
+  FacilitatorAuthorization,
+  Effect.map(FacilitatorIdentity, (identity) =>
+    FacilitatorAuthorization.of(requireIdentity(identity.identify, CurrentFacilitator))
+  )
 )
 
 // -----------------------------------------------------------------------------
 // Helpers
 // -----------------------------------------------------------------------------
 
-const RegistrationRow = Schema.Struct({
-  registration_open: Schema.Number
-})
-
-const CountRow = Schema.Struct({
-  count: Schema.Number
-})
-
-const ParticipantRow = Schema.Struct({
-  id: Schema.String,
-  display_name: Schema.String
-})
-
-const RedeemedTransferRow = Schema.Struct({
-  participant_id: Schema.String
-})
-
-/** Reads Open/Closed Registration. The `registration_open` column stores it as 1 or 0. */
-function makeIsRegistrationOpen(sql: SqlClient.SqlClient): Effect.Effect<boolean> {
-  const findRegistrationRow = SqlSchema.findOne({
-    Request: Schema.Void,
-    Result: RegistrationRow,
-    execute: () => sql`SELECT registration_open FROM workshop WHERE id = 1`
-  })
-  return findRegistrationRow(undefined).pipe(
-    Effect.map((row) => row.registration_open === 1),
-    Effect.orDie
-  )
-}
-
-function validateDisplayName(raw: string): Effect.Effect<string, InvalidDisplayName> {
-  const trimmed = raw.trim()
-  if (trimmed.length === 0) {
-    return Effect.fail(new InvalidDisplayName({ message: "Display Name cannot be blank." }))
-  }
-  if (trimmed.length > MAX_DISPLAY_NAME_LENGTH) {
-    return Effect.fail(
-      new InvalidDisplayName({
-        message: `Display Name must be ${MAX_DISPLAY_NAME_LENGTH} characters or fewer.`
-      })
-    )
-  }
-  return Effect.succeed(trimmed)
-}
+/**
+ * Middleware body: runs `httpEffect` with whoever `identify` finds in the
+ * request provided as `current`, or fails with `Unauthorized`.
+ */
+const requireIdentity =
+  <I, S>(
+    identify: (request: HttpServerRequest.HttpServerRequest) => Effect.Effect<Option.Option<S>>,
+    current: Context.Key<I, S>
+  ) =>
+  <A, E, R>(httpEffect: Effect.Effect<A, E, R>) =>
+    Effect.gen(function* () {
+      const request = yield* HttpServerRequest.HttpServerRequest
+      const identity = yield* identify(request)
+      if (Option.isNone(identity)) {
+        return yield* new HttpApiError.Unauthorized()
+      }
+      return yield* Effect.provideService(httpEffect, current, identity.value)
+    })

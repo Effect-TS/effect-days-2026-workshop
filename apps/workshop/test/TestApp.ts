@@ -1,47 +1,88 @@
 /**
- * The test harness: the real API Layer, running in-process against a fresh
- * in-memory SQLite database, called through typed HttpApi clients with
- * per-client cookie jars.
+ * The test harness: the real `ApiLayer`, with the Workshop room service on a
+ * fresh in-memory SQLite database, called through typed HttpApi clients.
  *
  * Requests go through `HttpRouter.toWebHandler`, so routing, cookies,
- * encoding, and decoding are the same as on the Worker. No port is opened.
+ * encoding and decoding are the same as in the Durable Object. No port is
+ * opened. Each client has its own cookie jar, so each one is a separate device.
  */
 import { SqliteClient } from "@effect/sql-sqlite-node"
-import { Api } from "@workshop/domain"
-import { ConfigProvider, Effect, Layer } from "effect"
-import { FetchHttpClient, HttpClient, HttpRouter, HttpServer } from "effect/http"
+import {
+  Api,
+  CLOUDFLARE_ACCESS_JWT_HEADER,
+  type LiveMessage,
+  type ResultsSnapshot,
+  LiveMessageJson,
+  type ParticipantSnapshot,
+  STAND_IN_FACILITATOR_HEADER
+} from "@workshop/domain"
+import { Clock, Context, Data, Effect, Layer, Redacted, Schema } from "effect"
+import { FetchHttpClient, HttpClient, HttpRouter, HttpServer, HttpServerResponse } from "effect/http"
 import { HttpApiClient } from "effect/http-api"
-import { SqlClient } from "effect/sql"
-import * as Fs from "node:fs"
 import { ApiLayer } from "../src/server/ApiLayer.ts"
+import * as EmbedKeys from "../src/server/EmbedKeys.ts"
+import * as FacilitatorIdentity from "../src/server/FacilitatorIdentity.ts"
+import { LiveSockets } from "../src/server/LiveSockets.ts"
+import { LiveUpdatesLayer } from "../src/server/LiveUpdates.ts"
+import * as ParticipantIdentity from "../src/server/ParticipantIdentity.ts"
+import { WorkshopConfig } from "../src/server/WorkshopConfig.ts"
+import * as WorkshopRoom from "../src/server/WorkshopRoom.ts"
 
-const migrationsDir = new URL("../migrations/", import.meta.url)
-
+export const FACILITATOR_EMAIL = "facilitator@example.com"
 export const TEST_JOIN_CODE = "test-join-code"
-export const TEST_FACILITATOR_SECRET = "test-facilitator-secret"
+
+export interface AppOptions {
+  /** How the app identifies Facilitators. Defaults to the stand-in identity. */
+  readonly identity?: Layer.Layer<FacilitatorIdentity.FacilitatorIdentity> | undefined
+}
+
+export interface ClientOptions {
+  /** Signs every request in as this Facilitator through the stand-in identity header. */
+  readonly facilitatorEmail?: string | undefined
+  /** Sends this Cloudflare Access JWT on every request, as the Access edge does. */
+  readonly accessJwt?: string | undefined
+  /** Sends this Embed Key as a bearer token on every request, as an Embed does. */
+  readonly embedKey?: string | undefined
+}
 
 /**
- * Starts a fresh app with an empty database and returns a factory for
- * independent cookie-aware clients (simulating separate browsers/devices).
+ * Starts a fresh app with an empty Workshop and returns factories for
+ * independent clients.
+ *
+ * Every request runs with the test's clock, so `TestClock.adjust` moves the
+ * app's time too.
  */
-export const makeApp = (options?: { readonly joinCode?: string; readonly facilitatorSecret?: string }) =>
-  Effect.gen(function* () {
-    const configProvider = ConfigProvider.fromEnvRecord({
-      JOIN_CODE: options?.joinCode ?? TEST_JOIN_CODE,
-      FACILITATOR_SECRET: options?.facilitatorSecret ?? TEST_FACILITATOR_SECRET
-    })
+export const makeAppWith = Effect.fnUntraced(function* (appOptions?: AppOptions) {
+  const clock = yield* Clock.Clock
+  const sockets: Array<FakeSocket> = []
+  const app = HttpRouter.toWebHandler(
+    Layer.mergeAll(ApiLayer, LiveUpdatesLayer).pipe(
+      Layer.provide([
+        WorkshopRoom.WorkshopRoomLayer,
+        ParticipantIdentity.ParticipantIdentityLayer,
+        EmbedKeys.EmbedKeysLayer
+      ]),
+      Layer.provide(SqliteClient.layer({ filename: ":memory:" })),
+      Layer.provide(appOptions?.identity ?? FacilitatorIdentity.StandInIdentityLayer),
+      Layer.provide(TestConfigLayer),
+      Layer.provide(fakeLiveSockets(sockets)),
+      Layer.provide(HttpServer.layerServices),
+      // The live broadcaster runs in the app's own fibers: give them the test's clock too.
+      Layer.provide(Layer.succeed(Clock.Clock, clock))
+    ),
+    { disableLogger: true }
+  )
+  yield* Effect.addFinalizer(() => Effect.promise(app.dispose))
+  const requestContext = Context.make(Clock.Clock, clock)
+  const handle = (request: Request) => app.handler(request, requestContext)
+  const fetchers = new WeakMap<ApiClient, typeof fetch>()
 
-    const app = HttpRouter.toWebHandler(
-      ApiLayer.pipe(
-        Layer.provide(DatabaseLayer),
-        Layer.provide(HttpServer.layerServices),
-        Layer.provide(ConfigProvider.layer(configProvider))
-      ),
-      { disableLogger: true }
-    )
-    yield* Effect.addFinalizer(() => Effect.promise(app.dispose))
+  /** Sends a raw request, for checking what a browser would see (headers, cookies). */
+  const fetchRaw = (path: string, init?: RequestInit) =>
+    Effect.promise(() => handle(new Request(new URL(path, "http://localhost"), init)))
 
-    const makeClient = Effect.gen(function* () {
+  const makeClient = (options?: ClientOptions) =>
+    Effect.gen(function* () {
       const cookies = new Map<string, string>()
 
       const fetchFromApp: typeof fetch = async (input, init) => {
@@ -50,7 +91,16 @@ export const makeApp = (options?: { readonly joinCode?: string; readonly facilit
         if (cookieHeader !== undefined) {
           request.headers.set("cookie", cookieHeader)
         }
-        const response = await app.handler(request)
+        if (options?.facilitatorEmail !== undefined) {
+          request.headers.set(STAND_IN_FACILITATOR_HEADER, options.facilitatorEmail)
+        }
+        if (options?.accessJwt !== undefined) {
+          request.headers.set(CLOUDFLARE_ACCESS_JWT_HEADER, options.accessJwt)
+        }
+        if (options?.embedKey !== undefined) {
+          request.headers.set("authorization", `Bearer ${options.embedKey}`)
+        }
+        const response = await handle(request)
         applySetCookies(cookies, response.headers)
         return response
       }
@@ -58,50 +108,140 @@ export const makeApp = (options?: { readonly joinCode?: string; readonly facilit
       const httpClient = (yield* HttpClient.HttpClient.pipe(Effect.provide(FetchHttpClient.layer))).pipe(
         HttpClient.transformResponse(Effect.provideService(FetchHttpClient.Fetch, fetchFromApp))
       )
-      return yield* HttpApiClient.makeWith(Api, { httpClient, baseUrl: "http://localhost" })
+      const client = yield* HttpApiClient.makeWith(Api, { httpClient, baseUrl: "http://localhost" })
+      fetchers.set(client, fetchFromApp)
+      return client
     })
 
-    return { makeClient }
+  /**
+   * Opens a live WebSocket as `client` (same cookies and identity). Fails with
+   * `SocketRefused` if the upgrade is refused. `messages` is everything the
+   * socket has received so far, oldest first.
+   */
+  const openSocket = (client: ApiClient, path: string) =>
+    Effect.gen(function* () {
+      const fetchFromApp = fetchers.get(client)!
+      const response = yield* Effect.promise(() =>
+        fetchFromApp(new URL(path, "http://localhost"), { headers: { upgrade: "websocket" } })
+      )
+      const id = response.headers.get(FAKE_SOCKET_HEADER)
+      if (id === null) {
+        return yield* new SocketRefused({ status: response.status })
+      }
+      const socket = sockets[Number(id)]!
+      return {
+        messages: Effect.sync(() => socket.messages.map((text) => Schema.decodeSync(LiveMessageJson)(text))),
+        close: Effect.sync(() => {
+          socket.open = false
+        })
+      }
+    })
+
+  return {
+    /** A client with no identity: a stranger, or a Participant once it joins. */
+    makeClient: makeClient(),
+    /** A client signed in as a Facilitator. */
+    makeFacilitatorClient: (email: string = FACILITATOR_EMAIL) => makeClient({ facilitatorEmail: email }),
+    fetchRaw,
+    openSocket,
+    /** A client whose requests carry `jwt`, as if they came through Cloudflare Access. */
+    makeAccessClient: (jwt: string) => makeClient({ accessJwt: jwt }),
+    /** A client that sends `embedKey` as a bearer token, like an Embed controlling its Poll. */
+    makeEmbedClient: (embedKey: string) => makeClient({ embedKey })
+  }
+})
+
+/** {@link makeAppWith} with the stand-in Facilitator identity. */
+export const makeApp = makeAppWith()
+
+export type ApiClient = HttpApiClient.ForApi<typeof Api>
+
+/** A new device that has joined with the Join Code. */
+export const makeParticipant = (makeClient: Effect.Effect<ApiClient>) =>
+  Effect.gen(function* () {
+    const client = yield* makeClient
+    yield* client.participant.join({ payload: { joinCode: TEST_JOIN_CODE } })
+    return client
   })
 
-/** Starts a fresh app with an empty database and returns a single client for it. */
-export const makeClient = Effect.gen(function* () {
-  const { makeClient: create } = yield* makeApp()
-  return yield* create
-})
+/** A Participant snapshot's own Response as a plain object, or null. */
+export const responseOf = (snapshot: ParticipantSnapshot) => {
+  const response = snapshot.response
+  if (response === null) return null
+  return response.text === null
+    ? { pollId: response.pollId, optionId: response.optionId }
+    : { pollId: response.pollId, text: response.text }
+}
+
+/** A Word Cloud results snapshot's entries as plain objects. */
+export const entriesOf = (results: ResultsSnapshot) =>
+  results.entries.map((entry) => ({ text: entry.text, count: entry.count }))
+
+/** Adds a Multiple Choice Poll to a fresh Presentation. */
+export const addPoll = (facilitator: ApiClient["facilitator"], question: string, options: ReadonlyArray<string>) =>
+  Effect.gen(function* () {
+    const presentation = yield* facilitator.createPresentation({ payload: { title: `About: ${question}` } })
+    return yield* facilitator.addMultipleChoicePoll({
+      params: { presentationId: presentation.id },
+      payload: { question, options }
+    })
+  })
+
+/** Every Poll's status, in Dashboard order. */
+export const pollStatuses = (facilitator: ApiClient["facilitator"]) =>
+  Effect.map(facilitator.listPresentations(), (presentations) =>
+    presentations.flatMap((presentation) => presentation.polls.map((poll) => poll.status))
+  )
+
+export class SocketRefused extends Data.TaggedError("SocketRefused")<{ readonly status: number }> {}
+
+export type { LiveMessage }
 
 // -----------------------------------------------------------------------------
 // Helpers
 // -----------------------------------------------------------------------------
 
-/**
- * Applies `migrations/*.sql` in name order, as Alchemy does for D1.
- * Splits multi-statement migration files on `;` so SQLite runs every statement.
- */
-const MigrationsLayer = Layer.effectDiscard(
-  Effect.gen(function* () {
-    const sql = yield* SqlClient.SqlClient
-    const files = Fs.readdirSync(migrationsDir)
-      .filter((file) => file.endsWith(".sql"))
-      .toSorted()
-    for (const file of files) {
-      const content = Fs.readFileSync(new URL(file, migrationsDir), "utf8")
-      const statements = content
-        .split(";")
-        .map((statement) => statement.trim())
-        .filter((statement) => statement.length > 0)
-      for (const statement of statements) {
-        yield* sql.unsafe(statement)
-      }
-    }
+const FAKE_SOCKET_HEADER = "x-test-socket"
+
+interface FakeSocket {
+  readonly tags: ReadonlyArray<string>
+  readonly messages: Array<string>
+  open: boolean
+}
+
+/** Keeps sockets in memory, like the Durable Object's tagged hibernatable sockets. */
+function fakeLiveSockets(sockets: Array<FakeSocket>) {
+  return Layer.succeed(
+    LiveSockets,
+    LiveSockets.of({
+      accept: (tags, firstMessage) =>
+        Effect.sync(() => {
+          const id = sockets.push({ tags, messages: [firstMessage], open: true }) - 1
+          return HttpServerResponse.empty({ status: 204, headers: { [FAKE_SOCKET_HEADER]: String(id) } })
+        }),
+      withTag: (tag) =>
+        Effect.sync(() =>
+          sockets
+            .filter((socket) => socket.open && socket.tags.includes(tag))
+            .map((socket) => ({
+              tags: socket.tags,
+              send: (message: string) => Effect.sync(() => socket.messages.push(message))
+            }))
+        )
+    })
+  )
+}
+
+const TestConfigLayer = Layer.succeed(
+  WorkshopConfig,
+  WorkshopConfig.of({
+    joinCode: Redacted.make(TEST_JOIN_CODE),
+    participantCookieKey: Redacted.make("test-participant-cookie-key")
   })
 )
 
-const DatabaseLayer = MigrationsLayer.pipe(Layer.provideMerge(SqliteClient.layer({ filename: ":memory:" })))
-
 function applySetCookies(jar: Map<string, string>, headers: Headers): void {
-  const setCookies = headers.getSetCookie()
-  for (const header of setCookies) {
+  for (const header of headers.getSetCookie()) {
     const [pair, ...attrs] = header.split(";").map((part) => part.trim())
     if (!pair) continue
     const eq = pair.indexOf("=")
