@@ -123,6 +123,47 @@ describe("Live updates", () => {
     })
   )
 
+  it.effect("revealing Hidden Results reaches results and Presenter View sockets but not Participants", () =>
+    Effect.gen(function* () {
+      const { makeClient, makeFacilitatorClient, openSocket } = yield* TestApp.makeApp
+      const facilitatorClient = yield* makeFacilitatorClient()
+      const { facilitator } = facilitatorClient
+      const ada = yield* TestApp.makeParticipant(makeClient)
+      const poll = yield* TestApp.addPoll(facilitator, "Tabs or spaces?", ["Tabs", "Spaces"])
+      yield* facilitator.setHiddenResults({ params: { pollId: poll.id }, payload: { hiddenResults: true } })
+      yield* facilitator.activatePoll({ params: { pollId: poll.id } })
+      yield* ada.participant.respond({ params: { pollId: poll.id }, payload: { optionId: poll.options[0]!.id } })
+      yield* settle
+      const resultsSocket = yield* openSocket(yield* makeClient, `/api/live/polls/${poll.id}`)
+      const presenterSocket = yield* openSocket(facilitatorClient, `/api/live/presentations/${poll.presentationId}`)
+      const adaSocket = yield* openSocket(ada, "/api/live/participant")
+
+      yield* facilitator.revealResults({ params: { pollId: poll.id } })
+      yield* settle
+
+      const shown = (results: {
+        readonly hidden: boolean
+        readonly options: ReadonlyArray<{ readonly count?: number }>
+      }) => ({
+        hidden: results.hidden,
+        counts: results.options.map((option) => option.count ?? null)
+      })
+      const before = { hidden: true, counts: [null, null] }
+      const after = { hidden: false, counts: [1, 0] }
+      assert.deepStrictEqual(
+        (yield* resultsSocket.messages).flatMap((m) => (m._tag === "ResultsSnapshot" ? [shown(m.snapshot)] : [])),
+        [before, after]
+      )
+      assert.deepStrictEqual(
+        (yield* presenterSocket.messages).flatMap((m) =>
+          m._tag === "PresenterSnapshot" && m.snapshot.activePoll ? [shown(m.snapshot.activePoll)] : []
+        ),
+        [before, after]
+      )
+      assert.strictEqual((yield* adaSocket.messages).length, 1)
+    })
+  )
+
   it.effect("sockets are refused without the right identity or for something that doesn't exist", () =>
     Effect.gen(function* () {
       const { makeClient, makeFacilitatorClient, openSocket } = yield* TestApp.makeApp

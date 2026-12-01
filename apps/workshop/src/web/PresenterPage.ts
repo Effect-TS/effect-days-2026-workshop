@@ -3,11 +3,11 @@ import { Html, HtmlSubscription } from "@effect/ui/html"
 import { LivePaths, PollId, PresentationId, PresenterSnapshot, type Presentation, stepPoll } from "@workshop/domain"
 import { Effect, Schema, Stream } from "effect"
 import { AsyncResult } from "effect/reactivity"
-import { ActionResult, ActivatePoll, ClosePoll } from "./Commands.ts"
+import { ActionResult, ActivatePoll, ClosePoll, RevealResults } from "./Commands.ts"
 import * as LiveSocket from "./LiveSocket.ts"
 import { encodeQrMatrix } from "./QrCode.ts"
 import { GetPresentations, GetPresenter } from "./Queries.ts"
-import { resultsBars } from "./ResultsBars.ts"
+import { resultsView } from "./ResultsBars.ts"
 
 const Props = Schema.Struct({ presentationId: PresentationId })
 
@@ -24,6 +24,7 @@ const Message = UiSchema.TaggedEnum({
   PressedNext: {},
   PressedPrevious: {},
   PressedClose: {},
+  PressedReveal: {},
   PressedFullScreen: {},
   CompletedAction: { result: ActionResult },
   ReceivedSnapshot: { snapshot: PresenterSnapshot }
@@ -41,7 +42,7 @@ const EnterFullScreen = Command.make("workshop/EnterFullScreen", { args: {} }, (
  * It starts on the join screen (join URL and QR code). The right and left
  * arrows (or a clicker's Page Down and Page Up) activate the next or previous
  * Poll and show its results live; `J` closes the Active Poll and goes back to
- * the join screen; `F` enters full screen.
+ * the join screen; `R` reveals Hidden Results; `F` enters full screen.
  */
 export const PresenterPage = Html.component({
   name: "PresenterPage",
@@ -83,6 +84,11 @@ export const PresenterPage = Html.component({
           return $.set({ ...$.model, error: null }).run(
             Command.map(ClosePoll.make({ pollId: activePoll.pollId }), complete)
           )
+        case "PressedReveal":
+          if (activePoll === null || !activePoll.hidden) return $.model
+          return $.set({ ...$.model, error: null }).run(
+            Command.map(RevealResults.make({ pollId: activePoll.pollId }), complete)
+          )
         case "PressedFullScreen":
           return $.set($.model).run(EnterFullScreen.make({}))
         case "CompletedAction":
@@ -106,6 +112,7 @@ export const PresenterPage = Html.component({
         { key: "ArrowLeft", message: Message.PressedPrevious() },
         { key: "PageUp", message: Message.PressedPrevious() },
         { key: "j", message: Message.PressedClose() },
+        { key: "r", message: Message.PressedReveal() },
         { key: "f", message: Message.PressedFullScreen() }
       ])
     ],
@@ -147,7 +154,7 @@ export const PresenterPage = Html.component({
             ? joinScreen(value.joinCode)
             : h.div
                 .class("presenter-poll")
-                .children(h.h1.class("presenter-question").children(activePoll.question), resultsBars(h, activePoll))
+                .children(h.h1.class("presenter-question").children(activePoll.question), resultsView(h, activePoll))
         }
       })
 
@@ -159,7 +166,7 @@ export const PresenterPage = Html.component({
             .class("presenter-footer")
             .children(
               model.error !== null ? h.span.class("presenter-error").children(model.error) : null,
-              h.span.children("← → Poll · J join screen · F full screen"),
+              h.span.children("← → Poll · J join screen · R reveal results · F full screen"),
               h.a.attr("href", "/dashboard").children("Dashboard")
             )
         )
@@ -171,6 +178,7 @@ export const PresenterPage = Html.component({
       GetPresentations.layer,
       ActivatePoll.layer,
       ClosePoll.layer,
+      RevealResults.layer,
       LiveSocket.layer
     ])
   )

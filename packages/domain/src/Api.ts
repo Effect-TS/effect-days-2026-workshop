@@ -118,6 +118,21 @@ export class FacilitatorApi extends HttpApiGroup.make("facilitator")
       error: PollNotFound
     })
   )
+  .add(
+    HttpApiEndpoint.put("setHiddenResults", "/polls/:pollId/hidden-results", {
+      params: { pollId: PollId },
+      payload: Schema.Struct({ hiddenResults: Schema.Boolean }),
+      success: Poll,
+      error: PollNotFound
+    })
+  )
+  .add(
+    HttpApiEndpoint.post("revealResults", "/polls/:pollId/reveal-results", {
+      params: { pollId: PollId },
+      success: Poll,
+      error: PollNotFound
+    })
+  )
   .middleware(FacilitatorAuthorization)
   .prefix("/api/facilitator") {}
 
