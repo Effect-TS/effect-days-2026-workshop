@@ -4,14 +4,14 @@
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] The join endpoint checks the Join Code from config in constant time and sets a signed, HttpOnly, Secure, SameSite=Lax cookie with a random Participant id, valid for 24 hours
-- [ ] A wrong or missing Join Code shows an invalid-link message on the Participant View
-- [ ] Facilitators can activate and close a Poll; activating one closes the current Active Poll; activating the Active Poll again changes nothing
-- [ ] The Participant snapshot returns the Active Poll (question and options, no results) or none, plus the Participant's own Response
-- [ ] A Participant can submit and change one Response per Poll (an upsert); submitting to a Poll that isn't active fails with a clear error the Participant View shows
-- [ ] The public results snapshot returns status, question, options, a count per option, the total and a revision number
-- [ ] The Participant View shows the answer form, the Participant's own Response, or a waiting screen when no Poll is active
-- [ ] The Dashboard has Activate/Close actions and a results page per Poll
-- [ ] Tests cover valid and invalid Join Codes, the 24-hour cookie (with `TestClock`), one Response per Participant across two clients, changing a Response, rejection when not active, and activation closing the previous Poll
+- [x] The join endpoint checks the Join Code from config in constant time and sets a signed, HttpOnly, Secure, SameSite=Lax cookie with a random Participant id, valid for 24 hours
+- [x] A wrong or missing Join Code shows an invalid-link message on the Participant View
+- [x] Facilitators can activate and close a Poll; activating one closes the current Active Poll; activating the Active Poll again changes nothing
+- [x] The Participant snapshot returns the Active Poll (question and options, no results) or none, plus the Participant's own Response
+- [x] A Participant can submit and change one Response per Poll (an upsert); submitting to a Poll that isn't active fails with a clear error the Participant View shows
+- [x] The public results snapshot returns status, question, options, a count per option, the total and a revision number
+- [x] The Participant View shows the answer form, the Participant's own Response, or a waiting screen when no Poll is active
+- [x] The Dashboard has Activate/Close actions and a results page per Poll
+- [x] Tests cover valid and invalid Join Codes, the 24-hour cookie (with `TestClock`), one Response per Participant across two clients, changing a Response, rejection when not active, and activation closing the previous Poll

@@ -37,6 +37,10 @@ Local dev has no Cloudflare Access in front of it, so Facilitators are identifie
 `x-stand-in-facilitator-email` header, which the Dashboard always sends. Only `alchemy dev` turns the stand-in on
 (through `ALCHEMY_DEV`); deployed, the header is ignored.
 
+Participants join at http://localhost:1337/join?code=effect-days-2026. Locally the Join Code defaults to
+`effect-days-2026` and the Participant cookie key to a dev value; set `JOIN_CODE` and `PARTICIPANT_COOKIE_KEY` in
+`.env` to change them, and in Infisical before deploying.
+
 The Worker reloads when server code changes. After changing frontend code, stop and run `pnpm dev` again.
 
 ## Deploy to Cloudflare

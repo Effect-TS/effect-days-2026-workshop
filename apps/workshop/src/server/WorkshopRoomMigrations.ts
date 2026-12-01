@@ -36,5 +36,22 @@ export const migrations = {
       )
     `
     yield* sql`CREATE INDEX poll_options_by_poll ON poll_options (poll_id, position)`
+  }),
+  "0002_live_polls_and_responses": Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient
+    // Goes up with every change to a Poll's status or Responses.
+    yield* sql`ALTER TABLE polls ADD COLUMN revision INTEGER NOT NULL DEFAULT 0`
+    yield* sql`CREATE UNIQUE INDEX polls_one_active ON polls (status) WHERE status = 'active'`
+    // One Response per Participant per Poll: `option_id` for Multiple Choice, `text` for Word Cloud.
+    yield* sql`
+      CREATE TABLE responses (
+        poll_id INTEGER NOT NULL REFERENCES polls (id) ON DELETE CASCADE,
+        participant_id TEXT NOT NULL,
+        option_id INTEGER REFERENCES poll_options (id) ON DELETE CASCADE,
+        text TEXT,
+        updated_at INTEGER NOT NULL,
+        PRIMARY KEY (poll_id, participant_id)
+      )
+    `
   })
 }

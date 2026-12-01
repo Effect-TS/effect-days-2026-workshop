@@ -64,7 +64,7 @@ describe("Facilitator identity through Cloudflare Access", () => {
     Effect.gen(function* () {
       const access = yield* TestAccess.makeTeam
       const { makeClient, makeFacilitatorClient } = yield* TestApp.makeAppWith({ identity: access.identity })
-      const participant = yield* makeClient
+      const participant = yield* TestApp.makeParticipant(makeClient)
       const pretender = yield* makeFacilitatorClient("facilitator@example.com")
 
       const participantError = yield* participant.facilitator.listPresentations().pipe(Effect.flip)

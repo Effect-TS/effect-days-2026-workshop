@@ -56,3 +56,31 @@ export class PresentationNotFound extends Schema.TaggedError<PresentationNotFoun
   { message: Schema.String },
   { httpApiStatus: 404 }
 ) {}
+
+export class PollNotFound extends Schema.TaggedError<PollNotFound>()(
+  "PollNotFound",
+  { message: Schema.String },
+  { httpApiStatus: 404 }
+) {}
+
+/** One option of a Multiple Choice Poll with how many Responses chose it. */
+export class OptionResult extends Schema.Class<OptionResult>("OptionResult")({
+  id: PollOptionId,
+  label: Schema.String,
+  count: Schema.Int
+}) {}
+
+/**
+ * A Poll's results as the Presenter View, the Embed and the Dashboard show
+ * them. `revision` goes up with every change, so clients can ignore older
+ * snapshots.
+ */
+export class ResultsSnapshot extends Schema.Class<ResultsSnapshot>("ResultsSnapshot")({
+  pollId: PollId,
+  status: PollStatus,
+  kind: Schema.Literal("multipleChoice"),
+  question: Schema.String,
+  options: Schema.Array(OptionResult),
+  total: Schema.Int,
+  revision: Schema.Int
+}) {}
