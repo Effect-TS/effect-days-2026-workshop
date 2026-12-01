@@ -14,6 +14,12 @@ export class PresenterSnapshot extends Schema.Class<PresenterSnapshot>("Presente
   revision: Schema.Int
 }) {}
 
+/** What the Presenter View loads: the Join Code for its join screen and the current Presenter snapshot. */
+export class PresenterView extends Schema.Class<PresenterView>("PresenterView")({
+  joinCode: Schema.String,
+  snapshot: PresenterSnapshot
+}) {}
+
 export const LiveMessage = Schema.Union([
   Schema.TaggedStruct("ParticipantSnapshot", { snapshot: ParticipantSnapshot }),
   Schema.TaggedStruct("ResultsSnapshot", { snapshot: ResultsSnapshot }),

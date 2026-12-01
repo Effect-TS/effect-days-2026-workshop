@@ -2,7 +2,7 @@ import { Command } from "@effect/ui"
 import { PollId, PollOptionId, PresentationId } from "@workshop/domain"
 import { Effect, Schema } from "effect"
 import { makeApiClient } from "./ApiClient.ts"
-import { GetParticipantSnapshot, GetPresentations, GetResults } from "./Queries.ts"
+import { GetParticipantSnapshot, GetPresentations, GetPresenter, GetResults } from "./Queries.ts"
 
 export const ActionResult = Schema.Union([
   Schema.Struct({ ok: Schema.Literal(true) }),
@@ -42,7 +42,7 @@ export class AddMultipleChoicePoll extends Command.Service<AddMultipleChoicePoll
 export class ActivatePoll extends Command.Service<ActivatePoll>()("workshop/ActivatePoll", {
   args: { pollId: PollId },
   success: ActionResult,
-  invalidates: () => [GetPresentations, GetResults]
+  invalidates: () => [GetPresentations, GetResults, GetPresenter]
 }) {
   static readonly layer = this.toLayer(
     Effect.gen(function* () {
@@ -55,7 +55,7 @@ export class ActivatePoll extends Command.Service<ActivatePoll>()("workshop/Acti
 export class ClosePoll extends Command.Service<ClosePoll>()("workshop/ClosePoll", {
   args: { pollId: PollId },
   success: ActionResult,
-  invalidates: () => [GetPresentations, GetResults]
+  invalidates: () => [GetPresentations, GetResults, GetPresenter]
 }) {
   static readonly layer = this.toLayer(
     Effect.gen(function* () {

@@ -1,20 +1,23 @@
 /**
  * The server side of the HTTP API. It needs the Workshop room service, a
- * Facilitator identity and a Participant identity, so the same Layer runs in
- * the Durable Object and in the tests.
+ * Facilitator identity, a Participant identity and the Workshop config (the
+ * Presenter View shows the Join Code), so the same Layer runs in the Durable
+ * Object and in the tests.
  */
 import {
   Api,
   CurrentFacilitator,
   CurrentParticipant,
   FacilitatorAuthorization,
-  ParticipantAuthorization
+  ParticipantAuthorization,
+  PresenterView
 } from "@workshop/domain"
-import { Effect, Layer, Option } from "effect"
+import { Effect, Layer, Option, Redacted } from "effect"
 import { HttpServerRequest } from "effect/http"
 import { HttpApiBuilder, HttpApiError } from "effect/http-api"
 import { FacilitatorIdentity } from "./FacilitatorIdentity.ts"
 import { ParticipantIdentity } from "./ParticipantIdentity.ts"
+import { WorkshopConfig } from "./WorkshopConfig.ts"
 import { WorkshopRoom } from "./WorkshopRoom.ts"
 
 const FacilitatorApiLayer = HttpApiBuilder.group(
@@ -22,6 +25,7 @@ const FacilitatorApiLayer = HttpApiBuilder.group(
   "facilitator",
   Effect.fn(function* (handlers) {
     const room = yield* WorkshopRoom
+    const config = yield* WorkshopConfig
 
     return handlers.handleAll({
       listPresentations: () => room.listPresentations,
@@ -29,6 +33,10 @@ const FacilitatorApiLayer = HttpApiBuilder.group(
       renamePresentation: ({ params, payload }) =>
         room.renamePresentation({ presentationId: params.presentationId, title: payload.title }),
       deletePresentation: ({ params }) => room.deletePresentation(params.presentationId),
+      getPresenter: ({ params }) =>
+        Effect.map(room.getPresenterSnapshot(params.presentationId), (snapshot) =>
+          PresenterView.make({ joinCode: Redacted.value(config.joinCode), snapshot })
+        ),
       addMultipleChoicePoll: ({ params, payload }) =>
         room.addMultipleChoicePoll({ presentationId: params.presentationId, ...payload }),
       reorderPolls: ({ params, payload }) =>

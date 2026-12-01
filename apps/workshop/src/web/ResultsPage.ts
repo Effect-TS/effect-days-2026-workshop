@@ -6,6 +6,7 @@ import { AsyncResult } from "effect/reactivity"
 import { ActionResult, ActivatePoll, ClosePoll } from "./Commands.ts"
 import * as LiveSocket from "./LiveSocket.ts"
 import { GetResults } from "./Queries.ts"
+import { resultsBars } from "./ResultsBars.ts"
 
 const Props = Schema.Struct({ pollId: PollId })
 
@@ -68,24 +69,7 @@ export const ResultsPage = Html.component({
           h.div
             .class("poll-heading")
             .children(h.h2(results.question), h.span.class(`status status-${results.status}`).children(results.status)),
-          h.ol
-            .class("results")
-            .children(
-              ...results.options.map((option) =>
-                h.li
-                  .class("result")
-                  .children(
-                    h.div.class("result-label").children(option.label),
-                    h.div
-                      .class("result-bar")
-                      .children(
-                        h.div.class("result-fill").attr("style", `width: ${percent(option.count, results.total)}%`)
-                      ),
-                    h.div.class("result-count").children(`${option.count} (${percent(option.count, results.total)}%)`)
-                  )
-              )
-            ),
-          h.p.class("notice").children(`${results.total} ${results.total === 1 ? "Response" : "Responses"}`),
+          resultsBars(h, results),
           h.div.class("actions").children(
             results.status === "active"
               ? h.button
@@ -124,11 +108,3 @@ export const ResultsPage = Html.component({
     }
   })
   .pipe(Component.provide([GetResults.layer, ActivatePoll.layer, ClosePoll.layer, LiveSocket.layer]))
-
-// -----------------------------------------------------------------------------
-// Helpers
-// -----------------------------------------------------------------------------
-
-function percent(count: number, total: number): number {
-  return total === 0 ? 0 : Math.round((count / total) * 100)
-}
