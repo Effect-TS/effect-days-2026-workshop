@@ -7,26 +7,28 @@
  */
 import { Schema } from "effect"
 import { HttpApiError, HttpApiMiddleware } from "effect/http-api"
-import { PollId } from "./Polling.ts"
+import type { PollId } from "./Polling.ts"
 
 export const EmbedKeyId = Schema.Int.pipe(Schema.brand("EmbedKeyId"))
 export type EmbedKeyId = typeof EmbedKeyId.Type
 
 /** An Embed Key as the Dashboard lists it. Times are epoch milliseconds. */
-export class EmbedKey extends Schema.Class<EmbedKey>("EmbedKey")({
+export const EmbedKey = Schema.Struct({
   id: EmbedKeyId,
   createdAt: Schema.Int,
   expiresAt: Schema.Int,
   revokedAt: Schema.NullOr(Schema.Int)
-}) {}
+})
+export type EmbedKey = typeof EmbedKey.Type
 
 /** A new Embed Key and its plain secret, which the server returns only this once. */
-export class CreatedEmbedKey extends Schema.Class<CreatedEmbedKey>("CreatedEmbedKey")({
+export const CreatedEmbedKey = Schema.Struct({
   embedKey: EmbedKey,
   secret: Schema.String
-}) {}
+})
+export type CreatedEmbedKey = typeof CreatedEmbedKey.Type
 
-export class EmbedKeyNotFound extends Schema.TaggedError<EmbedKeyNotFound>()(
+export class EmbedKeyNotFound extends Schema.TaggedError<EmbedKeyNotFound, { readonly brand: unique symbol }>()(
   "EmbedKeyNotFound",
   { message: Schema.String },
   { httpApiStatus: 404 }

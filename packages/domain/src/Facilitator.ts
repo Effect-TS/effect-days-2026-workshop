@@ -5,9 +5,10 @@
 import { Context, Schema } from "effect"
 import { HttpApiError, HttpApiMiddleware } from "effect/http-api"
 
-export class Facilitator extends Schema.Class<Facilitator>("Facilitator")({
+export const Facilitator = Schema.Struct({
   email: Schema.String
-}) {}
+})
+export type Facilitator = typeof Facilitator.Type
 
 /** The Facilitator making the current request, provided by `FacilitatorAuthorization`. */
 export class CurrentFacilitator extends Context.Service<CurrentFacilitator, Facilitator>()(

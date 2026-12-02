@@ -5,20 +5,22 @@
  */
 import { Schema } from "effect"
 import { ParticipantSnapshot } from "./Participant.ts"
-import { PollId, PresentationId, ResultsSnapshot } from "./Polling.ts"
+import { type PollId, PresentationId, ResultsSnapshot } from "./Polling.ts"
 
 /** What a Presentation's Presenter View shows: the Active Poll's results, if the Active Poll is in this Presentation. */
-export class PresenterSnapshot extends Schema.Class<PresenterSnapshot>("PresenterSnapshot")({
+export const PresenterSnapshot = Schema.Struct({
   presentationId: PresentationId,
   activePoll: Schema.NullOr(ResultsSnapshot),
   revision: Schema.Int
-}) {}
+})
+export type PresenterSnapshot = typeof PresenterSnapshot.Type
 
 /** What the Presenter View loads: the Join Code for its join screen and the current Presenter snapshot. */
-export class PresenterView extends Schema.Class<PresenterView>("PresenterView")({
+export const PresenterView = Schema.Struct({
   joinCode: Schema.String,
   snapshot: PresenterSnapshot
-}) {}
+})
+export type PresenterView = typeof PresenterView.Type
 
 export const LiveMessage = Schema.Union([
   Schema.TaggedStruct("ParticipantSnapshot", { snapshot: ParticipantSnapshot }),

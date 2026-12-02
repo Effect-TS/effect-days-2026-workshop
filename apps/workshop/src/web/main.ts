@@ -79,7 +79,7 @@ const joinWithCodeFromUrl = Effect.gen(function* () {
   const client = yield* makeApiClient
   const joined = yield* client.participant.join({ payload: { joinCode: code } }).pipe(
     Effect.as(true),
-    Effect.catch(() => Effect.succeed(false))
+    Effect.orElseSucceed(() => false)
   )
   if (joined) {
     history.replaceState(null, "", JOIN_PATH)

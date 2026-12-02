@@ -26,7 +26,11 @@
     "plugins": [
       {
         "name": "@effect/language-service",
-        "diagnostics": false
+        "diagnostics": false,
+        "diagnosticSeverity": {
+          "unstableApiUsage": "off",
+          "experimentalApiUsage": "off"
+        }
       }
     ]
   }

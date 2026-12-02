@@ -13,9 +13,9 @@ export class WorkshopConfig extends Context.Service<
   WorkshopConfig,
   {
     /** The secret every device needs to join as a Participant. */
-    readonly joinCode: Redacted.Redacted<string>
+    readonly joinCode: Redacted.Redacted
     /** The HMAC key that signs Participant cookies. */
-    readonly participantCookieKey: Redacted.Redacted<string>
+    readonly participantCookieKey: Redacted.Redacted
   }
 >()("workshop/WorkshopConfig") {}
 

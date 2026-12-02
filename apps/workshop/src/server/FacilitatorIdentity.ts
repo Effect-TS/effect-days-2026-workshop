@@ -67,7 +67,7 @@ export const StandInIdentityLayer = Layer.succeed(
         ).pipe(
           Option.map((email) => email.trim()),
           Option.filter((email) => email.length > 0),
-          Option.map((email) => new Facilitator({ email }))
+          Option.map((email) => Facilitator.make({ email }))
         )
       )
   })
@@ -104,7 +104,7 @@ export const CloudflareAccessIdentityLayer = (options: CloudflareAccessOptions) 
             return Effect.succeedNone
           }
           return Jwt.verifyWithKeySet(AccessClaims, token, verifyOptions).pipe(
-            Effect.map(({ claims }) => Option.some(new Facilitator({ email: claims.email }))),
+            Effect.map(({ claims }) => Option.some(Facilitator.make({ email: claims.email }))),
             Effect.catch(() => Effect.succeedNone),
             Effect.provideContext(services)
           )

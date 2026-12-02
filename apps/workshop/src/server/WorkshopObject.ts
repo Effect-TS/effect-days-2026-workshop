@@ -34,6 +34,8 @@ export default class WorkshopObject extends Cloudflare.DurableObject<WorkshopObj
     // Read in the Init phase, so Alchemy binds the secrets at deploy time.
     const config = yield* WorkshopConfig.config.pipe(Effect.orDie)
 
+    // The Init phase returns the per-request Effect, so returning it unyielded is intended.
+    // @effect-diagnostics-next-line returnEffectInGen:off
     return Effect.gen(function* () {
       // Facilitator identity config comes from the Worker's env (`Worker.ts`, `FacilitatorAccess.ts`).
       const env = yield* Cloudflare.WorkerConfigProvider()

@@ -25,12 +25,13 @@ export type PollStatus = typeof PollStatus.Type
 export const PollKind = Schema.Literals(["multipleChoice", "wordCloud"])
 export type PollKind = typeof PollKind.Type
 
-export class PollOption extends Schema.Class<PollOption>("PollOption")({
+export const PollOption = Schema.Struct({
   id: PollOptionId,
   label: Schema.String
-}) {}
+})
+export type PollOption = typeof PollOption.Type
 
-export class Poll extends Schema.Class<Poll>("Poll")({
+export const Poll = Schema.Struct({
   id: PollId,
   presentationId: PresentationId,
   kind: PollKind,
@@ -43,40 +44,42 @@ export class Poll extends Schema.Class<Poll>("Poll")({
   hiddenResults: Schema.Boolean,
   /** Revealed since Hidden Results was last turned on. */
   resultsRevealed: Schema.Boolean
-}) {}
+})
+export type Poll = typeof Poll.Type
 
-export class Presentation extends Schema.Class<Presentation>("Presentation")({
+export const Presentation = Schema.Struct({
   id: PresentationId,
   title: Schema.String,
   polls: Schema.Array(Poll)
-}) {}
+})
+export type Presentation = typeof Presentation.Type
 
-export class InvalidPresentation extends Schema.TaggedError<InvalidPresentation>()(
+export class InvalidPresentation extends Schema.TaggedError<InvalidPresentation, { readonly brand: unique symbol }>()(
   "InvalidPresentation",
   { message: Schema.String },
   { httpApiStatus: 400 }
 ) {}
 
-export class InvalidPoll extends Schema.TaggedError<InvalidPoll>()(
+export class InvalidPoll extends Schema.TaggedError<InvalidPoll, { readonly brand: unique symbol }>()(
   "InvalidPoll",
   { message: Schema.String },
   { httpApiStatus: 400 }
 ) {}
 
-export class PresentationNotFound extends Schema.TaggedError<PresentationNotFound>()(
+export class PresentationNotFound extends Schema.TaggedError<PresentationNotFound, { readonly brand: unique symbol }>()(
   "PresentationNotFound",
   { message: Schema.String },
   { httpApiStatus: 404 }
 ) {}
 
 /** A Poll's options can't change while it has Responses; clearing them unlocks it. */
-export class PollHasResponses extends Schema.TaggedError<PollHasResponses>()(
+export class PollHasResponses extends Schema.TaggedError<PollHasResponses, { readonly brand: unique symbol }>()(
   "PollHasResponses",
   { message: Schema.String },
   { httpApiStatus: 409 }
 ) {}
 
-export class PollNotFound extends Schema.TaggedError<PollNotFound>()(
+export class PollNotFound extends Schema.TaggedError<PollNotFound, { readonly brand: unique symbol }>()(
   "PollNotFound",
   { message: Schema.String },
   { httpApiStatus: 404 }
@@ -86,17 +89,19 @@ export class PollNotFound extends Schema.TaggedError<PollNotFound>()(
  * One option of a Multiple Choice Poll with how many Responses chose it.
  * `count` is left out while results are hidden.
  */
-export class OptionResult extends Schema.Class<OptionResult>("OptionResult")({
+export const OptionResult = Schema.Struct({
   id: PollOptionId,
   label: Schema.String,
   count: Schema.optionalKey(Schema.Int)
-}) {}
+})
+export type OptionResult = typeof OptionResult.Type
 
 /** One distinct (normalised) Word Cloud entry with how many Participants gave it. */
-export class EntryResult extends Schema.Class<EntryResult>("EntryResult")({
+export const EntryResult = Schema.Struct({
   text: Schema.String,
   count: Schema.Int
-}) {}
+})
+export type EntryResult = typeof EntryResult.Type
 
 /**
  * A Poll's results as the Presenter View, the Embed and the Dashboard show
@@ -104,7 +109,7 @@ export class EntryResult extends Schema.Class<EntryResult>("EntryResult")({
  * snapshots. While `hidden` (Hidden Results on and not yet revealed) only the
  * total is sent: no per-option counts and no entries.
  */
-export class ResultsSnapshot extends Schema.Class<ResultsSnapshot>("ResultsSnapshot")({
+export const ResultsSnapshot = Schema.Struct({
   pollId: PollId,
   status: PollStatus,
   kind: PollKind,
@@ -117,4 +122,5 @@ export class ResultsSnapshot extends Schema.Class<ResultsSnapshot>("ResultsSnaps
   /** Every Response to the Poll. */
   total: Schema.Int,
   revision: Schema.Int
-}) {}
+})
+export type ResultsSnapshot = typeof ResultsSnapshot.Type
