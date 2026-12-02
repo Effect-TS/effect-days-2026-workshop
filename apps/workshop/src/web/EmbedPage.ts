@@ -1,5 +1,5 @@
-import { Component, Subscription, UiSchema } from "@effect/ui"
-import { Html } from "@effect/ui/html"
+import { Component, Subscription, UiSchema } from "effect/ui"
+import { Html } from "effect/ui/html"
 import { LivePaths, PollId, ResultsSnapshot } from "@workshop/domain"
 import { Schema, Stream } from "effect"
 import { AsyncResult } from "effect/reactivity"

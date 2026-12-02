@@ -1,4 +1,4 @@
-import { Command } from "@effect/ui"
+import { Command } from "effect/ui"
 import { EmbedKeyId, PollId, PresentationId, ResponseInput } from "@workshop/domain"
 import { Effect, Schema } from "effect"
 import { makeApiClient } from "./ApiClient.ts"

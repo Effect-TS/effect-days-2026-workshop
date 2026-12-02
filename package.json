@@ -15,11 +15,11 @@
     "prepare": "effect-tsgo patch --typescript --oxlint --tsrs"
   },
   "devDependencies": {
-    "@effect/tsgo": "0.74.1",
-    "oxfmt": "0.79.0",
-    "oxlint": "1.93.0",
-    "tsrs": "7.1.0-beta.tsrs5",
-    "typescript": "7.0.2"
+    "@effect/tsgo": "catalog:",
+    "oxfmt": "catalog:",
+    "oxlint": "catalog:",
+    "tsrs": "catalog:",
+    "typescript": "catalog:"
   },
   "engines": {
     "node": ">=24"

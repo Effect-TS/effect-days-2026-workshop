@@ -1,4 +1,4 @@
-import { BrowserHost } from "@effect/ui/html"
+import { BrowserHost } from "effect/ui/html"
 import { DASHBOARD_PATH, EMBED_KEYS_PATH, JOIN_PATH, PollId, PresentationId } from "@workshop/domain"
 import { Effect, Layer } from "effect"
 import { FetchHttpClient } from "effect/http"

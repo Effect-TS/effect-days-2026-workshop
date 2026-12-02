@@ -7,6 +7,6 @@
     "./Api": "./src/Api.ts"
   },
   "dependencies": {
-    "effect": "4.1.7"
+    "effect": "catalog:"
   }
 }
