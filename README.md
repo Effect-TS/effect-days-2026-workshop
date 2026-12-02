@@ -1,13 +1,12 @@
 # Effect Days 2026 Workshop
 
 Live audience polling for the Effect Days 2026 workshop.
-See `GLOSSARY.md` for the domain language.
 
 It is a full-stack Effect app in `apps/workshop` with shared domain models in `packages/domain`:
 
 - `packages/domain/`: the shared domain models and `HttpApi` definition (`@workshop/domain`), used by the server, the browser, and the tests.
 - `apps/workshop/src/server/`: the Workshop room service, the API handlers, the SQLite-backed Durable Object that hosts
-  them, and the Worker that forwards `/api/*` to it (ADR 0003).
+  them, and the Worker that forwards `/api/*` to it.
 - `apps/workshop/src/web/`: the frontend, built with Effect UI and Vite, served by the Worker as static assets.
 - `apps/workshop/alchemy.run.ts`: the infrastructure (Worker and Durable Object), defined with Alchemy.
 

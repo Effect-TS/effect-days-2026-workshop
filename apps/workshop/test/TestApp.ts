@@ -19,7 +19,7 @@ import {
 import { Clock, Context, Data, Effect, Layer, Redacted, Schema } from "effect"
 import { FetchHttpClient, HttpClient, HttpRouter, HttpServer, HttpServerResponse } from "effect/http"
 import { HttpApiClient } from "effect/http-api"
-import { ApiLayer } from "../src/server/ApiLayer.ts"
+import { ApiLayer } from "../src/server/Api.ts"
 import * as EmbedKeys from "../src/server/EmbedKeys.ts"
 import * as FacilitatorIdentity from "../src/server/FacilitatorIdentity.ts"
 import { LiveSockets } from "../src/server/LiveSockets.ts"
@@ -81,61 +81,59 @@ export const makeAppWith = Effect.fnUntraced(function* (appOptions?: AppOptions)
   const fetchRaw = (path: string, init?: RequestInit) =>
     Effect.promise(() => handle(new Request(new URL(path, "http://localhost"), init)))
 
-  const makeClient = (options?: ClientOptions) =>
-    Effect.gen(function* () {
-      const cookies = new Map<string, string>()
+  const makeClient = Effect.fnUntraced(function* (options?: ClientOptions) {
+    const cookies = new Map<string, string>()
 
-      const fetchFromApp: typeof fetch = async (input, init) => {
-        const request = new Request(input, init)
-        const cookieHeader = formatCookieHeader(cookies)
-        if (cookieHeader !== undefined) {
-          request.headers.set("cookie", cookieHeader)
-        }
-        if (options?.facilitatorEmail !== undefined) {
-          request.headers.set(STAND_IN_FACILITATOR_HEADER, options.facilitatorEmail)
-        }
-        if (options?.accessJwt !== undefined) {
-          request.headers.set(CLOUDFLARE_ACCESS_JWT_HEADER, options.accessJwt)
-        }
-        if (options?.embedKey !== undefined) {
-          request.headers.set("authorization", `Bearer ${options.embedKey}`)
-        }
-        const response = await handle(request)
-        applySetCookies(cookies, response.headers)
-        return response
+    const fetchFromApp: typeof fetch = async (input, init) => {
+      const request = new Request(input, init)
+      const cookieHeader = formatCookieHeader(cookies)
+      if (cookieHeader !== undefined) {
+        request.headers.set("cookie", cookieHeader)
       }
+      if (options?.facilitatorEmail !== undefined) {
+        request.headers.set(STAND_IN_FACILITATOR_HEADER, options.facilitatorEmail)
+      }
+      if (options?.accessJwt !== undefined) {
+        request.headers.set(CLOUDFLARE_ACCESS_JWT_HEADER, options.accessJwt)
+      }
+      if (options?.embedKey !== undefined) {
+        request.headers.set("authorization", `Bearer ${options.embedKey}`)
+      }
+      const response = await handle(request)
+      applySetCookies(cookies, response.headers)
+      return response
+    }
 
-      const httpClient = (yield* HttpClient.HttpClient.pipe(Effect.provide(FetchHttpClient.layer))).pipe(
-        HttpClient.transformResponse(Effect.provideService(FetchHttpClient.Fetch, fetchFromApp))
-      )
-      const client = yield* HttpApiClient.makeWith(Api, { httpClient, baseUrl: "http://localhost" })
-      fetchers.set(client, fetchFromApp)
-      return client
-    })
+    const httpClient = (yield* HttpClient.HttpClient.pipe(Effect.provide(FetchHttpClient.layer))).pipe(
+      HttpClient.transformResponse(Effect.provideService(FetchHttpClient.Fetch, fetchFromApp))
+    )
+    const client = yield* HttpApiClient.makeWith(Api, { httpClient, baseUrl: "http://localhost" })
+    fetchers.set(client, fetchFromApp)
+    return client
+  })
 
   /**
    * Opens a live WebSocket as `client` (same cookies and identity). Fails with
    * `SocketRefused` if the upgrade is refused. `messages` is everything the
    * socket has received so far, oldest first.
    */
-  const openSocket = (client: ApiClient, path: string) =>
-    Effect.gen(function* () {
-      const fetchFromApp = fetchers.get(client)!
-      const response = yield* Effect.promise(() =>
-        fetchFromApp(new URL(path, "http://localhost"), { headers: { upgrade: "websocket" } })
-      )
-      const id = response.headers.get(FAKE_SOCKET_HEADER)
-      if (id === null) {
-        return yield* new SocketRefused({ status: response.status })
-      }
-      const socket = sockets[Number(id)]!
-      return {
-        messages: Effect.sync(() => socket.messages.map((text) => Schema.decodeSync(LiveMessageJson)(text))),
-        close: Effect.sync(() => {
-          socket.open = false
-        })
-      }
-    })
+  const openSocket = Effect.fnUntraced(function* (client: ApiClient, path: string) {
+    const fetchFromApp = fetchers.get(client)!
+    const response = yield* Effect.promise(() =>
+      fetchFromApp(new URL(path, "http://localhost"), { headers: { upgrade: "websocket" } })
+    )
+    const id = response.headers.get(FAKE_SOCKET_HEADER)
+    if (id === null) {
+      return yield* new SocketRefused({ status: response.status })
+    }
+    const socket = sockets[Number(id)]!
+    return {
+      messages: Effect.sync(() => socket.messages.map((text) => Schema.decodeSync(LiveMessageJson)(text))),
+      close: Effect.sync(() => {
+        socket.open = false
+      })
+    }
+  })
 
   return {
     /** A client with no identity: a stranger, or a Participant once it joins. */
@@ -157,12 +155,11 @@ export const makeApp = makeAppWith()
 export type ApiClient = HttpApiClient.ForApi<typeof Api>
 
 /** A new device that has joined with the Join Code. */
-export const makeParticipant = (makeClient: Effect.Effect<ApiClient>) =>
-  Effect.gen(function* () {
-    const client = yield* makeClient
-    yield* client.participant.join({ payload: { joinCode: TEST_JOIN_CODE } })
-    return client
-  })
+export const makeParticipant = Effect.fnUntraced(function* (makeClient: Effect.Effect<ApiClient>) {
+  const client = yield* makeClient
+  yield* client.participant.join({ payload: { joinCode: TEST_JOIN_CODE } })
+  return client
+})
 
 /** A Participant snapshot's own Response as a plain object, or null. */
 export const responseOf = (snapshot: ParticipantSnapshot) => {
@@ -178,14 +175,17 @@ export const entriesOf = (results: ResultsSnapshot) =>
   results.entries.map((entry) => ({ text: entry.text, count: entry.count }))
 
 /** Adds a Multiple Choice Poll to a fresh Presentation. */
-export const addPoll = (facilitator: ApiClient["facilitator"], question: string, options: ReadonlyArray<string>) =>
-  Effect.gen(function* () {
-    const presentation = yield* facilitator.createPresentation({ payload: { title: `About: ${question}` } })
-    return yield* facilitator.addMultipleChoicePoll({
-      params: { presentationId: presentation.id },
-      payload: { question, options }
-    })
+export const addPoll = Effect.fnUntraced(function* (
+  facilitator: ApiClient["facilitator"],
+  question: string,
+  options: ReadonlyArray<string>
+) {
+  const presentation = yield* facilitator.createPresentation({ payload: { title: `About: ${question}` } })
+  return yield* facilitator.addMultipleChoicePoll({
+    params: { presentationId: presentation.id },
+    payload: { question, options }
   })
+})
 
 /** Every Poll's status, in Dashboard order. */
 export const pollStatuses = (facilitator: ApiClient["facilitator"]) =>
@@ -214,20 +214,18 @@ function fakeLiveSockets(sockets: Array<FakeSocket>) {
   return Layer.succeed(
     LiveSockets,
     LiveSockets.of({
-      accept: (tags, firstMessage) =>
-        Effect.sync(() => {
-          const id = sockets.push({ tags, messages: [firstMessage], open: true }) - 1
-          return HttpServerResponse.empty({ status: 204, headers: { [FAKE_SOCKET_HEADER]: String(id) } })
-        }),
-      withTag: (tag) =>
-        Effect.sync(() =>
-          sockets
-            .filter((socket) => socket.open && socket.tags.includes(tag))
-            .map((socket) => ({
-              tags: socket.tags,
-              send: (message: string) => Effect.sync(() => socket.messages.push(message))
-            }))
-        )
+      accept: Effect.fnUntraced(function* (tags, firstMessage) {
+        const id = sockets.push({ tags, messages: [firstMessage], open: true }) - 1
+        return HttpServerResponse.empty({ status: 204, headers: { [FAKE_SOCKET_HEADER]: String(id) } })
+      }),
+      withTag: Effect.fnUntraced(function* (tag) {
+        return sockets
+          .filter((socket) => socket.open && socket.tags.includes(tag))
+          .map((socket) => ({
+            tags: socket.tags,
+            send: (message: string) => Effect.sync(() => socket.messages.push(message))
+          }))
+      })
     })
   )
 }

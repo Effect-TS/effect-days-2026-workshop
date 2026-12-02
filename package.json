@@ -9,13 +9,14 @@
     "typecheck": "effect-tsgo tsrs --build",
     "lint": "effect-tsgo oxlint --type-aware --no-error-on-unmatched-pattern",
     "lint:fix": "effect-tsgo oxlint --type-aware --no-error-on-unmatched-pattern --fix",
-    "format": "oxfmt",
-    "format:check": "oxfmt --check",
-    "check": "pnpm format:check && pnpm lint && pnpm typecheck",
+    "fmt": "oxfmt --check",
+    "fmt:fix": "oxfmt",
+    "check": "pnpm fmt && pnpm lint && pnpm typecheck",
     "prepare": "effect-tsgo patch --typescript --oxlint --tsrs"
   },
   "devDependencies": {
     "@effect/tsgo": "catalog:",
+    "effect": "catalog:",
     "oxfmt": "catalog:",
     "oxlint": "catalog:",
     "tsrs": "catalog:",

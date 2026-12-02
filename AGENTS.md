@@ -1,19 +1,24 @@
 # AGENTS.md
 
-## Agent skills
+Live audience polling for the Effect Days 2026 workshop: a full-stack Effect app deployed to Cloudflare. See `README.md` for running locally and deploying.
 
-### Issue tracker
+## Layout
 
-Issues and specs live as local markdown files under `.scratch/<feature>/`. See `docs/agents/issue-tracker.md`.
+- `packages/domain/`: shared domain models and the `HttpApi` definition (`@workshop/domain`), used by the server, the browser and the tests.
+- `apps/workshop/src/server/`: the API handlers, the Workshop room service, and the Worker and SQLite-backed Durable Object that host them.
+- `apps/workshop/src/web/`: the frontend, built with Effect UI and Vite.
+- `apps/workshop/test/`: integration tests that run the real API in-process against Node SQLite.
+- `apps/workshop/alchemy.run.ts`: the infrastructure, defined with Alchemy.
 
-### Triage labels
+## Commands
 
-The five default triage roles (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`), recorded as a `Status:` line in each issue file. See `docs/agents/triage-labels.md`.
+Run from the repo root with pnpm.
 
-### Domain docs
+- `pnpm check`: format check, lint and typecheck. Run it before handing work back.
+- `pnpm test`: the test suite.
+- `pnpm fmt` / `pnpm fmt:fix`: check or apply formatting.
+- `pnpm lint` / `pnpm lint:fix`: check or apply lint fixes.
 
-Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
+## Effect guidance
 
-### Coding standards
-
-Layer naming, `HttpApi` conventions, shared domain package layout, and Effect crypto/encoding usage. See `docs/agents/coding-standards.md`.
+Before writing or changing Effect code, read `node_modules/effect/AGENTS.md` (the Effect package's own guide for the installed version) and follow it, including the topic guides it links to under `node_modules/effect/ai-docs/`. The root `package.json` depends on `effect` only so that these paths exist; keep it on the same catalog version as the apps.

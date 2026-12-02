@@ -32,7 +32,7 @@ export const BATCH_WINDOW = Duration.millis(250)
 /** The live WebSocket endpoints and the broadcaster that pushes snapshots after changes. */
 export const LiveUpdatesLayer = Layer.mergeAll(
   HttpRouter.use(
-    Effect.fn(function* (router) {
+    Effect.fnUntraced(function* (router) {
       const room = yield* WorkshopRoom
       const sockets = yield* LiveSockets
       const participants = yield* ParticipantIdentity
@@ -148,19 +148,18 @@ export const LiveUpdatesLayer = Layer.mergeAll(
             ),
           { discard: true }
         )
-      })
+      }).pipe(Effect.withSpan("LiveUpdates.flush"))
 
-      const record = (change: WorkshopChange) =>
-        Effect.gen(function* () {
-          const scheduled = yield* Ref.modify(pending, (current) => {
-            const next = current ?? emptyPending()
-            addChange(next, change)
-            return [current !== undefined, next] as const
-          })
-          if (!scheduled) {
-            yield* Effect.sleep(BATCH_WINDOW).pipe(Effect.andThen(flush), Effect.forkIn(scope))
-          }
+      const record = Effect.fnUntraced(function* (change: WorkshopChange) {
+        const scheduled = yield* Ref.modify(pending, (current) => {
+          const next = current ?? emptyPending()
+          addChange(next, change)
+          return [current !== undefined, next] as const
         })
+        if (!scheduled) {
+          yield* Effect.sleep(BATCH_WINDOW).pipe(Effect.andThen(flush), Effect.forkIn(scope))
+        }
+      })
 
       yield* room.changes.pipe(Stream.runForEach(record), Effect.forkIn(scope))
     })

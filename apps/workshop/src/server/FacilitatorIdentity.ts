@@ -60,16 +60,15 @@ export const FacilitatorIdentityLayer = Layer.unwrap(
 export const StandInIdentityLayer = Layer.succeed(
   FacilitatorIdentity,
   FacilitatorIdentity.of({
-    identify: (request) =>
-      Effect.succeed(
-        Option.fromNullishOr(
-          request.headers[STAND_IN_FACILITATOR_HEADER] ?? request.cookies[STAND_IN_FACILITATOR_COOKIE]
-        ).pipe(
-          Option.map((email) => email.trim()),
-          Option.filter((email) => email.length > 0),
-          Option.map((email) => Facilitator.make({ email }))
-        )
+    identify: Effect.fnUntraced(function* (request) {
+      return Option.fromNullishOr(
+        request.headers[STAND_IN_FACILITATOR_HEADER] ?? request.cookies[STAND_IN_FACILITATOR_COOKIE]
+      ).pipe(
+        Option.map((email) => email.trim()),
+        Option.filter((email) => email.length > 0),
+        Option.map((email) => Facilitator.make({ email }))
       )
+    })
   })
 )
 
@@ -98,7 +97,7 @@ export const CloudflareAccessIdentityLayer = (options: CloudflareAccessOptions) 
       }
 
       return FacilitatorIdentity.of({
-        identify: (request) => {
+        identify: Effect.fn("FacilitatorIdentity.identify")((request) => {
           const token = request.headers[CLOUDFLARE_ACCESS_JWT_HEADER]
           if (token === undefined || token.length === 0) {
             return Effect.succeedNone
@@ -108,7 +107,7 @@ export const CloudflareAccessIdentityLayer = (options: CloudflareAccessOptions) 
             Effect.catch(() => Effect.succeedNone),
             Effect.provideContext(services)
           )
-        }
+        })
       })
     })
   )
