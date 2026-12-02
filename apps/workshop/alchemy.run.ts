@@ -5,7 +5,7 @@ import * as Alchemy from "alchemy"
 import { Effect, Layer } from "effect"
 import { protectFacilitatorPaths } from "./src/server/FacilitatorAccess.ts"
 import { LocalTelemetryStack } from "./src/server/LocalTelemetry.ts"
-import { LocalCollector } from "./src/server/Telemetry.ts"
+import { LocalCollector } from "./src/server/OtlpConfig.ts"
 import Worker from "./src/server/Worker.ts"
 
 const INFISICAL_PROJECT = "effect-days-2026-workshop-x6rz"

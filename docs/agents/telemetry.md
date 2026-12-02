@@ -13,13 +13,14 @@ gcx datasources list
 curl -s http://localhost:1337/api/otlp/status   # {"accepting":true} when the Worker can export
 ```
 
-## Failed traces, excluding expected outcomes
+## Faults
 
-Expected failures carry `workshop.outcome` (the error tag). Browser HTTP client spans for 4xx responses carry no
-`workshop.outcome`, so they show up here too.
+Every typed failure (a refused join, a closed Poll) is answered with a 4xx, and every fault becomes a defect and a 500.
+So the server spans that answered 5xx are the faults; open the trace to see which span failed. Spans inside a trace
+still show `status = error` for typed failures, as Effect records every failure.
 
 ```sh
-gcx traces query '{ resource.service.name = "workshop" && status = error && span.workshop.outcome = nil }' --since 30m
+gcx traces query '{ resource.service.name = "workshop" && span.http.response.status_code >= 500 }' --since 30m
 ```
 
 ## Auth failures

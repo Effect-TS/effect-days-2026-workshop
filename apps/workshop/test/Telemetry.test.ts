@@ -4,7 +4,8 @@ import { HttpServerRequest } from "effect/http"
 import { TestClock } from "effect/testing"
 import { BATCH_WINDOW } from "../src/server/LiveUpdates.ts"
 import { PARTICIPANT_COOKIE } from "../src/server/ParticipantIdentity.ts"
-import { Attr, isOtlpProxyRequest, queryTraceparent, serverSpanName } from "../src/server/Telemetry.ts"
+import { isOtlpProxyRequest, queryTraceparent, serverSpanName } from "../src/server/HttpTracing.ts"
+import { Attr } from "../src/server/Telemetry.ts"
 import * as TestAccess from "./TestAccess.ts"
 import * as TestApp from "./TestApp.ts"
 
@@ -27,7 +28,7 @@ describe("Telemetry", () => {
     })
   )
 
-  it("names live and proxy routes, and reads a socket's traceparent from its query only when it has no header", () => {
+  it("names live routes, spots relay posts, and reads a socket's traceparent from its query only when it has no header", () => {
     const traceparent = "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01"
     const upgrade = { upgrade: "websocket" }
 
@@ -48,7 +49,7 @@ describe("Telemetry", () => {
     )
   })
 
-  it.effect("Room spans carry the actor, ids and revision, and expected failures record their outcome", () =>
+  it.effect("Room spans carry the actor and ids, and refused operations fail their span", () =>
     Effect.gen(function* () {
       const spans: Array<Tracer.NativeSpan> = []
       const { makeClient, makeFacilitatorClient } = yield* TestApp.makeAppWith({ spans })
@@ -64,32 +65,23 @@ describe("Telemetry", () => {
       yield* ada.participant.respond({ params: { pollId: poll.id }, payload: { optionId: poll.options[1]!.id } })
 
       const [refused, first, second] = named(spans, "WorkshopRoom.respond")
-      assert.strictEqual(refused!.attributes.get(Attr.outcome), "PollNotActive")
       assert.strictEqual(refused!.status._tag === "Ended" && refused!.status.exit._tag, "Failure")
       for (const span of [first!, second!]) {
         assert.strictEqual(span.attributes.get(Attr.actor), "participant")
         assert.isString(span.attributes.get(Attr.participantId))
-        assert.strictEqual(span.attributes.get(Attr.pollId), poll.id)
-        assert.strictEqual(span.attributes.get(Attr.pollKind), "multipleChoice")
-        assert.isNumber(span.attributes.get(Attr.revision))
-        assert.isUndefined(span.attributes.get(Attr.outcome))
+        // The Poll is loaded inside the change's transaction, so its span carries the Poll's attributes.
+        const transaction = childrenOf(spans, span).find((child) => child.name === "sql.transaction")!
+        assert.strictEqual(transaction.attributes.get(Attr.pollId), poll.id)
+        assert.strictEqual(transaction.attributes.get(Attr.pollKind), "multipleChoice")
       }
       assert.strictEqual(first!.attributes.get(Attr.responseReplaced), false)
       assert.strictEqual(second!.attributes.get(Attr.responseReplaced), true)
-      assert.deepStrictEqual(
-        first!.events.map(([name]) => name),
-        ["response.stored"]
-      )
 
       const [activate] = named(spans, "WorkshopRoom.activatePoll")
       assert.strictEqual(activate!.attributes.get(Attr.actor), "facilitator")
       assert.match(String(activate!.attributes.get(Attr.facilitatorId)), /^[0-9a-f]{12}$/)
       assert.strictEqual(activate!.attributes.get(Attr.pollStatusFrom), "draft")
       assert.strictEqual(activate!.attributes.get(Attr.pollStatusTo), "active")
-      assert.include(
-        activate!.events.map(([name]) => name),
-        "poll.activated"
-      )
       assert.isFalse(
         spans.some((span) => [...span.attributes.values()].some((value) => value === TestApp.FACILITATOR_EMAIL))
       )
@@ -207,12 +199,8 @@ describe("Telemetry", () => {
         const [, adaUpdate] = yield* adaSocket.messages
         assert.strictEqual(presenterUpdate?.traceparent, traceparent)
         assert.strictEqual(adaUpdate?.traceparent, traceparent)
-        const accept = named(spans, "LiveSockets.accept")[0]!
+        const accept = named(spans, "WebSockets.accept")[0]!
         assert.strictEqual(presenterFirst?.traceparent, `00-${accept.traceId}-${accept.spanId}-01`)
-        assert.deepStrictEqual(
-          accept.events.map(([name]) => name),
-          ["first_snapshot.sent"]
-        )
         assert.isTrue(named(spans, "LiveUpdates.connect.presentation").length === 1)
       })
   )
@@ -264,19 +252,6 @@ describe("Telemetry", () => {
       assert.strictEqual(flush.attributes.get(Attr.liveBatchAllParticipants), true)
     })
   )
-
-  it.effect("migrations are named spans with a migrated event each", () =>
-    Effect.gen(function* () {
-      const spans: Array<Tracer.NativeSpan> = []
-      yield* TestApp.makeAppWith({ spans })
-
-      const [room] = named(spans, "WorkshopRoom.migrate")
-      const [embedKeys] = named(spans, "EmbedKeys.migrate")
-      assert.strictEqual(room!.attributes.get(Attr.migrationsApplied), 5)
-      assert.strictEqual(room!.events.filter(([name]) => name === "migrated").length, 5)
-      assert.strictEqual(embedKeys!.attributes.get(Attr.migrationsApplied), 1)
-    })
-  )
 })
 
 /** Lets the broadcaster see the change, then runs one batch window. */
@@ -286,6 +261,9 @@ const settle = Effect.gen(function* () {
 })
 
 const named = (spans: ReadonlyArray<Tracer.NativeSpan>, name: string) => spans.filter((span) => span.name === name)
+
+const childrenOf = (spans: ReadonlyArray<Tracer.NativeSpan>, parent: Tracer.NativeSpan) =>
+  spans.filter((span) => Option.isSome(span.parent) && span.parent.value.spanId === parent.spanId)
 
 /** Each `gate` span's reason, or `ok`, oldest first. */
 const authReasons = (spans: ReadonlyArray<Tracer.NativeSpan>, name: string) =>

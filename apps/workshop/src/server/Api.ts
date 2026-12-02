@@ -18,6 +18,7 @@ import { Effect, Layer, Option, Redacted, Result } from "effect"
 import { Digest } from "effect/crypto"
 import { HttpServerRequest } from "effect/http"
 import { HttpApiBuilder, HttpApiError } from "effect/http-api"
+import * as Auth from "./Auth.ts"
 import { EmbedKeys } from "./EmbedKeys.ts"
 import { FacilitatorIdentity } from "./FacilitatorIdentity.ts"
 import { ParticipantIdentity } from "./ParticipantIdentity.ts"
@@ -116,12 +117,10 @@ const EmbedKeyAuthorizationLayer = Layer.effect(
     const verify = (request: HttpServerRequest.HttpServerRequest) => {
       const authorization = request.headers.authorization
       if (authorization === undefined || authorization.length === 0) {
-        return Effect.succeed(Result.fail<Telemetry.AuthReason>("missing"))
+        return Effect.succeed(Result.fail<Auth.AuthReason>("missing"))
       }
       const match = /^Bearer\s+(\S+)$/i.exec(authorization)
-      return match === null
-        ? Effect.succeed(Result.fail<Telemetry.AuthReason>("malformed"))
-        : embedKeys.verify(match[1]!)
+      return match === null ? Effect.succeed(Result.fail<Auth.AuthReason>("malformed")) : embedKeys.verify(match[1]!)
     }
     return EmbedKeyAuthorization.of((httpEffect) =>
       Effect.flatMap(
@@ -152,10 +151,9 @@ const FacilitatorAuthorizationLayer = Layer.effect(
     const identity = yield* FacilitatorIdentity
     const digest = yield* Digest.Digest
     const attributes = (facilitator: Facilitator) =>
-      Effect.map(
-        Telemetry.facilitatorId(facilitator.email).pipe(Effect.provideService(Digest.Digest, digest)),
-        (id) => ({ [Telemetry.Attr.facilitatorId]: id })
-      )
+      Effect.map(Auth.facilitatorId(facilitator.email).pipe(Effect.provideService(Digest.Digest, digest)), (id) => ({
+        [Telemetry.Attr.facilitatorId]: id
+      }))
     return FacilitatorAuthorization.of((httpEffect) =>
       Effect.flatMap(authorize("facilitator", identity.identify, attributes), ({ identity, asActor }) =>
         asActor(Effect.provideService(httpEffect, CurrentFacilitator, identity))
@@ -177,16 +175,16 @@ export const ApiLayer = HttpApiBuilder.layer(Api).pipe(
 
 /**
  * Checks the request at `gate` (an `Auth.<gate>` span, see
- * `Telemetry.authenticate`): whoever `identify` finds, and a wrapper that
+ * `Auth.authenticate`): whoever `identify` finds, and a wrapper that
  * runs the handler as that actor, or fails with `Unauthorized`.
  */
 const authorize = Effect.fnUntraced(function* <S, IE>(
-  gate: Telemetry.AuthGate,
-  identify: (request: HttpServerRequest.HttpServerRequest) => Effect.Effect<Result.Result<S, Telemetry.AuthReason>, IE>,
+  gate: Auth.AuthGate,
+  identify: (request: HttpServerRequest.HttpServerRequest) => Effect.Effect<Result.Result<S, Auth.AuthReason>, IE>,
   identityAttributes: (identity: S) => Effect.Effect<Record<string, unknown>>
 ) {
   const request = yield* HttpServerRequest.HttpServerRequest
-  const identity = yield* Telemetry.authenticate(gate, identify(request))
+  const identity = yield* Auth.authenticate(gate, identify(request))
   if (Option.isNone(identity)) {
     return yield* new HttpApiError.Unauthorized()
   }
@@ -194,7 +192,7 @@ const authorize = Effect.fnUntraced(function* <S, IE>(
   return { identity: identity.value, asActor: Telemetry.asActor(actorOf[gate], attributes) }
 })
 
-const actorOf: Record<Telemetry.AuthGate, Telemetry.Actor> = {
+const actorOf: Record<Auth.AuthGate, Telemetry.Actor> = {
   participant: "participant",
   facilitator: "facilitator",
   embedKey: "embed"

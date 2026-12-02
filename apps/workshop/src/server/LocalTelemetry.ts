@@ -28,6 +28,7 @@ import * as Alchemy from "alchemy"
 import { Config, Duration, Effect, Option, Path, Stream } from "effect"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
 import * as Net from "node:net"
+import { OtlpTarget } from "./OtlpConfig.ts"
 
 export const CONTAINER_NAME = "workshop-telemetry"
 export const VOLUME_NAME = "workshop-telemetry-data"
@@ -97,7 +98,6 @@ const silent: Decision = { _tag: "Silent" }
 const off = (reason: string): Decision => ({ _tag: "Skip", message: `Telemetry is off: ${reason}` })
 
 const TelemetrySwitch = Config.String("TELEMETRY").pipe(Config.withDefault("on"))
-const ConfiguredEndpoint = Config.String("OTEL_EXPORTER_OTLP_ENDPOINT").pipe(Config.withDefault(""))
 /** The CLI `@alchemy.run/docker` runs: `DOCKER_BIN`, else `docker`. */
 const DockerBin = Config.String("DOCKER_BIN").pipe(Config.withDefault("docker"))
 
@@ -109,11 +109,11 @@ const decide = Effect.gen(function* () {
   if (["off", "false", "0"].includes((yield* TelemetrySwitch).trim().toLowerCase())) {
     return off("TELEMETRY=off is set.")
   }
-  const configured = (yield* ConfiguredEndpoint).trim()
-  if (configured !== "") {
+  const configured = yield* OtlpTarget
+  if (Option.isSome(configured)) {
     return {
       _tag: "Skip",
-      message: `Telemetry: exporting to ${configured} (OTEL_EXPORTER_OTLP_ENDPOINT); not starting the local Grafana stack.`
+      message: `Telemetry: exporting to ${configured.value.endpoint} (OTEL_EXPORTER_OTLP_ENDPOINT); not starting the local Grafana stack.`
     } satisfies Decision
   }
   const bin = yield* DockerBin

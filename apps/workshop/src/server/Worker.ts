@@ -1,36 +1,44 @@
 /**
  * The stateless Cloudflare Worker. It serves the built frontend from `dist/`
- * as static assets and forwards `/api/*` to the Workshop Durable Object.
- *
- * Deployed, Cloudflare Access guards the Facilitator paths
- * (`FacilitatorAccess.ts`) and the Durable Object verifies the Access JWT.
- * `alchemy dev` runs this same Worker and Durable Object locally in workerd,
- * with local SQLite storage for the object, no Access, and the stand-in
- * Facilitator identity.
+ * as static assets, hosts the full HTTP API and authentication gates backed by
+ * Cloudflare D1 (`WorkshopDb`), publishes committed changes to
+ * `WorkshopChangesQueue`, consumes batches from that queue to notify
+ * `LiveHub`, and forwards authenticated WebSocket upgrades to `LiveHub`.
  *
  * Telemetry: with `OTEL_EXPORTER_OTLP_ENDPOINT` bound (the local stack or
  * `.env` under `alchemy dev`; unbound, and so off, in production unless
- * configured), Alchemy exports each event's traces, logs and metrics there. The Worker
- * also proxies the browser's OTLP posts to it (`OTLP_PROXY_PREFIX`), so they
- * never wake the Durable Object.
+ * configured; see `OtlpConfig.ts`), Alchemy exports each event's traces, logs
+ * and metrics there. The Worker also relays the browser's OTLP posts to it
+ * (`OTLP_PROXY_PREFIX`), so they never hit D1 or `LiveHub`.
  */
 import * as Cloudflare from "@alchemy.run/cloudflare"
+import * as SQL from "@alchemy.run/cloudflare/D1/SQL"
+import { EMBED_PAGE_PREFIX, OTLP_PROXY_STATUS_PATH } from "@workshop/domain"
 import * as Alchemy from "alchemy"
-import { EMBED_PAGE_PREFIX, OTLP_PROXY_PREFIX, OTLP_PROXY_STATUS_PATH } from "@workshop/domain"
-import { Config, ConfigProvider, Effect, Option } from "effect"
-import {
-  Headers,
-  HttpClient,
-  HttpClientRequest,
-  HttpMiddleware,
-  HttpServerRequest,
-  HttpServerResponse,
-  HttpTraceContext
-} from "effect/http"
-import { OtlpProxy } from "effect/observability"
+import * as Http from "alchemy/Http"
+import { Config, ConfigProvider, Context, Effect, Layer, Logger, Option, Scope, Stream, Tracer } from "effect"
+import { Headers, HttpClient, HttpClientRequest, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
+import { ApiLayer } from "./Api.ts"
+import * as EmbedKeys from "./EmbedKeys.ts"
 import { WORKSHOP_DOMAIN } from "./FacilitatorAccess.ts"
+import * as FacilitatorIdentity from "./FacilitatorIdentity.ts"
+import * as HttpTracing from "./HttpTracing.ts"
+import LiveHub from "./LiveHub.ts"
+import { LiveEndpointsLayer } from "./LiveUpdates.ts"
+import * as OtlpConfig from "./OtlpConfig.ts"
+import * as ParticipantIdentity from "./ParticipantIdentity.ts"
 import * as Telemetry from "./Telemetry.ts"
-import WorkshopObject, { WORKSHOP_LOCATION_HINT, WORKSHOP_OBJECT_NAME } from "./WorkshopObject.ts"
+import { WebSockets } from "./WebSockets.ts"
+import * as WorkshopConfig from "./WorkshopConfig.ts"
+import {
+  LIVE_FIRST_MESSAGE_HEADER,
+  LIVE_HUB_LOCATION_HINT,
+  LIVE_HUB_NAME,
+  LIVE_TAGS_HEADER,
+  WorkshopChangesQueue,
+  WorkshopDb
+} from "./WorkshopInfra.ts"
+import * as WorkshopRoom from "./WorkshopRoom.ts"
 
 export default class Worker extends Cloudflare.Worker<Worker>()(
   "Worker",
@@ -43,7 +51,7 @@ export default class Worker extends Cloudflare.Worker<Worker>()(
         ALCHEMY_DEV: Alchemy.ALCHEMY_DEV,
         // `OTEL_EXPORTER_OTLP_ENDPOINT` (and headers) only when configured or the local stack runs:
         // unbound means no telemetry export and no OTLP proxy.
-        ...(yield* Telemetry.envBindings),
+        ...(yield* OtlpConfig.envBindings),
         OTEL_SERVICE_NAME: Config.String("OTEL_SERVICE_NAME").pipe(Config.withDefault("workshop"))
       },
       assets: {
@@ -56,34 +64,113 @@ export default class Worker extends Cloudflare.Worker<Worker>()(
     }
   }),
   Effect.gen(function* () {
-    const workshops = yield* WorkshopObject
-    const forward = Effect.fn("Worker.forward", { kind: "client" })(function* (
-      request: HttpServerRequest.HttpServerRequest
-    ) {
-      const workshop = workshops.getByName(WORKSHOP_OBJECT_NAME, { locationHint: WORKSHOP_LOCATION_HINT })
-      // `stub.fetch` adds no trace context: pass this span on, so the object's spans nest under it.
-      const span = yield* Effect.option(Effect.currentSpan)
-      const traceparent = Option.isSome(span) ? HttpTraceContext.toHeaders(span.value).traceparent : undefined
-      return yield* workshop.fetch(
-        traceparent === undefined
-          ? request
-          : request.modify({ headers: Headers.set(request.headers, "traceparent", traceparent) })
+    // Read in the Init phase, so Alchemy binds the secrets at deploy time.
+    const config = yield* WorkshopConfig.config.pipe(Effect.orDie)
+    const db = yield* WorkshopDb
+    const d1 = yield* Cloudflare.D1.QueryDatabase(db)
+    const changesQueue = yield* WorkshopChangesQueue
+    const writeQueue = yield* Cloudflare.Queues.WriteQueue(changesQueue)
+    const liveHubs = yield* LiveHub
+
+    const hub = () => liveHubs.getByName(LIVE_HUB_NAME, { locationHint: LIVE_HUB_LOCATION_HINT })
+
+    // Consume committed changes from the Queue and hand each batch to LiveHub over RPC.
+    yield* Cloudflare.Queues.consumeQueueMessages<WorkshopRoom.WorkshopChange>(
+      changesQueue,
+      { batchSize: 100, maxWaitTime: "1 second" },
+      (stream) =>
+        Effect.gen(function* () {
+          const messages = yield* Stream.runCollect(stream)
+          if (messages.length === 0) return
+          yield* hub().notify(messages.map((message) => message.body))
+        })
+    )
+
+    const env = yield* Cloudflare.WorkerConfigProvider()
+
+    const WorkerWebSocketsLayer = Layer.succeed(
+      WebSockets,
+      WebSockets.of({
+        accept: Effect.fn("Worker.forwardUpgrade", { kind: "client" })(function* (tags, firstMessage) {
+          const request = yield* HttpServerRequest.HttpServerRequest
+          const traceparent = yield* Telemetry.currentTraceparent
+          let headers = Headers.set(request.headers, LIVE_TAGS_HEADER, JSON.stringify(tags))
+          headers = Headers.set(headers, LIVE_FIRST_MESSAGE_HEADER, firstMessage)
+          if (traceparent !== undefined) {
+            headers = Headers.set(headers, "traceparent", traceparent)
+          }
+          return yield* hub().fetch(request.modify({ headers })).pipe(Effect.orDie)
+        }),
+        list: Effect.fnUntraced(function* () {
+          return []
+        }),
+        background: Effect.fnUntraced(function* () {})
+      })
+    )
+
+    const ChangePublisherLayer = Layer.effectDiscard(
+      Effect.gen(function* () {
+        const room = yield* WorkshopRoom.WorkshopRoom
+        yield* room.onChange((change) =>
+          writeQueue.send(change).pipe(
+            // Listeners run inside request handlers where Alchemy's RuntimeContext is active.
+            // @effect-diagnostics-next-line strictEffectProvide:off
+            Effect.provide(Alchemy.RuntimeContext.phantom),
+            Effect.orDie
+          )
+        )
+      })
+    )
+
+    const appLayer = Layer.mergeAll(ApiLayer, LiveEndpointsLayer, ChangePublisherLayer).pipe(
+      Layer.provide([
+        WorkshopRoom.WorkshopRoomLayer,
+        ParticipantIdentity.ParticipantIdentityLayer,
+        EmbedKeys.EmbedKeysLayer
+      ]),
+      Layer.provide(WorkerWebSocketsLayer),
+      Layer.provide(SQL.D1Layer(d1)),
+      Layer.provide(FacilitatorIdentity.FacilitatorIdentityLayer.pipe(Layer.provide(ConfigProvider.layer(env)))),
+      Layer.provide(Layer.succeed(WorkshopConfig.WorkshopConfig, config)),
+      Layer.provide(Http.Platform)
+    )
+
+    const workerScope = yield* Scope.make()
+    const handleApi = yield* HttpRouter.toHttpEffect(appLayer).pipe(
+      Scope.provide(workerScope),
+      // HttpApi handlers run with the context they were built in over the
+      // request's. Built here, outside any event, that context carries the
+      // isolate's console logger, which would shadow each event's OTLP
+      // logger; drop it (and any tracer or span) so the event's win.
+      Effect.updateContext((context: Context.Context<never>) =>
+        Context.omit(Logger.CurrentLoggers, Tracer.Tracer, Tracer.ParentSpan)(context)
       )
-    })
+    )
 
     return {
       fetch: Effect.gen(function* () {
         const request = yield* HttpServerRequest.HttpServerRequest
-        if (Telemetry.isOtlpProxyRequest(request)) {
-          return yield* proxyOtlp(request)
+        if (HttpTracing.isOtlpProxyRequest(request)) {
+          return yield* relayOtlp(request)
         }
-        return yield* forward(request)
-      }).pipe(tracedFromQuery)
+        // Strip internal upgrade headers so clients can never spoof verified LiveHub metadata.
+        const sanitized = request.modify({
+          headers: Headers.remove(Headers.remove(request.headers, LIVE_TAGS_HEADER), LIVE_FIRST_MESSAGE_HEADER)
+        })
+        return yield* handleApi.pipe(Effect.provideService(HttpServerRequest.HttpServerRequest, sanitized))
+      }).pipe(HttpTracing.tracedFromQuery)
     }
   }).pipe(
     // The init Effect is the Worker's entry point: Alchemy reads the per-event telemetry layer from here.
     // @effect-diagnostics-next-line strictEffectProvide:off
-    Effect.provide(Alchemy.Telemetry.layer(Telemetry.EventLayer))
+    Effect.provide(
+      Layer.mergeAll(
+        Alchemy.Telemetry.layer(HttpTracing.EventLayer),
+        Cloudflare.D1.QueryDatabaseBinding,
+        Cloudflare.Queues.WriteQueueBinding,
+        Cloudflare.Queues.EventSourceLive
+      )
+    )
   )
 ) {}
 
@@ -92,40 +179,29 @@ export default class Worker extends Cloudflare.Worker<Worker>()(
 // -----------------------------------------------------------------------------
 
 /**
- * Forwards a browser's OTLP post to the configured collector, or 404 when
- * none is configured, and answers the browser's status probe
- * (`OTLP_PROXY_STATUS_PATH`). Not traced (`Telemetry.EventLayer`).
+ * Relays a browser's OTLP post to the configured collector, and answers the
+ * browser's status probe (`OTLP_PROXY_STATUS_PATH`), which gates its export.
+ * Not traced (`HttpTracing.EventLayer`). With no collector configured, the
+ * probe says so and posts are accepted and dropped.
  */
-function proxyOtlp(request: HttpServerRequest.HttpServerRequest) {
+function relayOtlp(request: HttpServerRequest.HttpServerRequest) {
   return Effect.gen(function* () {
-    const env = yield* Cloudflare.WorkerConfigProvider()
-    const [endpoint, headers] = yield* Effect.all([Telemetry.OtlpEndpoint, Telemetry.OtlpHeaders]).pipe(
-      Effect.provideService(ConfigProvider.ConfigProvider, env),
-      Effect.orElseSucceed(() => ["", ""] as const)
-    )
     if (request.url === OTLP_PROXY_STATUS_PATH && request.method === "GET") {
-      const accepting = endpoint !== "" && (yield* collectorAccepts(endpoint, headers))
+      const target = yield* OtlpConfig.OtlpTarget.pipe(Effect.orElseSucceed(() => Option.none()))
+      const accepting = Option.isSome(target) && (yield* collectorAccepts(target.value))
       return HttpServerResponse.jsonUnsafe({ accepting }, { headers: { "cache-control": "no-store" } })
     }
-    const signal = OTLP_SIGNALS.find((signal) => request.url === `${OTLP_PROXY_PREFIX}/v1/${signal}`)
-    if (endpoint === "" || signal === undefined) {
-      return HttpServerResponse.empty({ status: 404 })
-    }
-    if (request.method !== "POST") {
-      return HttpServerResponse.empty({ status: 405 })
-    }
-    const handlers = yield* OtlpProxy.make({ baseUrl: endpoint, headers: Telemetry.parseOtlpHeaders(headers) })
-    return yield* handlers[signal]
-  })
+    return yield* Alchemy.Telemetry.relay()
+  }).pipe(Effect.provideServiceEffect(ConfigProvider.ConfigProvider, Cloudflare.WorkerConfigProvider()))
 }
 
 /** Whether the collector takes an empty trace export within two seconds. */
-function collectorAccepts(endpoint: string, headers: string) {
+function collectorAccepts(target: OtlpConfig.OtlpTarget) {
   return Effect.gen(function* () {
     const client = (yield* HttpClient.HttpClient).pipe(HttpClient.filterStatusOk)
     yield* client.execute(
-      HttpClientRequest.post(`${endpoint.replace(/\/$/, "")}/v1/traces`, {
-        headers: Telemetry.parseOtlpHeaders(headers)
+      HttpClientRequest.post(`${target.endpoint.replace(/\/$/, "")}/v1/traces`, {
+        headers: OtlpConfig.headersOf(target)
       }).pipe(HttpClientRequest.bodyJsonUnsafe({ resourceSpans: [] }))
     )
     return true
@@ -134,31 +210,3 @@ function collectorAccepts(endpoint: string, headers: string) {
     Effect.orElseSucceed(() => false)
   )
 }
-
-/**
- * Browsers can't set headers on a WebSocket upgrade, so a live socket may
- * carry its client span's `traceparent` as a query parameter. When it does
- * (and there is no header), trace the request from it, as
- * `HttpMiddleware.tracer` would from the header; `Telemetry.EventLayer`
- * leaves such requests to this.
- */
-function tracedFromQuery<E, R>(
-  handler: Effect.Effect<HttpServerResponse.HttpServerResponse, E, R | HttpServerRequest.HttpServerRequest>
-) {
-  return Effect.gen(function* () {
-    const request = yield* HttpServerRequest.HttpServerRequest
-    const traceparent = Telemetry.queryTraceparent(request)
-    if (Option.isNone(traceparent)) {
-      return yield* handler
-    }
-    return yield* HttpMiddleware.tracer(handler).pipe(
-      Effect.provideService(
-        HttpServerRequest.HttpServerRequest,
-        request.modify({ headers: Headers.set(request.headers, "traceparent", traceparent.value) })
-      ),
-      Effect.provideService(HttpMiddleware.TracerDisabledWhen, Telemetry.isOtlpProxyRequest)
-    )
-  })
-}
-
-const OTLP_SIGNALS = ["traces", "logs", "metrics"] as const
