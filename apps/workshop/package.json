@@ -14,7 +14,6 @@
     "@alchemy.run/cloudflare": "catalog:",
     "@alchemy.run/docker": "catalog:",
     "@alchemy.run/infisical": "catalog:",
-    "@effect/sql-sqlite-do": "catalog:",
     "@workshop/domain": "workspace:*",
     "alchemy": "catalog:",
     "effect": "catalog:",

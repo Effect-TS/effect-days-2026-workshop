@@ -22,7 +22,7 @@ import { HttpApiClient } from "effect/http-api"
 import { ApiLayer } from "../src/server/Api.ts"
 import * as EmbedKeys from "../src/server/EmbedKeys.ts"
 import * as FacilitatorIdentity from "../src/server/FacilitatorIdentity.ts"
-import { LiveSockets } from "../src/server/LiveSockets.ts"
+import { WebSockets } from "../src/server/WebSockets.ts"
 import { LiveUpdatesLayer } from "../src/server/LiveUpdates.ts"
 import * as ParticipantIdentity from "../src/server/ParticipantIdentity.ts"
 import * as HttpTracing from "../src/server/HttpTracing.ts"
@@ -71,7 +71,7 @@ export const makeAppWith = Effect.fnUntraced(function* (appOptions?: AppOptions)
       Layer.provide(SqliteClient.layer({ filename: ":memory:" })),
       Layer.provide(appOptions?.identity ?? FacilitatorIdentity.StandInIdentityLayer),
       Layer.provide(TestConfigLayer),
-      Layer.provide(fakeLiveSockets(sockets)),
+      Layer.provide(fakeWebSockets(sockets)),
       Layer.provide(HttpServer.layerServices),
       // The live broadcaster runs in the app's own fibers: give them the test's clock too.
       Layer.provide(Layer.succeed(Clock.Clock, clock)),
@@ -225,16 +225,16 @@ interface FakeSocket {
  * sockets. Background work is forked into the app's scope, as `waitUntil`
  * keeps it running in the object.
  */
-function fakeLiveSockets(sockets: Array<FakeSocket>) {
+function fakeWebSockets(sockets: Array<FakeSocket>) {
   return Layer.effect(
-    LiveSockets,
+    WebSockets,
     Effect.map(Effect.scope, (scope) =>
-      LiveSockets.of({
+      WebSockets.of({
         accept: Effect.fnUntraced(function* (tags, firstMessage) {
           const id = sockets.push({ tags, messages: [firstMessage], open: true }) - 1
           return HttpServerResponse.empty({ status: 204, headers: { [FAKE_SOCKET_HEADER]: String(id) } })
         }),
-        withTag: Effect.fnUntraced(function* (tag) {
+        list: Effect.fnUntraced(function* (tag) {
           return sockets
             .filter((socket) => socket.open && (tag === undefined || socket.tags.includes(tag)))
             .map((socket) => ({

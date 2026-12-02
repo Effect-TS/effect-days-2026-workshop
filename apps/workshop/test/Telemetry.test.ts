@@ -199,7 +199,7 @@ describe("Telemetry", () => {
         const [, adaUpdate] = yield* adaSocket.messages
         assert.strictEqual(presenterUpdate?.traceparent, traceparent)
         assert.strictEqual(adaUpdate?.traceparent, traceparent)
-        const accept = named(spans, "LiveSockets.accept")[0]!
+        const accept = named(spans, "WebSockets.accept")[0]!
         assert.strictEqual(presenterFirst?.traceparent, `00-${accept.traceId}-${accept.spanId}-01`)
         assert.isTrue(named(spans, "LiveUpdates.connect.presentation").length === 1)
       })

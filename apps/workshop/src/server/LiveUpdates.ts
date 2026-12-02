@@ -12,7 +12,7 @@
  * the Active Poll and their own Response.
  *
  * The first change of a batch schedules the flush from the request that made
- * it (`LiveSockets.background`, the object's `waitUntil`), so the flush runs
+ * it (`WebSockets.background`, the object's `waitUntil`), so the flush runs
  * with that request's telemetry exporters and keeps its event open until it
  * is done. The `LiveUpdates.flush` span starts a trace of its own, linked to
  * the span of every change in the batch.
@@ -23,18 +23,16 @@ import { Digest } from "effect/crypto"
 import { HttpRouter, type HttpServerRequest, HttpServerResponse } from "effect/http"
 import * as Auth from "./Auth.ts"
 import { FacilitatorIdentity } from "./FacilitatorIdentity.ts"
-import { type LiveSocket, LiveSockets } from "./LiveSockets.ts"
 import { ParticipantIdentity } from "./ParticipantIdentity.ts"
 import * as Telemetry from "./Telemetry.ts"
+import { type LiveSocket, WebSockets } from "./WebSockets.ts"
 import { type WorkshopChange, WorkshopRoom } from "./WorkshopRoom.ts"
 
 /** How long changes are collected before one round of snapshots goes out. */
 export const BATCH_WINDOW = Duration.millis(250)
 
 /** The live WebSocket endpoints and the broadcaster that pushes snapshots after changes. */
-export const LiveUpdatesLayer = Layer.suspend(() =>
-  Layer.mergeAll(LiveEndpointsLayer, BroadcasterLayer).pipe(Layer.provide(Digest.layerWebCrypto))
-)
+export const LiveUpdatesLayer = Layer.suspend(() => Layer.mergeAll(LiveEndpointsLayer, BroadcasterLayer))
 
 /** A socket's role, from its tags. */
 export const liveRoleOf = (tags: ReadonlyArray<string>): Telemetry.LiveRole | undefined => {
@@ -44,10 +42,11 @@ export const liveRoleOf = (tags: ReadonlyArray<string>): Telemetry.LiveRole | un
   return undefined
 }
 
-const LiveEndpointsLayer = HttpRouter.use(
+/** The live WebSocket HTTP endpoints (`/api/live/*`): auth, initial snapshot, and upgrade. */
+export const LiveEndpointsLayer = HttpRouter.use(
   Effect.fn(function* (router) {
     const room = yield* WorkshopRoom
-    const sockets = yield* LiveSockets
+    const sockets = yield* WebSockets
     const participants = yield* ParticipantIdentity
     const facilitators = yield* FacilitatorIdentity
     const digest = yield* Digest.Digest
@@ -56,7 +55,7 @@ const LiveEndpointsLayer = HttpRouter.use(
     const accept = (role: Telemetry.LiveRole, tags: ReadonlyArray<string>, message: LiveMessage) =>
       Effect.flatMap(Telemetry.currentTraceparent, (traceparent) =>
         sockets.accept(tags, encode(message, traceparent))
-      ).pipe(Effect.withSpan("LiveSockets.accept", { attributes: { [Telemetry.Attr.liveRole]: role } }))
+      ).pipe(Effect.withSpan("WebSockets.accept", { attributes: { [Telemetry.Attr.liveRole]: role } }))
 
     yield* router.add("GET", LiveRoutes.participant, (request) =>
       upgradeOnly(
@@ -130,139 +129,159 @@ const LiveEndpointsLayer = HttpRouter.use(
       )
     )
   })
-)
+).pipe(Layer.provide(Digest.layerWebCrypto))
+
+export interface BroadcasterDeps<R = never> {
+  readonly room: WorkshopRoom["Service"]
+  readonly list: (tag?: string) => Effect.Effect<ReadonlyArray<LiveSocket>>
+  readonly schedule: (effect: Effect.Effect<void>) => Effect.Effect<void, never, R>
+}
+
+/**
+ * Builds the 250ms-batched snapshot broadcaster. Used directly by `LiveHub`
+ * (backed by Cloudflare hibernatable WebSockets and `state.waitUntil`) and by
+ * `BroadcasterLayer` (used in-process by `test/TestApp.ts`).
+ */
+export const makeBroadcaster = Effect.fnUntraced(function* <R = never>({ room, list, schedule }: BroadcasterDeps<R>) {
+  const pending = yield* Ref.make<Pending | undefined>(undefined)
+
+  const flush = Effect.gen(function* () {
+    const batch = yield* Ref.getAndSet(pending, undefined)
+    if (batch === undefined) return
+    yield* broadcast(batch).pipe(
+      Effect.withSpan("LiveUpdates.flush", {
+        root: true,
+        links: batch.links.map((span) => ({ span, attributes: {} })),
+        attributes: {
+          [Telemetry.Attr.liveBatchChanges]: batch.changes,
+          [Telemetry.Attr.liveBatchAllParticipants]: batch.allParticipants
+        }
+      })
+    )
+  })
+
+  /** Sends one round of snapshots for `batch`. A failed snapshot is logged and skipped; the rest still go out. */
+  const broadcast = Effect.fnUntraced(function* (batch: Pending) {
+    const startedAt = yield* Clock.currentTimeMillis
+    const traceparent = yield* Telemetry.currentTraceparent
+    const stats = emptyStats()
+
+    const sendAll = (role: Telemetry.LiveRole, found: ReadonlyArray<LiveSocket>, message: LiveMessage) => {
+      const text = encode(message, traceparent)
+      stats.recipients[role] += found.length
+      return Effect.forEach(
+        found,
+        (socket) =>
+          socket.send(text).pipe(
+            Effect.match({
+              onSuccess: () => {
+                stats.messages[role]++
+              },
+              onFailure: () => {
+                stats.sendFailures[role]++
+              }
+            })
+          ),
+        { discard: true }
+      )
+    }
+
+    /** Runs one snapshot read and send; an error or defect is logged and counted, never fatal to the batch. */
+    const guarded = <E>(what: string, attributes: Record<string, unknown>, effect: Effect.Effect<void, E>) =>
+      effect.pipe(
+        Effect.catchCause((cause) =>
+          Effect.gen(function* () {
+            stats.snapshotFailures++
+            yield* Effect.logError(`Live ${what} snapshot failed`, Cause.squash(cause)).pipe(
+              Effect.annotateLogs(attributes)
+            )
+          })
+        )
+      )
+
+    const all = yield* list()
+    const participantIds = new Set(batch.participants)
+    if (batch.allParticipants) {
+      for (const socket of all) {
+        const participantId = participantIdOf(socket.tags)
+        if (participantId !== undefined) participantIds.add(participantId)
+      }
+    }
+    if (participantIds.size > 0) {
+      yield* guarded(
+        "participant",
+        { [Telemetry.Attr.liveRole]: "participant" },
+        Effect.gen(function* () {
+          const snapshots = yield* room.getParticipantSnapshots(participantIds)
+          for (const [participantId, snapshot] of snapshots) {
+            yield* sendAll("participant", yield* list(participantTag(participantId)), {
+              _tag: "ParticipantSnapshot",
+              snapshot
+            })
+          }
+        })
+      )
+    }
+    for (const pollId of batch.polls) {
+      yield* guarded(
+        "results",
+        { [Telemetry.Attr.pollId]: pollId },
+        room.getResults(pollId).pipe(
+          Effect.flatMap((snapshot) =>
+            Effect.flatMap(list(pollTag(pollId)), (found) =>
+              sendAll("poll", found, { _tag: "ResultsSnapshot", snapshot })
+            )
+          ),
+          // The Poll was deleted in this batch: its results views have nothing to show.
+          Effect.catchTag("PollNotFound", () => Effect.void)
+        )
+      )
+    }
+    for (const presentationId of batch.presentations) {
+      yield* guarded(
+        "presenter",
+        { [Telemetry.Attr.presentationId]: presentationId },
+        room.getPresenterSnapshot(presentationId).pipe(
+          Effect.flatMap((snapshot) =>
+            Effect.flatMap(list(presentationTag(presentationId)), (found) =>
+              sendAll("presentation", found, { _tag: "PresenterSnapshot", snapshot })
+            )
+          ),
+          Effect.catchTag("PresentationNotFound", () => Effect.void)
+        )
+      )
+    }
+
+    yield* report(stats, all, (yield* Clock.currentTimeMillis) - startedAt)
+  })
+
+  const record = Effect.fnUntraced(function* (change: WorkshopChange) {
+    const span = yield* Effect.option(Effect.currentSpan)
+    const scheduled = yield* Ref.modify(pending, (current) => {
+      const next = current ?? emptyPending()
+      addChange(next, change)
+      next.changes++
+      if (Option.isSome(span)) next.links.push(span.value)
+      return [current !== undefined, next] as const
+    })
+    if (!scheduled) {
+      yield* schedule(Effect.sleep(BATCH_WINDOW).pipe(Effect.andThen(flush), Telemetry.detached))
+    }
+  })
+
+  return { record }
+})
 
 const BroadcasterLayer = Layer.effectDiscard(
   Effect.gen(function* () {
     const room = yield* WorkshopRoom
-    const sockets = yield* LiveSockets
-    const pending = yield* Ref.make<Pending | undefined>(undefined)
-
-    const flush = Effect.gen(function* () {
-      const batch = yield* Ref.getAndSet(pending, undefined)
-      if (batch === undefined) return
-      yield* broadcast(batch).pipe(
-        Effect.withSpan("LiveUpdates.flush", {
-          root: true,
-          links: batch.links.map((span) => ({ span, attributes: {} })),
-          attributes: {
-            [Telemetry.Attr.liveBatchChanges]: batch.changes,
-            [Telemetry.Attr.liveBatchAllParticipants]: batch.allParticipants
-          }
-        })
-      )
+    const sockets = yield* WebSockets
+    const broadcaster = yield* makeBroadcaster({
+      room,
+      list: sockets.list,
+      schedule: sockets.background
     })
-
-    /** Sends one round of snapshots for `batch`. A failed snapshot is logged and skipped; the rest still go out. */
-    const broadcast = Effect.fnUntraced(function* (batch: Pending) {
-      const startedAt = yield* Clock.currentTimeMillis
-      const traceparent = yield* Telemetry.currentTraceparent
-      const stats = emptyStats()
-
-      const sendAll = (role: Telemetry.LiveRole, found: ReadonlyArray<LiveSocket>, message: LiveMessage) => {
-        const text = encode(message, traceparent)
-        stats.recipients[role] += found.length
-        return Effect.forEach(
-          found,
-          (socket) =>
-            socket.send(text).pipe(
-              Effect.match({
-                onSuccess: () => {
-                  stats.messages[role]++
-                },
-                onFailure: () => {
-                  stats.sendFailures[role]++
-                }
-              })
-            ),
-          { discard: true }
-        )
-      }
-
-      /** Runs one snapshot read and send; an error or defect is logged and counted, never fatal to the batch. */
-      const guarded = <E>(what: string, attributes: Record<string, unknown>, effect: Effect.Effect<void, E>) =>
-        effect.pipe(
-          Effect.catchCause((cause) =>
-            Effect.gen(function* () {
-              stats.snapshotFailures++
-              yield* Effect.logError(`Live ${what} snapshot failed`, Cause.squash(cause)).pipe(
-                Effect.annotateLogs(attributes)
-              )
-            })
-          )
-        )
-
-      const all = yield* sockets.withTag()
-      const participantIds = new Set(batch.participants)
-      if (batch.allParticipants) {
-        for (const socket of all) {
-          const participantId = participantIdOf(socket.tags)
-          if (participantId !== undefined) participantIds.add(participantId)
-        }
-      }
-      if (participantIds.size > 0) {
-        yield* guarded(
-          "participant",
-          { [Telemetry.Attr.liveRole]: "participant" },
-          Effect.gen(function* () {
-            const snapshots = yield* room.getParticipantSnapshots(participantIds)
-            for (const [participantId, snapshot] of snapshots) {
-              yield* sendAll("participant", yield* sockets.withTag(participantTag(participantId)), {
-                _tag: "ParticipantSnapshot",
-                snapshot
-              })
-            }
-          })
-        )
-      }
-      for (const pollId of batch.polls) {
-        yield* guarded(
-          "results",
-          { [Telemetry.Attr.pollId]: pollId },
-          room.getResults(pollId).pipe(
-            Effect.flatMap((snapshot) =>
-              Effect.flatMap(sockets.withTag(pollTag(pollId)), (found) =>
-                sendAll("poll", found, { _tag: "ResultsSnapshot", snapshot })
-              )
-            ),
-            // The Poll was deleted in this batch: its results views have nothing to show.
-            Effect.catchTag("PollNotFound", () => Effect.void)
-          )
-        )
-      }
-      for (const presentationId of batch.presentations) {
-        yield* guarded(
-          "presenter",
-          { [Telemetry.Attr.presentationId]: presentationId },
-          room.getPresenterSnapshot(presentationId).pipe(
-            Effect.flatMap((snapshot) =>
-              Effect.flatMap(sockets.withTag(presentationTag(presentationId)), (found) =>
-                sendAll("presentation", found, { _tag: "PresenterSnapshot", snapshot })
-              )
-            ),
-            Effect.catchTag("PresentationNotFound", () => Effect.void)
-          )
-        )
-      }
-
-      yield* report(stats, all, (yield* Clock.currentTimeMillis) - startedAt)
-    })
-
-    const record = Effect.fnUntraced(function* (change: WorkshopChange) {
-      const span = yield* Effect.option(Effect.currentSpan)
-      const scheduled = yield* Ref.modify(pending, (current) => {
-        const next = current ?? emptyPending()
-        addChange(next, change)
-        next.changes++
-        if (Option.isSome(span)) next.links.push(span.value)
-        return [current !== undefined, next] as const
-      })
-      if (!scheduled) {
-        yield* sockets.background(Effect.sleep(BATCH_WINDOW).pipe(Effect.andThen(flush), Telemetry.detached))
-      }
-    })
-
-    yield* room.onChange(record)
+    yield* room.onChange(broadcaster.record)
   })
 )
 

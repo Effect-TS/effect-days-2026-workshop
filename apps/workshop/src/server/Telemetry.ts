@@ -36,7 +36,6 @@ export const Attr = {
   authReason: "workshop.auth.reason",
   joinReturning: "workshop.join.returning",
   liveRole: "workshop.live.role",
-  liveCloseCode: "workshop.live.close.code",
   liveBatchChanges: "workshop.live.batch.changes",
   liveBatchAllParticipants: "workshop.live.batch.all_participants",
   liveBatchRecipientsParticipant: "workshop.live.batch.recipients.participant",
@@ -44,8 +43,7 @@ export const Attr = {
   liveBatchRecipientsPresentation: "workshop.live.batch.recipients.presentation",
   liveBatchMessages: "workshop.live.batch.messages",
   liveBatchSendFailures: "workshop.live.batch.send_failures",
-  liveBatchSnapshotFailures: "workshop.live.batch.snapshot_failures",
-  startDurationMs: "workshop.do.start.duration_ms"
+  liveBatchSnapshotFailures: "workshop.live.batch.snapshot_failures"
 } as const
 
 /** Who is acting on a request, set once by the auth gate. */
@@ -93,12 +91,6 @@ export const broadcastMessages = Metric.counter("workshop.live.broadcast.message
 /** Live messages that could not be sent. Label: `role`. */
 export const sendFailures = Metric.counter("workshop.live.send.failures", {
   description: "Live messages that could not be sent",
-  incremental: true
-})
-
-/** Workshop Durable Object starts (in-memory activations). */
-export const durableObjectStarts = Metric.counter("workshop.do.starts", {
-  description: "Workshop Durable Object starts",
   incremental: true
 })
 
