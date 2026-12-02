@@ -186,6 +186,9 @@ catalogs:
     '@alchemy.run/cloudflare':
       specifier: 2.0.0-beta.87
       version: 2.0.0-beta.87
+    '@alchemy.run/docker':
+      specifier: 2.0.0-beta.87
+      version: 2.0.0-beta.87
     '@alchemy.run/infisical':
       specifier: 2.0.0-beta.87
       version: 2.0.0-beta.87
@@ -269,6 +272,9 @@ importers:
       '@alchemy.run/cloudflare':
         specifier: 'catalog:'
         version: 2.0.0-beta.87(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.4.0))(@types/node@24.19.4)(alchemy@2.0.0-beta.87(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.4.0))(effect@4.2.0)(vite@8.4.0(@types/node@24.19.4)(yaml@2.9.1))(ws@8.23.1))(effect@4.2.0)(typescript@7.0.2)(vite@8.4.0(@types/node@24.19.4)(yaml@2.9.1))
+      '@alchemy.run/docker':
+        specifier: 'catalog:'
+        version: 2.0.0-beta.87(alchemy@2.0.0-beta.87(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.4.0))(effect@4.2.0)(vite@8.4.0(@types/node@24.19.4)(yaml@2.9.1))(ws@8.23.1))(effect@4.2.0)
       '@alchemy.run/infisical':
         specifier: 'catalog:'
         version: 2.0.0-beta.87(alchemy@2.0.0-beta.87(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.4.0))(effect@4.2.0)(vite@8.4.0(@types/node@24.19.4)(yaml@2.9.1))(ws@8.23.1))(effect@4.2.0)

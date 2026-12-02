@@ -12,16 +12,23 @@ import {
   STAND_IN_FACILITATOR_COOKIE,
   STAND_IN_FACILITATOR_HEADER
 } from "@workshop/domain"
-import { Config, Context, Effect, Layer, Option, Schema } from "effect"
+import { Config, Context, Effect, Layer, Result, Schema } from "effect"
 import { SecureRandom, Signature } from "effect/crypto"
 import { FetchHttpClient, type HttpServerRequest } from "effect/http"
-import { Jwks, Jwt } from "effect/jose"
+import { JoseError, Jwks, Jwt } from "effect/jose"
+import type * as Telemetry from "./Telemetry.ts"
 
 export class FacilitatorIdentity extends Context.Service<
   FacilitatorIdentity,
   {
-    /** The Facilitator making `request`, or none. */
-    readonly identify: (request: HttpServerRequest.HttpServerRequest) => Effect.Effect<Option.Option<Facilitator>>
+    /**
+     * The Facilitator making `request`, or why not. Fails only when the
+     * identity can't be checked at all (the Access signing keys can't be
+     * fetched): a fault, not a bad token.
+     */
+    readonly identify: (
+      request: HttpServerRequest.HttpServerRequest
+    ) => Effect.Effect<Result.Result<Facilitator, Telemetry.AuthReason>, JoseError.JoseError>
   }
 >()("workshop/FacilitatorIdentity") {}
 
@@ -61,13 +68,14 @@ export const StandInIdentityLayer = Layer.succeed(
   FacilitatorIdentity,
   FacilitatorIdentity.of({
     identify: Effect.fnUntraced(function* (request) {
-      return Option.fromNullishOr(
-        request.headers[STAND_IN_FACILITATOR_HEADER] ?? request.cookies[STAND_IN_FACILITATOR_COOKIE]
-      ).pipe(
-        Option.map((email) => email.trim()),
-        Option.filter((email) => email.length > 0),
-        Option.map((email) => Facilitator.make({ email }))
-      )
+      const email = request.headers[STAND_IN_FACILITATOR_HEADER] ?? request.cookies[STAND_IN_FACILITATOR_COOKIE]
+      if (email === undefined) {
+        return Result.fail<Telemetry.AuthReason>("missing")
+      }
+      const trimmed = email.trim()
+      return trimmed.length === 0
+        ? Result.fail<Telemetry.AuthReason>("malformed")
+        : Result.succeed(Facilitator.make({ email: trimmed }))
     })
   })
 )
@@ -100,11 +108,15 @@ export const CloudflareAccessIdentityLayer = (options: CloudflareAccessOptions) 
         identify: Effect.fn("FacilitatorIdentity.identify")((request) => {
           const token = request.headers[CLOUDFLARE_ACCESS_JWT_HEADER]
           if (token === undefined || token.length === 0) {
-            return Effect.succeedNone
+            return Effect.succeed(Result.fail("missing"))
           }
           return Jwt.verifyWithKeySet(AccessClaims, token, verifyOptions).pipe(
-            Effect.map(({ claims }) => Option.some(Facilitator.make({ email: claims.email }))),
-            Effect.catch(() => Effect.succeedNone),
+            Effect.map(({ claims }) => Result.succeed(Facilitator.make({ email: claims.email }))),
+            // A key set that can't be fetched stays a failure: a fault, not a bad token.
+            Effect.catchIf(
+              (error) => !isKeySetUnavailable(error),
+              (error) => Effect.succeed(Result.fail(rejectionReason(error)))
+            ),
             Effect.provideContext(services)
           )
         })
@@ -116,3 +128,22 @@ export const CloudflareAccessIdentityLayer = (options: CloudflareAccessOptions) 
 const AccessClaims = Schema.Struct({
   email: Schema.NonEmptyString
 })
+
+/** Why Access's token was refused, for telemetry only: every reason gets the same `Unauthorized`. */
+function rejectionReason(error: Jwt.JwtError): Telemetry.AuthReason {
+  if (!JoseError.isJoseError(error)) return "invalid"
+  switch (error.reason._tag) {
+    case "InvalidToken":
+      return "malformed"
+    case "KeyNotFound":
+      return "unknown"
+    case "ClaimValidationFailed":
+      return error.reason.reason === "expired" ? "expired" : "invalid"
+    default:
+      return "invalid"
+  }
+}
+
+function isKeySetUnavailable(error: Jwt.JwtError): error is JoseError.JoseError {
+  return JoseError.isJoseError(error) && error.reason._tag === "KeySetUnavailable"
+}

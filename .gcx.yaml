@@ -1,0 +1,19 @@
+# gcx (Grafana CLI) configuration for the local telemetry stack that `pnpm dev` starts.
+# gcx reads `.gcx.yaml` from the current directory, so run it from the repository root.
+# admin/admin is the grafana/otel-lgtm image's built-in login; Grafana listens on localhost only.
+version: 1
+stacks:
+  lgtm-local:
+    grafana:
+      server: http://localhost:3000
+      org-id: 1
+      user: admin
+      password: admin
+contexts:
+  lgtm-local:
+    stack: lgtm-local
+    datasources:
+      prometheus: prometheus
+      loki: loki
+      tempo: tempo
+current-context: lgtm-local

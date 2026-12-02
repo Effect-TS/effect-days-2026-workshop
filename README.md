@@ -71,6 +71,47 @@ it passes `--yes` and applies the whole plan, deletions included: check `alchemy
 change that removes resources. After the workshop, run
 `pnpm --filter @workshop/app exec alchemy destroy --stage prod` to tear down the Worker and the Durable Object.
 
+## Telemetry
+
+Under `pnpm dev`, `alchemy dev` also starts a local Grafana stack: one `grafana/otel-lgtm` container named
+`workshop-telemetry` (`apps/workshop/src/server/LocalTelemetry.ts`), declared with `@alchemy.run/docker`. It needs a
+container runtime (Docker Desktop, OrbStack or Podman with a `docker` command). The first run pulls about 900 MB; the app
+is usable while that happens and while Grafana starts.
+
+- Grafana: http://localhost:3000 (anonymous admin, or admin/admin). The Workshop dashboard is the home dashboard and is
+  at http://localhost:3000/d/workshop.
+- OTLP/HTTP: http://127.0.0.1:4318. The Worker exports there automatically, and the dev build of the browser app exports
+  through the Worker's `/api/otlp` proxy once the stack answers.
+
+Both ports are published on 127.0.0.1 only. Production never declares the container and binds no telemetry endpoint.
+
+The container keeps running after `pnpm dev` stops, like a local database, and the next `pnpm dev` reuses it (and starts
+it if it was stopped). Its data lives in the `workshop-telemetry-data` volume. To stop it, or to remove it and its data:
+
+```sh
+docker stop workshop-telemetry
+docker rm -f workshop-telemetry && docker volume rm workshop-telemetry-data
+```
+
+`alchemy destroy` leaves both alone on purpose, so turning telemetry off never wipes its data.
+
+`pnpm dev` skips the stack, printing one line that says why, when `TELEMETRY=off` is set (in the shell or
+`apps/workshop/.env`), when there is no container runtime or it doesn't answer, or when port 3000 or 4318 is taken by
+another process. To use Grafana Cloud or a stack you run yourself instead, set `OTEL_EXPORTER_OTLP_ENDPOINT` (and
+`OTEL_EXPORTER_OTLP_HEADERS`) in `apps/workshop/.env`; the container is then not started.
+
+[gcx](https://github.com/grafana/gcx) queries the stack from the terminal. `nix develop` includes it; otherwise
+`brew install gcx` or a release binary. Run it from the repository root, where `.gcx.yaml` configures the `lgtm-local`
+context:
+
+```sh
+gcx config check --context lgtm-local
+gcx traces query '{ resource.service.name = "workshop" && status = error && span.workshop.outcome = nil }' --since 30m
+gcx traces query '{ span.workshop.auth.result = "rejected" }' --since 30m
+```
+
+`docs/agents/telemetry.md` has more queries.
+
 ## Test
 
 ```sh

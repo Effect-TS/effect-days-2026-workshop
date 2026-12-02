@@ -8,10 +8,11 @@
  * the same `SqlClient` as the Workshop room service.
  */
 import { CreatedEmbedKey, EmbedKey, EmbedKeyId, EmbedKeyNotFound } from "@workshop/domain"
-import { Clock, Context, Duration, Effect, Layer, Option, Schema } from "effect"
+import { Clock, Context, Duration, Effect, Layer, Option, Result, Schema } from "effect"
 import { Digest, SecureRandom } from "effect/crypto"
 import { Base64Url } from "effect/encoding"
 import { Migrator, SqlClient, SqlSchema } from "effect/sql"
+import * as Telemetry from "./Telemetry.ts"
 
 export const EMBED_KEY_LIFETIME = Duration.hours(24)
 
@@ -24,8 +25,12 @@ export class EmbedKeys extends Context.Service<
     readonly list: Effect.Effect<ReadonlyArray<EmbedKey>>
     /** Stops a key working at once. Revoking a revoked key changes nothing. */
     readonly revoke: (id: EmbedKeyId) => Effect.Effect<EmbedKey, EmbedKeyNotFound>
-    /** True if `secret` is a key that exists, hasn't expired and hasn't been revoked. */
-    readonly verify: (secret: string) => Effect.Effect<boolean>
+    /**
+     * The key's id if `secret` is a key that exists, hasn't expired and
+     * hasn't been revoked; otherwise why not (`missing`, `unknown`,
+     * `expired` or `revoked`).
+     */
+    readonly verify: (secret: string) => Effect.Effect<Result.Result<EmbedKeyId, Telemetry.AuthReason>>
   }
 >()("workshop/EmbedKeys") {}
 
@@ -35,9 +40,11 @@ export const make = Effect.gen(function* () {
   const random = yield* SecureRandom.SecureRandom
   const lifetimeMillis = Duration.toMillis(EMBED_KEY_LIFETIME)
 
-  yield* Migrator.make({})({ loader: Migrator.fromRecord(migrations), table: "embed_key_migrations" }).pipe(
-    Effect.orDie
-  )
+  yield* Telemetry.migrate(
+    "EmbedKeys",
+    "embed_key_migrations",
+    Migrator.make({})({ loader: Migrator.fromRecord(migrations), table: "embed_key_migrations" })
+  ).pipe(Effect.orDie)
 
   const hash = (secret: string) => digest.digestHex(Digest.sha256, encoder.encode(secret))
 
@@ -69,6 +76,7 @@ export const make = Effect.gen(function* () {
       INSERT INTO embed_keys (secret_hash, created_at, expires_at) VALUES (${secretHash}, ${createdAt}, ${expiresAt})
       RETURNING id
     `.pipe(Effect.orDie)
+    yield* Effect.annotateCurrentSpan(Telemetry.Attr.embedKeyId, row!.id)
     return CreatedEmbedKey.make({
       embedKey: toEmbedKey({ id: row!.id, created_at: createdAt, expires_at: expiresAt, revoked_at: null }),
       secret
@@ -77,10 +85,12 @@ export const make = Effect.gen(function* () {
 
   const list = findAll(undefined).pipe(
     Effect.map((rows) => rows.map(toEmbedKey)),
-    Effect.orDie
+    Effect.orDie,
+    Effect.withSpan("EmbedKeys.list")
   )
 
   const revoke = Effect.fn("EmbedKeys.revoke")(function* (id: EmbedKeyId) {
+    yield* Effect.annotateCurrentSpan(Telemetry.Attr.embedKeyId, id)
     const now = yield* Clock.currentTimeMillis
     yield* sql`UPDATE embed_keys SET revoked_at = ${now} WHERE id = ${id} AND revoked_at IS NULL`.pipe(Effect.orDie)
     const row = yield* findById(id).pipe(Effect.orDie)
@@ -88,15 +98,24 @@ export const make = Effect.gen(function* () {
       return yield* new EmbedKeyNotFound({ message: "That Embed Key doesn't exist." })
     }
     return toEmbedKey(row.value)
-  })
+  }, Telemetry.expected)
 
   const verify = Effect.fn("EmbedKeys.verify")(function* (secret: string) {
     if (secret.length === 0) {
-      return false
+      return Result.fail<Telemetry.AuthReason>("missing")
     }
     const row = yield* findByHash(yield* hash(secret)).pipe(Effect.orDie)
-    const now = yield* Clock.currentTimeMillis
-    return Option.isSome(row) && row.value.revoked_at === null && now < row.value.expires_at
+    if (Option.isNone(row)) {
+      return Result.fail<Telemetry.AuthReason>("unknown")
+    }
+    yield* Effect.annotateCurrentSpan(Telemetry.Attr.embedKeyId, row.value.id)
+    if (row.value.revoked_at !== null) {
+      return Result.fail<Telemetry.AuthReason>("revoked")
+    }
+    if ((yield* Clock.currentTimeMillis) >= row.value.expires_at) {
+      return Result.fail<Telemetry.AuthReason>("expired")
+    }
+    return Result.succeed(EmbedKeyId.make(row.value.id))
   })
 
   return EmbedKeys.of({ create, list, revoke, verify })

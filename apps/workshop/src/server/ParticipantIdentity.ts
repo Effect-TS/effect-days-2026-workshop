@@ -12,6 +12,7 @@ import { Clock, Context, Duration, Effect, Layer, Option, Redacted, Result } fro
 import { Digest, Mac, SecureRandom } from "effect/crypto"
 import { Base64Url } from "effect/encoding"
 import { HttpEffect, HttpServerRequest, HttpServerResponse } from "effect/http"
+import * as Telemetry from "./Telemetry.ts"
 import { WorkshopConfig } from "./WorkshopConfig.ts"
 
 export const PARTICIPANT_COOKIE = "workshop_participant"
@@ -24,8 +25,14 @@ export class ParticipantIdentity extends Context.Service<
     readonly join: (
       joinCode: string
     ) => Effect.Effect<ParticipantId, InvalidJoinCode, HttpServerRequest.HttpServerRequest>
-    /** The Participant making `request`, or none if the cookie is missing, tampered with or expired. */
-    readonly identify: (request: HttpServerRequest.HttpServerRequest) => Effect.Effect<Option.Option<ParticipantId>>
+    /**
+     * The Participant making `request`, or why not: the cookie is `missing`,
+     * `malformed`, `invalid` (tampered with or signed with another key) or
+     * `expired`.
+     */
+    readonly identify: (
+      request: HttpServerRequest.HttpServerRequest
+    ) => Effect.Effect<Result.Result<ParticipantId, Telemetry.AuthReason>>
   }
 >()("workshop/ParticipantIdentity") {}
 
@@ -46,11 +53,18 @@ export const make = Effect.gen(function* () {
     // Hashing first gives both sides the same length for the timing-safe compare.
     const given = yield* digest.digest(Digest.sha256, encoder.encode(joinCode.trim()))
     if (joinCode.trim().length === 0 || !Mac.timingSafeEqual(given, expectedJoinCode)) {
+      yield* Telemetry.count(Telemetry.joins, { outcome: "InvalidJoinCode", returning: "false" })
       return yield* new InvalidJoinCode({ message: "This link isn't valid. Scan the QR code on the screen again." })
     }
     // A device that is already a Participant (scanning the QR code again) stays the same Participant.
     const existing = yield* identify(yield* HttpServerRequest.HttpServerRequest)
-    const participantId = Option.isSome(existing) ? existing.value : ParticipantId.make(yield* random.uuidV4())
+    const returning = Result.isSuccess(existing)
+    const participantId = returning ? existing.success : ParticipantId.make(yield* random.uuidV4())
+    yield* Effect.annotateCurrentSpan({
+      [Telemetry.Attr.participantId]: participantId,
+      [Telemetry.Attr.joinReturning]: returning
+    })
+    yield* Telemetry.count(Telemetry.joins, { outcome: "joined", returning: String(returning) })
     const expiresAt = (yield* Clock.currentTimeMillis) + lifetimeMillis
     const payload = `${participantId}.${expiresAt}`
     const value = `${payload}.${yield* sign(payload).pipe(Effect.orDie)}`
@@ -66,17 +80,25 @@ export const make = Effect.gen(function* () {
       )
     )
     return participantId
-  })
+  }, Telemetry.expected)
 
   const identify = Effect.fnUntraced(function* (request: HttpServerRequest.HttpServerRequest) {
-    const parsed = parseCookie(request.cookies[PARTICIPANT_COOKIE])
+    const cookie = request.cookies[PARTICIPANT_COOKIE]
+    if (cookie === undefined || cookie.length === 0) {
+      return Result.fail<Telemetry.AuthReason>("missing")
+    }
+    const parsed = parseCookie(cookie)
     if (Option.isNone(parsed)) {
-      return Option.none<ParticipantId>()
+      return Result.fail<Telemetry.AuthReason>("malformed")
     }
     const { participantId, expiresAt, tag } = parsed.value
-    const valid = yield* mac.verify(key, tag, encoder.encode(`${participantId}.${expiresAt}`))
-    const now = yield* Clock.currentTimeMillis
-    return valid && now < expiresAt ? Option.some(ParticipantId.make(participantId)) : Option.none<ParticipantId>()
+    if (!(yield* mac.verify(key, tag, encoder.encode(`${participantId}.${expiresAt}`)))) {
+      return Result.fail<Telemetry.AuthReason>("invalid")
+    }
+    if ((yield* Clock.currentTimeMillis) >= expiresAt) {
+      return Result.fail<Telemetry.AuthReason>("expired")
+    }
+    return Result.succeed(ParticipantId.make(participantId))
   }, Effect.orDie)
 
   return ParticipantIdentity.of({ join, identify })
@@ -94,9 +116,9 @@ export const ParticipantIdentityLayer = Layer.effect(ParticipantIdentity, make).
 const encoder = new TextEncoder()
 
 function parseCookie(
-  value: string | undefined
+  value: string
 ): Option.Option<{ readonly participantId: string; readonly expiresAt: number; readonly tag: Uint8Array }> {
-  const parts = value?.split(".") ?? []
+  const parts = value.split(".")
   const [participantId, expiresAtText, tagText] = parts
   if (parts.length !== 3 || participantId === undefined || expiresAtText === undefined || tagText === undefined) {
     return Option.none()

@@ -31,8 +31,9 @@ import {
   PresenterSnapshot,
   ResultsSnapshot
 } from "@workshop/domain"
-import { Clock, Context, Data, Effect, Layer, Option, PubSub, Schema, Stream } from "effect"
+import { Clock, Context, Data, Effect, Layer, Option, Schema, type Scope } from "effect"
 import { Migrator, SqlClient, SqlSchema } from "effect/sql"
+import * as Telemetry from "./Telemetry.ts"
 import { migrations } from "./WorkshopRoomMigrations.ts"
 import {
   normaliseEntry,
@@ -126,12 +127,27 @@ export class WorkshopRoom extends Context.Service<
     }) => Effect.Effect<ParticipantSnapshot, PollNotFound | PollNotActive | InvalidResponse>
     /** The Active Poll (no results), if any, and this Participant's own Response to it. */
     readonly getParticipantSnapshot: (participantId: ParticipantId) => Effect.Effect<ParticipantSnapshot>
+    /**
+     * {@link getParticipantSnapshot} for many Participants at once, reading
+     * the Active Poll once rather than per Participant.
+     */
+    readonly getParticipantSnapshots: (
+      participantIds: Iterable<ParticipantId>
+    ) => Effect.Effect<ReadonlyMap<ParticipantId, ParticipantSnapshot>>
     /** The Active Poll's results, if the Active Poll belongs to this Presentation. */
     readonly getPresenterSnapshot: (
       presentationId: PresentationId
     ) => Effect.Effect<PresenterSnapshot, PresentationNotFound>
-    /** Every committed change that can alter a snapshot, as it happens. */
-    readonly changes: Stream.Stream<WorkshopChange>
+    /**
+     * Calls `listener` with every committed change that can alter a
+     * snapshot, until the scope closes. It runs in the fiber that made the
+     * change, right after the commit, so it sees that request's context
+     * (its span, its event). A listener's failure is logged, never the
+     * change's.
+     */
+    readonly onChange: (
+      listener: (change: WorkshopChange) => Effect.Effect<void>
+    ) => Effect.Effect<void, never, Scope.Scope>
   }
 >()("workshop/WorkshopRoom") {}
 
@@ -141,7 +157,7 @@ export interface PollRef {
   readonly presentationId: PresentationId
 }
 
-/** A committed change that can alter a snapshot, published on `WorkshopRoom.changes`. */
+/** A committed change that can alter a snapshot, passed to `WorkshopRoom.onChange` listeners. */
 export type WorkshopChange = Data.TaggedEnum<{
   /** The Active Poll changed: these Polls were activated or closed. */
   ActivePollChanged: { readonly polls: ReadonlyArray<PollRef> }
@@ -157,8 +173,22 @@ export const WorkshopChange = Data.taggedEnum<WorkshopChange>()
 
 export const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient
-  const changes = yield* PubSub.unbounded<WorkshopChange>()
-  const publish = (change: WorkshopChange) => PubSub.publish(changes, change)
+  const listeners = new Set<(change: WorkshopChange) => Effect.Effect<void>>()
+  const publish = (change: WorkshopChange) =>
+    Effect.forEach(
+      listeners,
+      (listener) =>
+        listener(change).pipe(
+          Effect.catchCause((cause) => Effect.logError("A Workshop change listener failed", cause))
+        ),
+      { discard: true }
+    )
+
+  const onChange = (listener: (change: WorkshopChange) => Effect.Effect<void>) =>
+    Effect.acquireRelease(
+      Effect.sync(() => listeners.add(listener)),
+      () => Effect.sync(() => listeners.delete(listener))
+    ).pipe(Effect.asVoid)
 
   const publishPollChanged = (poll: Poll) =>
     publish(
@@ -182,6 +212,7 @@ export const make = Effect.gen(function* () {
     UPDATE workshop_revision SET revision = revision + 1 WHERE id = 1 RETURNING revision
   `.pipe(
     Effect.map(([row]) => row!.revision),
+    Effect.tap((revision) => Telemetry.annotateOperation({ [Telemetry.Attr.revision]: revision })),
     Effect.orDie
   )
 
@@ -190,7 +221,11 @@ export const make = Effect.gen(function* () {
     Effect.orDie
   )
 
-  yield* Migrator.make({})({ loader: Migrator.fromRecord(migrations) }).pipe(Effect.orDie)
+  yield* Telemetry.migrate(
+    "WorkshopRoom",
+    "effect_sql_migrations",
+    Migrator.make({})({ loader: Migrator.fromRecord(migrations) })
+  ).pipe(Effect.orDie)
 
   const findPresentations = SqlSchema.findAll({
     Request: Schema.Void,
@@ -239,7 +274,7 @@ export const make = Effect.gen(function* () {
         polls: pollsByPresentation.get(row.id) ?? []
       })
     )
-  }).pipe(Effect.orDie)
+  }).pipe(Effect.orDie, Effect.withSpan("WorkshopRoom.listPresentations"))
 
   const createPresentation = Effect.fn("WorkshopRoom.createPresentation")(function* (input: {
     readonly title: string
@@ -248,8 +283,9 @@ export const make = Effect.gen(function* () {
     const [row] = yield* sql<{ readonly id: number }>`
       INSERT INTO presentations (title) VALUES (${title}) RETURNING id
     `.pipe(Effect.orDie)
+    yield* Effect.annotateCurrentSpan(Telemetry.Attr.presentationId, row!.id)
     return Presentation.make({ id: PresentationId.make(row!.id), title, polls: [] })
-  })
+  }, Telemetry.expected)
 
   const loadPresentation = Effect.fnUntraced(function* (presentationId: PresentationId) {
     const presentations = yield* listPresentations
@@ -260,58 +296,64 @@ export const make = Effect.gen(function* () {
     return presentation
   })
 
-  const renamePresentation = Effect.fn("WorkshopRoom.renamePresentation")(function* (input: {
-    readonly presentationId: PresentationId
-    readonly title: string
-  }) {
-    const title = yield* validateTitle(input.title)
-    yield* loadPresentation(input.presentationId)
-    yield* sql`UPDATE presentations SET title = ${title} WHERE id = ${input.presentationId}`.pipe(Effect.orDie)
-    return yield* loadPresentation(input.presentationId)
-  })
+  const renamePresentation = Effect.fn("WorkshopRoom.renamePresentation")(
+    function* (input: { readonly presentationId: PresentationId; readonly title: string }) {
+      const title = yield* validateTitle(input.title)
+      yield* loadPresentation(input.presentationId)
+      yield* sql`UPDATE presentations SET title = ${title} WHERE id = ${input.presentationId}`.pipe(Effect.orDie)
+      return yield* loadPresentation(input.presentationId)
+    },
+    Telemetry.expected,
+    Telemetry.forPresentation
+  )
 
-  const deletePresentation = Effect.fn("WorkshopRoom.deletePresentation")(function* (presentationId: PresentationId) {
-    const active = yield* Effect.gen(function* () {
-      yield* loadPresentation(presentationId)
-      const active = yield* findActivePoll(undefined).pipe(Effect.orDie)
-      yield* nextRevision
-      yield* sql`
+  const deletePresentation = Effect.fn("WorkshopRoom.deletePresentation")(
+    function* (presentationId: PresentationId) {
+      const active = yield* Effect.gen(function* () {
+        yield* loadPresentation(presentationId)
+        const active = yield* findActivePoll(undefined).pipe(Effect.orDie)
+        yield* nextRevision
+        yield* sql`
         DELETE FROM responses WHERE poll_id IN (SELECT id FROM polls WHERE presentation_id = ${presentationId})
       `.pipe(Effect.orDie)
-      yield* sql`
+        yield* sql`
         DELETE FROM hidden_entries WHERE poll_id IN (SELECT id FROM polls WHERE presentation_id = ${presentationId})
       `.pipe(Effect.orDie)
-      yield* sql`
+        yield* sql`
         DELETE FROM poll_options WHERE poll_id IN (SELECT id FROM polls WHERE presentation_id = ${presentationId})
       `.pipe(Effect.orDie)
-      yield* sql`DELETE FROM polls WHERE presentation_id = ${presentationId}`.pipe(Effect.orDie)
-      yield* sql`DELETE FROM presentations WHERE id = ${presentationId}`.pipe(Effect.orDie)
-      return active
-    }).pipe(sql.withTransaction, Effect.catchTag("SqlError", Effect.die))
-    if (Option.isSome(active) && active.value.presentation_id === presentationId) {
-      yield* publish(
-        WorkshopChange.PollChanged({
-          poll: { pollId: PollId.make(active.value.id), presentationId },
-          wasActive: true
-        })
-      )
-    }
-  })
+        yield* sql`DELETE FROM polls WHERE presentation_id = ${presentationId}`.pipe(Effect.orDie)
+        yield* sql`DELETE FROM presentations WHERE id = ${presentationId}`.pipe(Effect.orDie)
+        return active
+      }).pipe(Telemetry.expectedInTransaction, sql.withTransaction, Effect.catchTag("SqlError", Effect.die))
+      if (Option.isSome(active) && active.value.presentation_id === presentationId) {
+        yield* publish(
+          WorkshopChange.PollChanged({
+            poll: { pollId: PollId.make(active.value.id), presentationId },
+            wasActive: true
+          })
+        )
+      }
+    },
+    Telemetry.expected,
+    Telemetry.forPresentation
+  )
 
-  const addMultipleChoicePoll = Effect.fn("WorkshopRoom.addMultipleChoicePoll")(function* (input: {
-    readonly presentationId: PresentationId
-    readonly question: string
-    readonly options: ReadonlyArray<string>
-  }) {
-    const { question, labels } = yield* validatePoll("multipleChoice", input)
+  const addMultipleChoicePoll = Effect.fn("WorkshopRoom.addMultipleChoicePoll")(
+    function* (input: {
+      readonly presentationId: PresentationId
+      readonly question: string
+      readonly options: ReadonlyArray<string>
+    }) {
+      const { question, labels } = yield* validatePoll("multipleChoice", input)
 
-    const presentation = yield* findPresentation(input.presentationId).pipe(Effect.orDie)
-    if (Option.isNone(presentation)) {
-      return yield* new PresentationNotFound({ message: "That Presentation doesn't exist." })
-    }
+      const presentation = yield* findPresentation(input.presentationId).pipe(Effect.orDie)
+      if (Option.isNone(presentation)) {
+        return yield* new PresentationNotFound({ message: "That Presentation doesn't exist." })
+      }
 
-    return yield* Effect.gen(function* () {
-      const [pollRow] = yield* sql<{ readonly id: number }>`
+      return yield* Effect.gen(function* () {
+        const [pollRow] = yield* sql<{ readonly id: number }>`
         INSERT INTO polls (presentation_id, position, kind, question, status)
         VALUES (
           ${input.presentationId},
@@ -322,40 +364,41 @@ export const make = Effect.gen(function* () {
         )
         RETURNING id
       `
-      const pollId = pollRow!.id
-      const options: Array<typeof OptionRow.Type> = []
-      for (const [position, label] of labels.entries()) {
-        const [optionRow] = yield* sql<{ readonly id: number }>`
+        const pollId = pollRow!.id
+        const options: Array<typeof OptionRow.Type> = []
+        for (const [position, label] of labels.entries()) {
+          const [optionRow] = yield* sql<{ readonly id: number }>`
           INSERT INTO poll_options (poll_id, position, label) VALUES (${pollId}, ${position}, ${label}) RETURNING id
         `
-        options.push({ id: optionRow!.id, poll_id: pollId, label })
-      }
-      return toPoll(
-        {
-          id: pollId,
-          presentation_id: input.presentationId,
-          kind: "multipleChoice",
-          question,
-          status: "draft",
-          response_count: 0,
-          hidden_results: 0,
-          results_revealed: 0
-        },
-        options
-      )
-    }).pipe(sql.withTransaction, Effect.orDie)
-  })
+          options.push({ id: optionRow!.id, poll_id: pollId, label })
+        }
+        return toPoll(
+          {
+            id: pollId,
+            presentation_id: input.presentationId,
+            kind: "multipleChoice",
+            question,
+            status: "draft",
+            response_count: 0,
+            hidden_results: 0,
+            results_revealed: 0
+          },
+          options
+        )
+      }).pipe(Telemetry.expectedInTransaction, sql.withTransaction, Effect.orDie)
+    },
+    Telemetry.expected,
+    Telemetry.forPresentation
+  )
 
-  const addWordCloudPoll = Effect.fn("WorkshopRoom.addWordCloudPoll")(function* (input: {
-    readonly presentationId: PresentationId
-    readonly question: string
-  }) {
-    const question = yield* validateQuestion(input.question)
-    const presentation = yield* findPresentation(input.presentationId).pipe(Effect.orDie)
-    if (Option.isNone(presentation)) {
-      return yield* new PresentationNotFound({ message: "That Presentation doesn't exist." })
-    }
-    const [pollRow] = yield* sql<{ readonly id: number }>`
+  const addWordCloudPoll = Effect.fn("WorkshopRoom.addWordCloudPoll")(
+    function* (input: { readonly presentationId: PresentationId; readonly question: string }) {
+      const question = yield* validateQuestion(input.question)
+      const presentation = yield* findPresentation(input.presentationId).pipe(Effect.orDie)
+      if (Option.isNone(presentation)) {
+        return yield* new PresentationNotFound({ message: "That Presentation doesn't exist." })
+      }
+      const [pollRow] = yield* sql<{ readonly id: number }>`
       INSERT INTO polls (presentation_id, position, kind, question, status)
       VALUES (
         ${input.presentationId},
@@ -366,20 +409,23 @@ export const make = Effect.gen(function* () {
       )
       RETURNING id
     `.pipe(Effect.orDie)
-    return toPoll(
-      {
-        id: pollRow!.id,
-        presentation_id: input.presentationId,
-        kind: "wordCloud",
-        question,
-        status: "draft",
-        response_count: 0,
-        hidden_results: 0,
-        results_revealed: 0
-      },
-      []
-    )
-  })
+      return toPoll(
+        {
+          id: pollRow!.id,
+          presentation_id: input.presentationId,
+          kind: "wordCloud",
+          question,
+          status: "draft",
+          response_count: 0,
+          hidden_results: 0,
+          results_revealed: 0
+        },
+        []
+      )
+    },
+    Telemetry.expected,
+    Telemetry.forPresentation
+  )
 
   const findActivePoll = SqlSchema.findOneOption({
     Request: Schema.Void,
@@ -405,34 +451,53 @@ export const make = Effect.gen(function* () {
     `
   })
 
-  const getParticipantSnapshot = Effect.fn("WorkshopRoom.getParticipantSnapshot")(function* (
-    participantId: ParticipantId
-  ) {
+  /** What every Participant snapshot shares: the revision and the Active Poll, read once. */
+  const loadParticipantView = Effect.gen(function* () {
     const revision = yield* currentRevision
     const active = yield* findActivePoll(undefined)
     if (Option.isNone(active)) {
-      return ParticipantSnapshot.make({ activePoll: null, response: null, revision })
+      return { revision, poll: undefined }
     }
-    const poll = toPoll(active.value, yield* findPollOptions(active.value.id))
+    return { revision, poll: toPoll(active.value, yield* findPollOptions(active.value.id)) }
+  })
+
+  const getParticipantSnapshot = Effect.fn("WorkshopRoom.getParticipantSnapshot")(function* (
+    participantId: ParticipantId
+  ) {
+    const { revision, poll } = yield* loadParticipantView
+    if (poll === undefined) {
+      return toParticipantSnapshot(revision, undefined, Option.none())
+    }
     const response = yield* findOwnResponse({ pollId: poll.id, participantId })
-    return ParticipantSnapshot.make({
-      activePoll: ParticipantPoll.make({
-        id: poll.id,
-        kind: poll.kind,
-        question: poll.question,
-        options: poll.options
-      }),
-      response: Option.match(response, {
-        onNone: () => null,
-        onSome: (row) =>
-          ParticipantResponse.make({
-            pollId: poll.id,
-            optionId: row.option_id === null ? null : PollOptionId.make(row.option_id),
-            text: row.text
-          })
-      }),
-      revision
-    })
+    return toParticipantSnapshot(revision, poll, response)
+  }, Effect.orDie)
+
+  const findResponses = SqlSchema.findAll({
+    Request: Schema.Int,
+    Result: Schema.Struct({
+      participant_id: Schema.String,
+      option_id: Schema.NullOr(Schema.Int),
+      text: Schema.NullOr(Schema.String)
+    }),
+    execute: (pollId) => sql`SELECT participant_id, option_id, text FROM responses WHERE poll_id = ${pollId}`
+  })
+
+  const getParticipantSnapshots = Effect.fn("WorkshopRoom.getParticipantSnapshots")(function* (
+    participantIds: Iterable<ParticipantId>
+  ) {
+    const ids = new Set(participantIds)
+    yield* Effect.annotateCurrentSpan("workshop.participants", ids.size)
+    const { revision, poll } = yield* loadParticipantView
+    const responses = poll === undefined || ids.size === 0 ? [] : yield* findResponses(poll.id)
+    const responseOf = new Map(responses.map((row) => [row.participant_id, row]))
+    const snapshots = new Map<ParticipantId, ParticipantSnapshot>()
+    for (const participantId of ids) {
+      snapshots.set(
+        participantId,
+        toParticipantSnapshot(revision, poll, Option.fromUndefinedOr(responseOf.get(participantId)))
+      )
+    }
+    return snapshots
   }, Effect.orDie)
 
   const findPoll = SqlSchema.findOneOption({
@@ -450,178 +515,254 @@ export const make = Effect.gen(function* () {
     if (Option.isNone(row)) {
       return yield* new PollNotFound({ message: "That Poll doesn't exist." })
     }
+    yield* Telemetry.annotateOperation({
+      [Telemetry.Attr.pollId]: row.value.id,
+      [Telemetry.Attr.presentationId]: row.value.presentation_id,
+      [Telemetry.Attr.pollKind]: row.value.kind,
+      [Telemetry.Attr.pollStatus]: row.value.status
+    })
     return toPoll(row.value, yield* findPollOptions(pollId).pipe(Effect.orDie))
   })
 
-  const reorderPolls = Effect.fn("WorkshopRoom.reorderPolls")(function* (input: {
-    readonly presentationId: PresentationId
-    readonly pollIds: ReadonlyArray<PollId>
-  }) {
-    return yield* Effect.gen(function* () {
-      const presentation = yield* loadPresentation(input.presentationId)
-      const current = new Set<number>(presentation.polls.map((poll) => poll.id))
-      const requested = new Set<number>(input.pollIds)
-      if (
-        requested.size !== input.pollIds.length ||
-        requested.size !== current.size ||
-        input.pollIds.some((id) => !current.has(id))
-      ) {
-        return yield* new InvalidPoll({ message: "List each of this Presentation's Polls exactly once." })
-      }
-      for (const [position, pollId] of input.pollIds.entries()) {
-        yield* sql`UPDATE polls SET position = ${position} WHERE id = ${pollId}`
-      }
-      return yield* loadPresentation(input.presentationId)
-    }).pipe(sql.withTransaction, Effect.catchTag("SqlError", Effect.die))
-  })
+  const reorderPolls = Effect.fn("WorkshopRoom.reorderPolls")(
+    function* (input: { readonly presentationId: PresentationId; readonly pollIds: ReadonlyArray<PollId> }) {
+      return yield* Effect.gen(function* () {
+        const presentation = yield* loadPresentation(input.presentationId)
+        const current = new Set<number>(presentation.polls.map((poll) => poll.id))
+        const requested = new Set<number>(input.pollIds)
+        if (
+          requested.size !== input.pollIds.length ||
+          requested.size !== current.size ||
+          input.pollIds.some((id) => !current.has(id))
+        ) {
+          return yield* new InvalidPoll({ message: "List each of this Presentation's Polls exactly once." })
+        }
+        for (const [position, pollId] of input.pollIds.entries()) {
+          yield* sql`UPDATE polls SET position = ${position} WHERE id = ${pollId}`
+        }
+        return yield* loadPresentation(input.presentationId)
+      }).pipe(Telemetry.expectedInTransaction, sql.withTransaction, Effect.catchTag("SqlError", Effect.die))
+    },
+    Telemetry.expected,
+    Telemetry.forPresentation
+  )
 
   const countResponses = (pollId: PollId) =>
     sql<{ readonly count: number }>`SELECT COUNT(*) AS count FROM responses WHERE poll_id = ${pollId}`.pipe(
       Effect.map(([row]) => row?.count ?? 0)
     )
 
-  const editPoll = Effect.fn("WorkshopRoom.editPoll")(function* (input: {
-    readonly pollId: PollId
-    readonly question: string
-    readonly options: ReadonlyArray<string>
-  }) {
-    return yield* Effect.gen(function* () {
-      const poll = yield* loadPoll(input.pollId)
-      const { question, labels } = yield* validatePoll(poll.kind, input)
-      const optionsChanged =
-        labels.length !== poll.options.length || labels.some((label, i) => label !== poll.options[i]!.label)
-      if (optionsChanged && (yield* countResponses(poll.id)) > 0) {
-        return yield* new PollHasResponses({
-          message: "This Poll already has Responses, so its options can't change. Clear Responses first."
-        })
-      }
-      const revision = yield* nextRevision
-      yield* sql`UPDATE polls SET question = ${question}, revision = ${revision} WHERE id = ${poll.id}`
-      for (const [position, label] of labels.entries()) {
-        const existing = poll.options[position]
-        if (existing === undefined) {
-          yield* sql`INSERT INTO poll_options (poll_id, position, label) VALUES (${poll.id}, ${position}, ${label})`
-        } else {
-          yield* sql`UPDATE poll_options SET label = ${label} WHERE id = ${existing.id}`
+  const editPoll = Effect.fn("WorkshopRoom.editPoll")(
+    function* (input: { readonly pollId: PollId; readonly question: string; readonly options: ReadonlyArray<string> }) {
+      return yield* Effect.gen(function* () {
+        const poll = yield* loadPoll(input.pollId)
+        const { question, labels } = yield* validatePoll(poll.kind, input)
+        const optionsChanged =
+          labels.length !== poll.options.length || labels.some((label, i) => label !== poll.options[i]!.label)
+        if (optionsChanged && (yield* countResponses(poll.id)) > 0) {
+          return yield* new PollHasResponses({
+            message: "This Poll already has Responses, so its options can't change. Clear Responses first."
+          })
         }
-      }
-      for (const removed of poll.options.slice(labels.length)) {
-        yield* sql`DELETE FROM poll_options WHERE id = ${removed.id}`
-      }
-      return yield* loadPoll(poll.id)
-    }).pipe(sql.withTransaction, Effect.catchTag("SqlError", Effect.die), Effect.tap(publishPollChanged))
+        const revision = yield* nextRevision
+        yield* sql`UPDATE polls SET question = ${question}, revision = ${revision} WHERE id = ${poll.id}`
+        for (const [position, label] of labels.entries()) {
+          const existing = poll.options[position]
+          if (existing === undefined) {
+            yield* sql`INSERT INTO poll_options (poll_id, position, label) VALUES (${poll.id}, ${position}, ${label})`
+          } else {
+            yield* sql`UPDATE poll_options SET label = ${label} WHERE id = ${existing.id}`
+          }
+        }
+        for (const removed of poll.options.slice(labels.length)) {
+          yield* sql`DELETE FROM poll_options WHERE id = ${removed.id}`
+        }
+        return yield* loadPoll(poll.id)
+      }).pipe(
+        Telemetry.expectedInTransaction,
+        sql.withTransaction,
+        Effect.catchTag("SqlError", Effect.die),
+        Effect.tap(publishPollChanged)
+      )
+    },
+    Telemetry.expected,
+    Telemetry.forPoll
+  )
+
+  const deletePoll = Effect.fn("WorkshopRoom.deletePoll")(
+    function* (pollId: PollId) {
+      const deleted = yield* Effect.gen(function* () {
+        const poll = yield* loadPoll(pollId)
+        yield* nextRevision
+        yield* sql`DELETE FROM responses WHERE poll_id = ${pollId}`
+        yield* sql`DELETE FROM hidden_entries WHERE poll_id = ${pollId}`
+        yield* sql`DELETE FROM poll_options WHERE poll_id = ${pollId}`
+        yield* sql`DELETE FROM polls WHERE id = ${pollId}`
+        return poll
+      }).pipe(Telemetry.expectedInTransaction, sql.withTransaction, Effect.catchTag("SqlError", Effect.die))
+      yield* publishPollChanged(deleted)
+    },
+    Telemetry.expected,
+    Telemetry.forPoll
+  )
+
+  /** Records a Poll status change on the operation's span, as a span event and in `workshop.poll.transitions`. */
+  const recordTransition = Effect.fnUntraced(function* (from: PollStatus, to: PollStatus, pollId: number) {
+    const actor = yield* Telemetry.CurrentActor
+    yield* Telemetry.event(to === "active" ? "poll.activated" : "poll.closed", {
+      [Telemetry.Attr.pollId]: pollId,
+      [Telemetry.Attr.pollStatusFrom]: from
+    })
+    yield* Telemetry.count(Telemetry.pollTransitions, { from, to, actor })
   })
 
-  const deletePoll = Effect.fn("WorkshopRoom.deletePoll")(function* (pollId: PollId) {
-    const deleted = yield* Effect.gen(function* () {
-      const poll = yield* loadPoll(pollId)
-      yield* nextRevision
-      yield* sql`DELETE FROM responses WHERE poll_id = ${pollId}`
-      yield* sql`DELETE FROM hidden_entries WHERE poll_id = ${pollId}`
-      yield* sql`DELETE FROM poll_options WHERE poll_id = ${pollId}`
-      yield* sql`DELETE FROM polls WHERE id = ${pollId}`
-      return poll
-    }).pipe(sql.withTransaction, Effect.catchTag("SqlError", Effect.die))
-    yield* publishPollChanged(deleted)
-  })
-
-  const activatePoll = Effect.fn("WorkshopRoom.activatePoll")(function* (pollId: PollId) {
-    const { activated, changed } = yield* Effect.gen(function* () {
-      const poll = yield* loadPoll(pollId)
-      if (poll.status === "active") {
-        return { activated: poll, changed: [] }
-      }
-      const previous = yield* findActivePoll(undefined).pipe(Effect.orDie)
-      const revision = yield* nextRevision
-      yield* sql`
+  const activatePoll = Effect.fn("WorkshopRoom.activatePoll")(
+    function* (pollId: PollId) {
+      const { activated, changed, from, closedPollId } = yield* Effect.gen(function* () {
+        const poll = yield* loadPoll(pollId)
+        if (poll.status === "active") {
+          return { activated: poll, changed: [], from: poll.status, closedPollId: Option.none<number>() }
+        }
+        const previous = yield* findActivePoll(undefined).pipe(Effect.orDie)
+        const revision = yield* nextRevision
+        yield* sql`
         UPDATE polls SET status = 'closed', revision = ${revision} WHERE status = 'active'
       `.pipe(Effect.orDie)
-      yield* sql`UPDATE polls SET status = 'active', revision = ${revision} WHERE id = ${pollId}`.pipe(Effect.orDie)
-      const closed: Array<PollRef> = Option.match(previous, {
-        onNone: () => [],
-        onSome: (row) => [{ pollId: PollId.make(row.id), presentationId: PresentationId.make(row.presentation_id) }]
-      })
-      return {
-        activated: withStatus(poll, "active"),
-        changed: [...closed, { pollId: poll.id, presentationId: poll.presentationId }]
+        yield* sql`UPDATE polls SET status = 'active', revision = ${revision} WHERE id = ${pollId}`.pipe(Effect.orDie)
+        const closed: Array<PollRef> = Option.match(previous, {
+          onNone: () => [],
+          onSome: (row) => [{ pollId: PollId.make(row.id), presentationId: PresentationId.make(row.presentation_id) }]
+        })
+        return {
+          activated: withStatus(poll, "active"),
+          changed: [...closed, { pollId: poll.id, presentationId: poll.presentationId }],
+          from: poll.status,
+          closedPollId: Option.map(previous, (row) => row.id)
+        }
+      }).pipe(Telemetry.expectedInTransaction, sql.withTransaction, Effect.catchTag("SqlError", Effect.die))
+      if (changed.length > 0) {
+        if (Option.isSome(closedPollId)) {
+          yield* recordTransition("active", "closed", closedPollId.value)
+        }
+        yield* recordTransition(from, "active", activated.id)
+        yield* Effect.annotateCurrentSpan({
+          [Telemetry.Attr.pollStatusFrom]: from,
+          [Telemetry.Attr.pollStatusTo]: "active",
+          [Telemetry.Attr.pollStatus]: "active"
+        })
+        yield* publish(WorkshopChange.ActivePollChanged({ polls: changed }))
       }
-    }).pipe(sql.withTransaction, Effect.catchTag("SqlError", Effect.die))
-    if (changed.length > 0) {
-      yield* publish(WorkshopChange.ActivePollChanged({ polls: changed }))
-    }
-    return activated
-  })
+      return activated
+    },
+    Telemetry.expected,
+    Telemetry.forPoll
+  )
 
-  const closePoll = Effect.fn("WorkshopRoom.closePoll")(function* (pollId: PollId) {
-    const poll = yield* loadPoll(pollId)
-    if (poll.status !== "active") {
-      return poll
-    }
-    yield* Effect.gen(function* () {
-      const revision = yield* nextRevision
-      yield* sql`UPDATE polls SET status = 'closed', revision = ${revision} WHERE id = ${pollId}`.pipe(Effect.orDie)
-    }).pipe(sql.withTransaction, Effect.orDie)
-    yield* publish(
-      WorkshopChange.ActivePollChanged({ polls: [{ pollId: poll.id, presentationId: poll.presentationId }] })
-    )
-    return withStatus(poll, "closed")
-  })
-
-  const clearResponses = Effect.fn("WorkshopRoom.clearResponses")(function* (pollId: PollId) {
-    return yield* Effect.gen(function* () {
+  const closePoll = Effect.fn("WorkshopRoom.closePoll")(
+    function* (pollId: PollId) {
       const poll = yield* loadPoll(pollId)
-      yield* sql`DELETE FROM responses WHERE poll_id = ${pollId}`
-      yield* sql`DELETE FROM hidden_entries WHERE poll_id = ${pollId}`
-      const revision = yield* nextRevision
-      yield* sql`UPDATE polls SET revision = ${revision} WHERE id = ${pollId}`
-      return yield* loadPoll(poll.id)
-    }).pipe(sql.withTransaction, Effect.catchTag("SqlError", Effect.die), Effect.tap(publishPollChanged))
-  })
-
-  const hideEntry = Effect.fn("WorkshopRoom.hideEntry")(function* (input: {
-    readonly pollId: PollId
-    readonly text: string
-  }) {
-    const text = yield* normaliseEntry(input.text).pipe(
-      Effect.mapError((error) => new InvalidPoll({ message: error.message }))
-    )
-    const poll = yield* Effect.gen(function* () {
-      const poll = yield* loadPoll(input.pollId)
-      if (poll.kind !== "wordCloud") {
-        return yield* new InvalidPoll({ message: "Only Word Cloud entries can be hidden." })
+      if (poll.status !== "active") {
+        return poll
       }
-      yield* sql`INSERT INTO hidden_entries (poll_id, text) VALUES (${poll.id}, ${text}) ON CONFLICT DO NOTHING`
-      const revision = yield* nextRevision
-      yield* sql`UPDATE polls SET revision = ${revision} WHERE id = ${poll.id}`
-      return poll
-    }).pipe(sql.withTransaction, Effect.catchTag("SqlError", Effect.die))
-    yield* publishResultsChanged(poll)
-    return yield* getResults(poll.id)
-  })
+      yield* Effect.gen(function* () {
+        const revision = yield* nextRevision
+        yield* sql`UPDATE polls SET status = 'closed', revision = ${revision} WHERE id = ${pollId}`.pipe(Effect.orDie)
+      }).pipe(Telemetry.expectedInTransaction, sql.withTransaction, Effect.orDie)
+      yield* recordTransition("active", "closed", poll.id)
+      yield* Effect.annotateCurrentSpan({
+        [Telemetry.Attr.pollStatusFrom]: "active",
+        [Telemetry.Attr.pollStatusTo]: "closed",
+        [Telemetry.Attr.pollStatus]: "closed"
+      })
+      yield* publish(
+        WorkshopChange.ActivePollChanged({ polls: [{ pollId: poll.id, presentationId: poll.presentationId }] })
+      )
+      return withStatus(poll, "closed")
+    },
+    Telemetry.expected,
+    Telemetry.forPoll
+  )
 
-  const setHiddenResults = Effect.fn("WorkshopRoom.setHiddenResults")(function* (input: {
-    readonly pollId: PollId
-    readonly hiddenResults: boolean
-  }) {
-    return yield* Effect.gen(function* () {
-      yield* loadPoll(input.pollId)
-      const revision = yield* nextRevision
-      yield* sql`
+  const clearResponses = Effect.fn("WorkshopRoom.clearResponses")(
+    function* (pollId: PollId) {
+      return yield* Effect.gen(function* () {
+        const poll = yield* loadPoll(pollId)
+        yield* sql`DELETE FROM responses WHERE poll_id = ${pollId}`
+        yield* sql`DELETE FROM hidden_entries WHERE poll_id = ${pollId}`
+        const revision = yield* nextRevision
+        yield* sql`UPDATE polls SET revision = ${revision} WHERE id = ${pollId}`
+        return yield* loadPoll(poll.id)
+      }).pipe(
+        Telemetry.expectedInTransaction,
+        sql.withTransaction,
+        Effect.catchTag("SqlError", Effect.die),
+        Effect.tap(publishPollChanged)
+      )
+    },
+    Telemetry.expected,
+    Telemetry.forPoll
+  )
+
+  const hideEntry = Effect.fn("WorkshopRoom.hideEntry")(
+    function* (input: { readonly pollId: PollId; readonly text: string }) {
+      const text = yield* normaliseEntry(input.text).pipe(
+        Effect.mapError((error) => new InvalidPoll({ message: error.message }))
+      )
+      const poll = yield* Effect.gen(function* () {
+        const poll = yield* loadPoll(input.pollId)
+        if (poll.kind !== "wordCloud") {
+          return yield* new InvalidPoll({ message: "Only Word Cloud entries can be hidden." })
+        }
+        yield* sql`INSERT INTO hidden_entries (poll_id, text) VALUES (${poll.id}, ${text}) ON CONFLICT DO NOTHING`
+        const revision = yield* nextRevision
+        yield* sql`UPDATE polls SET revision = ${revision} WHERE id = ${poll.id}`
+        return poll
+      }).pipe(Telemetry.expectedInTransaction, sql.withTransaction, Effect.catchTag("SqlError", Effect.die))
+      yield* publishResultsChanged(poll)
+      return yield* getResults(poll.id)
+    },
+    Telemetry.expected,
+    Telemetry.forPoll
+  )
+
+  const setHiddenResults = Effect.fn("WorkshopRoom.setHiddenResults")(
+    function* (input: { readonly pollId: PollId; readonly hiddenResults: boolean }) {
+      return yield* Effect.gen(function* () {
+        yield* loadPoll(input.pollId)
+        const revision = yield* nextRevision
+        yield* sql`
         UPDATE polls SET hidden_results = ${input.hiddenResults ? 1 : 0}, results_revealed = 0, revision = ${revision}
         WHERE id = ${input.pollId}
       `
-      return yield* loadPoll(input.pollId)
-    }).pipe(sql.withTransaction, Effect.catchTag("SqlError", Effect.die), Effect.tap(publishResultsChanged))
-  })
+        return yield* loadPoll(input.pollId)
+      }).pipe(
+        Telemetry.expectedInTransaction,
+        sql.withTransaction,
+        Effect.catchTag("SqlError", Effect.die),
+        Effect.tap(publishResultsChanged)
+      )
+    },
+    Telemetry.expected,
+    Telemetry.forPoll
+  )
 
-  const revealResults = Effect.fn("WorkshopRoom.revealResults")(function* (pollId: PollId) {
-    return yield* Effect.gen(function* () {
-      yield* loadPoll(pollId)
-      const revision = yield* nextRevision
-      yield* sql`UPDATE polls SET results_revealed = 1, revision = ${revision} WHERE id = ${pollId}`
-      return yield* loadPoll(pollId)
-    }).pipe(sql.withTransaction, Effect.catchTag("SqlError", Effect.die), Effect.tap(publishResultsChanged))
-  })
+  const revealResults = Effect.fn("WorkshopRoom.revealResults")(
+    function* (pollId: PollId) {
+      return yield* Effect.gen(function* () {
+        yield* loadPoll(pollId)
+        const revision = yield* nextRevision
+        yield* sql`UPDATE polls SET results_revealed = 1, revision = ${revision} WHERE id = ${pollId}`
+        return yield* loadPoll(pollId)
+      }).pipe(
+        Telemetry.expectedInTransaction,
+        sql.withTransaction,
+        Effect.catchTag("SqlError", Effect.die),
+        Effect.tap(publishResultsChanged)
+      )
+    },
+    Telemetry.expected,
+    Telemetry.forPoll
+  )
 
   const findRevision = SqlSchema.findOne({
     Request: Schema.Int,
@@ -652,6 +793,7 @@ export const make = Effect.gen(function* () {
   })
 
   const getResults = Effect.fn("WorkshopRoom.getResults")(function* (pollId: PollId) {
+    yield* Effect.annotateCurrentSpan(Telemetry.Attr.pollId, pollId)
     const poll = yield* loadPoll(pollId)
     const [{ revision }, counts, entryCounts] = yield* Effect.all([
       findRevision(pollId),
@@ -678,54 +820,81 @@ export const make = Effect.gen(function* () {
       total: poll.responseCount,
       revision
     })
-  })
+  }, Telemetry.expected)
 
-  const respond = Effect.fn("WorkshopRoom.respond")(function* (input: {
-    readonly participantId: ParticipantId
-    readonly pollId: PollId
-    readonly response: ResponseInput
-  }) {
-    const answered = yield* Effect.gen(function* () {
-      const poll = yield* loadPoll(input.pollId)
-      if (poll.status !== "active") {
-        return yield* new PollNotActive({ message: "This Poll has closed, so your Response wasn't counted." })
-      }
-      const { optionId, text } = yield* validateResponse(poll, input.response)
-      const now = yield* Clock.currentTimeMillis
-      yield* sql`
+  const respond = Effect.fn("WorkshopRoom.respond")(
+    function* (input: {
+      readonly participantId: ParticipantId
+      readonly pollId: PollId
+      readonly response: ResponseInput
+    }) {
+      yield* Effect.annotateCurrentSpan({
+        [Telemetry.Attr.responseKind]: "optionId" in input.response ? "option" : "entry",
+        ...("text" in input.response ? { [Telemetry.Attr.entryLength]: input.response.text.length } : {})
+      })
+      const { answered, replaced } = yield* Effect.gen(function* () {
+        const poll = yield* loadPoll(input.pollId)
+        if (poll.status !== "active") {
+          return yield* new PollNotActive({ message: "This Poll has closed, so your Response wasn't counted." })
+        }
+        const { optionId, text } = yield* validateResponse(poll, input.response)
+        const now = yield* Clock.currentTimeMillis
+        const existing = yield* findOwnResponse({ pollId: input.pollId, participantId: input.participantId }).pipe(
+          Effect.orDie
+        )
+        yield* sql`
         INSERT INTO responses (poll_id, participant_id, option_id, text, updated_at)
         VALUES (${input.pollId}, ${input.participantId}, ${optionId}, ${text}, ${now})
         ON CONFLICT (poll_id, participant_id) DO UPDATE SET
           option_id = excluded.option_id, text = excluded.text, updated_at = excluded.updated_at
       `.pipe(Effect.orDie)
-      const revision = yield* nextRevision
-      yield* sql`UPDATE polls SET revision = ${revision} WHERE id = ${input.pollId}`.pipe(Effect.orDie)
-      return poll
-    }).pipe(sql.withTransaction, Effect.catchTag("SqlError", Effect.die))
-    yield* publish(
-      WorkshopChange.ResponseChanged({
-        poll: { pollId: answered.id, presentationId: answered.presentationId },
-        participantId: input.participantId
+        const revision = yield* nextRevision
+        yield* sql`UPDATE polls SET revision = ${revision} WHERE id = ${input.pollId}`.pipe(Effect.orDie)
+        return { answered: poll, replaced: Option.isSome(existing) }
+      }).pipe(
+        Telemetry.expectedInTransaction,
+        sql.withTransaction,
+        Effect.catchTag("SqlError", Effect.die),
+        Effect.tapError((error) =>
+          Telemetry.count(Telemetry.responses, { "poll.kind": "unknown", outcome: error._tag, replaced: "false" })
+        )
+      )
+      yield* Effect.annotateCurrentSpan(Telemetry.Attr.responseReplaced, replaced)
+      yield* Telemetry.event("response.stored", { [Telemetry.Attr.responseReplaced]: replaced })
+      yield* Telemetry.count(Telemetry.responses, {
+        "poll.kind": answered.kind,
+        outcome: "stored",
+        replaced: String(replaced)
       })
-    )
-    return yield* getParticipantSnapshot(input.participantId)
-  })
+      yield* publish(
+        WorkshopChange.ResponseChanged({
+          poll: { pollId: answered.id, presentationId: answered.presentationId },
+          participantId: input.participantId
+        })
+      )
+      return yield* getParticipantSnapshot(input.participantId)
+    },
+    Telemetry.expected,
+    Telemetry.forPoll
+  )
 
-  const getPresenterSnapshot = Effect.fn("WorkshopRoom.getPresenterSnapshot")(function* (
-    presentationId: PresentationId
-  ) {
-    const presentation = yield* findPresentation(presentationId).pipe(Effect.orDie)
-    if (Option.isNone(presentation)) {
-      return yield* new PresentationNotFound({ message: "That Presentation doesn't exist." })
-    }
-    const revision = yield* currentRevision
-    const active = yield* findActivePoll(undefined).pipe(Effect.orDie)
-    const activePoll =
-      Option.isSome(active) && active.value.presentation_id === presentationId
-        ? yield* getResults(PollId.make(active.value.id)).pipe(Effect.orDie)
-        : null
-    return PresenterSnapshot.make({ presentationId, activePoll, revision })
-  })
+  const getPresenterSnapshot = Effect.fn("WorkshopRoom.getPresenterSnapshot")(
+    function* (presentationId: PresentationId) {
+      const presentation = yield* findPresentation(presentationId).pipe(Effect.orDie)
+      if (Option.isNone(presentation)) {
+        return yield* new PresentationNotFound({ message: "That Presentation doesn't exist." })
+      }
+      const revision = yield* currentRevision
+      const active = yield* findActivePoll(undefined).pipe(Effect.orDie)
+      const activePoll =
+        Option.isSome(active) && active.value.presentation_id === presentationId
+          ? yield* getResults(PollId.make(active.value.id)).pipe(Effect.orDie)
+          : null
+      return PresenterSnapshot.make({ presentationId, activePoll, revision })
+    },
+    Telemetry.expected,
+    Telemetry.forPresentation
+  )
 
   return WorkshopRoom.of({
     listPresentations,
@@ -746,8 +915,9 @@ export const make = Effect.gen(function* () {
     getResults,
     respond,
     getParticipantSnapshot,
+    getParticipantSnapshots,
     getPresenterSnapshot,
-    changes: Stream.fromPubSub(changes)
+    onChange
   })
 })
 
@@ -790,6 +960,34 @@ function toPoll(row: typeof PollRow.Type, options: ReadonlyArray<typeof OptionRo
     hiddenResults: row.hidden_results !== 0,
     resultsRevealed: row.results_revealed !== 0,
     options: options.map((option) => PollOption.make({ id: PollOptionId.make(option.id), label: option.label }))
+  })
+}
+
+function toParticipantSnapshot(
+  revision: number,
+  poll: Poll | undefined,
+  response: Option.Option<{ readonly option_id: number | null; readonly text: string | null }>
+): ParticipantSnapshot {
+  if (poll === undefined) {
+    return ParticipantSnapshot.make({ activePoll: null, response: null, revision })
+  }
+  return ParticipantSnapshot.make({
+    activePoll: ParticipantPoll.make({
+      id: poll.id,
+      kind: poll.kind,
+      question: poll.question,
+      options: poll.options
+    }),
+    response: Option.match(response, {
+      onNone: () => null,
+      onSome: (row) =>
+        ParticipantResponse.make({
+          pollId: poll.id,
+          optionId: row.option_id === null ? null : PollOptionId.make(row.option_id),
+          text: row.text
+        })
+    }),
+    revision
   })
 }
 

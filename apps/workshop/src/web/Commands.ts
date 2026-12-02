@@ -3,6 +3,7 @@ import { EmbedKeyId, PollId, PresentationId, ResponseInput } from "@workshop/dom
 import { Effect, Schema } from "effect"
 import { makeApiClient } from "./ApiClient.ts"
 import { GetEmbedKeys, GetParticipantSnapshot, GetPresentations, GetPresenter, GetResults } from "./Queries.ts"
+import { annotated, Attr, withOutcome } from "./Spans.ts"
 
 export const ActionResult = Schema.Union([
   Schema.Struct({ ok: Schema.Literal(true) }),
@@ -34,7 +35,7 @@ export class AddMultipleChoicePoll extends Command.Service<AddMultipleChoicePoll
       return ({ presentationId, question, options }) =>
         client.facilitator
           .addMultipleChoicePoll({ params: { presentationId }, payload: { question, options } })
-          .pipe(toActionResult)
+          .pipe(toActionResult, annotated({ [Attr.presentationId]: presentationId, [Attr.pollKind]: "multipleChoice" }))
     })
   )
 }
@@ -48,7 +49,9 @@ export class AddWordCloudPoll extends Command.Service<AddWordCloudPoll>()("works
     Effect.gen(function* () {
       const client = yield* makeApiClient
       return ({ presentationId, question }) =>
-        client.facilitator.addWordCloudPoll({ params: { presentationId }, payload: { question } }).pipe(toActionResult)
+        client.facilitator
+          .addWordCloudPoll({ params: { presentationId }, payload: { question } })
+          .pipe(toActionResult, annotated({ [Attr.presentationId]: presentationId, [Attr.pollKind]: "wordCloud" }))
     })
   )
 }
@@ -63,7 +66,9 @@ export class HideEntry extends Command.Service<HideEntry>()("workshop/HideEntry"
     Effect.gen(function* () {
       const client = yield* makeApiClient
       return ({ pollId, text }) =>
-        client.facilitator.hideEntry({ params: { pollId }, payload: { text } }).pipe(toActionResult)
+        client.facilitator
+          .hideEntry({ params: { pollId }, payload: { text } })
+          .pipe(toActionResult, annotated({ [Attr.pollId]: pollId, [TEXT_LENGTH]: text.length }))
     })
   )
 }
@@ -76,7 +81,40 @@ export class ActivatePoll extends Command.Service<ActivatePoll>()("workshop/Acti
   static readonly layer = this.toLayer(
     Effect.gen(function* () {
       const client = yield* makeApiClient
-      return ({ pollId }) => client.facilitator.activatePoll({ params: { pollId } }).pipe(toActionResult)
+      return ({ pollId }) =>
+        client.facilitator
+          .activatePoll({ params: { pollId } })
+          .pipe(toActionResult, annotated({ [Attr.pollId]: pollId }))
+    })
+  )
+}
+
+/**
+ * The Presenter View's arrows: activates `to`, the Poll after or before
+ * `from` (the Poll on screen or last shown, or null when none has been),
+ * traced as `web.PresenterPage.navigate`.
+ */
+export class StepPoll extends Command.Service<StepPoll>()("workshop/StepPoll", {
+  args: { direction: Schema.Literals(["next", "previous"]), from: Schema.NullOr(PollId), to: PollId },
+  success: ActionResult,
+  invalidates: () => [GetPresentations, GetResults, GetPresenter]
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const client = yield* makeApiClient
+      return ({ direction, from, to }) =>
+        client.facilitator.activatePoll({ params: { pollId: to } }).pipe(
+          Effect.withSpan("web.PresenterPage.navigate", {
+            // No `from`: no Poll had been shown yet.
+            attributes: {
+              "workshop.presenter.direction": direction,
+              ...(from === null ? {} : { "workshop.presenter.from": from }),
+              "workshop.presenter.to": to
+            }
+          }),
+          toActionResult,
+          annotated({ [Attr.pollId]: to })
+        )
     })
   )
 }
@@ -89,7 +127,8 @@ export class ClosePoll extends Command.Service<ClosePoll>()("workshop/ClosePoll"
   static readonly layer = this.toLayer(
     Effect.gen(function* () {
       const client = yield* makeApiClient
-      return ({ pollId }) => client.facilitator.closePoll({ params: { pollId } }).pipe(toActionResult)
+      return ({ pollId }) =>
+        client.facilitator.closePoll({ params: { pollId } }).pipe(toActionResult, annotated({ [Attr.pollId]: pollId }))
     })
   )
 }
@@ -103,7 +142,9 @@ export class RenamePresentation extends Command.Service<RenamePresentation>()("w
     Effect.gen(function* () {
       const client = yield* makeApiClient
       return ({ presentationId, title }) =>
-        client.facilitator.renamePresentation({ params: { presentationId }, payload: { title } }).pipe(toActionResult)
+        client.facilitator
+          .renamePresentation({ params: { presentationId }, payload: { title } })
+          .pipe(toActionResult, annotated({ [Attr.presentationId]: presentationId }))
     })
   )
 }
@@ -117,7 +158,9 @@ export class DeletePresentation extends Command.Service<DeletePresentation>()("w
     Effect.gen(function* () {
       const client = yield* makeApiClient
       return ({ presentationId }) =>
-        client.facilitator.deletePresentation({ params: { presentationId } }).pipe(toActionResult)
+        client.facilitator
+          .deletePresentation({ params: { presentationId } })
+          .pipe(toActionResult, annotated({ [Attr.presentationId]: presentationId }))
     })
   )
 }
@@ -131,7 +174,9 @@ export class ReorderPolls extends Command.Service<ReorderPolls>()("workshop/Reor
     Effect.gen(function* () {
       const client = yield* makeApiClient
       return ({ presentationId, pollIds }) =>
-        client.facilitator.reorderPolls({ params: { presentationId }, payload: { pollIds } }).pipe(toActionResult)
+        client.facilitator
+          .reorderPolls({ params: { presentationId }, payload: { pollIds } })
+          .pipe(toActionResult, annotated({ [Attr.presentationId]: presentationId }))
     })
   )
 }
@@ -145,7 +190,9 @@ export class EditPoll extends Command.Service<EditPoll>()("workshop/EditPoll", {
     Effect.gen(function* () {
       const client = yield* makeApiClient
       return ({ pollId, question, options }) =>
-        client.facilitator.editPoll({ params: { pollId }, payload: { question, options } }).pipe(toActionResult)
+        client.facilitator
+          .editPoll({ params: { pollId }, payload: { question, options } })
+          .pipe(toActionResult, annotated({ [Attr.pollId]: pollId }))
     })
   )
 }
@@ -158,7 +205,8 @@ export class DeletePoll extends Command.Service<DeletePoll>()("workshop/DeletePo
   static readonly layer = this.toLayer(
     Effect.gen(function* () {
       const client = yield* makeApiClient
-      return ({ pollId }) => client.facilitator.deletePoll({ params: { pollId } }).pipe(toActionResult)
+      return ({ pollId }) =>
+        client.facilitator.deletePoll({ params: { pollId } }).pipe(toActionResult, annotated({ [Attr.pollId]: pollId }))
     })
   )
 }
@@ -171,7 +219,10 @@ export class ClearResponses extends Command.Service<ClearResponses>()("workshop/
   static readonly layer = this.toLayer(
     Effect.gen(function* () {
       const client = yield* makeApiClient
-      return ({ pollId }) => client.facilitator.clearResponses({ params: { pollId } }).pipe(toActionResult)
+      return ({ pollId }) =>
+        client.facilitator
+          .clearResponses({ params: { pollId } })
+          .pipe(toActionResult, annotated({ [Attr.pollId]: pollId }))
     })
   )
 }
@@ -185,7 +236,9 @@ export class SetHiddenResults extends Command.Service<SetHiddenResults>()("works
     Effect.gen(function* () {
       const client = yield* makeApiClient
       return ({ pollId, hiddenResults }) =>
-        client.facilitator.setHiddenResults({ params: { pollId }, payload: { hiddenResults } }).pipe(toActionResult)
+        client.facilitator
+          .setHiddenResults({ params: { pollId }, payload: { hiddenResults } })
+          .pipe(toActionResult, annotated({ [Attr.pollId]: pollId }))
     })
   )
 }
@@ -198,7 +251,10 @@ export class RevealResults extends Command.Service<RevealResults>()("workshop/Re
   static readonly layer = this.toLayer(
     Effect.gen(function* () {
       const client = yield* makeApiClient
-      return ({ pollId }) => client.facilitator.revealResults({ params: { pollId } }).pipe(toActionResult)
+      return ({ pollId }) =>
+        client.facilitator
+          .revealResults({ params: { pollId } })
+          .pipe(toActionResult, annotated({ [Attr.pollId]: pollId }))
     })
   )
 }
@@ -213,7 +269,16 @@ export class Respond extends Command.Service<Respond>()("workshop/Respond", {
     Effect.gen(function* () {
       const client = yield* makeApiClient
       return ({ pollId, response }) =>
-        client.participant.respond({ params: { pollId }, payload: response }).pipe(toActionResult)
+        client.participant
+          .respond({ params: { pollId }, payload: response })
+          .pipe(
+            toActionResult,
+            annotated(
+              "text" in response
+                ? { [Attr.pollId]: pollId, [Attr.pollKind]: "wordCloud", [TEXT_LENGTH]: response.text.length }
+                : { [Attr.pollId]: pollId, [Attr.pollKind]: "multipleChoice" }
+            )
+          )
     })
   )
 }
@@ -235,6 +300,7 @@ export class CreateEmbedKey extends Command.Service<CreateEmbedKey>()("workshop/
       const client = yield* makeApiClient
       return () =>
         client.facilitator.createEmbedKey().pipe(
+          withOutcome,
           Effect.match({
             onSuccess: (created): CreatedEmbedKeyResult => ({ ok: true, secret: created.secret }),
             onFailure: (error): CreatedEmbedKeyResult => ({ ok: false, error: errorMessage(error) })
@@ -252,7 +318,10 @@ export class RevokeEmbedKey extends Command.Service<RevokeEmbedKey>()("workshop/
   static readonly layer = this.toLayer(
     Effect.gen(function* () {
       const client = yield* makeApiClient
-      return ({ embedKeyId }) => client.facilitator.revokeEmbedKey({ params: { embedKeyId } }).pipe(toActionResult)
+      return ({ embedKeyId }) =>
+        client.facilitator
+          .revokeEmbedKey({ params: { embedKeyId } })
+          .pipe(toActionResult, annotated({ "workshop.embed_key.id": embedKeyId }))
     })
   )
 }
@@ -278,9 +347,16 @@ export class CopyToClipboard extends Command.Service<CopyToClipboard>()("worksho
 // Helpers
 // -----------------------------------------------------------------------------
 
-/** Turns a call's outcome into an `ActionResult`, keeping the server's error message for display. */
+/** The length of Word Cloud text, recorded instead of the text. */
+const TEXT_LENGTH = "workshop.entry.length"
+
+/**
+ * Turns a call's outcome into an `ActionResult`, keeping the server's error
+ * message for display. The run's span keeps the failure's `_tag` as
+ * `workshop.outcome`.
+ */
 function toActionResult<A, E, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<ActionResult, never, R> {
-  return Effect.match(effect, {
+  return Effect.match(withOutcome(effect), {
     onSuccess: (): ActionResult => ({ ok: true }),
     onFailure: (error): ActionResult => ({ ok: false, error: errorMessage(error) })
   })
