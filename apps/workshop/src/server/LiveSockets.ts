@@ -38,29 +38,27 @@ export const DurableObjectLiveSocketsLayer = (state: cf.DurableObjectState) =>
     Effect.sync(() => {
       state.setWebSocketAutoResponse(new WebSocketRequestResponsePair(LIVE_PING, LIVE_PONG))
       return LiveSockets.of({
-        accept: (tags, firstMessage) =>
-          Effect.gen(function* () {
-            const [response, socket] = yield* acceptWebSocketPair(
-              { acceptWebSocket: (ws, socketTags) => Effect.sync(() => state.acceptWebSocket(ws.ws, socketTags)) },
-              tags
-            )
-            yield* socket.send(firstMessage)
-            return response
-          }),
-        withTag: (tag) =>
-          Effect.sync(() =>
-            state.getWebSockets(tag).map((ws) => ({
-              tags: state.getTags(ws),
-              send: (message: string) =>
-                Effect.sync(() => {
-                  try {
-                    ws.send(message)
-                  } catch {
-                    // The socket closed between listing and sending; the client reconnects.
-                  }
-                })
-            }))
+        accept: Effect.fnUntraced(function* (tags, firstMessage) {
+          const [response, socket] = yield* acceptWebSocketPair(
+            { acceptWebSocket: (ws, socketTags) => Effect.sync(() => state.acceptWebSocket(ws.ws, socketTags)) },
+            tags
           )
+          yield* socket.send(firstMessage)
+          return response
+        }),
+        withTag: Effect.fnUntraced(function* (tag) {
+          return state.getWebSockets(tag).map((ws) => ({
+            tags: state.getTags(ws),
+            send: (message: string) =>
+              Effect.sync(() => {
+                try {
+                  ws.send(message)
+                } catch {
+                  // The socket closed between listing and sending; the client reconnects.
+                }
+              })
+          }))
+        })
       })
     })
   )

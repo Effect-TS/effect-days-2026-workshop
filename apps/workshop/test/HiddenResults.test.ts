@@ -119,16 +119,18 @@ describe("Hidden Results", () => {
 })
 
 /** An Active Tabs-or-spaces Poll answered Tabs once and Spaces twice. */
-const answeredPoll = (facilitator: TestApp.ApiClient["facilitator"], makeClient: Effect.Effect<TestApp.ApiClient>) =>
-  Effect.gen(function* () {
-    const poll: Poll = yield* TestApp.addPoll(facilitator, "Tabs or spaces?", ["Tabs", "Spaces"])
-    const [tabs, spaces] = poll.options
-    yield* facilitator.activatePoll({ params: { pollId: poll.id } })
-    for (const optionId of [tabs!.id, spaces!.id, spaces!.id]) {
-      const participant = yield* TestApp.makeParticipant(makeClient)
-      yield* participant.participant.respond({ params: { pollId: poll.id }, payload: { optionId } })
-    }
-    return poll
-  })
+const answeredPoll = Effect.fnUntraced(function* (
+  facilitator: TestApp.ApiClient["facilitator"],
+  makeClient: Effect.Effect<TestApp.ApiClient>
+) {
+  const poll: Poll = yield* TestApp.addPoll(facilitator, "Tabs or spaces?", ["Tabs", "Spaces"])
+  const [tabs, spaces] = poll.options
+  yield* facilitator.activatePoll({ params: { pollId: poll.id } })
+  for (const optionId of [tabs!.id, spaces!.id, spaces!.id]) {
+    const participant = yield* TestApp.makeParticipant(makeClient)
+    yield* participant.participant.respond({ params: { pollId: poll.id }, payload: { optionId } })
+  }
+  return poll
+})
 
 const counts = (results: ResultsSnapshot) => results.options.map((option) => [option.label, option.count ?? null])

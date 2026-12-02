@@ -43,8 +43,8 @@ export const makeTeam = Effect.gen(function* () {
     audience: AUDIENCE
   }).pipe(Layer.provide(Jwks.layerLocal({ keys: [teamKeys.publicKey] })), Layer.provide(SignatureLayer))
 
-  const signToken = (options: TokenOptions) =>
-    Effect.gen(function* () {
+  const signToken = Effect.fnUntraced(
+    function* (options: TokenOptions) {
       const now = Math.floor((yield* Clock.currentTimeMillis) / 1000)
       const token = yield* Jwt.sign(
         AccessClaims,
@@ -61,7 +61,10 @@ export const makeTeam = Effect.gen(function* () {
         options.signedByStranger === true ? strangerSigningKey : teamSigningKey
       )
       return Redacted.value(token)
-    }).pipe(Effect.provide(SignatureLayer), Effect.orDie)
+    },
+    Effect.provide(SignatureLayer),
+    Effect.orDie
+  )
 
   return { identity, signToken }
 }).pipe(Effect.provide(SignatureLayer), Effect.orDie)

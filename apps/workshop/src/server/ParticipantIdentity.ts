@@ -68,17 +68,16 @@ export const make = Effect.gen(function* () {
     return participantId
   })
 
-  const identify = (request: HttpServerRequest.HttpServerRequest) =>
-    Effect.gen(function* () {
-      const parsed = parseCookie(request.cookies[PARTICIPANT_COOKIE])
-      if (Option.isNone(parsed)) {
-        return Option.none<ParticipantId>()
-      }
-      const { participantId, expiresAt, tag } = parsed.value
-      const valid = yield* mac.verify(key, tag, encoder.encode(`${participantId}.${expiresAt}`))
-      const now = yield* Clock.currentTimeMillis
-      return valid && now < expiresAt ? Option.some(ParticipantId.make(participantId)) : Option.none<ParticipantId>()
-    }).pipe(Effect.orDie)
+  const identify = Effect.fnUntraced(function* (request: HttpServerRequest.HttpServerRequest) {
+    const parsed = parseCookie(request.cookies[PARTICIPANT_COOKIE])
+    if (Option.isNone(parsed)) {
+      return Option.none<ParticipantId>()
+    }
+    const { participantId, expiresAt, tag } = parsed.value
+    const valid = yield* mac.verify(key, tag, encoder.encode(`${participantId}.${expiresAt}`))
+    const now = yield* Clock.currentTimeMillis
+    return valid && now < expiresAt ? Option.some(ParticipantId.make(participantId)) : Option.none<ParticipantId>()
+  }, Effect.orDie)
 
   return ParticipantIdentity.of({ join, identify })
 })

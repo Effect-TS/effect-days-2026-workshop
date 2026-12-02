@@ -251,15 +251,14 @@ export const make = Effect.gen(function* () {
     return Presentation.make({ id: PresentationId.make(row!.id), title, polls: [] })
   })
 
-  const loadPresentation = (presentationId: PresentationId) =>
-    Effect.gen(function* () {
-      const presentations = yield* listPresentations
-      const presentation = presentations.find((p) => p.id === presentationId)
-      if (presentation === undefined) {
-        return yield* new PresentationNotFound({ message: "That Presentation doesn't exist." })
-      }
-      return presentation
-    })
+  const loadPresentation = Effect.fnUntraced(function* (presentationId: PresentationId) {
+    const presentations = yield* listPresentations
+    const presentation = presentations.find((p) => p.id === presentationId)
+    if (presentation === undefined) {
+      return yield* new PresentationNotFound({ message: "That Presentation doesn't exist." })
+    }
+    return presentation
+  })
 
   const renamePresentation = Effect.fn("WorkshopRoom.renamePresentation")(function* (input: {
     readonly presentationId: PresentationId
@@ -446,14 +445,13 @@ export const make = Effect.gen(function* () {
     `
   })
 
-  const loadPoll = (pollId: PollId) =>
-    Effect.gen(function* () {
-      const row = yield* findPoll(pollId).pipe(Effect.orDie)
-      if (Option.isNone(row)) {
-        return yield* new PollNotFound({ message: "That Poll doesn't exist." })
-      }
-      return toPoll(row.value, yield* findPollOptions(pollId).pipe(Effect.orDie))
-    })
+  const loadPoll = Effect.fnUntraced(function* (pollId: PollId) {
+    const row = yield* findPoll(pollId).pipe(Effect.orDie)
+    if (Option.isNone(row)) {
+      return yield* new PollNotFound({ message: "That Poll doesn't exist." })
+    }
+    return toPoll(row.value, yield* findPollOptions(pollId).pipe(Effect.orDie))
+  })
 
   const reorderPolls = Effect.fn("WorkshopRoom.reorderPolls")(function* (input: {
     readonly presentationId: PresentationId

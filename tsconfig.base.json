@@ -27,6 +27,9 @@
       {
         "name": "@effect/language-service",
         "diagnostics": false,
+        // effectFnOpportunity only reports when one of these fix variants applies; the
+        // default (["span"]) only matches code that already calls Effect.withSpan.
+        "effectFn": ["inferred-span", "untraced"],
         "diagnosticSeverity": {
           "unstableApiUsage": "off",
           "experimentalApiUsage": "off"

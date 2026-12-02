@@ -272,11 +272,10 @@ describe("Word Cloud Polls", () => {
   )
 })
 
-const addWordCloudPoll = (facilitator: TestApp.ApiClient["facilitator"], question: string) =>
-  Effect.gen(function* () {
-    const presentation = yield* facilitator.createPresentation({ payload: { title: `About: ${question}` } })
-    return yield* facilitator.addWordCloudPoll({ params: { presentationId: presentation.id }, payload: { question } })
-  })
+const addWordCloudPoll = Effect.fnUntraced(function* (facilitator: TestApp.ApiClient["facilitator"], question: string) {
+  const presentation = yield* facilitator.createPresentation({ payload: { title: `About: ${question}` } })
+  return yield* facilitator.addWordCloudPoll({ params: { presentationId: presentation.id }, payload: { question } })
+})
 
 /** Lets the broadcaster see the change, then runs one batch window. */
 const settle = Effect.gen(function* () {

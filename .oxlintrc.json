@@ -1,6 +1,6 @@
 {
   "$schema": "./node_modules/@effect/tsgo/oxlint-schema.json",
-  "extends": ["./node_modules/@effect/tsgo/oxlint-presets/recommended.json"],
+  "extends": ["./node_modules/@effect/tsgo/oxlint-presets/strict.json"],
   // Mirrors the Effect repo's defaults (Effect-TS/effect packages/tools/oxc/oxlintrc.json),
   // minus its `effect/*` rules, which come from a JS plugin internal to that repo.
   "plugins": ["typescript", "import", "oxc", "eslint", "unicorn", "node"],

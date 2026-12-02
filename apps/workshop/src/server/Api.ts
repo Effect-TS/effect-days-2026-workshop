@@ -22,18 +22,10 @@ import { ParticipantIdentity } from "./ParticipantIdentity.ts"
 import { WorkshopConfig } from "./WorkshopConfig.ts"
 import { WorkshopRoom } from "./WorkshopRoom.ts"
 
-/** Every HttpApi group's handlers and middleware. Sub-layers are defined below, hence `Layer.suspend`. */
-export const ApiLayer = Layer.suspend(() =>
-  HttpApiBuilder.layer(Api).pipe(
-    Layer.provide([FacilitatorApiLayer, ParticipantApiLayer, ResultsApiLayer, EmbedApiLayer]),
-    Layer.provide([FacilitatorAuthorizationLayer, ParticipantAuthorizationLayer, EmbedKeyAuthorizationLayer])
-  )
-)
-
 const FacilitatorApiLayer = HttpApiBuilder.group(
   Api,
   "facilitator",
-  Effect.fn(function* (handlers) {
+  Effect.fnUntraced(function* (handlers) {
     const room = yield* WorkshopRoom
     const embedKeys = yield* EmbedKeys
     const config = yield* WorkshopConfig
@@ -73,7 +65,7 @@ const FacilitatorApiLayer = HttpApiBuilder.group(
 const ParticipantApiLayer = HttpApiBuilder.group(
   Api,
   "participant",
-  Effect.fn(function* (handlers) {
+  Effect.fnUntraced(function* (handlers) {
     const room = yield* WorkshopRoom
     const identity = yield* ParticipantIdentity
 
@@ -91,7 +83,7 @@ const ParticipantApiLayer = HttpApiBuilder.group(
 const ResultsApiLayer = HttpApiBuilder.group(
   Api,
   "results",
-  Effect.fn(function* (handlers) {
+  Effect.fnUntraced(function* (handlers) {
     const room = yield* WorkshopRoom
 
     return handlers.handleAll({
@@ -103,7 +95,7 @@ const ResultsApiLayer = HttpApiBuilder.group(
 const EmbedApiLayer = HttpApiBuilder.group(
   Api,
   "embed",
-  Effect.fn(function* (handlers) {
+  Effect.fnUntraced(function* (handlers) {
     const room = yield* WorkshopRoom
 
     return handlers.handleAll({
@@ -143,6 +135,12 @@ const FacilitatorAuthorizationLayer = Layer.effect(
   Effect.map(FacilitatorIdentity, (identity) =>
     FacilitatorAuthorization.of(requireIdentity(identity.identify, CurrentFacilitator))
   )
+)
+
+/** Every HttpApi group's handlers and middleware. */
+export const ApiLayer = HttpApiBuilder.layer(Api).pipe(
+  Layer.provide([FacilitatorApiLayer, ParticipantApiLayer, ResultsApiLayer, EmbedApiLayer]),
+  Layer.provide([FacilitatorAuthorizationLayer, ParticipantAuthorizationLayer, EmbedKeyAuthorizationLayer])
 )
 
 // -----------------------------------------------------------------------------
