@@ -16,8 +16,8 @@ import {
   type ParticipantSnapshot,
   STAND_IN_FACILITATOR_HEADER
 } from "@workshop/domain"
-import { Clock, Context, Data, Effect, Layer, Redacted, Schema } from "effect"
-import { FetchHttpClient, HttpClient, HttpRouter, HttpServer, HttpServerResponse } from "effect/http"
+import { Clock, Context, Data, Effect, Layer, Redacted, Schema, Tracer } from "effect"
+import { FetchHttpClient, HttpClient, HttpMiddleware, HttpRouter, HttpServer, HttpServerResponse } from "effect/http"
 import { HttpApiClient } from "effect/http-api"
 import { ApiLayer } from "../src/server/Api.ts"
 import * as EmbedKeys from "../src/server/EmbedKeys.ts"
@@ -25,6 +25,7 @@ import * as FacilitatorIdentity from "../src/server/FacilitatorIdentity.ts"
 import { LiveSockets } from "../src/server/LiveSockets.ts"
 import { LiveUpdatesLayer } from "../src/server/LiveUpdates.ts"
 import * as ParticipantIdentity from "../src/server/ParticipantIdentity.ts"
+import * as Telemetry from "../src/server/Telemetry.ts"
 import { WorkshopConfig } from "../src/server/WorkshopConfig.ts"
 import * as WorkshopRoom from "../src/server/WorkshopRoom.ts"
 
@@ -34,6 +35,10 @@ export const TEST_JOIN_CODE = "test-join-code"
 export interface AppOptions {
   /** How the app identifies Facilitators. Defaults to the stand-in identity. */
   readonly identity?: Layer.Layer<FacilitatorIdentity.FacilitatorIdentity> | undefined
+  /** Records every span the app starts here, as an exporting tracer would see them. */
+  readonly spans?: Array<Tracer.NativeSpan> | undefined
+  /** Changes how the app's Workshop room service behaves, to inject failures. */
+  readonly room?: ((room: WorkshopRoom.WorkshopRoom["Service"]) => WorkshopRoom.WorkshopRoom["Service"]) | undefined
 }
 
 export interface ClientOptions {
@@ -55,25 +60,31 @@ export interface ClientOptions {
 export const makeAppWith = Effect.fnUntraced(function* (appOptions?: AppOptions) {
   const clock = yield* Clock.Clock
   const sockets: Array<FakeSocket> = []
+  const roomLayer =
+    appOptions?.room === undefined
+      ? WorkshopRoom.WorkshopRoomLayer
+      : Layer.effect(WorkshopRoom.WorkshopRoom, Effect.map(WorkshopRoom.make, appOptions.room))
+  const tracer = appOptions?.spans === undefined ? undefined : recordingTracer(appOptions.spans)
   const app = HttpRouter.toWebHandler(
     Layer.mergeAll(ApiLayer, LiveUpdatesLayer).pipe(
-      Layer.provide([
-        WorkshopRoom.WorkshopRoomLayer,
-        ParticipantIdentity.ParticipantIdentityLayer,
-        EmbedKeys.EmbedKeysLayer
-      ]),
+      Layer.provide([roomLayer, ParticipantIdentity.ParticipantIdentityLayer, EmbedKeys.EmbedKeysLayer]),
       Layer.provide(SqliteClient.layer({ filename: ":memory:" })),
       Layer.provide(appOptions?.identity ?? FacilitatorIdentity.StandInIdentityLayer),
       Layer.provide(TestConfigLayer),
       Layer.provide(fakeLiveSockets(sockets)),
       Layer.provide(HttpServer.layerServices),
       // The live broadcaster runs in the app's own fibers: give them the test's clock too.
-      Layer.provide(Layer.succeed(Clock.Clock, clock))
+      Layer.provide(Layer.succeed(Clock.Clock, clock)),
+      Layer.provide(tracer === undefined ? Layer.empty : Layer.succeed(Tracer.Tracer, tracer))
     ),
     { disableLogger: true }
   )
   yield* Effect.addFinalizer(() => Effect.promise(app.dispose))
-  const requestContext = Context.make(Clock.Clock, clock)
+  // Server spans get the same names as in the Worker and the Durable Object.
+  const baseContext = Context.make(Clock.Clock, clock).pipe(
+    Context.add(HttpMiddleware.SpanNameGenerator, Telemetry.serverSpanName)
+  )
+  const requestContext = tracer === undefined ? baseContext : Context.add(baseContext, Tracer.Tracer, tracer)
   const handle = (request: Request) => app.handler(request, requestContext)
   const fetchers = new WeakMap<ApiClient, typeof fetch>()
 
@@ -209,25 +220,45 @@ interface FakeSocket {
   open: boolean
 }
 
-/** Keeps sockets in memory, like the Durable Object's tagged hibernatable sockets. */
+/**
+ * Keeps sockets in memory, like the Durable Object's tagged hibernatable
+ * sockets. Background work is forked into the app's scope, as `waitUntil`
+ * keeps it running in the object.
+ */
 function fakeLiveSockets(sockets: Array<FakeSocket>) {
-  return Layer.succeed(
+  return Layer.effect(
     LiveSockets,
-    LiveSockets.of({
-      accept: Effect.fnUntraced(function* (tags, firstMessage) {
-        const id = sockets.push({ tags, messages: [firstMessage], open: true }) - 1
-        return HttpServerResponse.empty({ status: 204, headers: { [FAKE_SOCKET_HEADER]: String(id) } })
-      }),
-      withTag: Effect.fnUntraced(function* (tag) {
-        return sockets
-          .filter((socket) => socket.open && socket.tags.includes(tag))
-          .map((socket) => ({
-            tags: socket.tags,
-            send: (message: string) => Effect.sync(() => socket.messages.push(message))
-          }))
+    Effect.map(Effect.scope, (scope) =>
+      LiveSockets.of({
+        accept: Effect.fnUntraced(function* (tags, firstMessage) {
+          const id = sockets.push({ tags, messages: [firstMessage], open: true }) - 1
+          return HttpServerResponse.empty({ status: 204, headers: { [FAKE_SOCKET_HEADER]: String(id) } })
+        }),
+        withTag: Effect.fnUntraced(function* (tag) {
+          return sockets
+            .filter((socket) => socket.open && (tag === undefined || socket.tags.includes(tag)))
+            .map((socket) => ({
+              tags: socket.tags,
+              send: (message: string) => Effect.sync(() => socket.messages.push(message))
+            }))
+        }),
+        background: Effect.fnUntraced(function* (effect) {
+          yield* Effect.forkIn(effect, scope)
+        })
       })
-    })
+    )
   )
+}
+
+/** A tracer that keeps every span it starts in `spans`, sampled, like an exporting tracer. */
+function recordingTracer(spans: Array<Tracer.NativeSpan>): Tracer.Tracer {
+  return Tracer.make({
+    span: (options) => {
+      const span = new Tracer.NativeSpan(options)
+      spans.push(span)
+      return span
+    }
+  })
 }
 
 const TestConfigLayer = Layer.succeed(

@@ -1,0 +1,1217 @@
+{
+  "uid": "workshop",
+  "title": "Workshop",
+  "description": "Live Workshop session and dev debugging: the workshop (Worker and Durable Object) and workshop-web (browser) services.",
+  "tags": ["workshop"],
+  "timezone": "browser",
+  "editable": true,
+  "graphTooltip": 1,
+  "refresh": "10s",
+  "schemaVersion": 41,
+  "version": 1,
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "timepicker": {},
+  "fiscalYearStartMonth": 0,
+  "liveNow": false,
+  "links": [],
+  "templating": {
+    "list": [
+      {
+        "type": "custom",
+        "name": "slow",
+        "label": "Slow trace threshold",
+        "query": "25ms,50ms,100ms,250ms,500ms,1s",
+        "current": {
+          "text": "50ms",
+          "value": "50ms"
+        },
+        "options": [],
+        "hide": 0,
+        "multi": false,
+        "includeAll": false
+      }
+    ]
+  },
+  "annotations": {
+    "list": [
+      {
+        "builtIn": 1,
+        "datasource": {
+          "type": "grafana",
+          "uid": "-- Grafana --"
+        },
+        "enable": true,
+        "hide": true,
+        "iconColor": "rgba(0, 211, 255, 1)",
+        "name": "Annotations & Alerts",
+        "type": "dashboard"
+      },
+      {
+        "name": "Poll transitions",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+        },
+        "enable": true,
+        "iconColor": "purple",
+        "expr": "sum by (from, to) (((last_over_time(workshop_poll_transitions_total[1m]) - last_over_time(workshop_poll_transitions_total[6h] offset 1m)) and (min_over_time(workshop_poll_transitions_total[1m]) >= last_over_time(workshop_poll_transitions_total[6h] offset 1m)) or last_over_time(workshop_poll_transitions_total[1m]))) > 0",
+        "step": "1m",
+        "titleFormat": "Poll {{from}} → {{to}}",
+        "textFormat": "",
+        "tagKeys": "from,to",
+        "useValueForTime": false
+      },
+      {
+        "name": "Durable Object starts",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+        },
+        "enable": true,
+        "iconColor": "orange",
+        "expr": "sum(((last_over_time(workshop_do_starts_total[1m]) - last_over_time(workshop_do_starts_total[6h] offset 1m)) and (min_over_time(workshop_do_starts_total[1m]) >= last_over_time(workshop_do_starts_total[6h] offset 1m)) or last_over_time(workshop_do_starts_total[1m]))) > 0",
+        "step": "1m",
+        "titleFormat": "Workshop Durable Object started (counters reset)",
+        "textFormat": "",
+        "tagKeys": "",
+        "useValueForTime": false
+      }
+    ]
+  },
+  "panels": [
+    {
+      "type": "row",
+      "title": "Session",
+      "collapsed": false,
+      "panels": [],
+      "id": 1,
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Live sockets by role",
+      "description": "Open live WebSockets in the Durable Object, sampled at each broadcast (workshop.live.sockets). Carried forward 15 minutes between broadcasts.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "interval": "15s",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "A",
+          "expr": "max by (role) (last_over_time(workshop_live_sockets[15m]))",
+          "legendFormat": "{{role}}",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "axisSoftMin": 0
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 2,
+      "gridPos": {
+        "x": 0,
+        "y": 1,
+        "w": 8,
+        "h": 8
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Responses by poll kind",
+      "description": "Responses stored or refused per bar (at least one minute), from workshop.responses. Refusals have poll_kind=unknown and the error tag as outcome.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "interval": "1m",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "A",
+          "expr": "sum by (poll_kind, outcome) (((last_over_time(workshop_responses_total[$__interval]) - last_over_time(workshop_responses_total[6h] offset $__interval)) and (min_over_time(workshop_responses_total[$__interval]) >= last_over_time(workshop_responses_total[6h] offset $__interval)) or last_over_time(workshop_responses_total[$__interval])))",
+          "legendFormat": "{{poll_kind}} · {{outcome}}",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "bars",
+            "lineWidth": 1,
+            "fillOpacity": 80,
+            "showPoints": "auto",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            },
+            "axisSoftMin": 0
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 3,
+      "gridPos": {
+        "x": 8,
+        "y": 1,
+        "w": 8,
+        "h": 8
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Joins",
+      "description": "Join attempts per bar (at least one minute), from workshop.joins: joined (new or returning) or the error tag.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "interval": "1m",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "A",
+          "expr": "sum by (outcome, returning) (((last_over_time(workshop_joins_total[$__interval]) - last_over_time(workshop_joins_total[6h] offset $__interval)) and (min_over_time(workshop_joins_total[$__interval]) >= last_over_time(workshop_joins_total[6h] offset $__interval)) or last_over_time(workshop_joins_total[$__interval])))",
+          "legendFormat": "{{outcome}} · returning={{returning}}",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "bars",
+            "lineWidth": 1,
+            "fillOpacity": 80,
+            "showPoints": "auto",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            },
+            "axisSoftMin": 0
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 4,
+      "gridPos": {
+        "x": 16,
+        "y": 1,
+        "w": 8,
+        "h": 8
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Poll transitions",
+      "description": "Poll status changes per bar, from workshop.poll.transitions. The same changes show as dashboard annotations.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "interval": "1m",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "A",
+          "expr": "sum by (from, to, actor) (((last_over_time(workshop_poll_transitions_total[$__interval]) - last_over_time(workshop_poll_transitions_total[6h] offset $__interval)) and (min_over_time(workshop_poll_transitions_total[$__interval]) >= last_over_time(workshop_poll_transitions_total[6h] offset $__interval)) or last_over_time(workshop_poll_transitions_total[$__interval])))",
+          "legendFormat": "{{from}} → {{to}} ({{actor}})",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "bars",
+            "lineWidth": 1,
+            "fillOpacity": 80,
+            "showPoints": "auto",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            },
+            "axisSoftMin": 0
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 5,
+      "gridPos": {
+        "x": 0,
+        "y": 9,
+        "w": 12,
+        "h": 7
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Session totals",
+      "description": "Totals over the dashboard time range. A Durable Object restart resets the counters; the per-minute sums still count across it.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "A",
+          "expr": "sum(((last_over_time(workshop_responses_total{outcome=\"stored\"}[$__range]) - last_over_time(workshop_responses_total{outcome=\"stored\"}[6h] offset $__range)) and (min_over_time(workshop_responses_total{outcome=\"stored\"}[$__range]) >= last_over_time(workshop_responses_total{outcome=\"stored\"}[6h] offset $__range)) or last_over_time(workshop_responses_total{outcome=\"stored\"}[$__range])))",
+          "legendFormat": "Responses stored",
+          "range": false,
+          "instant": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "B",
+          "expr": "sum(((last_over_time(workshop_responses_total{outcome!=\"stored\"}[$__range]) - last_over_time(workshop_responses_total{outcome!=\"stored\"}[6h] offset $__range)) and (min_over_time(workshop_responses_total{outcome!=\"stored\"}[$__range]) >= last_over_time(workshop_responses_total{outcome!=\"stored\"}[6h] offset $__range)) or last_over_time(workshop_responses_total{outcome!=\"stored\"}[$__range])))",
+          "legendFormat": "Responses refused",
+          "range": false,
+          "instant": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "C",
+          "expr": "sum(((last_over_time(workshop_joins_total{outcome=\"joined\"}[$__range]) - last_over_time(workshop_joins_total{outcome=\"joined\"}[6h] offset $__range)) and (min_over_time(workshop_joins_total{outcome=\"joined\"}[$__range]) >= last_over_time(workshop_joins_total{outcome=\"joined\"}[6h] offset $__range)) or last_over_time(workshop_joins_total{outcome=\"joined\"}[$__range])))",
+          "legendFormat": "Joins",
+          "range": false,
+          "instant": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "D",
+          "expr": "sum(((last_over_time(workshop_joins_total{outcome!=\"joined\"}[$__range]) - last_over_time(workshop_joins_total{outcome!=\"joined\"}[6h] offset $__range)) and (min_over_time(workshop_joins_total{outcome!=\"joined\"}[$__range]) >= last_over_time(workshop_joins_total{outcome!=\"joined\"}[6h] offset $__range)) or last_over_time(workshop_joins_total{outcome!=\"joined\"}[$__range])))",
+          "legendFormat": "Joins refused",
+          "range": false,
+          "instant": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "E",
+          "expr": "sum(((last_over_time(workshop_poll_transitions_total[$__range]) - last_over_time(workshop_poll_transitions_total[6h] offset $__range)) and (min_over_time(workshop_poll_transitions_total[$__range]) >= last_over_time(workshop_poll_transitions_total[6h] offset $__range)) or last_over_time(workshop_poll_transitions_total[$__range])))",
+          "legendFormat": "Poll transitions",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "0",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "none",
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "justifyMode": "auto",
+        "orientation": "horizontal"
+      },
+      "id": 6,
+      "gridPos": {
+        "x": 12,
+        "y": 9,
+        "w": 12,
+        "h": 7
+      }
+    },
+    {
+      "type": "row",
+      "title": "Live updates",
+      "collapsed": false,
+      "panels": [],
+      "id": 7,
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Broadcast duration",
+      "description": "p50 and p95 of one flushed live broadcast (workshop.live.broadcast.duration, milliseconds), per bar interval.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "interval": "1m",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "A",
+          "expr": "histogram_quantile(0.5, sum by (le) (((last_over_time(workshop_live_broadcast_duration_bucket[$__interval]) - last_over_time(workshop_live_broadcast_duration_bucket[6h] offset $__interval)) and (min_over_time(workshop_live_broadcast_duration_bucket[$__interval]) >= last_over_time(workshop_live_broadcast_duration_bucket[6h] offset $__interval)) or last_over_time(workshop_live_broadcast_duration_bucket[$__interval]))))",
+          "legendFormat": "p50",
+          "range": true,
+          "instant": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "B",
+          "expr": "histogram_quantile(0.95, sum by (le) (((last_over_time(workshop_live_broadcast_duration_bucket[$__interval]) - last_over_time(workshop_live_broadcast_duration_bucket[6h] offset $__interval)) and (min_over_time(workshop_live_broadcast_duration_bucket[$__interval]) >= last_over_time(workshop_live_broadcast_duration_bucket[6h] offset $__interval)) or last_over_time(workshop_live_broadcast_duration_bucket[$__interval]))))",
+          "legendFormat": "p95",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "axisSoftMin": 0
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 8,
+      "gridPos": {
+        "x": 0,
+        "y": 17,
+        "w": 8,
+        "h": 8
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Messages per flush",
+      "description": "Live messages sent per flushed broadcast, by role (workshop.live.broadcast.messages / broadcast count).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "interval": "1m",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "A",
+          "expr": "sum by (role) (((last_over_time(workshop_live_broadcast_messages_total[$__interval]) - last_over_time(workshop_live_broadcast_messages_total[6h] offset $__interval)) and (min_over_time(workshop_live_broadcast_messages_total[$__interval]) >= last_over_time(workshop_live_broadcast_messages_total[6h] offset $__interval)) or last_over_time(workshop_live_broadcast_messages_total[$__interval]))) / scalar(sum(((last_over_time(workshop_live_broadcast_duration_count[$__interval]) - last_over_time(workshop_live_broadcast_duration_count[6h] offset $__interval)) and (min_over_time(workshop_live_broadcast_duration_count[$__interval]) >= last_over_time(workshop_live_broadcast_duration_count[6h] offset $__interval)) or last_over_time(workshop_live_broadcast_duration_count[$__interval]))) > 0)",
+          "legendFormat": "{{role}}",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "bars",
+            "lineWidth": 1,
+            "fillOpacity": 80,
+            "showPoints": "auto",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            },
+            "axisSoftMin": 0
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 9,
+      "gridPos": {
+        "x": 8,
+        "y": 17,
+        "w": 8,
+        "h": 8
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Send failures and browser reconnects",
+      "description": "Live messages the Durable Object could not send (workshop.live.send.failures) and reconnects browsers scheduled after a drop (workshop.web.live.reconnects, dev build only). No data means none happened.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "interval": "1m",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "A",
+          "expr": "sum by (role) (((last_over_time(workshop_live_send_failures_total[$__interval]) - last_over_time(workshop_live_send_failures_total[6h] offset $__interval)) and (min_over_time(workshop_live_send_failures_total[$__interval]) >= last_over_time(workshop_live_send_failures_total[6h] offset $__interval)) or last_over_time(workshop_live_send_failures_total[$__interval])))",
+          "legendFormat": "send failures · {{role}}",
+          "range": true,
+          "instant": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "B",
+          "expr": "sum by (workshop_live_role) (((last_over_time(workshop_web_live_reconnects_total[$__interval]) - last_over_time(workshop_web_live_reconnects_total[6h] offset $__interval)) and (min_over_time(workshop_web_live_reconnects_total[$__interval]) >= last_over_time(workshop_web_live_reconnects_total[6h] offset $__interval)) or last_over_time(workshop_web_live_reconnects_total[$__interval])))",
+          "legendFormat": "browser reconnects · {{workshop_live_role}}",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "bars",
+            "lineWidth": 1,
+            "fillOpacity": 80,
+            "showPoints": "auto",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            },
+            "axisSoftMin": 0
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 10,
+      "gridPos": {
+        "x": 16,
+        "y": 17,
+        "w": 8,
+        "h": 8
+      }
+    },
+    {
+      "type": "row",
+      "title": "Health",
+      "collapsed": false,
+      "panels": [],
+      "id": 11,
+      "gridPos": {
+        "x": 0,
+        "y": 25,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Requests by route",
+      "description": "Requests per second at the Worker, by route template (Tempo TraceQL metrics over the Worker's server spans: the Durable Object's copy has http.route set and is left out, so nothing counts twice).",
+      "datasource": {
+        "type": "tempo",
+        "uid": "tempo"
+      },
+      "interval": "1m",
+      "targets": [
+        {
+          "datasource": {
+            "type": "tempo",
+            "uid": "tempo"
+          },
+          "refId": "A",
+          "queryType": "traceql",
+          "query": "{ kind = server && span.http.route = nil } | rate() by (name)",
+          "metricsQueryType": "range",
+          "limit": 20,
+          "tableType": "traces"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "axisSoftMin": 0
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 12,
+      "gridPos": {
+        "x": 0,
+        "y": 26,
+        "w": 8,
+        "h": 8
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "4xx / 5xx by route",
+      "description": "Requests per second answered with 4xx or 5xx at the Worker, by route and status. Most 4xx are expected (bad Join Code, closed Poll, missing credentials).",
+      "datasource": {
+        "type": "tempo",
+        "uid": "tempo"
+      },
+      "interval": "1m",
+      "targets": [
+        {
+          "datasource": {
+            "type": "tempo",
+            "uid": "tempo"
+          },
+          "refId": "A",
+          "queryType": "traceql",
+          "query": "{ kind = server && span.http.route = nil && span.http.response.status_code >= 400 } | rate() by (name, span.http.response.status_code)",
+          "metricsQueryType": "range",
+          "limit": 20,
+          "tableType": "traces"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "custom": {
+            "drawStyle": "bars",
+            "lineWidth": 1,
+            "fillOpacity": 80,
+            "showPoints": "auto",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            },
+            "axisSoftMin": 0
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 13,
+      "gridPos": {
+        "x": 8,
+        "y": 26,
+        "w": 8,
+        "h": 8
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Latency p95 by route",
+      "description": "p95 duration of the Worker's server spans by route (includes the hop to the Durable Object). Live socket routes measure the upgrade only.",
+      "datasource": {
+        "type": "tempo",
+        "uid": "tempo"
+      },
+      "interval": "1m",
+      "targets": [
+        {
+          "datasource": {
+            "type": "tempo",
+            "uid": "tempo"
+          },
+          "refId": "A",
+          "queryType": "traceql",
+          "query": "{ kind = server && span.http.route = nil } | quantile_over_time(duration, .95) by (name)",
+          "metricsQueryType": "range",
+          "limit": 20,
+          "tableType": "traces"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "axisSoftMin": 0
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 14,
+      "gridPos": {
+        "x": 16,
+        "y": 26,
+        "w": 8,
+        "h": 8
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Auth failures by gate and reason",
+      "description": "Requests an auth gate turned away (workshop.auth.failures). reason=unavailable is a fault (the Access key set), the rest are bad or missing credentials.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "interval": "1m",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "A",
+          "expr": "sum by (gate, reason) (((last_over_time(workshop_auth_failures_total[$__interval]) - last_over_time(workshop_auth_failures_total[6h] offset $__interval)) and (min_over_time(workshop_auth_failures_total[$__interval]) >= last_over_time(workshop_auth_failures_total[6h] offset $__interval)) or last_over_time(workshop_auth_failures_total[$__interval])))",
+          "legendFormat": "{{gate}} · {{reason}}",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "bars",
+            "lineWidth": 1,
+            "fillOpacity": 80,
+            "showPoints": "auto",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            },
+            "axisSoftMin": 0
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 15,
+      "gridPos": {
+        "x": 0,
+        "y": 34,
+        "w": 8,
+        "h": 8
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Unexpected errors",
+      "description": "Failed spans that are not an expected outcome: no workshop.outcome, not the sql.transaction inside an expected failure, and not a browser HTTP client span for a 4xx. Each one is worth opening in the table below.",
+      "datasource": {
+        "type": "tempo",
+        "uid": "tempo"
+      },
+      "interval": "1m",
+      "targets": [
+        {
+          "datasource": {
+            "type": "tempo",
+            "uid": "tempo"
+          },
+          "refId": "A",
+          "queryType": "traceql",
+          "query": "{ status = error && span.workshop.outcome = nil && name != \"sql.transaction\" && (kind != client || span.http.response.status_code = nil || span.http.response.status_code >= 500) } | count_over_time() by (resource.service.name, name)",
+          "metricsQueryType": "range",
+          "limit": 20,
+          "tableType": "traces"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "bars",
+            "lineWidth": 1,
+            "fillOpacity": 80,
+            "showPoints": "auto",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            },
+            "axisSoftMin": 0
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 16,
+      "gridPos": {
+        "x": 8,
+        "y": 34,
+        "w": 8,
+        "h": 8
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Room operations p95 (span metrics)",
+      "description": "p95 of the WorkshopRoom operations from Tempo's span metrics (traces_spanmetrics_latency).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "interval": "15s",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "A",
+          "expr": "histogram_quantile(0.95, sum by (le, span_name) (rate(traces_spanmetrics_latency_bucket{service=\"workshop\", span_name=~\"WorkshopRoom\\\\..*\"}[$__rate_interval])))",
+          "legendFormat": "{{span_name}}",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "axisSoftMin": 0
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 17,
+      "gridPos": {
+        "x": 16,
+        "y": 34,
+        "w": 8,
+        "h": 8
+      }
+    },
+    {
+      "type": "row",
+      "title": "Explore",
+      "collapsed": false,
+      "panels": [],
+      "id": 18,
+      "gridPos": {
+        "x": 0,
+        "y": 42,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "type": "table",
+      "title": "Failed traces (unexpected)",
+      "description": "Recent traces with a failed span that is not an expected outcome (same filter as Unexpected errors).",
+      "datasource": {
+        "type": "tempo",
+        "uid": "tempo"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "tempo",
+            "uid": "tempo"
+          },
+          "refId": "A",
+          "queryType": "traceql",
+          "query": "{ status = error && span.workshop.outcome = nil && name != \"sql.transaction\" && (kind != client || span.http.response.status_code = nil || span.http.response.status_code >= 500) }",
+          "limit": 50,
+          "spss": 3,
+          "tableType": "traces"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "sortBy": [
+          {
+            "displayName": "Start time",
+            "desc": true
+          }
+        ],
+        "cellHeight": "sm"
+      },
+      "id": 19,
+      "gridPos": {
+        "x": 0,
+        "y": 43,
+        "w": 12,
+        "h": 10
+      }
+    },
+    {
+      "type": "table",
+      "title": "Slowest recent traces",
+      "description": "Recent traces longer than $slow, slowest first: requests, browser Commands, live flushes and Durable Object starts.",
+      "datasource": {
+        "type": "tempo",
+        "uid": "tempo"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "tempo",
+            "uid": "tempo"
+          },
+          "refId": "A",
+          "queryType": "traceql",
+          "query": "{ trace:duration > $slow }",
+          "limit": 50,
+          "spss": 3,
+          "tableType": "traces"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "sortBy": [
+          {
+            "displayName": "Duration",
+            "desc": true
+          }
+        ],
+        "cellHeight": "sm"
+      },
+      "id": 20,
+      "gridPos": {
+        "x": 12,
+        "y": 43,
+        "w": 12,
+        "h": 10
+      }
+    },
+    {
+      "type": "table",
+      "title": "Warnings and errors",
+      "description": "Warning and Error logs from the server (workshop) and the browser (workshop-web). The trace id links to the trace.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "refId": "A",
+          "expr": "{service_name=~\"workshop|workshop-web\"} | severity_number >= 13",
+          "queryType": "range",
+          "maxLines": 200
+        }
+      ],
+      "transformations": [
+        {
+          "id": "extractFields",
+          "options": {
+            "source": "labels",
+            "format": "json",
+            "replace": false,
+            "keepTime": false
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "includeByName": {
+              "Time": true,
+              "service_name": true,
+              "severity_text": true,
+              "Line": true,
+              "workshop_auth_gate": true,
+              "workshop_auth_reason": true,
+              "workshop_live_role": true,
+              "trace_id": true
+            },
+            "indexByName": {
+              "Time": 0,
+              "service_name": 1,
+              "severity_text": 2,
+              "Line": 3,
+              "workshop_auth_gate": 4,
+              "workshop_auth_reason": 5,
+              "workshop_live_role": 6,
+              "trace_id": 7
+            },
+            "renameByName": {
+              "service_name": "Service",
+              "severity_text": "Level",
+              "Line": "Message",
+              "workshop_auth_gate": "Gate",
+              "workshop_auth_reason": "Reason",
+              "workshop_live_role": "Role",
+              "trace_id": "Trace"
+            }
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Trace"
+            },
+            "properties": [
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Open trace in Explore",
+                    "url": "/explore?schemaVersion=1&orgId=1&panes=%7B%22a%22%3A%7B%22datasource%22%3A%22tempo%22%2C%22queries%22%3A%5B%7B%22refId%22%3A%22A%22%2C%22datasource%22%3A%7B%22type%22%3A%22tempo%22%2C%22uid%22%3A%22tempo%22%7D%2C%22queryType%22%3A%22traceql%22%2C%22query%22%3A%22${__value.raw}%22%7D%5D%2C%22range%22%3A%7B%22from%22%3A%22${__from}%22%2C%22to%22%3A%22${__to}%22%7D%7D%7D"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "sortBy": [
+          {
+            "displayName": "Time",
+            "desc": true
+          }
+        ],
+        "cellHeight": "sm"
+      },
+      "id": 21,
+      "gridPos": {
+        "x": 0,
+        "y": 53,
+        "w": 24,
+        "h": 10
+      }
+    }
+  ]
+}

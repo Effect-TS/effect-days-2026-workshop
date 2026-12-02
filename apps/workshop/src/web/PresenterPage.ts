@@ -12,7 +12,7 @@ import {
 } from "@workshop/domain"
 import { Effect, Schema, Stream } from "effect"
 import { AsyncResult } from "effect/reactivity"
-import { ActionResult, ActivatePoll, ClosePoll, HideEntry, RevealResults } from "./Commands.ts"
+import { ActionResult, ClosePoll, HideEntry, RevealResults, StepPoll } from "./Commands.ts"
 import * as LiveSocket from "./LiveSocket.ts"
 import { encodeQrMatrix } from "./QrCode.ts"
 import { GetPresentations, GetPresenter } from "./Queries.ts"
@@ -80,14 +80,16 @@ export const PresenterPage = Html.component({
         case "PressedNext":
         case "PressedPrevious": {
           if (presentation === undefined) return $.model
+          const from = activePoll?.pollId ?? $.model.lastShown
+          const direction = message._tag === "PressedNext" ? "next" : "previous"
           const target = stepPoll(
             presentation.polls.map((poll) => poll.id),
-            activePoll?.pollId ?? $.model.lastShown,
-            message._tag === "PressedNext" ? "next" : "previous"
+            from,
+            direction
           )
           if (target === undefined) return $.model
           return $.set({ ...$.model, lastShown: target, error: null }).run(
-            Command.map(ActivatePoll.make({ pollId: target }), complete)
+            Command.map(StepPoll.make({ direction, from, to: target }), complete)
           )
         }
         case "PressedClose":
@@ -194,7 +196,7 @@ export const PresenterPage = Html.component({
     Component.provide([
       GetPresenter.layer,
       GetPresentations.layer,
-      ActivatePoll.layer,
+      StepPoll.layer,
       ClosePoll.layer,
       HideEntry.layer,
       RevealResults.layer,

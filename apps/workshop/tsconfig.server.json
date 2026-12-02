@@ -7,5 +7,5 @@
     "tsBuildInfoFile": "node_modules/.tsbuildinfo/server.tsbuildinfo"
   },
   "references": [{ "path": "../../packages/domain" }],
-  "include": ["src/server", "slidev", "test", "alchemy.run.ts", "vitest.config.ts"]
+  "include": ["src/server", "src/web/Spans.ts", "slidev", "test", "alchemy.run.ts", "vitest.config.ts"]
 }

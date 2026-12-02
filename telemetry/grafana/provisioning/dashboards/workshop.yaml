@@ -1,0 +1,16 @@
+# Loads the Workshop dashboard into a Workshop folder. `alchemy dev` mounts this file into the
+# grafana/otel-lgtm container's provisioning directory and `telemetry/grafana/dashboards` at the path
+# below (`apps/workshop/src/server/LocalTelemetry.ts`). Edits to the dashboard JSON load within 30 seconds.
+apiVersion: 1
+
+providers:
+  - name: workshop
+    orgId: 1
+    folder: Workshop
+    type: file
+    disableDeletion: false
+    allowUiUpdates: true
+    updateIntervalSeconds: 30
+    options:
+      path: /otel-lgtm/workshop-dashboards
+      foldersFromFilesStructure: false

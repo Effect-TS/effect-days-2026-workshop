@@ -9,6 +9,7 @@ import { EmbedPage } from "./EmbedPage.ts"
 import { ParticipantPage } from "./ParticipantPage.ts"
 import { PresenterPage } from "./PresenterPage.ts"
 import { ResultsPage } from "./ResultsPage.ts"
+import { withOutcome } from "./Spans.ts"
 
 /** The devtools MCP server (`effect-ui-devtools`, port 4774 by default). */
 const DEVTOOLS_SERVER = "http://127.0.0.1:4774"
@@ -46,7 +47,7 @@ const Main = Layer.unwrap(
     }
     return BrowserHost.mount(DashboardPage, {}, app)
   })
-).pipe(Layer.provide(Layer.mergeAll(FetchHttpClient.layer, devToolsLayer())))
+).pipe(Layer.provide(Layer.mergeAll(FetchHttpClient.layer, devToolsLayer(), telemetryLayer())))
 
 /**
  * The Effect UI devtools overlay, which also streams the message log to the
@@ -66,10 +67,25 @@ function devToolsLayer(): Layer.Layer<never> {
 }
 
 /**
+ * Exports traces, logs and metrics to the local Grafana stack (`Telemetry.ts`).
+ * Like the devtools, only the dev build includes it. Build with
+ * `VITE_TELEMETRY=off` to leave it out of the dev build too.
+ */
+function telemetryLayer(): Layer.Layer<never> {
+  if (import.meta.env.MODE !== "development" || import.meta.env.VITE_TELEMETRY === "off") {
+    return Layer.empty
+  }
+  return Layer.unwrap(
+    Effect.promise(() => import("./Telemetry.ts")).pipe(Effect.map(({ TelemetryLayer }) => TelemetryLayer))
+  )
+}
+
+/**
  * The join URL is `/join?code=<Join Code>`. With a code, joins (setting the
  * Participant cookie) and drops the code from the address bar, so reloading
  * later reuses the cookie. Returns true when the code was wrong or the request
- * failed. Without a code, the existing cookie decides.
+ * failed. Without a code, the existing cookie decides. The `web.join` span
+ * records why joining failed as `workshop.outcome`, never the code.
  */
 const joinWithCodeFromUrl = Effect.gen(function* () {
   const code = new URLSearchParams(location.search).get("code")
@@ -78,8 +94,10 @@ const joinWithCodeFromUrl = Effect.gen(function* () {
   }
   const client = yield* makeApiClient
   const joined = yield* client.participant.join({ payload: { joinCode: code } }).pipe(
+    withOutcome,
     Effect.as(true),
-    Effect.orElseSucceed(() => false)
+    Effect.orElseSucceed(() => false),
+    Effect.withSpan("web.join")
   )
   if (joined) {
     history.replaceState(null, "", JOIN_PATH)
