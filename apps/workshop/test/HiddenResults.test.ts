@@ -58,7 +58,7 @@ describe("Hidden Results", () => {
       const { snapshot } = yield* facilitator.getPresenter({ params: { presentationId: poll.presentationId } })
 
       assert.isTrue(snapshot.activePoll?.hidden)
-      assert.deepStrictEqual(counts(snapshot.activePoll!), [
+      assert.deepStrictEqual(counts(snapshot.activePoll), [
         ["Tabs", null],
         ["Spaces", null]
       ])

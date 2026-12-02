@@ -24,19 +24,21 @@ export class ParticipantAuthorization extends HttpApiMiddleware.Service<
 }) {}
 
 /** The Active Poll as a Participant sees it: no results. */
-export class ParticipantPoll extends Schema.Class<ParticipantPoll>("ParticipantPoll")({
+export const ParticipantPoll = Schema.Struct({
   id: PollId,
   kind: PollKind,
   question: Schema.String,
   options: Schema.Array(PollOption)
-}) {}
+})
+export type ParticipantPoll = typeof ParticipantPoll.Type
 
 /** The Participant's own Response: the chosen option (Multiple Choice) or their normalised entry (Word Cloud). */
-export class ParticipantResponse extends Schema.Class<ParticipantResponse>("ParticipantResponse")({
+export const ParticipantResponse = Schema.Struct({
   pollId: PollId,
   optionId: Schema.NullOr(PollOptionId),
   text: Schema.NullOr(Schema.String)
-}) {}
+})
+export type ParticipantResponse = typeof ParticipantResponse.Type
 
 /** The Response a Participant sends: an option id for a Multiple Choice Poll, or free text for a Word Cloud Poll. */
 export const ResponseInput = Schema.Union([
@@ -50,25 +52,26 @@ export type ResponseInput = typeof ResponseInput.Type
  * Participant's own Response to it. `revision` goes up with every change to
  * the Workshop, so a client can drop a snapshot older than the one it shows.
  */
-export class ParticipantSnapshot extends Schema.Class<ParticipantSnapshot>("ParticipantSnapshot")({
+export const ParticipantSnapshot = Schema.Struct({
   activePoll: Schema.NullOr(ParticipantPoll),
   response: Schema.NullOr(ParticipantResponse),
   revision: Schema.Int
-}) {}
+})
+export type ParticipantSnapshot = typeof ParticipantSnapshot.Type
 
-export class InvalidJoinCode extends Schema.TaggedError<InvalidJoinCode>()(
+export class InvalidJoinCode extends Schema.TaggedError<InvalidJoinCode, { readonly brand: unique symbol }>()(
   "InvalidJoinCode",
   { message: Schema.String },
   { httpApiStatus: 400 }
 ) {}
 
-export class PollNotActive extends Schema.TaggedError<PollNotActive>()(
+export class PollNotActive extends Schema.TaggedError<PollNotActive, { readonly brand: unique symbol }>()(
   "PollNotActive",
   { message: Schema.String },
   { httpApiStatus: 409 }
 ) {}
 
-export class InvalidResponse extends Schema.TaggedError<InvalidResponse>()(
+export class InvalidResponse extends Schema.TaggedError<InvalidResponse, { readonly brand: unique symbol }>()(
   "InvalidResponse",
   { message: Schema.String },
   { httpApiStatus: 400 }

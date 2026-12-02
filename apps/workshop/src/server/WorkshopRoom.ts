@@ -8,9 +8,9 @@
 import {
   EntryResult,
   InvalidPoll,
-  InvalidPresentation,
-  InvalidResponse,
-  ParticipantId,
+  type InvalidPresentation,
+  type InvalidResponse,
+  type ParticipantId,
   ParticipantPoll,
   ParticipantResponse,
   ParticipantSnapshot,
@@ -232,13 +232,12 @@ export const make = Effect.gen(function* () {
       polls.map((poll) => toPoll(poll, optionsByPoll.get(poll.id) ?? [])),
       (poll): number => poll.presentationId
     )
-    return presentations.map(
-      (row) =>
-        new Presentation({
-          id: PresentationId.make(row.id),
-          title: row.title,
-          polls: pollsByPresentation.get(row.id) ?? []
-        })
+    return presentations.map((row) =>
+      Presentation.make({
+        id: PresentationId.make(row.id),
+        title: row.title,
+        polls: pollsByPresentation.get(row.id) ?? []
+      })
     )
   }).pipe(Effect.orDie)
 
@@ -249,7 +248,7 @@ export const make = Effect.gen(function* () {
     const [row] = yield* sql<{ readonly id: number }>`
       INSERT INTO presentations (title) VALUES (${title}) RETURNING id
     `.pipe(Effect.orDie)
-    return new Presentation({ id: PresentationId.make(row!.id), title, polls: [] })
+    return Presentation.make({ id: PresentationId.make(row!.id), title, polls: [] })
   })
 
   const loadPresentation = (presentationId: PresentationId) =>

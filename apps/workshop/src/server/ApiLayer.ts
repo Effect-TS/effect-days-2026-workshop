@@ -13,7 +13,7 @@ import {
   ParticipantAuthorization,
   PresenterView
 } from "@workshop/domain"
-import { Context, Effect, Layer, Option, Redacted } from "effect"
+import { type Context, Effect, Layer, Option, Redacted } from "effect"
 import { HttpServerRequest } from "effect/http"
 import { HttpApiBuilder, HttpApiError } from "effect/http-api"
 import { EmbedKeys } from "./EmbedKeys.ts"

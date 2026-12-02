@@ -97,11 +97,11 @@ const encoder = new TextEncoder()
 function parseCookie(
   value: string | undefined
 ): Option.Option<{ readonly participantId: string; readonly expiresAt: number; readonly tag: Uint8Array }> {
-  const parts = value?.split(".")
-  if (parts === undefined || parts.length !== 3) {
+  const parts = value?.split(".") ?? []
+  const [participantId, expiresAtText, tagText] = parts
+  if (parts.length !== 3 || participantId === undefined || expiresAtText === undefined || tagText === undefined) {
     return Option.none()
   }
-  const [participantId, expiresAtText, tagText] = parts as [string, string, string]
   const expiresAt = Number(expiresAtText)
   const tag = Base64Url.decode(tagText)
   if (participantId.length === 0 || !Number.isSafeInteger(expiresAt) || Result.isFailure(tag)) {
