@@ -1,4 +1,4 @@
-import type { Html } from "@effect/ui/html"
+import type { Html } from "effect/ui/html"
 import type { EntryResult, ResultsSnapshot } from "@workshop/domain"
 
 /** Font sizes (in `em`) of the least and most given entries. */

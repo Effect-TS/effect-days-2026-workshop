@@ -1,4 +1,4 @@
-import type { Html } from "@effect/ui/html"
+import type { Html } from "effect/ui/html"
 import type { ResultsSnapshot } from "@workshop/domain"
 
 /** Hidden Results: no counts, just how many have answered so far. */

@@ -4,27 +4,29 @@
   "type": "module",
   "scripts": {
     "build": "vite build",
-    "dev": "vite build && alchemy dev",
+    "dev": "pnpm run \"/^dev:/\"",
+    "dev:app": "vite build --mode development && alchemy dev",
+    "dev:devtools": "effect-ui-devtools",
     "deploy": "vite build && alchemy deploy",
     "test": "vitest run"
   },
   "dependencies": {
-    "@alchemy.run/cloudflare": "2.0.0-beta.87",
-    "@alchemy.run/infisical": "2.0.0-beta.87",
-    "@effect/sql-sqlite-do": "4.1.7",
-    "@effect/ui": "https://pkg.pr.new/Effect-TS/ui/@effect/ui@6679263",
+    "@alchemy.run/cloudflare": "catalog:",
+    "@alchemy.run/infisical": "catalog:",
+    "@effect/sql-sqlite-do": "catalog:",
     "@workshop/domain": "workspace:*",
-    "alchemy": "2.0.0-beta.87",
-    "effect": "4.1.7",
-    "uqr": "^0.1.3"
+    "alchemy": "catalog:",
+    "effect": "catalog:",
+    "uqr": "catalog:"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "5.20261129.1",
-    "@effect/platform-node": "4.1.7",
-    "@effect/sql-sqlite-node": "4.1.7",
-    "@effect/vitest": "4.1.7",
-    "@types/node": "^24.19.4",
-    "vite": "8.4.0",
-    "vitest": "5.1.2"
+    "@cloudflare/workers-types": "catalog:",
+    "@effect/platform-node": "catalog:",
+    "@effect/sql-sqlite-node": "catalog:",
+    "@effect/ui-devtools": "catalog:",
+    "@effect/vitest": "catalog:",
+    "@types/node": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:"
   }
 }

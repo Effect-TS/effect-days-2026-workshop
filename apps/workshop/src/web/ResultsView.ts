@@ -1,4 +1,4 @@
-import type { Html } from "@effect/ui/html"
+import type { Html } from "effect/ui/html"
 import type { ResultsSnapshot } from "@workshop/domain"
 import { hiddenResults, resultsBars } from "./ResultsBars.ts"
 import { resultsCloud } from "./ResultsCloud.ts"
