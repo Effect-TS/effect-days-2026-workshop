@@ -4,7 +4,6 @@
   "type": "module",
   "scripts": {
     "dev": "pnpm --filter @workshop/app dev",
-    "devtools": "pnpm --filter @workshop/app devtools",
     "deploy": "pnpm --filter @workshop/app deploy",
     "test": "pnpm --recursive test",
     "typecheck": "effect-tsgo tsrs --build",

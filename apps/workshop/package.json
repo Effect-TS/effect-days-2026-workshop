@@ -4,8 +4,9 @@
   "type": "module",
   "scripts": {
     "build": "vite build",
-    "dev": "vite build --mode development && alchemy dev",
-    "devtools": "effect-ui-devtools",
+    "dev": "pnpm run \"/^dev:/\"",
+    "dev:app": "vite build --mode development && alchemy dev",
+    "dev:devtools": "effect-ui-devtools",
     "deploy": "vite build && alchemy deploy",
     "test": "vitest run"
   },
