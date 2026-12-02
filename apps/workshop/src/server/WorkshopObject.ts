@@ -21,6 +21,7 @@ import { HttpRouter } from "effect/http"
 import { ApiLayer } from "./Api.ts"
 import * as EmbedKeys from "./EmbedKeys.ts"
 import * as FacilitatorIdentity from "./FacilitatorIdentity.ts"
+import * as HttpTracing from "./HttpTracing.ts"
 import * as LiveSockets from "./LiveSockets.ts"
 import { LiveUpdatesLayer, liveRoleOf } from "./LiveUpdates.ts"
 import * as ParticipantIdentity from "./ParticipantIdentity.ts"
@@ -48,7 +49,6 @@ export default class WorkshopObject extends Cloudflare.DurableObject<WorkshopObj
       // Facilitator identity config comes from the Worker's env (`Worker.ts`, `FacilitatorAccess.ts`).
       const env = yield* Cloudflare.WorkerConfigProvider()
       const runtime = yield* Alchemy.RuntimeContext
-      const startup = Telemetry.StartupReport.of({ migrations: [] })
       // `waitUntil` runs the flush with the calling request's context: its exporters, kept open until it ends.
       const background = (effect: Effect.Effect<void>) =>
         state.waitUntil(effect).pipe(Effect.provideService(Alchemy.RuntimeContext, runtime))
@@ -65,7 +65,6 @@ export default class WorkshopObject extends Cloudflare.DurableObject<WorkshopObj
           Layer.provide(SqliteClient.layer({ storage: state.raw.storage })),
           Layer.provide(FacilitatorIdentity.FacilitatorIdentityLayer.pipe(Layer.provide(ConfigProvider.layer(env)))),
           Layer.provide(Layer.succeed(WorkshopConfig.WorkshopConfig, config)),
-          Layer.provide(Layer.succeed(Telemetry.StartupReport, startup)),
           Layer.provide(Http.Platform)
         )
       ).pipe(
@@ -81,52 +80,36 @@ export default class WorkshopObject extends Cloudflare.DurableObject<WorkshopObj
       const reportStart = yield* Effect.cached(
         Effect.gen(function* () {
           yield* Telemetry.count(Telemetry.durableObjectStarts)
-          for (const migration of startup.migrations) {
-            yield* Telemetry.event("migrated", {
-              [Telemetry.Attr.migrationTable]: migration.table,
-              [Telemetry.Attr.migrationName]: migration.name
-            })
-          }
           yield* Effect.logInfo("Workshop object started").pipe(
-            Effect.annotateLogs({
-              [Telemetry.Attr.migrationsApplied]: startup.migrations.map((migration) => migration.name).join(","),
-              [Telemetry.Attr.startDurationMs]: startDurationMillis
-            })
+            Effect.annotateLogs({ [Telemetry.Attr.startDurationMs]: startDurationMillis })
           )
         }).pipe(
           Effect.withSpan("WorkshopObject.start", {
-            attributes: {
-              [Telemetry.Attr.migrationsApplied]: startup.migrations.length,
-              [Telemetry.Attr.startDurationMs]: startDurationMillis
-            }
+            attributes: { [Telemetry.Attr.startDurationMs]: startDurationMillis }
           })
         )
       )
       return {
-        fetch: Effect.andThen(reportStart, fetch).pipe(Telemetry.withTracerLogger),
+        fetch: Effect.andThen(reportStart, fetch),
         // Clients only send pings, which the runtime answers without waking the object.
         webSocketMessage: () => Effect.void,
-        webSocketClose: Effect.fnUntraced(
-          function* (socket: WebSocket, code: number, reason: string) {
-            const role = liveRoleOf(tagsOf(state.raw, socket)) ?? "unknown"
-            yield* Effect.annotateCurrentSpan({ [Telemetry.Attr.liveRole]: role, [Telemetry.Attr.liveCloseCode]: code })
-            if (!NORMAL_CLOSE_CODES.has(code)) {
-              yield* Effect.logWarning("Live socket closed abnormally").pipe(
-                Effect.annotateLogs({ [Telemetry.Attr.liveRole]: role, [Telemetry.Attr.liveCloseCode]: code })
-              )
-            }
-            yield* socket.close(code === 1005 ? 1000 : code, reason)
-          },
-          Effect.withSpan("LiveSockets.close"),
-          Telemetry.withTracerLogger
-        ),
+        webSocketClose: Effect.fnUntraced(function* (socket: WebSocket, code: number, reason: string) {
+          const role = liveRoleOf(tagsOf(state.raw, socket)) ?? "unknown"
+          yield* Effect.annotateCurrentSpan({ [Telemetry.Attr.liveRole]: role, [Telemetry.Attr.liveCloseCode]: code })
+          if (!NORMAL_CLOSE_CODES.has(code)) {
+            yield* Effect.logWarning("Live socket closed abnormally").pipe(
+              Effect.annotateLogs({ [Telemetry.Attr.liveRole]: role, [Telemetry.Attr.liveCloseCode]: code })
+            )
+          }
+          yield* socket.close(code === 1005 ? 1000 : code, reason)
+        }, Effect.withSpan("LiveSockets.close")),
         webSocketError: () => Effect.void
       }
     })
   }).pipe(
     // The init Effect is the object's entry point: Alchemy reads the per-event telemetry layer from here.
     // @effect-diagnostics-next-line strictEffectProvide:off
-    Effect.provide(Alchemy.Telemetry.layer(Telemetry.EventLayer))
+    Effect.provide(Alchemy.Telemetry.layer(HttpTracing.EventLayer))
   )
 ) {}
 

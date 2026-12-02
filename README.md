@@ -106,7 +106,7 @@ context:
 
 ```sh
 gcx config check --context lgtm-local
-gcx traces query '{ resource.service.name = "workshop" && status = error && span.workshop.outcome = nil }' --since 30m
+gcx traces query '{ resource.service.name = "workshop" && span.http.response.status_code >= 500 }' --since 30m
 gcx traces query '{ span.workshop.auth.result = "rejected" }' --since 30m
 ```
 

@@ -12,6 +12,7 @@ import { Clock, Context, Duration, Effect, Layer, Option, Redacted, Result } fro
 import { Digest, Mac, SecureRandom } from "effect/crypto"
 import { Base64Url } from "effect/encoding"
 import { HttpEffect, HttpServerRequest, HttpServerResponse } from "effect/http"
+import type * as Auth from "./Auth.ts"
 import * as Telemetry from "./Telemetry.ts"
 import { WorkshopConfig } from "./WorkshopConfig.ts"
 
@@ -32,7 +33,7 @@ export class ParticipantIdentity extends Context.Service<
      */
     readonly identify: (
       request: HttpServerRequest.HttpServerRequest
-    ) => Effect.Effect<Result.Result<ParticipantId, Telemetry.AuthReason>>
+    ) => Effect.Effect<Result.Result<ParticipantId, Auth.AuthReason>>
   }
 >()("workshop/ParticipantIdentity") {}
 
@@ -80,23 +81,23 @@ export const make = Effect.gen(function* () {
       )
     )
     return participantId
-  }, Telemetry.expected)
+  })
 
   const identify = Effect.fnUntraced(function* (request: HttpServerRequest.HttpServerRequest) {
     const cookie = request.cookies[PARTICIPANT_COOKIE]
     if (cookie === undefined || cookie.length === 0) {
-      return Result.fail<Telemetry.AuthReason>("missing")
+      return Result.fail<Auth.AuthReason>("missing")
     }
     const parsed = parseCookie(cookie)
     if (Option.isNone(parsed)) {
-      return Result.fail<Telemetry.AuthReason>("malformed")
+      return Result.fail<Auth.AuthReason>("malformed")
     }
     const { participantId, expiresAt, tag } = parsed.value
     if (!(yield* mac.verify(key, tag, encoder.encode(`${participantId}.${expiresAt}`)))) {
-      return Result.fail<Telemetry.AuthReason>("invalid")
+      return Result.fail<Auth.AuthReason>("invalid")
     }
     if ((yield* Clock.currentTimeMillis) >= expiresAt) {
-      return Result.fail<Telemetry.AuthReason>("expired")
+      return Result.fail<Auth.AuthReason>("expired")
     }
     return Result.succeed(ParticipantId.make(participantId))
   }, Effect.orDie)

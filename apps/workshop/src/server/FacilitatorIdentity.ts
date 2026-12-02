@@ -16,7 +16,7 @@ import { Config, Context, Effect, Layer, Result, Schema } from "effect"
 import { SecureRandom, Signature } from "effect/crypto"
 import { FetchHttpClient, type HttpServerRequest } from "effect/http"
 import { JoseError, Jwks, Jwt } from "effect/jose"
-import type * as Telemetry from "./Telemetry.ts"
+import type * as Auth from "./Auth.ts"
 
 export class FacilitatorIdentity extends Context.Service<
   FacilitatorIdentity,
@@ -28,7 +28,7 @@ export class FacilitatorIdentity extends Context.Service<
      */
     readonly identify: (
       request: HttpServerRequest.HttpServerRequest
-    ) => Effect.Effect<Result.Result<Facilitator, Telemetry.AuthReason>, JoseError.JoseError>
+    ) => Effect.Effect<Result.Result<Facilitator, Auth.AuthReason>, JoseError.JoseError>
   }
 >()("workshop/FacilitatorIdentity") {}
 
@@ -70,11 +70,11 @@ export const StandInIdentityLayer = Layer.succeed(
     identify: Effect.fnUntraced(function* (request) {
       const email = request.headers[STAND_IN_FACILITATOR_HEADER] ?? request.cookies[STAND_IN_FACILITATOR_COOKIE]
       if (email === undefined) {
-        return Result.fail<Telemetry.AuthReason>("missing")
+        return Result.fail<Auth.AuthReason>("missing")
       }
       const trimmed = email.trim()
       return trimmed.length === 0
-        ? Result.fail<Telemetry.AuthReason>("malformed")
+        ? Result.fail<Auth.AuthReason>("malformed")
         : Result.succeed(Facilitator.make({ email: trimmed }))
     })
   })
@@ -130,7 +130,7 @@ const AccessClaims = Schema.Struct({
 })
 
 /** Why Access's token was refused, for telemetry only: every reason gets the same `Unauthorized`. */
-function rejectionReason(error: Jwt.JwtError): Telemetry.AuthReason {
+function rejectionReason(error: Jwt.JwtError): Auth.AuthReason {
   if (!JoseError.isJoseError(error)) return "invalid"
   switch (error.reason._tag) {
     case "InvalidToken":

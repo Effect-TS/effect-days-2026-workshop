@@ -12,6 +12,7 @@ import { Clock, Context, Duration, Effect, Layer, Option, Result, Schema } from 
 import { Digest, SecureRandom } from "effect/crypto"
 import { Base64Url } from "effect/encoding"
 import { Migrator, SqlClient, SqlSchema } from "effect/sql"
+import type * as Auth from "./Auth.ts"
 import * as Telemetry from "./Telemetry.ts"
 
 export const EMBED_KEY_LIFETIME = Duration.hours(24)
@@ -30,7 +31,7 @@ export class EmbedKeys extends Context.Service<
      * hasn't been revoked; otherwise why not (`missing`, `unknown`,
      * `expired` or `revoked`).
      */
-    readonly verify: (secret: string) => Effect.Effect<Result.Result<EmbedKeyId, Telemetry.AuthReason>>
+    readonly verify: (secret: string) => Effect.Effect<Result.Result<EmbedKeyId, Auth.AuthReason>>
   }
 >()("workshop/EmbedKeys") {}
 
@@ -40,11 +41,9 @@ export const make = Effect.gen(function* () {
   const random = yield* SecureRandom.SecureRandom
   const lifetimeMillis = Duration.toMillis(EMBED_KEY_LIFETIME)
 
-  yield* Telemetry.migrate(
-    "EmbedKeys",
-    "embed_key_migrations",
-    Migrator.make({})({ loader: Migrator.fromRecord(migrations), table: "embed_key_migrations" })
-  ).pipe(Effect.orDie)
+  yield* Migrator.make({})({ loader: Migrator.fromRecord(migrations), table: "embed_key_migrations" }).pipe(
+    Effect.orDie
+  )
 
   const hash = (secret: string) => digest.digestHex(Digest.sha256, encoder.encode(secret))
 
@@ -98,22 +97,22 @@ export const make = Effect.gen(function* () {
       return yield* new EmbedKeyNotFound({ message: "That Embed Key doesn't exist." })
     }
     return toEmbedKey(row.value)
-  }, Telemetry.expected)
+  })
 
   const verify = Effect.fn("EmbedKeys.verify")(function* (secret: string) {
     if (secret.length === 0) {
-      return Result.fail<Telemetry.AuthReason>("missing")
+      return Result.fail<Auth.AuthReason>("missing")
     }
     const row = yield* findByHash(yield* hash(secret)).pipe(Effect.orDie)
     if (Option.isNone(row)) {
-      return Result.fail<Telemetry.AuthReason>("unknown")
+      return Result.fail<Auth.AuthReason>("unknown")
     }
     yield* Effect.annotateCurrentSpan(Telemetry.Attr.embedKeyId, row.value.id)
     if (row.value.revoked_at !== null) {
-      return Result.fail<Telemetry.AuthReason>("revoked")
+      return Result.fail<Auth.AuthReason>("revoked")
     }
     if ((yield* Clock.currentTimeMillis) >= row.value.expires_at) {
-      return Result.fail<Telemetry.AuthReason>("expired")
+      return Result.fail<Auth.AuthReason>("expired")
     }
     return Result.succeed(EmbedKeyId.make(row.value.id))
   })

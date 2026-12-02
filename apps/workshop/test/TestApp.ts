@@ -25,7 +25,7 @@ import * as FacilitatorIdentity from "../src/server/FacilitatorIdentity.ts"
 import { LiveSockets } from "../src/server/LiveSockets.ts"
 import { LiveUpdatesLayer } from "../src/server/LiveUpdates.ts"
 import * as ParticipantIdentity from "../src/server/ParticipantIdentity.ts"
-import * as Telemetry from "../src/server/Telemetry.ts"
+import * as HttpTracing from "../src/server/HttpTracing.ts"
 import { WorkshopConfig } from "../src/server/WorkshopConfig.ts"
 import * as WorkshopRoom from "../src/server/WorkshopRoom.ts"
 
@@ -82,7 +82,7 @@ export const makeAppWith = Effect.fnUntraced(function* (appOptions?: AppOptions)
   yield* Effect.addFinalizer(() => Effect.promise(app.dispose))
   // Server spans get the same names as in the Worker and the Durable Object.
   const baseContext = Context.make(Clock.Clock, clock).pipe(
-    Context.add(HttpMiddleware.SpanNameGenerator, Telemetry.serverSpanName)
+    Context.add(HttpMiddleware.SpanNameGenerator, HttpTracing.serverSpanName)
   )
   const requestContext = tracer === undefined ? baseContext : Context.add(baseContext, Tracer.Tracer, tracer)
   const handle = (request: Request) => app.handler(request, requestContext)

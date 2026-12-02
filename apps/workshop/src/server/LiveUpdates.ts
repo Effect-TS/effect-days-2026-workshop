@@ -21,6 +21,7 @@ import { LiveMessageJson, type LiveMessage, LiveRoutes, ParticipantId, PollId, P
 import { Cause, Clock, Duration, Effect, Layer, Metric, Option, Ref, Schema, type Tracer } from "effect"
 import { Digest } from "effect/crypto"
 import { HttpRouter, type HttpServerRequest, HttpServerResponse } from "effect/http"
+import * as Auth from "./Auth.ts"
 import { FacilitatorIdentity } from "./FacilitatorIdentity.ts"
 import { type LiveSocket, LiveSockets } from "./LiveSockets.ts"
 import { ParticipantIdentity } from "./ParticipantIdentity.ts"
@@ -53,20 +54,18 @@ const LiveEndpointsLayer = HttpRouter.use(
 
     /** Accepts the socket and sends its first snapshot, carrying this span's `traceparent`. */
     const accept = (role: Telemetry.LiveRole, tags: ReadonlyArray<string>, message: LiveMessage) =>
-      Effect.gen(function* () {
-        const response = yield* sockets.accept(tags, encode(message, yield* Telemetry.currentTraceparent))
-        yield* Telemetry.event("first_snapshot.sent")
-        return response
-      }).pipe(Effect.withSpan("LiveSockets.accept", { attributes: { [Telemetry.Attr.liveRole]: role } }))
+      Effect.flatMap(Telemetry.currentTraceparent, (traceparent) =>
+        sockets.accept(tags, encode(message, traceparent))
+      ).pipe(Effect.withSpan("LiveSockets.accept", { attributes: { [Telemetry.Attr.liveRole]: role } }))
 
     yield* router.add("GET", LiveRoutes.participant, (request) =>
       upgradeOnly(
         request,
         "participant",
         Effect.gen(function* () {
-          const participantId = yield* Telemetry.authenticate("participant", participants.identify(request))
+          const participantId = yield* Auth.authenticate("participant", participants.identify(request))
           if (Option.isNone(participantId)) {
-            return yield* refuse(401, "Join first.", "Unauthorized")
+            return yield* refuse(401, "Join first.")
           }
           return yield* Effect.gen(function* () {
             const snapshot = yield* room.getParticipantSnapshot(participantId.value)
@@ -86,14 +85,14 @@ const LiveEndpointsLayer = HttpRouter.use(
         Effect.gen(function* () {
           const pollId = yield* routeId("pollId", PollId)
           if (Option.isNone(pollId)) {
-            return yield* refuse(404, "No such Poll.", "PollNotFound")
+            return yield* refuse(404, "No such Poll.")
           }
           yield* Effect.annotateCurrentSpan(Telemetry.Attr.pollId, pollId.value)
           return yield* room.getResults(pollId.value).pipe(
             Effect.flatMap((snapshot) =>
               accept("poll", [pollTag(pollId.value)], { _tag: "ResultsSnapshot", snapshot })
             ),
-            Effect.catchTag("PollNotFound", () => refuse(404, "No such Poll.", "PollNotFound"))
+            Effect.catchTag("PollNotFound", () => refuse(404, "No such Poll."))
           )
         })
       )
@@ -104,17 +103,17 @@ const LiveEndpointsLayer = HttpRouter.use(
         request,
         "presentation",
         Effect.gen(function* () {
-          const facilitator = yield* Telemetry.authenticate("facilitator", facilitators.identify(request))
+          const facilitator = yield* Auth.authenticate("facilitator", facilitators.identify(request))
           if (Option.isNone(facilitator)) {
-            return yield* refuse(401, "Facilitators only.", "Unauthorized")
+            return yield* refuse(401, "Facilitators only.")
           }
-          const facilitatorId = yield* Telemetry.facilitatorId(facilitator.value.email).pipe(
+          const facilitatorId = yield* Auth.facilitatorId(facilitator.value.email).pipe(
             Effect.provideService(Digest.Digest, digest)
           )
           return yield* Effect.gen(function* () {
             const presentationId = yield* routeId("presentationId", PresentationId)
             if (Option.isNone(presentationId)) {
-              return yield* refuse(404, "No such Presentation.", "PresentationNotFound")
+              return yield* refuse(404, "No such Presentation.")
             }
             yield* Effect.annotateCurrentSpan(Telemetry.Attr.presentationId, presentationId.value)
             return yield* room.getPresenterSnapshot(presentationId.value).pipe(
@@ -124,9 +123,7 @@ const LiveEndpointsLayer = HttpRouter.use(
                   snapshot
                 })
               ),
-              Effect.catchTag("PresentationNotFound", () =>
-                refuse(404, "No such Presentation.", "PresentationNotFound")
-              )
+              Effect.catchTag("PresentationNotFound", () => refuse(404, "No such Presentation."))
             )
           }).pipe(Telemetry.asActor("facilitator", { [Telemetry.Attr.facilitatorId]: facilitatorId }))
         })
@@ -389,9 +386,8 @@ const report = Effect.fnUntraced(function* (stats: Stats, sockets: ReadonlyArray
 const encode = (message: LiveMessage, traceparent?: string) =>
   Schema.encodeSync(LiveMessageJson)(traceparent === undefined ? message : { ...message, traceparent })
 
-/** A refused upgrade: a plain response, with the reason as the connect span's expected outcome. */
-const refuse = (status: number, text: string, outcome: string) =>
-  Effect.as(Effect.annotateCurrentSpan(Telemetry.Attr.outcome, outcome), HttpServerResponse.text(text, { status }))
+/** A refused upgrade: a plain response with the status. */
+const refuse = (status: number, text: string) => Effect.succeed(HttpServerResponse.text(text, { status }))
 
 /** Plain HTTP requests to a live endpoint get `426 Upgrade Required`; upgrades run in a `LiveUpdates.connect.<role>` span. */
 function upgradeOnly<E, R>(
