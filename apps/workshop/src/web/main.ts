@@ -10,6 +10,9 @@ import { ParticipantPage } from "./ParticipantPage.ts"
 import { PresenterPage } from "./PresenterPage.ts"
 import { ResultsPage } from "./ResultsPage.ts"
 
+/** The devtools MCP server (`effect-ui-devtools`, port 4774 by default). */
+const DEVTOOLS_SERVER = "http://127.0.0.1:4774"
+
 /** Routes each page path (`@workshop/domain` `PagePaths.ts`) to its page. Any other path goes to the Dashboard. */
 const app = document.getElementById("app")!
 const isDashboardPath = location.pathname === DASHBOARD_PATH || location.pathname.startsWith(`${DASHBOARD_PATH}/`)
@@ -43,7 +46,24 @@ const Main = Layer.unwrap(
     }
     return BrowserHost.mount(DashboardPage, {}, app)
   })
-).pipe(Layer.provide(FetchHttpClient.layer))
+).pipe(Layer.provide(Layer.mergeAll(FetchHttpClient.layer, devToolsLayer())))
+
+/**
+ * The Effect UI devtools overlay, which also streams the message log to the
+ * MCP server that `pnpm devtools` runs. Only the dev build (`pnpm dev` builds
+ * with `--mode development`) includes it. Vite replaces `import.meta.env.MODE`
+ * at build time, so a production build drops the import and ships no devtools.
+ */
+function devToolsLayer(): Layer.Layer<never> {
+  if (import.meta.env.MODE !== "development") {
+    return Layer.empty
+  }
+  return Layer.unwrap(
+    Effect.promise(() => import("@effect/ui-devtools")).pipe(
+      Effect.map(({ DevTools }) => DevTools.layer({ server: DEVTOOLS_SERVER }))
+    )
+  )
+}
 
 /**
  * The join URL is `/join?code=<Join Code>`. With a code, joins (setting the

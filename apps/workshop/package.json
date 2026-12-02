@@ -4,7 +4,8 @@
   "type": "module",
   "scripts": {
     "build": "vite build",
-    "dev": "vite build && alchemy dev",
+    "dev": "vite build --mode development && alchemy dev",
+    "devtools": "effect-ui-devtools",
     "deploy": "vite build && alchemy deploy",
     "test": "vitest run"
   },
@@ -21,6 +22,7 @@
     "@cloudflare/workers-types": "catalog:",
     "@effect/platform-node": "catalog:",
     "@effect/sql-sqlite-node": "catalog:",
+    "@effect/ui-devtools": "catalog:",
     "@effect/vitest": "catalog:",
     "@types/node": "catalog:",
     "vite": "catalog:",
