@@ -266,6 +266,25 @@ export class RevealResults extends Command.Service<RevealResults>()("workshop/Re
   )
 }
 
+/**
+ * Replaces the Join Code, which signs every Participant out until they join
+ * again with the new one. Presenter Views get the new code over their live
+ * streams.
+ */
+export class ChangeJoinCode extends Command.Service<ChangeJoinCode>()("workshop/ChangeJoinCode", {
+  args: { joinCode: Schema.String },
+  success: ActionResult,
+  invalidates: () => [GetPresenter]
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const client = yield* makeApiClient
+      // Never record the Join Code itself.
+      return ({ joinCode }) => client.facilitator.changeJoinCode({ payload: { joinCode } }).pipe(toActionResult)
+    })
+  )
+}
+
 /** Sets the Participant's Response to the Active Poll. Refetches the snapshot either way, so a closed Poll disappears. */
 export class Respond extends Command.Service<Respond>()("workshop/Respond", {
   args: { pollId: PollId, response: ResponseInput },

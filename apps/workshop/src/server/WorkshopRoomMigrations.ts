@@ -92,5 +92,18 @@ export const migrations = {
         removed_at INTEGER NOT NULL
       )
     `
+  }),
+  "0007_join_code": Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient
+    // The one Join Code. `version` goes up each time a Facilitator changes it;
+    // Participant cookies carry the version they joined with. The room service
+    // inserts the starting code (`JOIN_CODE`) when the row is missing.
+    yield* sql`
+      CREATE TABLE join_code (
+        id INTEGER PRIMARY KEY CHECK (id = 1),
+        code TEXT NOT NULL,
+        version INTEGER NOT NULL
+      )
+    `
   })
 }

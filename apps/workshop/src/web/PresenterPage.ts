@@ -72,7 +72,10 @@ export const PresenterPage = Html.component({
         AsyncResult.getOrElse($.queries.presentations, () => []),
         $.props.presentationId
       )
-      const snapshot = LiveStream.newest(AsyncResult.getOrElse($.queries.presenter, () => null)?.snapshot, $.model.live)
+      const snapshot = LiveStream.newest(
+        AsyncResult.getOrElse($.queries.presenter, () => null),
+        $.model.live
+      )
       const activePoll = snapshot?.activePoll ?? null
 
       switch (message._tag) {
@@ -165,9 +168,11 @@ export const PresenterPage = Html.component({
           if (value === null) {
             return h.p.class("presenter-message").children("That Presentation doesn't exist.")
           }
-          const activePoll = LiveStream.newest(value.snapshot, model.live)?.activePoll ?? null
+          // The newest snapshot, so a changed Join Code reaches the join screen live.
+          const snapshot = LiveStream.newest(value, model.live)!
+          const activePoll = snapshot.activePoll
           return activePoll === null
-            ? joinScreen(value.joinCode)
+            ? joinScreen(snapshot.joinCode)
             : h.div.class("presenter-poll").children(
                 h.h1.class("presenter-question").children(activePoll.question),
                 resultsView(h, activePoll, {

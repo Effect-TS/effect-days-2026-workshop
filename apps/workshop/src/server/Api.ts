@@ -1,9 +1,12 @@
 /**
  * The server side of the HTTP API. It needs the Workshop room service, Embed
- * Keys, live streams, a Facilitator identity, a Participant identity and the
- * Workshop config (the Presenter View shows the Join Code). The Worker
- * provides the first three from `WorkshopObject` over RPC; the tests provide
- * them in-process on Node SQLite.
+ * Keys, live streams, a Facilitator identity and a Participant identity. The
+ * Worker provides the first three from `WorkshopObject` over RPC; the tests
+ * provide them in-process on Node SQLite.
+ *
+ * A Participant whose cookie is for an earlier Join Code (`JoinCodeChanged`,
+ * found by the room service) is answered `Unauthorized`, like an expired
+ * cookie, so the browser treats both the same way.
  */
 import {
   Api,
@@ -12,10 +15,9 @@ import {
   EmbedKeyAuthorization,
   type Facilitator,
   FacilitatorAuthorization,
-  ParticipantAuthorization,
-  PresenterView
+  ParticipantAuthorization
 } from "@workshop/domain"
-import { Effect, Layer, Option, Redacted, Result } from "effect"
+import { Effect, Layer, Option, Result } from "effect"
 import { Digest } from "effect/crypto"
 import { HttpServerRequest } from "effect/http"
 import { HttpApiBuilder, HttpApiError } from "effect/http-api"
@@ -25,7 +27,6 @@ import { FacilitatorIdentity } from "./FacilitatorIdentity.ts"
 import { LiveStreams } from "./LiveStreams.ts"
 import { ParticipantIdentity } from "./ParticipantIdentity.ts"
 import * as Telemetry from "./Telemetry.ts"
-import { WorkshopConfig } from "./WorkshopConfig.ts"
 import { WorkshopRoom } from "./WorkshopRoom.ts"
 
 const FacilitatorApiLayer = HttpApiBuilder.group(
@@ -34,7 +35,6 @@ const FacilitatorApiLayer = HttpApiBuilder.group(
   Effect.fnUntraced(function* (handlers) {
     const room = yield* WorkshopRoom
     const embedKeys = yield* EmbedKeys
-    const config = yield* WorkshopConfig
 
     return handlers.handleAll({
       listPresentations: () => room.listPresentations,
@@ -42,10 +42,8 @@ const FacilitatorApiLayer = HttpApiBuilder.group(
       renamePresentation: ({ params, payload }) =>
         room.renamePresentation({ presentationId: params.presentationId, title: payload.title }),
       deletePresentation: ({ params }) => room.deletePresentation(params.presentationId),
-      getPresenter: ({ params }) =>
-        Effect.map(room.getPresenterSnapshot(params.presentationId), (snapshot) =>
-          PresenterView.make({ joinCode: Redacted.value(config.joinCode), snapshot })
-        ),
+      getPresenter: ({ params }) => room.getPresenterSnapshot(params.presentationId),
+      changeJoinCode: ({ payload }) => room.changeJoinCode(payload.joinCode),
       addMultipleChoicePoll: ({ params, payload }) =>
         room.addMultipleChoicePoll({ presentationId: params.presentationId, ...payload }),
       addWordCloudPoll: ({ params, payload }) =>
@@ -79,11 +77,14 @@ const ParticipantApiLayer = HttpApiBuilder.group(
 
     return handlers.handleAll({
       join: ({ payload }) => Effect.asVoid(identity.join(payload.joinCode)),
-      getSnapshot: () => Effect.flatMap(CurrentParticipant, room.getParticipantSnapshot),
+      getSnapshot: () =>
+        Effect.flatMap(CurrentParticipant, room.getParticipantSnapshot).pipe(
+          Effect.catchTag("JoinCodeChanged", signedOut)
+        ),
       respond: ({ params, payload }) =>
-        Effect.flatMap(CurrentParticipant, (participantId) =>
-          room.respond({ participantId, pollId: params.pollId, response: payload })
-        )
+        Effect.flatMap(CurrentParticipant, (participant) =>
+          room.respond({ participant, pollId: params.pollId, response: payload })
+        ).pipe(Effect.catchTag("JoinCodeChanged", signedOut))
     })
   })
 )
@@ -121,7 +122,8 @@ const LiveApiLayer = HttpApiBuilder.group(
     const live = yield* LiveStreams
 
     return handlers.handleAll({
-      participant: () => Effect.flatMap(CurrentParticipant, live.participant),
+      participant: () =>
+        Effect.flatMap(CurrentParticipant, live.participant).pipe(Effect.catchTag("JoinCodeChanged", signedOut)),
       poll: ({ params }) => live.poll(params.pollId),
       presentation: ({ params }) => live.presentation(params.presentationId)
     })
@@ -155,8 +157,11 @@ const ParticipantAuthorizationLayer = Layer.effect(
   Effect.map(ParticipantIdentity, (identity) =>
     ParticipantAuthorization.of((httpEffect) =>
       Effect.flatMap(
-        authorize("participant", identity.identify, (participantId) =>
-          Effect.succeed({ [Telemetry.Attr.participantId]: participantId })
+        authorize("participant", identity.identify, (participant) =>
+          Effect.succeed({
+            [Telemetry.Attr.participantId]: participant.id,
+            [Telemetry.Attr.joinCodeVersion]: participant.joinCodeVersion
+          })
         ),
         ({ identity, asActor }) => asActor(Effect.provideService(httpEffect, CurrentParticipant, identity))
       )
@@ -210,6 +215,13 @@ const authorize = Effect.fnUntraced(function* <S, IE>(
   const attributes = yield* identityAttributes(identity.value)
   return { identity: identity.value, asActor: Telemetry.asActor(actorOf[gate], attributes) }
 })
+
+/**
+ * Answers a Participant cookie for an earlier Join Code as `Unauthorized`, the
+ * same as an expired one, recorded as a rejection by the Participant gate.
+ */
+const signedOut = () =>
+  Effect.andThen(Auth.rejected("participant", "joinCodeChanged"), Effect.fail(new HttpApiError.Unauthorized()))
 
 const actorOf: Record<Auth.AuthGate, Telemetry.Actor> = {
   participant: "participant",

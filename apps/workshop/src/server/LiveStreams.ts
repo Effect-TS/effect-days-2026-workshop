@@ -11,6 +11,9 @@
  * pushed to every stream that wants it. Participant streams only hear about
  * the Active Poll and their own Response.
  *
+ * Changing the Join Code ends every Participant stream at once (not batched):
+ * the browser reconnects, is refused, and asks the Participant to join again.
+ *
  * The hub lives where the Workshop's state does: inside `WorkshopObject`,
  * which serves these streams over Durable Object RPC, and in-process in the
  * tests. The Worker's `LiveStreams` (`WorkshopObjectClient.ts`) forwards to it.
@@ -23,6 +26,8 @@
  * `traceparent`.
  */
 import type {
+  JoinCodeChanged,
+  Participant,
   ParticipantId,
   ParticipantLiveMessage,
   ParticipantSnapshot,
@@ -36,6 +41,7 @@ import type {
   ResultsSnapshot
 } from "@workshop/domain"
 import { Cause, Clock, Context, Duration, Effect, Layer, Metric, Option, Queue, Ref, Stream, type Tracer } from "effect"
+import { identity } from "effect/Function"
 import * as Telemetry from "./Telemetry.ts"
 import { type WorkshopChange, WorkshopRoom } from "./WorkshopRoom.ts"
 
@@ -51,8 +57,14 @@ const STREAM_BUFFER = 8
 export class LiveStreams extends Context.Service<
   LiveStreams,
   {
-    /** A Participant's snapshots, starting with the current one. Never ends. */
-    readonly participant: (participantId: ParticipantId) => Effect.Effect<Stream.Stream<ParticipantLiveMessage>>
+    /**
+     * A Participant's snapshots, starting with the current one. Fails before
+     * streaming if the Join Code changed since they joined. Ends when the
+     * Join Code changes.
+     */
+    readonly participant: (
+      participant: Participant
+    ) => Effect.Effect<Stream.Stream<ParticipantLiveMessage>, JoinCodeChanged>
     /**
      * A Poll's results, starting with the current ones. Fails before
      * streaming if the Poll doesn't exist. Never ends.
@@ -95,17 +107,19 @@ export const make = Effect.fnUntraced(function* ({ room, schedule }: LiveStreams
    * stream itself subscribes first and then reads its first snapshot, so it
    * misses no change in between.
    */
-  const subscriber = <K extends string | number, S, M, E>(
+  const subscriber = <A, K extends string | number, S, M, E>(
     role: Telemetry.LiveRole,
     keyAttribute: string,
     topic: Topic<K, M>,
-    read: (key: K) => Effect.Effect<S, E>,
+    keyOf: (subject: A) => K,
+    read: (subject: A) => Effect.Effect<S, E>,
     toMessage: (snapshot: S, traceparent: string | undefined) => M
   ) =>
     Effect.fnUntraced(
-      function* (key: K) {
+      function* (subject: A) {
+        const key = keyOf(subject)
         yield* Effect.annotateCurrentSpan(keyAttribute, key)
-        yield* read(key)
+        yield* read(subject)
         const traceparent = yield* Telemetry.currentTraceparent
         return Stream.callback<M>(
           Effect.fnUntraced(function* (queue) {
@@ -113,9 +127,9 @@ export const make = Effect.fnUntraced(function* ({ room, schedule }: LiveStreams
               Effect.sync(() => topic.add(key, queue)),
               () => Effect.sync(() => topic.remove(key, queue))
             )
-            const first = yield* Effect.option(read(key))
+            const first = yield* Effect.option(read(subject))
             if (Option.isNone(first)) {
-              // Deleted since the check: there is nothing left to follow.
+              // Deleted (or the Join Code changed) since the check: there is nothing left to follow.
               yield* Queue.end(queue)
               return
             }
@@ -199,7 +213,7 @@ export const make = Effect.fnUntraced(function* ({ room, schedule }: LiveStreams
         )
       )
     }
-    for (const presentationId of batch.presentations) {
+    for (const presentationId of batch.allPresentations ? presentations.keys() : batch.presentations) {
       if (!presentations.has(presentationId)) continue
       yield* guarded(
         "presenter",
@@ -222,6 +236,12 @@ export const make = Effect.fnUntraced(function* ({ room, schedule }: LiveStreams
   })
 
   const record = Effect.fnUntraced(function* (change: WorkshopChange) {
+    if (change._tag === "JoinCodeChanged") {
+      // Every Participant is signed out: end their streams now rather than in the next batch.
+      for (const queue of participants.all()) {
+        Queue.endUnsafe(queue)
+      }
+    }
     const span = yield* Effect.option(Effect.currentSpan)
     const scheduled = yield* Ref.modify(pending, (current) => {
       const next = current ?? emptyPending()
@@ -242,14 +262,16 @@ export const make = Effect.fnUntraced(function* ({ room, schedule }: LiveStreams
       "participant",
       Telemetry.Attr.participantId,
       participants,
+      (participant: Participant) => participant.id,
       room.getParticipantSnapshot,
       participantMessage
     ),
-    poll: subscriber("poll", Telemetry.Attr.pollId, polls, room.getResults, resultsMessage),
+    poll: subscriber("poll", Telemetry.Attr.pollId, polls, identity<PollId>, room.getResults, resultsMessage),
     presentation: subscriber(
       "presentation",
       Telemetry.Attr.presentationId,
       presentations,
+      identity<PresentationId>,
       room.getPresenterSnapshot,
       presenterMessage
     )
@@ -282,6 +304,8 @@ interface Topic<K, M> {
   readonly get: (key: K) => Iterable<Queue.Queue<M, Cause.Done>>
   readonly has: (key: K) => boolean
   readonly keys: () => Array<K>
+  /** Every open stream. */
+  readonly all: () => Array<Queue.Queue<M, Cause.Done>>
   /** How many streams are open. */
   readonly size: () => number
 }
@@ -304,6 +328,7 @@ function makeTopic<K, M>(): Topic<K, M> {
     get: (key) => byKey.get(key) ?? [],
     has: (key) => byKey.has(key),
     keys: () => [...byKey.keys()],
+    all: () => [...byKey.values()].flatMap((queues) => [...queues]),
     size: () => size
   }
 }
@@ -323,6 +348,7 @@ const presenterMessage = (snapshot: PresenterSnapshot, traceparent: string | und
 
 interface Pending {
   allParticipants: boolean
+  allPresentations: boolean
   changes: number
   readonly participants: Set<ParticipantId>
   readonly polls: Set<PollId>
@@ -334,6 +360,7 @@ interface Pending {
 function emptyPending(): Pending {
   return {
     allParticipants: false,
+    allPresentations: false,
     changes: 0,
     participants: new Set(),
     polls: new Set(),
@@ -360,6 +387,10 @@ function addChange(pending: Pending, change: WorkshopChange): void {
       pending.participants.add(change.participantId)
       pending.polls.add(change.poll.pollId)
       pending.presentations.add(change.poll.presentationId)
+      return
+    case "JoinCodeChanged":
+      // Participant streams were ended in `record`; every Presenter View shows the new Join Code.
+      pending.allPresentations = true
       return
   }
 }

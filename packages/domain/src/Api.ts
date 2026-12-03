@@ -3,14 +3,14 @@
  * test harness. Groups are split by caller.
  */
 import { Schema } from "effect"
-import { HttpApi, HttpApiEndpoint, HttpApiGroup, HttpApiSchema } from "effect/http-api"
+import { HttpApi, HttpApiEndpoint, HttpApiError, HttpApiGroup, HttpApiSchema } from "effect/http-api"
 import { CreatedEmbedKey, EmbedKey, EmbedKeyAuthorization, EmbedKeyId, EmbedKeyNotFound } from "./Embed.ts"
 import { FacilitatorAuthorization } from "./Facilitator.ts"
 import {
   LIVE_KEEP_ALIVE,
   ParticipantLiveMessage,
   PresenterLiveMessage,
-  PresenterView,
+  PresenterSnapshot,
   ResultsLiveMessage
 } from "./Live.ts"
 import {
@@ -67,8 +67,14 @@ export class FacilitatorApi extends HttpApiGroup.make("facilitator")
   .add(
     HttpApiEndpoint.get("getPresenter", "/presentations/:presentationId/presenter", {
       params: { presentationId: PresentationId },
-      success: PresenterView,
+      success: PresenterSnapshot,
       error: PresentationNotFound
+    })
+  )
+  .add(
+    HttpApiEndpoint.put("changeJoinCode", "/join-code", {
+      payload: Schema.Struct({ joinCode: Schema.String }),
+      error: InvalidJoinCode
     })
   )
   .add(
@@ -191,7 +197,9 @@ export class FacilitatorApi extends HttpApiGroup.make("facilitator")
 
 /**
  * Joining needs no Participant cookie (it sets one); every other Participant
- * endpoint is guarded by `ParticipantAuthorization`.
+ * endpoint is guarded by `ParticipantAuthorization`. Those endpoints also
+ * answer `Unauthorized` themselves when the cookie is for an earlier Join
+ * Code, which only the Workshop's state can tell.
  */
 export class ParticipantApi extends HttpApiGroup.make("participant")
   .add(
@@ -202,7 +210,8 @@ export class ParticipantApi extends HttpApiGroup.make("participant")
   )
   .add(
     HttpApiEndpoint.get("getSnapshot", "/snapshot", {
-      success: ParticipantSnapshot
+      success: ParticipantSnapshot,
+      error: HttpApiError.Unauthorized
     }).middleware(ParticipantAuthorization)
   )
   .add(
@@ -210,7 +219,7 @@ export class ParticipantApi extends HttpApiGroup.make("participant")
       params: { pollId: PollId },
       payload: ResponseInput,
       success: ParticipantSnapshot,
-      error: [PollNotFound, PollNotActive, InvalidResponse, ParticipantRemoved]
+      error: [PollNotFound, PollNotActive, InvalidResponse, ParticipantRemoved, HttpApiError.Unauthorized]
     }).middleware(ParticipantAuthorization)
   )
   .prefix("/api/participant") {}
@@ -254,7 +263,9 @@ export class EmbedApi extends HttpApiGroup.make("embed")
 export class LiveApi extends HttpApiGroup.make("live")
   .add(
     HttpApiEndpoint.get("participant", "/participant", {
-      success: HttpApiSchema.StreamSse({ data: ParticipantLiveMessage, keepAlive: LIVE_KEEP_ALIVE })
+      success: HttpApiSchema.StreamSse({ data: ParticipantLiveMessage, keepAlive: LIVE_KEEP_ALIVE }),
+      // Also when the Join Code changed since the Participant joined.
+      error: HttpApiError.Unauthorized
     }).middleware(ParticipantAuthorization)
   )
   .add(

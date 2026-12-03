@@ -10,7 +10,9 @@
  *
  * After any drop (a redeploy ends every stream, a network error, a refusal)
  * it reconnects with jittered exponential backoff, reset by the first
- * snapshot of the new connection.
+ * snapshot of the new connection. The one exception: a Participant's stream
+ * that is refused as `Unauthorized` (the Join Code changed, or the cookie
+ * expired) ends, since reconnecting can't help until they join again.
  *
  * Callers keep the snapshot with the highest revision (`isNewer`), because
  * after a reconnect a snapshot can arrive older than one fetched over HTTP.
@@ -29,7 +31,7 @@ import type {
   PresenterSnapshot,
   ResultsSnapshot
 } from "@workshop/domain"
-import { Context, Data, Effect, Layer, Metric, Option, Schedule, Stream, type Tracer } from "effect"
+import { Context, Data, Effect, Layer, Metric, Option, Predicate, Schedule, Stream, type Tracer } from "effect"
 import { Headers, HttpTraceContext } from "effect/http"
 import { makeApiClient } from "./ApiClient.ts"
 import { Attr, failureTag, withOutcome } from "./Spans.ts"
@@ -37,7 +39,10 @@ import { Attr, failureTag, withOutcome } from "./Spans.ts"
 export class LiveStream extends Context.Service<
   LiveStream,
   {
-    /** This Participant's snapshots, across reconnects. Never ends. */
+    /**
+     * This Participant's snapshots, across reconnects. Ends when the server
+     * refuses the Participant (the Join Code changed, or the cookie expired).
+     */
     readonly participant: Stream.Stream<ParticipantSnapshot>
     /** A Poll's results, across reconnects. Never ends. */
     readonly poll: (pollId: PollId) => Stream.Stream<ResultsSnapshot>
@@ -51,7 +56,7 @@ export const LiveStreamLayer = Layer.effect(
   Effect.gen(function* () {
     const client = yield* makeApiClient
     return LiveStream.of({
-      participant: follow("participant", client.live.participant()),
+      participant: follow("participant", client.live.participant(), { endWhen: Predicate.isTagged("Unauthorized") }),
       poll: (pollId) => follow("poll", client.live.poll({ params: { pollId } })),
       presentation: (presentationId) => follow("presentation", client.live.presentation({ params: { presentationId } }))
     })
@@ -110,11 +115,13 @@ const reconnects = Metric.counter("workshop.web.live.reconnects", {
   incremental: true
 })
 
-/** Every snapshot `open` streams, reconnecting after each drop. */
+/** Every snapshot `open` streams, reconnecting after each drop, unless the failure matches `endWhen`. */
 function follow<M extends LiveMessage, E, E2>(
   role: LiveRole,
-  open: Effect.Effect<Stream.Stream<M, E>, E2>
+  open: Effect.Effect<Stream.Stream<M, E>, E2>,
+  options?: { readonly endWhen?: (error: unknown) => boolean }
 ): Stream.Stream<M["snapshot"]> {
+  const endWhen = options?.endWhen ?? (() => false)
   return Stream.suspend(() => {
     let attempt = 0
     const connect = Effect.suspend(() =>
@@ -156,6 +163,7 @@ function follow<M extends LiveMessage, E, E2>(
         )
       ),
       Stream.concat(Stream.fail(new LiveStreamEnded())),
+      Stream.catchIf(endWhen, () => Stream.empty),
       Stream.tapError(reconnecting),
       Stream.retry(backoff),
       // The backoff never gives up, so this only types away the last failure.

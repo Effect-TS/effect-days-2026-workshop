@@ -1,6 +1,6 @@
 import type { View } from "effect/ui"
 import type { Html } from "effect/ui/html"
-import { presentPath, type PresenterView, type Presentation } from "@workshop/domain"
+import { presentPath, type PresenterSnapshot, type Presentation } from "@workshop/domain"
 import { Icon, type IconName } from "../ui/Icon.ts"
 import { button, input } from "../ui/Styles.ts"
 import { liveCount, liveStatus, Message, type Model } from "./Model.ts"
@@ -8,7 +8,7 @@ import { liveCount, liveStatus, Message, type Model } from "./Model.ts"
 /** The Presentation's title (renamed in place), its actions and its numbers at a glance. */
 export const Overview = (
   h: Html.H<Message>,
-  options: { readonly presentation: Presentation; readonly model: Model; readonly presenter: PresenterView | null }
+  options: { readonly presentation: Presentation; readonly model: Model; readonly presenter: PresenterSnapshot | null }
 ) => {
   const { presentation, model, presenter } = options
   const statuses = presentation.polls.map((poll) => liveStatus(poll, model))
@@ -147,10 +147,23 @@ export const Overview = (
         "Join Code",
         presenter === null
           ? h.span.class("font-mono text-2xl text-subtle-foreground").children("…")
-          : h.span
-              .class("block truncate font-mono text-lg leading-8 font-medium tracking-[0.04em] text-brand")
-              .attr("title", presenter.joinCode)
-              .children(presenter.joinCode),
+          : h.div.class("group flex min-w-0 items-center gap-1").children(
+              h.span
+                .class("min-w-0 truncate font-mono text-lg leading-8 font-medium tracking-[0.04em] text-brand")
+                .attr("title", presenter.joinCode)
+                .children(presenter.joinCode),
+              h.button
+                .class(
+                  button("ghost", "iconSm"),
+                  "shrink-0 opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+                )
+                .attr("type", "button")
+                .attr("title", "Change the Join Code")
+                .attr("aria-label", "Change the Join Code")
+                .disabled(model.busy)
+                .on("click", () => Message.ClickedChangeJoinCode({ joinCode: presenter.joinCode }))
+                .children(Icon(h, "pencil").class("size-3.5"))
+            ),
         h.a
           .class("hover:text-foreground hover:underline")
           .attr("href", presentPath(presentation.id))

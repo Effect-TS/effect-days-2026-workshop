@@ -18,7 +18,9 @@ const Model = Schema.Struct({
   entryDraft: Schema.NullOr(Schema.Struct({ pollId: PollId, text: Schema.String })),
   error: Schema.NullOr(Schema.String),
   /** The newest snapshot pushed over the live stream. */
-  live: Schema.NullOr(ParticipantSnapshot)
+  live: Schema.NullOr(ParticipantSnapshot),
+  /** The server stopped taking this Participant: the Join Code changed (or the cookie expired). */
+  signedOut: Schema.Boolean
 })
 type Model = typeof Model.Type
 
@@ -27,15 +29,19 @@ const Message = UiSchema.TaggedEnum({
   ChangedEntry: { pollId: PollId, text: Schema.String },
   SubmittedEntry: { pollId: PollId, text: Schema.String },
   CompletedRespond: { result: ActionResult },
-  ReceivedSnapshot: { snapshot: ParticipantSnapshot }
+  ReceivedSnapshot: { snapshot: ParticipantSnapshot },
+  SignedOut: {}
 })
 
 const INVALID_LINK = "This link isn't valid. Scan the QR code on the screen again."
+const SIGNED_OUT = "The Join Code has changed. Scan the QR code on the screen again."
 
 /**
  * The Participant View: the Active Poll's answer form with the Participant's
  * own Response, a waiting screen, or the invalid-link message. Never shows
  * results. Follows the Active Poll live over the Participant's live stream.
+ * When a Facilitator changes the Join Code the stream ends, and the page asks
+ * the Participant to scan the new QR code.
  */
 export const ParticipantPage = Html.component({
   name: "ParticipantPage",
@@ -47,7 +53,7 @@ export const ParticipantPage = Html.component({
   }
 })
   .make({
-    init: (): Model => ({ busy: false, entryDraft: null, error: null, live: null }),
+    init: (): Model => ({ busy: false, entryDraft: null, error: null, live: null, signedOut: false }),
     update: ($, message) => {
       switch (message._tag) {
         case "ChoseOption":
@@ -70,22 +76,29 @@ export const ParticipantPage = Html.component({
             : { ...$.model, busy: false, error: message.result.error }
         case "ReceivedSnapshot":
           return LiveStream.isNewer(message.snapshot, $.model.live) ? { ...$.model, live: message.snapshot } : $.model
+        case "SignedOut":
+          return { ...$.model, busy: false, entryDraft: null, error: null, signedOut: true }
       }
     },
-    subscriptions: ({ props, queries }) => [
+    subscriptions: ({ props, model, queries }) => [
       !props.joinFailed &&
+        !model.signedOut &&
         AsyncResult.isSuccess(queries.snapshot) &&
         queries.snapshot.value !== null &&
         Subscription.make(
           "live",
-          LiveStream.participantSnapshots.pipe(Stream.map((snapshot) => Message.ReceivedSnapshot({ snapshot })))
+          LiveStream.participantSnapshots.pipe(
+            Stream.map((snapshot) => Message.ReceivedSnapshot({ snapshot })),
+            // The stream only ends when the server refuses this Participant.
+            Stream.concat(Stream.succeed(Message.SignedOut()))
+          )
         )
     ],
     view: (h, model) => {
       const disabledAttr = model.busy ? "" : undefined
 
-      const invalidLink = () =>
-        h.div.class("card").children(h.h2("Can't join"), h.p.class("notice").children(INVALID_LINK))
+      const invalidLink = (notice: string) =>
+        h.div.class("card").children(h.h2("Can't join"), h.p.class("notice").children(notice))
 
       const waiting = () =>
         h.div
@@ -147,12 +160,22 @@ export const ParticipantPage = Html.component({
       const responseForm = (poll: ParticipantPoll, snapshot: ParticipantSnapshot) =>
         poll.kind === "wordCloud" ? entryForm(poll, snapshot) : optionsForm(poll, snapshot)
 
+      // A refused Response refetches the snapshot; once that says this device isn't a Participant, its error is moot.
+      const joined =
+        !model.signedOut &&
+        !h.props.joinFailed &&
+        AsyncResult.isSuccess(h.queries.snapshot) &&
+        h.queries.snapshot.value !== null
+
       const body = AsyncResult.match(h.queries.snapshot, {
         onInitial: () => h.div.class("card").children("Loading..."),
         onFailure: () => h.div.class("card").children("Can't reach the Workshop. Check your connection and reload."),
         onSuccess: ({ value }) => {
+          if (model.signedOut) {
+            return invalidLink(SIGNED_OUT)
+          }
           if (h.props.joinFailed || value === null) {
-            return invalidLink()
+            return invalidLink(INVALID_LINK)
           }
           const snapshot = LiveStream.newest(value, model.live)!
           return snapshot.activePoll === null ? waiting() : responseForm(snapshot.activePoll, snapshot)
@@ -163,7 +186,7 @@ export const ParticipantPage = Html.component({
         .class("container")
         .children(
           h.header.class("header").children(h.h1("Effect Days Workshop")),
-          model.error !== null ? h.div.class("error").children(model.error) : null,
+          model.error !== null && joined ? h.div.class("error").children(model.error) : null,
           body
         )
     }

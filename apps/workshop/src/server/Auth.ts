@@ -11,8 +11,20 @@ import * as Telemetry from "./Telemetry.ts"
 /** The three auth gates: Participant cookie, Facilitator identity, Embed Key. */
 export type AuthGate = "participant" | "facilitator" | "embedKey"
 
-/** Why an auth gate turned a request away. `unavailable` is a fault (the Access key set), not a bad credential. */
-export type AuthReason = "missing" | "malformed" | "invalid" | "expired" | "unknown" | "revoked" | "unavailable"
+/**
+ * Why an auth gate turned a request away. `unavailable` is a fault (the Access
+ * key set), not a bad credential. `joinCodeChanged` is a Participant cookie
+ * for an earlier Join Code, found after the gate by the room service.
+ */
+export type AuthReason =
+  | "missing"
+  | "malformed"
+  | "invalid"
+  | "expired"
+  | "unknown"
+  | "revoked"
+  | "unavailable"
+  | "joinCodeChanged"
 
 /**
  * Runs an auth gate's check in an `Auth.<gate>` span. A rejection records
@@ -57,7 +69,8 @@ export const facilitatorId = (email: string): Effect.Effect<string, never, Diges
 
 const encoder = new TextEncoder()
 
-const rejected = Effect.fnUntraced(function* (gate: AuthGate, reason: AuthReason) {
+/** Records a rejected request: on the current span, in `workshop.auth.failures` and as a Warning log. */
+export const rejected = Effect.fnUntraced(function* (gate: AuthGate, reason: AuthReason) {
   yield* Effect.annotateCurrentSpan({ [Telemetry.Attr.authResult]: "rejected", [Telemetry.Attr.authReason]: reason })
   yield* Telemetry.count(Telemetry.authFailures, { gate, reason })
   yield* Effect.logWarning("Authentication rejected").pipe(
