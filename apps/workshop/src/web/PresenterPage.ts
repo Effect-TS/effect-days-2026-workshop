@@ -3,7 +3,6 @@ import { Html, HtmlSubscription } from "effect/ui/html"
 import {
   DASHBOARD_PATH,
   joinUrl,
-  LivePaths,
   PollId,
   PresentationId,
   PresenterSnapshot,
@@ -13,7 +12,7 @@ import {
 import { Effect, Schema, Stream } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { ActionResult, ClosePoll, HideEntry, RevealResults, StepPoll } from "./Commands.ts"
-import * as LiveSocket from "./LiveSocket.ts"
+import * as LiveStream from "./LiveStream.ts"
 import { encodeQrMatrix } from "./QrCode.ts"
 import { GetPresentations, GetPresenter } from "./Queries.ts"
 import { resultsView } from "./ResultsView.ts"
@@ -21,7 +20,7 @@ import { resultsView } from "./ResultsView.ts"
 const Props = Schema.Struct({ presentationId: PresentationId })
 
 const Model = Schema.Struct({
-  /** The newest Presenter snapshot pushed over the live socket. */
+  /** The newest Presenter snapshot pushed over the live stream. */
   live: Schema.NullOr(PresenterSnapshot),
   /** The Poll last on screen, so the right arrow from the join screen goes on from there. */
   lastShown: Schema.NullOr(PollId),
@@ -73,7 +72,7 @@ export const PresenterPage = Html.component({
         AsyncResult.getOrElse($.queries.presentations, () => []),
         $.props.presentationId
       )
-      const snapshot = LiveSocket.newest(AsyncResult.getOrElse($.queries.presenter, () => null)?.snapshot, $.model.live)
+      const snapshot = LiveStream.newest(AsyncResult.getOrElse($.queries.presenter, () => null)?.snapshot, $.model.live)
       const activePoll = snapshot?.activePoll ?? null
 
       switch (message._tag) {
@@ -111,7 +110,7 @@ export const PresenterPage = Html.component({
         case "CompletedAction":
           return message.result.ok ? $.model : { ...$.model, error: message.result.error }
         case "ReceivedSnapshot": {
-          if (!LiveSocket.isNewer(message.snapshot, $.model.live)) return $.model
+          if (!LiveStream.isNewer(message.snapshot, $.model.live)) return $.model
           const shown = message.snapshot.activePoll?.pollId ?? $.model.lastShown
           return { ...$.model, live: message.snapshot, lastShown: shown }
         }
@@ -119,9 +118,9 @@ export const PresenterPage = Html.component({
     },
     subscriptions: ({ props }) => [
       Subscription.make("live", props.presentationId, (presentationId) =>
-        LiveSocket.snapshots(LivePaths.presentation(PresentationId.make(presentationId)), (message) =>
-          message._tag === "PresenterSnapshot" ? message.snapshot : undefined
-        ).pipe(Stream.map((snapshot) => Message.ReceivedSnapshot({ snapshot })))
+        LiveStream.presenterSnapshots(PresentationId.make(presentationId)).pipe(
+          Stream.map((snapshot) => Message.ReceivedSnapshot({ snapshot }))
+        )
       ),
       HtmlSubscription.shortcuts([
         { key: "ArrowRight", message: Message.PressedNext() },
@@ -166,7 +165,7 @@ export const PresenterPage = Html.component({
           if (value === null) {
             return h.p.class("presenter-message").children("That Presentation doesn't exist.")
           }
-          const activePoll = LiveSocket.newest(value.snapshot, model.live)?.activePoll ?? null
+          const activePoll = LiveStream.newest(value.snapshot, model.live)?.activePoll ?? null
           return activePoll === null
             ? joinScreen(value.joinCode)
             : h.div.class("presenter-poll").children(
@@ -200,7 +199,7 @@ export const PresenterPage = Html.component({
       ClosePoll.layer,
       HideEntry.layer,
       RevealResults.layer,
-      LiveSocket.LiveSocketLayer
+      LiveStream.LiveStreamLayer
     ])
   )
 

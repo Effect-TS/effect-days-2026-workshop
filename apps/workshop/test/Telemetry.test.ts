@@ -2,9 +2,8 @@ import { assert, describe, it } from "@effect/vitest"
 import { Duration, Effect, Option, type Tracer } from "effect"
 import { HttpServerRequest } from "effect/http"
 import { TestClock } from "effect/testing"
-import { BATCH_WINDOW } from "../src/server/LiveUpdates.ts"
+import { isOtlpProxyRequest, serverSpanName } from "../src/server/HttpTracing.ts"
 import { PARTICIPANT_COOKIE } from "../src/server/ParticipantIdentity.ts"
-import { isOtlpProxyRequest, queryTraceparent, serverSpanName } from "../src/server/HttpTracing.ts"
 import { Attr } from "../src/server/Telemetry.ts"
 import * as TestAccess from "./TestAccess.ts"
 import * as TestApp from "./TestApp.ts"
@@ -28,26 +27,35 @@ describe("Telemetry", () => {
     })
   )
 
-  it("names live routes, spots relay posts, and reads a socket's traceparent from its query only when it has no header", () => {
-    const traceparent = "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01"
-    const upgrade = { upgrade: "websocket" }
-
-    assert.strictEqual(serverSpanName(requestTo("/api/live/polls/42?traceparent=x")), "GET /api/live/polls/:pollId")
+  it("names live routes and spots relay posts", () => {
+    assert.strictEqual(serverSpanName(requestTo("/api/live/polls/42")), "GET /api/live/polls/:pollId")
+    assert.strictEqual(serverSpanName(requestTo("/api/live/participant")), "GET /api/live/participant")
     assert.strictEqual(serverSpanName(requestTo("/api/nowhere")), "GET")
     assert.isTrue(isOtlpProxyRequest(requestTo("/api/otlp/v1/traces")))
     assert.isFalse(isOtlpProxyRequest(requestTo("/api/otlpx")))
-    assert.deepStrictEqual(
-      queryTraceparent(requestTo(`/api/live/participant?traceparent=${traceparent}`, upgrade)),
-      Option.some(traceparent)
-    )
-    assert.isTrue(Option.isNone(queryTraceparent(requestTo(`/api/live/participant?traceparent=${traceparent}`))))
-    assert.isTrue(Option.isNone(queryTraceparent(requestTo("/api/live/participant?traceparent=bogus", upgrade))))
-    assert.isTrue(
-      Option.isNone(
-        queryTraceparent(requestTo(`/api/live/participant?traceparent=${traceparent}`, { ...upgrade, traceparent }))
-      )
-    )
   })
+
+  it.effect("a live stream continues the trace in its request's traceparent header", () =>
+    Effect.gen(function* () {
+      const spans: Array<Tracer.NativeSpan> = []
+      const { fetchRaw, makeFacilitatorClient } = yield* TestApp.makeAppWith({ spans })
+      const { facilitator } = yield* makeFacilitatorClient()
+      const poll = yield* TestApp.addPoll(facilitator, "Tabs or spaces?", ["Tabs", "Spaces"])
+      const traceId = "0af7651916cd43dd8448eb211c80319c"
+
+      const response = yield* fetchRaw(`/api/live/polls/${poll.id}`, {
+        headers: { traceparent: `00-${traceId}-b7ad6b7169203331-01` }
+      })
+      yield* Effect.promise(() => response.body!.cancel())
+
+      const server = spans.find((span) => span.name === "GET /api/live/polls/:pollId")!
+      const subscribe = named(spans, "LiveStreams.subscribe")[0]!
+      assert.strictEqual(response.status, 200)
+      assert.strictEqual(server.traceId, traceId)
+      assert.strictEqual(subscribe.traceId, traceId)
+      assert.strictEqual(subscribe.attributes.get(Attr.liveRole), "poll")
+    })
+  )
 
   it.effect("Room spans carry the actor and ids, and refused operations fail their span", () =>
     Effect.gen(function* () {
@@ -166,22 +174,24 @@ describe("Telemetry", () => {
     () =>
       Effect.gen(function* () {
         const spans: Array<Tracer.NativeSpan> = []
-        const { makeClient, makeFacilitatorClient, openSocket } = yield* TestApp.makeAppWith({ spans })
+        const { makeClient, makeFacilitatorClient } = yield* TestApp.makeAppWith({ spans })
         const facilitatorClient = yield* makeFacilitatorClient()
         const { facilitator } = facilitatorClient
         const poll = yield* TestApp.addPoll(facilitator, "Tabs or spaces?", ["Tabs", "Spaces"])
         yield* facilitator.activatePoll({ params: { pollId: poll.id } })
-        yield* settle
+        yield* TestApp.settle
         const ada = yield* TestApp.makeParticipant(makeClient)
         const grace = yield* TestApp.makeParticipant(makeClient)
-        const presenter = yield* openSocket(facilitatorClient, `/api/live/presentations/${poll.presentationId}`)
-        const adaSocket = yield* openSocket(ada, "/api/live/participant")
+        const presenter = yield* TestApp.follow(
+          facilitatorClient.live.presentation({ params: { presentationId: poll.presentationId } })
+        )
+        const adaStream = yield* TestApp.follow(ada.live.participant())
 
         yield* ada.participant.respond({ params: { pollId: poll.id }, payload: { optionId: poll.options[0]!.id } })
         yield* grace.participant.respond({ params: { pollId: poll.id }, payload: { optionId: poll.options[1]!.id } })
-        yield* settle
+        yield* TestApp.settle
 
-        const flush = named(spans, "LiveUpdates.flush").at(-1)!
+        const flush = named(spans, "LiveStreams.flush").at(-1)!
         const responds = named(spans, "WorkshopRoom.respond")
         assert.isTrue(Option.isNone(flush.parent))
         assert.deepStrictEqual(
@@ -196,26 +206,26 @@ describe("Telemetry", () => {
 
         const traceparent = `00-${flush.traceId}-${flush.spanId}-01`
         const [presenterFirst, presenterUpdate] = yield* presenter.messages
-        const [, adaUpdate] = yield* adaSocket.messages
+        const [, adaUpdate] = yield* adaStream.messages
         assert.strictEqual(presenterUpdate?.traceparent, traceparent)
         assert.strictEqual(adaUpdate?.traceparent, traceparent)
-        const accept = named(spans, "WebSockets.accept")[0]!
-        assert.strictEqual(presenterFirst?.traceparent, `00-${accept.traceId}-${accept.spanId}-01`)
-        assert.isTrue(named(spans, "LiveUpdates.connect.presentation").length === 1)
+        const subscribe = named(spans, "LiveStreams.subscribe")[0]!
+        assert.strictEqual(subscribe.attributes.get(Attr.liveRole), "presentation")
+        assert.strictEqual(presenterFirst?.traceparent, `00-${subscribe.traceId}-${subscribe.spanId}-01`)
       })
   )
 
   it.effect("live messages carry no traceparent when nothing is tracing", () =>
     Effect.gen(function* () {
-      const { makeClient, makeFacilitatorClient, openSocket } = yield* TestApp.makeApp
+      const { makeClient, makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
       const poll = yield* TestApp.addPoll(facilitator, "Tabs or spaces?", ["Tabs", "Spaces"])
-      const socket = yield* openSocket(yield* makeClient, `/api/live/polls/${poll.id}`)
+      const stream = yield* TestApp.follow((yield* makeClient).live.poll({ params: { pollId: poll.id } }))
 
       yield* facilitator.activatePoll({ params: { pollId: poll.id } })
-      yield* settle
+      yield* TestApp.settle
 
-      const messages = yield* socket.messages
+      const messages = yield* stream.messages
       assert.strictEqual(messages.length, 2)
       assert.isTrue(messages.every((message) => message.traceparent === undefined))
     })
@@ -225,7 +235,7 @@ describe("Telemetry", () => {
     Effect.gen(function* () {
       let failing = false
       const spans: Array<Tracer.NativeSpan> = []
-      const { makeClient, makeFacilitatorClient, openSocket } = yield* TestApp.makeAppWith({
+      const { makeClient, makeFacilitatorClient } = yield* TestApp.makeAppWith({
         spans,
         room: (room) => ({
           ...room,
@@ -236,28 +246,24 @@ describe("Telemetry", () => {
       const { facilitator } = facilitatorClient
       const poll = yield* TestApp.addPoll(facilitator, "Tabs or spaces?", ["Tabs", "Spaces"])
       const ada = yield* TestApp.makeParticipant(makeClient)
-      const results = yield* openSocket(yield* makeClient, `/api/live/polls/${poll.id}`)
-      const presenter = yield* openSocket(facilitatorClient, `/api/live/presentations/${poll.presentationId}`)
-      const adaSocket = yield* openSocket(ada, "/api/live/participant")
+      const results = yield* TestApp.follow((yield* makeClient).live.poll({ params: { pollId: poll.id } }))
+      const presenter = yield* TestApp.follow(
+        facilitatorClient.live.presentation({ params: { presentationId: poll.presentationId } })
+      )
+      const adaStream = yield* TestApp.follow(ada.live.participant())
 
       failing = true
       yield* facilitator.activatePoll({ params: { pollId: poll.id } })
-      yield* settle
+      yield* TestApp.settle
 
       assert.strictEqual((yield* results.messages).length, 1)
       assert.strictEqual((yield* presenter.messages).length, 2)
-      assert.strictEqual((yield* adaSocket.messages).length, 2)
-      const flush = named(spans, "LiveUpdates.flush").at(-1)!
+      assert.strictEqual((yield* adaStream.messages).length, 2)
+      const flush = named(spans, "LiveStreams.flush").at(-1)!
       assert.strictEqual(flush.attributes.get(Attr.liveBatchSnapshotFailures), 1)
       assert.strictEqual(flush.attributes.get(Attr.liveBatchAllParticipants), true)
     })
   )
-})
-
-/** Lets the broadcaster see the change, then runs one batch window. */
-const settle = Effect.gen(function* () {
-  yield* Effect.yieldNow
-  yield* TestClock.adjust(BATCH_WINDOW)
 })
 
 const named = (spans: ReadonlyArray<Tracer.NativeSpan>, name: string) => spans.filter((span) => span.name === name)

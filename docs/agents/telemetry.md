@@ -34,4 +34,4 @@ gcx traces query '{ span.workshop.auth.result = "rejected" }' --since 30m
 Counters are cumulative per isolate (label `isolate`) and re-pushed with every event. There is no zero sample, so
 `increase()` misses an isolate's first increment. Metric names include `workshop_joins_total`,
 `workshop_auth_failures_total`, `workshop_poll_transitions_total`, `workshop_responses_total`,
-`workshop_live_sockets` and `workshop_live_broadcast_duration_*`.
+`workshop_live_streams` and `workshop_live_broadcast_duration_*`.

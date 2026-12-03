@@ -1,8 +1,9 @@
 /**
- * The server side of the HTTP API. It needs the Workshop room service, a
- * Facilitator identity, a Participant identity and the Workshop config (the
- * Presenter View shows the Join Code), so the same Layer runs in the Durable
- * Object and in the tests.
+ * The server side of the HTTP API. It needs the Workshop room service, Embed
+ * Keys, live streams, a Facilitator identity, a Participant identity and the
+ * Workshop config (the Presenter View shows the Join Code). The Worker
+ * provides the first three from `WorkshopObject` over RPC; the tests provide
+ * them in-process on Node SQLite.
  */
 import {
   Api,
@@ -21,6 +22,7 @@ import { HttpApiBuilder, HttpApiError } from "effect/http-api"
 import * as Auth from "./Auth.ts"
 import { EmbedKeys } from "./EmbedKeys.ts"
 import { FacilitatorIdentity } from "./FacilitatorIdentity.ts"
+import { LiveStreams } from "./LiveStreams.ts"
 import { ParticipantIdentity } from "./ParticipantIdentity.ts"
 import * as Telemetry from "./Telemetry.ts"
 import { WorkshopConfig } from "./WorkshopConfig.ts"
@@ -109,6 +111,21 @@ const EmbedApiLayer = HttpApiBuilder.group(
   })
 )
 
+/** Each live endpoint's stream; auth and not-found fail before any stream starts. */
+const LiveApiLayer = HttpApiBuilder.group(
+  Api,
+  "live",
+  Effect.fnUntraced(function* (handlers) {
+    const live = yield* LiveStreams
+
+    return handlers.handleAll({
+      participant: () => Effect.flatMap(CurrentParticipant, live.participant),
+      poll: ({ params }) => live.poll(params.pollId),
+      presentation: ({ params }) => live.presentation(params.presentationId)
+    })
+  })
+)
+
 /** Embed control carries the Embed Key as `Authorization: Bearer <secret>`. */
 const EmbedKeyAuthorizationLayer = Layer.effect(
   EmbedKeyAuthorization,
@@ -164,7 +181,7 @@ const FacilitatorAuthorizationLayer = Layer.effect(
 
 /** Every HttpApi group's handlers and middleware. */
 export const ApiLayer = HttpApiBuilder.layer(Api).pipe(
-  Layer.provide([FacilitatorApiLayer, ParticipantApiLayer, ResultsApiLayer, EmbedApiLayer]),
+  Layer.provide([FacilitatorApiLayer, ParticipantApiLayer, ResultsApiLayer, EmbedApiLayer, LiveApiLayer]),
   Layer.provide([FacilitatorAuthorizationLayer, ParticipantAuthorizationLayer, EmbedKeyAuthorizationLayer]),
   Layer.provide(Digest.layerWebCrypto)
 )

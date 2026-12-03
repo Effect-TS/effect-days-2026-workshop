@@ -1,29 +1,29 @@
 /**
- * The test harness: the real `ApiLayer`, with the Workshop room service on a
- * fresh in-memory SQLite database, called through typed HttpApi clients.
+ * The test harness: the real `ApiLayer`, with the Workshop room service,
+ * Embed Keys and the `LiveStreams` hub on a fresh in-memory SQLite database
+ * (what `WorkshopObject` runs on Durable Object SQLite), called through typed
+ * HttpApi clients, live SSE streams included.
  *
  * Requests go through `HttpRouter.toWebHandler`, so routing, cookies,
- * encoding and decoding are the same as in the Durable Object. No port is
- * opened. Each client has its own cookie jar, so each one is a separate device.
+ * encoding and decoding are the same as in the Worker. No port is opened.
+ * Each client has its own cookie jar, so each one is a separate device.
  */
 import { SqliteClient } from "@effect/sql-sqlite-node"
 import {
   Api,
   CLOUDFLARE_ACCESS_JWT_HEADER,
-  type LiveMessage,
   type ResultsSnapshot,
-  LiveMessageJson,
   type ParticipantSnapshot,
   STAND_IN_FACILITATOR_HEADER
 } from "@workshop/domain"
-import { Clock, Context, Data, Effect, Layer, Redacted, Schema, Tracer } from "effect"
-import { FetchHttpClient, HttpClient, HttpMiddleware, HttpRouter, HttpServer, HttpServerResponse } from "effect/http"
+import { Clock, Context, Deferred, Effect, Fiber, Layer, Redacted, Stream, Tracer } from "effect"
+import { FetchHttpClient, HttpClient, HttpMiddleware, HttpRouter, HttpServer } from "effect/http"
 import { HttpApiClient } from "effect/http-api"
+import { TestClock } from "effect/testing"
 import { ApiLayer } from "../src/server/Api.ts"
 import * as EmbedKeys from "../src/server/EmbedKeys.ts"
 import * as FacilitatorIdentity from "../src/server/FacilitatorIdentity.ts"
-import { WebSockets } from "../src/server/WebSockets.ts"
-import { LiveUpdatesLayer } from "../src/server/LiveUpdates.ts"
+import { BATCH_WINDOW, LiveStreamsLayer } from "../src/server/LiveStreams.ts"
 import * as ParticipantIdentity from "../src/server/ParticipantIdentity.ts"
 import * as HttpTracing from "../src/server/HttpTracing.ts"
 import { WorkshopConfig } from "../src/server/WorkshopConfig.ts"
@@ -59,21 +59,20 @@ export interface ClientOptions {
  */
 export const makeAppWith = Effect.fnUntraced(function* (appOptions?: AppOptions) {
   const clock = yield* Clock.Clock
-  const sockets: Array<FakeSocket> = []
   const roomLayer =
     appOptions?.room === undefined
       ? WorkshopRoom.WorkshopRoomLayer
       : Layer.effect(WorkshopRoom.WorkshopRoom, Effect.map(WorkshopRoom.make, appOptions.room))
   const tracer = appOptions?.spans === undefined ? undefined : recordingTracer(appOptions.spans)
   const app = HttpRouter.toWebHandler(
-    Layer.mergeAll(ApiLayer, LiveUpdatesLayer).pipe(
-      Layer.provide([roomLayer, ParticipantIdentity.ParticipantIdentityLayer, EmbedKeys.EmbedKeysLayer]),
+    ApiLayer.pipe(
+      Layer.provide([LiveStreamsLayer, ParticipantIdentity.ParticipantIdentityLayer, EmbedKeys.EmbedKeysLayer]),
+      Layer.provide(roomLayer),
       Layer.provide(SqliteClient.layer({ filename: ":memory:" })),
       Layer.provide(appOptions?.identity ?? FacilitatorIdentity.StandInIdentityLayer),
       Layer.provide(TestConfigLayer),
-      Layer.provide(fakeWebSockets(sockets)),
       Layer.provide(HttpServer.layerServices),
-      // The live broadcaster runs in the app's own fibers: give them the test's clock too.
+      // The live hub flushes in the app's own fibers: give them the test's clock too.
       Layer.provide(Layer.succeed(Clock.Clock, clock)),
       Layer.provide(tracer === undefined ? Layer.empty : Layer.succeed(Tracer.Tracer, tracer))
     ),
@@ -86,7 +85,6 @@ export const makeAppWith = Effect.fnUntraced(function* (appOptions?: AppOptions)
   )
   const requestContext = tracer === undefined ? baseContext : Context.add(baseContext, Tracer.Tracer, tracer)
   const handle = (request: Request) => app.handler(request, requestContext)
-  const fetchers = new WeakMap<ApiClient, typeof fetch>()
 
   /** Sends a raw request, for checking what a browser would see (headers, cookies). */
   const fetchRaw = (path: string, init?: RequestInit) =>
@@ -118,32 +116,7 @@ export const makeAppWith = Effect.fnUntraced(function* (appOptions?: AppOptions)
     const httpClient = (yield* HttpClient.HttpClient.pipe(Effect.provide(FetchHttpClient.layer))).pipe(
       HttpClient.transformResponse(Effect.provideService(FetchHttpClient.Fetch, fetchFromApp))
     )
-    const client = yield* HttpApiClient.makeWith(Api, { httpClient, baseUrl: "http://localhost" })
-    fetchers.set(client, fetchFromApp)
-    return client
-  })
-
-  /**
-   * Opens a live WebSocket as `client` (same cookies and identity). Fails with
-   * `SocketRefused` if the upgrade is refused. `messages` is everything the
-   * socket has received so far, oldest first.
-   */
-  const openSocket = Effect.fnUntraced(function* (client: ApiClient, path: string) {
-    const fetchFromApp = fetchers.get(client)!
-    const response = yield* Effect.promise(() =>
-      fetchFromApp(new URL(path, "http://localhost"), { headers: { upgrade: "websocket" } })
-    )
-    const id = response.headers.get(FAKE_SOCKET_HEADER)
-    if (id === null) {
-      return yield* new SocketRefused({ status: response.status })
-    }
-    const socket = sockets[Number(id)]!
-    return {
-      messages: Effect.sync(() => socket.messages.map((text) => Schema.decodeSync(LiveMessageJson)(text))),
-      close: Effect.sync(() => {
-        socket.open = false
-      })
-    }
+    return yield* HttpApiClient.makeWith(Api, { httpClient, baseUrl: "http://localhost" })
   })
 
   return {
@@ -152,7 +125,6 @@ export const makeAppWith = Effect.fnUntraced(function* (appOptions?: AppOptions)
     /** A client signed in as a Facilitator. */
     makeFacilitatorClient: (email: string = FACILITATOR_EMAIL) => makeClient({ facilitatorEmail: email }),
     fetchRaw,
-    openSocket,
     /** A client whose requests carry `jwt`, as if they came through Cloudflare Access. */
     makeAccessClient: (jwt: string) => makeClient({ accessJwt: jwt }),
     /** A client that sends `embedKey` as a bearer token, like an Embed controlling its Poll. */
@@ -204,51 +176,46 @@ export const pollStatuses = (facilitator: ApiClient["facilitator"]) =>
     presentations.flatMap((presentation) => presentation.polls.map((poll) => poll.status))
   )
 
-export class SocketRefused extends Data.TaggedError("SocketRefused")<{ readonly status: number }> {}
+/**
+ * Follows a live stream as a browser page would: opens it (failing as the
+ * endpoint does, e.g. `Unauthorized` or `PollNotFound`), keeps reading it in
+ * the background until `close` or the end of the test, and waits for its
+ * first snapshot. `messages` is everything it has received so far, oldest first.
+ */
+export const follow = Effect.fnUntraced(function* <A, E, E2>(open: Effect.Effect<Stream.Stream<A, E>, E2>) {
+  const stream = yield* open
+  const messages: Array<A> = []
+  const first = yield* Deferred.make<void>()
+  const fiber = yield* Stream.runForEach(stream, (message) =>
+    Effect.andThen(
+      Effect.sync(() => messages.push(message)),
+      Deferred.succeed(first, undefined)
+    )
+  ).pipe(Effect.forkScoped)
+  yield* Deferred.await(first)
+  return {
+    messages: Effect.sync((): ReadonlyArray<A> => [...messages]),
+    close: Effect.andThen(Fiber.interrupt(fiber), delivered)
+  }
+})
 
-export type { LiveMessage }
+/**
+ * Lets streamed bytes cross the in-process `fetch` boundary. Live messages
+ * travel through web streams, which settle on the real event loop, not on
+ * the test clock.
+ */
+export const delivered = Effect.promise(() => new Promise<void>((resolve) => setTimeout(resolve, 20)))
+
+/** Lets the hub see the change, runs one batch window, and waits for the pushed snapshots to arrive. */
+export const settle = Effect.gen(function* () {
+  yield* Effect.yieldNow
+  yield* TestClock.adjust(BATCH_WINDOW)
+  yield* delivered
+})
 
 // -----------------------------------------------------------------------------
 // Helpers
 // -----------------------------------------------------------------------------
-
-const FAKE_SOCKET_HEADER = "x-test-socket"
-
-interface FakeSocket {
-  readonly tags: ReadonlyArray<string>
-  readonly messages: Array<string>
-  open: boolean
-}
-
-/**
- * Keeps sockets in memory, like the Durable Object's tagged hibernatable
- * sockets. Background work is forked into the app's scope, as `waitUntil`
- * keeps it running in the object.
- */
-function fakeWebSockets(sockets: Array<FakeSocket>) {
-  return Layer.effect(
-    WebSockets,
-    Effect.map(Effect.scope, (scope) =>
-      WebSockets.of({
-        accept: Effect.fnUntraced(function* (tags, firstMessage) {
-          const id = sockets.push({ tags, messages: [firstMessage], open: true }) - 1
-          return HttpServerResponse.empty({ status: 204, headers: { [FAKE_SOCKET_HEADER]: String(id) } })
-        }),
-        list: Effect.fnUntraced(function* (tag) {
-          return sockets
-            .filter((socket) => socket.open && (tag === undefined || socket.tags.includes(tag)))
-            .map((socket) => ({
-              tags: socket.tags,
-              send: (message: string) => Effect.sync(() => socket.messages.push(message))
-            }))
-        }),
-        background: Effect.fnUntraced(function* (effect) {
-          yield* Effect.forkIn(effect, scope)
-        })
-      })
-    )
-  )
-}
 
 /** A tracer that keeps every span it starts in `spans`, sampled, like an exporting tracer. */
 function recordingTracer(spans: Array<Tracer.NativeSpan>): Tracer.Tracer {

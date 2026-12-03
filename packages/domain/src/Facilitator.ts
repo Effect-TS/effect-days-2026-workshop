@@ -30,14 +30,6 @@ export class FacilitatorAuthorization extends HttpApiMiddleware.Service<
 export const STAND_IN_FACILITATOR_HEADER = "x-stand-in-facilitator-email"
 
 /**
- * The cookie the stand-in Facilitator identity also trusts, carrying a plain
- * (URI-encoded) email. Browsers can't add headers to a WebSocket upgrade, so
- * the Presenter View's live socket signs in with it in local dev. Cloudflare
- * Access ignores it.
- */
-export const STAND_IN_FACILITATOR_COOKIE = "workshop_stand_in_facilitator"
-
-/**
  * The header Cloudflare Access adds to every request it lets through, carrying
  * the signed Access JWT for the signed-in Facilitator.
  */

@@ -2,7 +2,7 @@ import { BrowserHost } from "effect/ui/html"
 import { DASHBOARD_PATH, EMBED_KEYS_PATH, JOIN_PATH, PollId, PresentationId } from "@workshop/domain"
 import { Effect, Layer } from "effect"
 import { FetchHttpClient } from "effect/http"
-import { makeApiClient, setStandInFacilitatorCookie } from "./ApiClient.ts"
+import { makeApiClient } from "./ApiClient.ts"
 import { DashboardPage } from "./DashboardPage.ts"
 import { EmbedKeysPage } from "./EmbedKeysPage.ts"
 import { EmbedPage } from "./EmbedPage.ts"
@@ -38,7 +38,6 @@ const Main = Layer.unwrap(
       return BrowserHost.mount(ResultsPage, { pollId: PollId.make(Number(resultsMatch[1])) }, app)
     }
     if (presentMatch !== null) {
-      setStandInFacilitatorCookie()
       return BrowserHost.mount(PresenterPage, { presentationId: PresentationId.make(Number(presentMatch[1])) }, app)
     }
     if (!isDashboardPath) {

@@ -1,17 +1,10 @@
 import { Command, Component, Subscription, UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
-import {
-  LivePaths,
-  MAX_ENTRY_LENGTH,
-  PollId,
-  PollOptionId,
-  type ParticipantPoll,
-  ParticipantSnapshot
-} from "@workshop/domain"
+import { MAX_ENTRY_LENGTH, PollId, PollOptionId, type ParticipantPoll, ParticipantSnapshot } from "@workshop/domain"
 import { Schema, Stream } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { ActionResult, Respond } from "./Commands.ts"
-import * as LiveSocket from "./LiveSocket.ts"
+import * as LiveStream from "./LiveStream.ts"
 import { GetParticipantSnapshot } from "./Queries.ts"
 
 const Props = Schema.Struct({
@@ -24,7 +17,7 @@ const Model = Schema.Struct({
   /** The Word Cloud entry being typed, and the Poll it's for. Null shows the saved entry. */
   entryDraft: Schema.NullOr(Schema.Struct({ pollId: PollId, text: Schema.String })),
   error: Schema.NullOr(Schema.String),
-  /** The newest snapshot pushed over the live socket. */
+  /** The newest snapshot pushed over the live stream. */
   live: Schema.NullOr(ParticipantSnapshot)
 })
 type Model = typeof Model.Type
@@ -42,7 +35,7 @@ const INVALID_LINK = "This link isn't valid. Scan the QR code on the screen agai
 /**
  * The Participant View: the Active Poll's answer form with the Participant's
  * own Response, a waiting screen, or the invalid-link message. Never shows
- * results. Follows the Active Poll live over the Participant's socket.
+ * results. Follows the Active Poll live over the Participant's live stream.
  */
 export const ParticipantPage = Html.component({
   name: "ParticipantPage",
@@ -76,7 +69,7 @@ export const ParticipantPage = Html.component({
             ? { ...$.model, busy: false, entryDraft: null, error: null }
             : { ...$.model, busy: false, error: message.result.error }
         case "ReceivedSnapshot":
-          return LiveSocket.isNewer(message.snapshot, $.model.live) ? { ...$.model, live: message.snapshot } : $.model
+          return LiveStream.isNewer(message.snapshot, $.model.live) ? { ...$.model, live: message.snapshot } : $.model
       }
     },
     subscriptions: ({ props, queries }) => [
@@ -85,9 +78,7 @@ export const ParticipantPage = Html.component({
         queries.snapshot.value !== null &&
         Subscription.make(
           "live",
-          LiveSocket.snapshots(LivePaths.participant, (message) =>
-            message._tag === "ParticipantSnapshot" ? message.snapshot : undefined
-          ).pipe(Stream.map((snapshot) => Message.ReceivedSnapshot({ snapshot })))
+          LiveStream.participantSnapshots.pipe(Stream.map((snapshot) => Message.ReceivedSnapshot({ snapshot })))
         )
     ],
     view: (h, model) => {
@@ -163,7 +154,7 @@ export const ParticipantPage = Html.component({
           if (h.props.joinFailed || value === null) {
             return invalidLink()
           }
-          const snapshot = LiveSocket.newest(value, model.live)!
+          const snapshot = LiveStream.newest(value, model.live)!
           return snapshot.activePoll === null ? waiting() : responseForm(snapshot.activePoll, snapshot)
         }
       })
@@ -177,4 +168,4 @@ export const ParticipantPage = Html.component({
         )
     }
   })
-  .pipe(Component.provide([GetParticipantSnapshot.layer, Respond.layer, LiveSocket.LiveSocketLayer]))
+  .pipe(Component.provide([GetParticipantSnapshot.layer, Respond.layer, LiveStream.LiveStreamLayer]))

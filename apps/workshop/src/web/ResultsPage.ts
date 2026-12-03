@@ -1,10 +1,10 @@
 import { Command, Component, Subscription, UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
-import { DASHBOARD_PATH, LivePaths, PollId, ResultsSnapshot } from "@workshop/domain"
+import { DASHBOARD_PATH, PollId, ResultsSnapshot } from "@workshop/domain"
 import { Schema, Stream } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { ActionResult, ActivatePoll, ClosePoll, HideEntry, RevealResults } from "./Commands.ts"
-import * as LiveSocket from "./LiveSocket.ts"
+import * as LiveStream from "./LiveStream.ts"
 import { GetResults } from "./Queries.ts"
 import { resultsView } from "./ResultsView.ts"
 
@@ -13,7 +13,7 @@ const Props = Schema.Struct({ pollId: PollId })
 const Model = Schema.Struct({
   busy: Schema.Boolean,
   error: Schema.NullOr(Schema.String),
-  /** The newest results pushed over the live socket. */
+  /** The newest results pushed over the live stream. */
   live: Schema.NullOr(ResultsSnapshot)
 })
 type Model = typeof Model.Type
@@ -65,14 +65,14 @@ export const ResultsPage = Html.component({
         case "CompletedAction":
           return { ...$.model, busy: false, error: message.result.ok ? null : message.result.error }
         case "ReceivedResults":
-          return LiveSocket.isNewer(message.snapshot, $.model.live) ? { ...$.model, live: message.snapshot } : $.model
+          return LiveStream.isNewer(message.snapshot, $.model.live) ? { ...$.model, live: message.snapshot } : $.model
       }
     },
     subscriptions: ({ props }) => [
       Subscription.make("live", props.pollId, (pollId) =>
-        LiveSocket.snapshots(LivePaths.poll(PollId.make(pollId)), (message) =>
-          message._tag === "ResultsSnapshot" ? message.snapshot : undefined
-        ).pipe(Stream.map((snapshot) => Message.ReceivedResults({ snapshot })))
+        LiveStream.pollSnapshots(PollId.make(pollId)).pipe(
+          Stream.map((snapshot) => Message.ReceivedResults({ snapshot }))
+        )
       )
     ],
     view: (h, model) => {
@@ -115,7 +115,7 @@ export const ResultsPage = Html.component({
         onSuccess: ({ value }) =>
           value === null
             ? h.div.class("card").children("That Poll doesn't exist.")
-            : renderResults(LiveSocket.newest(value, model.live)!)
+            : renderResults(LiveStream.newest(value, model.live)!)
       })
 
       return h.div
@@ -136,6 +136,6 @@ export const ResultsPage = Html.component({
       ClosePoll.layer,
       HideEntry.layer,
       RevealResults.layer,
-      LiveSocket.LiveSocketLayer
+      LiveStream.LiveStreamLayer
     ])
   )

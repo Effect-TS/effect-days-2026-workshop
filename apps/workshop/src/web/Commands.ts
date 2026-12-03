@@ -56,7 +56,7 @@ export class AddWordCloudPoll extends Command.Service<AddWordCloudPoll>()("works
   )
 }
 
-/** Leaves a Word Cloud entry out of its Poll's results. Live results views update over their sockets. */
+/** Leaves a Word Cloud entry out of its Poll's results. Live results views update over their live streams. */
 export class HideEntry extends Command.Service<HideEntry>()("workshop/HideEntry", {
   args: { pollId: PollId, text: Schema.String },
   success: ActionResult,

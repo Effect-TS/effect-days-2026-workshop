@@ -3,10 +3,16 @@
  * test harness. Groups are split by caller.
  */
 import { Schema } from "effect"
-import { HttpApi, HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
+import { HttpApi, HttpApiEndpoint, HttpApiGroup, HttpApiSchema } from "effect/http-api"
 import { CreatedEmbedKey, EmbedKey, EmbedKeyAuthorization, EmbedKeyId, EmbedKeyNotFound } from "./Embed.ts"
 import { FacilitatorAuthorization } from "./Facilitator.ts"
-import { PresenterView } from "./Live.ts"
+import {
+  LIVE_KEEP_ALIVE,
+  ParticipantLiveMessage,
+  PresenterLiveMessage,
+  PresenterView,
+  ResultsLiveMessage
+} from "./Live.ts"
 import {
   InvalidJoinCode,
   InvalidResponse,
@@ -226,8 +232,37 @@ export class EmbedApi extends HttpApiGroup.make("embed")
   .middleware(EmbedKeyAuthorization)
   .prefix("/api/embed") {}
 
+/**
+ * Live updates as Server-Sent Events, one stream per role. Each stream starts
+ * with the current snapshot and then sends a new one after each relevant
+ * change. Auth and not-found are answered with a plain error response before
+ * any stream starts.
+ */
+export class LiveApi extends HttpApiGroup.make("live")
+  .add(
+    HttpApiEndpoint.get("participant", "/participant", {
+      success: HttpApiSchema.StreamSse({ data: ParticipantLiveMessage, keepAlive: LIVE_KEEP_ALIVE })
+    }).middleware(ParticipantAuthorization)
+  )
+  .add(
+    HttpApiEndpoint.get("poll", "/polls/:pollId", {
+      params: { pollId: PollId },
+      success: HttpApiSchema.StreamSse({ data: ResultsLiveMessage, keepAlive: LIVE_KEEP_ALIVE }),
+      error: PollNotFound
+    })
+  )
+  .add(
+    HttpApiEndpoint.get("presentation", "/presentations/:presentationId", {
+      params: { presentationId: PresentationId },
+      success: HttpApiSchema.StreamSse({ data: PresenterLiveMessage, keepAlive: LIVE_KEEP_ALIVE }),
+      error: PresentationNotFound
+    }).middleware(FacilitatorAuthorization)
+  )
+  .prefix("/api/live") {}
+
 export class Api extends HttpApi.make("workshop")
   .add(FacilitatorApi)
   .add(ParticipantApi)
   .add(ResultsApi)
-  .add(EmbedApi) {}
+  .add(EmbedApi)
+  .add(LiveApi) {}
