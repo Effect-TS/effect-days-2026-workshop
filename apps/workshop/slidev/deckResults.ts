@@ -2,6 +2,7 @@
 
 export interface DeckResults {
   readonly pollId: number
+  readonly status: "draft" | "active" | "closed"
   readonly kind: "multipleChoice" | "wordCloud"
   readonly question: string
   readonly hidden: boolean
@@ -74,6 +75,17 @@ export function cloudWords(results: DeckResults): ReadonlyArray<CloudWord> {
   return [...left.reverse(), ...right]
 }
 
+export function statusLabel(status: DeckResults["status"]): string {
+  switch (status) {
+    case "active":
+      return "Live"
+    case "closed":
+      return "Closed"
+    case "draft":
+      return "Not open"
+  }
+}
+
 export function responsesLabel(total: number): string {
   return `${total} ${total === 1 ? "Response" : "Responses"}`
 }
@@ -94,10 +106,20 @@ function percent(count: number, total: number): number {
 
 function decodeResults(snapshot: unknown): DeckResults | null {
   if (!isObject(snapshot)) return null
-  const { pollId, kind, question, hidden, options, entries, total, revision } =
-    snapshot
+  const {
+    pollId,
+    status,
+    kind,
+    question,
+    hidden,
+    options,
+    entries,
+    total,
+    revision
+  } = snapshot
   if (
     !isInt(pollId) ||
+    (status !== "draft" && status !== "active" && status !== "closed") ||
     (kind !== "multipleChoice" && kind !== "wordCloud") ||
     typeof question !== "string" ||
     typeof hidden !== "boolean" ||
@@ -125,6 +147,7 @@ function decodeResults(snapshot: unknown): DeckResults | null {
   }
   return {
     pollId,
+    status,
     kind,
     question,
     hidden,

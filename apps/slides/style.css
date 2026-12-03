@@ -720,10 +720,9 @@
 }
 .anat-bracket,
 .anat-bar,
-.anat-ticks,
 .anat-cols {
   display: grid;
-  grid-template-columns: 3fr 15fr 5fr;
+  grid-template-columns: 5fr 15fr 5fr;
   gap: 6px;
 }
 .anat-bracket {
@@ -781,18 +780,10 @@
   background: var(--border-strong);
   color: var(--fg);
 }
-.anat-ticks {
-  margin-top: 10px;
-  font-family: "JetBrains Mono", monospace;
-  font-size: 12px;
-  color: var(--subtle);
-}
-.anat-ticks > span:last-child {
-  text-align: right;
-}
 .anat-cols {
   gap: 28px;
   margin-top: 44px;
+  container-type: inline-size;
 }
 .anat-build {
   display: grid;
@@ -815,6 +806,8 @@
   color: var(--fg);
 }
 .frame .anat-col p {
+  /* Every description wraps at the width of the first column (5fr of 25fr, after the two 28px gaps). */
+  max-width: calc((100cqw - 56px) * 5 / 25);
   font-size: 15px;
   line-height: 1.4;
 }
@@ -829,29 +822,35 @@
   align-items: center;
   gap: 14px;
 }
-.live-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 3px 10px;
-  border: 1px solid color-mix(in srgb, var(--brand) 35%, transparent);
-  border-radius: 6px;
-  background: color-mix(in srgb, var(--brand) 8%, transparent);
-  font-family: "JetBrains Mono", monospace;
-  font-size: 13px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--brand);
-}
-.live-pill > i {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--brand);
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--brand) 25%, transparent);
-}
 .live-poll-frame {
   flex: 1;
   min-height: 0;
   margin-top: 16px;
+}
+
+/* Title swaps driven by clicks (Transition name="hero-swap") */
+.hero-swap-enter-active {
+  transition: opacity 0.6s ease, transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.hero-swap-leave-active {
+  transition: opacity 0.25s ease;
+}
+.hero-swap-enter-from {
+  opacity: 0;
+  transform: translateY(14px) scale(0.98);
+}
+.hero-swap-leave-to {
+  opacity: 0;
+}
+
+/* Problem slides (class: hero problem): a question between the solutions */
+.frame.hero.problem h1 {
+  max-width: 1040px;
+  font-size: 76px;
+}
+.frame.hero.problem .eyebrow {
+  color: #f87171;
+}
+.frame.hero.problem .welcome-sub {
+  max-width: 980px;
 }

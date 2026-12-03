@@ -27,12 +27,14 @@ import { shouldActivatePoll } from "./livePollActivation"
 import {
   activatePoll,
   appOrigin,
+  closePoll,
   embedKey,
   loadError,
   loadPresentations,
   pollStreamUrl,
   presentationId,
-  presentations
+  presentations,
+  setPollStatus
 } from "./workshopDeck"
 
 const props = defineProps<{
@@ -100,6 +102,10 @@ const words = computed(
 let wantActivation = false
 let attempts = 0
 let retry: ReturnType<typeof setTimeout> | undefined
+// Null when this view opened no Poll, so a Poll opened elsewhere stays open.
+let openedPollId: number | null = null
+// A close waits for the last activation so it can't land first.
+let activation: Promise<unknown> = Promise.resolve()
 
 onSlideEnter(async () => {
   if (!live.value) return
@@ -114,6 +120,12 @@ onSlideEnter(async () => {
 onSlideLeave(() => {
   wantActivation = false
   clearTimeout(retry)
+  const id = openedPollId
+  openedPollId = null
+  if (id === null) return
+  // The slide is gone, so a failed close has nowhere to show; close it from
+  // the Dashboard instead.
+  void activation.then(() => closePoll(id))
 })
 
 // The Poll may be found only after the slide was entered: once the Presentations load, or when it moved.
@@ -130,7 +142,10 @@ async function activate() {
   const id = pollId.value
   if (!wantActivation || id === null || attempts >= MAX_ATTEMPTS) return
   attempts++
-  const error = await activatePoll(id)
+  openedPollId = id
+  const request = activatePoll(id)
+  activation = request
+  const error = await request
   if (!wantActivation || pollId.value !== id) return
   activationError.value = error
   if (error === null) wantActivation = false
@@ -190,6 +205,10 @@ watch(pollId, () => {
   results.value = null
 })
 
+watch(results, (next) => {
+  if (next !== null) setPollStatus(next.pollId, next.status)
+})
+
 function onVisibilityChange() {
   if (document.visibilityState === "hidden") {
     hiddenAt = Date.now()
@@ -222,7 +241,7 @@ onBeforeUnmount(() => {
         <p class="live-poll-total">{{ responsesLabel(results.total) }}</p>
       </div>
       <div v-else-if="results.kind === 'wordCloud'" class="live-poll-cloud">
-        <p v-if="words.length === 0" class="live-poll-empty">No entries yet.</p>
+        <p v-if="words.length === 0" class="live-poll-empty">No entries yet</p>
         <ul v-else>
           <li
             v-for="word in words"
@@ -233,7 +252,9 @@ onBeforeUnmount(() => {
             {{ word.text }}
           </li>
         </ul>
-        <p class="live-poll-total">{{ responsesLabel(results.total) }}</p>
+        <p v-if="words.length > 0" class="live-poll-total">
+          {{ responsesLabel(results.total) }}
+        </p>
       </div>
       <div v-else class="live-poll-rows">
         <ol>

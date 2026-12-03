@@ -206,51 +206,22 @@ class: hero
   <div class="obj-row">
     <div class="obj-num mono">01</div>
     <div class="obj-verb">Configure</div>
-    <div class="obj-text">Pair fast static backpressure with focused, high-signal context to keep coding agents on track.</div>
+    <div class="obj-text">Keep coding agents on track with fast checks and focused context</div>
   </div>
   <div class="obj-row">
     <div class="obj-num mono">02</div>
     <div class="obj-verb">Design</div>
-    <div class="obj-text">Design Effect services around clean interfaces rather than implementations.</div>
+    <div class="obj-text">Design Effect services around clean interfaces rather than implementations</div>
   </div>
   <div class="obj-row">
     <div class="obj-num mono">03</div>
-    <div class="obj-verb">Instrument &amp; diagnose</div>
-    <div class="obj-text">Export local Effect spans, logs, and metrics so an agent can diagnose runtime defects that types and unit tests miss.</div>
+    <div class="obj-verb">Instrument</div>
+    <div class="obj-text">Export Effect telemetry so agents can diagnose runtime defects</div>
   </div>
   <div class="obj-row">
     <div class="obj-num mono">04</div>
-    <div class="obj-verb">Build &amp; deploy</div>
-    <div class="obj-text">Convert a multi-step service into a durable <code>@effect/workflow</code> and swap its in-memory engine for an <code>@effect/cluster</code> runtime layer, verifying execution through tests and activity traces.</div>
-  </div>
-</div>
-
----
-
-<div class="eyebrow">Interactive · Live Polls</div>
-
-# Join the Workshop App
-
-<div class="poll-grid">
-  <div class="poll-steps">
-    <div class="panel poll-step">
-      <div class="panel-head"><span>01</span> Scan to join</div>
-      <p>Scan the QR code or type the URL to join in on live polls.</p>
-    </div>
-    <div class="panel poll-step">
-      <div class="panel-head"><span>02</span> Vote live</div>
-      <p>Keep the tab open. Each poll appears on your screen when I open it.</p>
-    </div>
-    <div class="panel poll-step">
-      <div class="panel-head"><span>03</span> Read the code</div>
-      <p>The app you're voting in is the repo you just cloned: the full-stack Effect codebase we'll work in this afternoon.</p>
-    </div>
-  </div>
-  <div class="panel poll-qr-card">
-    <div class="poll-qr-embed">
-      <JoinQr />
-    </div>
-    <span class="tag brand">Live audience polling</span>
+    <div class="obj-verb">Build</div>
+    <div class="obj-text">Make a multi-step service durable with Effect workflows</div>
   </div>
 </div>
 
@@ -267,31 +238,59 @@ class: hero
     <div class="anat-seg build">build · 15m</div>
     <div class="anat-seg debrief">debrief · 5m</div>
   </div>
-  <div class="anat-ticks"><span></span><span>0′</span><span>15′ → 20′</span></div>
 </div>
 
 <div class="anat-cols">
   <div class="anat-col">
     <div class="anat-step">before</div>
     <div class="anat-title">See the idea</div>
-    <p>A short talk on the one concept you'll use.</p>
+    <p>A short talk on a specific concept</p>
   </div>
   <div class="anat-build">
     <div class="anat-col">
       <div class="anat-step">build · with your agent</div>
       <div class="anat-title">Steer, don't type</div>
-      <p>Prompt, read the diff, push back until <code>pnpm check</code> and <code>pnpm test</code> pass.</p>
+      <p>Guide your agent to a working solution</p>
     </div>
     <div class="anat-col">
       <div class="anat-step">build · with each other</div>
       <div class="anat-title">Talk it out</div>
-      <p>Compare prompts with your neighbours. Wave over the Effect core team when you're stuck.</p>
+      <p>Talk through your approach with a neighbor</p>
     </div>
   </div>
   <div class="anat-col">
     <div class="anat-step">debrief</div>
     <div class="anat-title">Share back</div>
-    <p>What worked, what didn't, and which check caught it.</p>
+    <p>Compare approaches as a group</p>
+  </div>
+</div>
+
+---
+
+<div class="eyebrow">Interactive · Live Polls</div>
+
+# Join the Workshop App
+
+<div class="poll-grid">
+  <div class="poll-steps">
+    <div class="panel poll-step">
+      <div class="panel-head"><span>01</span> Scan to join</div>
+      <p>Scan the QR code or type the URL to join in on live polls</p>
+    </div>
+    <div class="panel poll-step">
+      <div class="panel-head"><span>02</span> Vote live</div>
+      <p>Keep the tab open - each poll appears on your screen when I open it</p>
+    </div>
+    <div class="panel poll-step">
+      <div class="panel-head"><span>03</span> Read the code</div>
+      <p>The app you're voting in is the project you've just cloned</p>
+    </div>
+  </div>
+  <div class="panel poll-qr-card">
+    <div class="poll-qr-embed">
+      <JoinQr />
+    </div>
+    <span class="tag brand">Live audience polling</span>
   </div>
 </div>
 
@@ -302,10 +301,256 @@ class: live-poll-slide
 ```
 
 <div class="live-poll-head">
-  <div class="eyebrow">Live Poll</div>
-  <span class="live-pill"><i></i>Live</span>
+  <div class="eyebrow">Example Poll - Multiple Choice</div>
+  <LivePollStatus :poll="1" />
 </div>
 
 <div class="live-poll-frame">
   <LivePoll :poll="1" />
+</div>
+
+---
+
+```yaml
+class: live-poll-slide
+```
+
+<div class="live-poll-head">
+  <div class="eyebrow">Example Poll - Word Cloud</div>
+  <LivePollStatus :poll="2" />
+</div>
+
+<div class="live-poll-frame">
+  <LivePoll :poll="2" />
+</div>
+
+---
+
+```yaml
+class: hero
+```
+
+<div class="eyebrow">Block 1 · Lecture 1</div>
+<h1><span class="brand">Backpressure</span><br>beats markdown</h1>
+<p class="welcome-sub">Why agents drift, and what keeps them on track</p>
+<div class="welcome-meta">
+  <span class="tag brand">Lecture</span>
+  <span class="tag">14:15 – 14:30</span>
+  <span class="tag">15m</span>
+</div>
+
+<!--
+- First lecture of the afternoon: how to keep coding agents on track in an Effect codebase.
+- Three problems everyone here has hit, and what fixes each one.
+
+→ Let's start with the question every team hits.
+-->
+
+---
+
+```yaml
+class: hero problem
+```
+
+<div class="eyebrow">Problem 1 of 4</div>
+<h1>How do you give an agent proper guidance?</h1>
+<p class="welcome-sub">How do the golden patterns and examples get into its context window, early?</p>
+
+<!--
+- Every team using agents hits this first.
+- You have patterns you like: how errors are modelled, how services are built, what a good test looks like.
+- How does the agent learn them before it writes its first line, not after review?
+
+→ Start where those patterns already live: in code.
+-->
+
+---
+
+```yaml
+clicks: 4
+```
+
+<div class="eyebrow">Vendored source</div>
+
+# Golden patterns live in the source
+
+<SourceTrace :step="$clicks" />
+
+<!--
+- Your golden patterns already exist, as code. For Effect, the best examples of idiomatic Effect are Effect's own source, its tests, and how it uses itself.
+- Agents write good modern Effect. Where they still guess is the edges: APIs that are brand new, barely documented, or that you need to understand from the inside.
+- Here's a real one. 4.2.0 shipped on 2 December and added `captureStackTrace: false` to Effect.fn.
+- So where does the agent look?
+- [click] First, the docs. They're written for humans: they say what an API does, not how it's used.
+- [click] Web fetch: isolated snippets with no surrounding structure. Token-hungry, and the context comes back in fragments.
+- [click] node_modules: gitignored, so most agents skip it by default. And most packages only ship compiled code there. Effect ships its source, but not its tests.
+- [click] Or the real repo, vendored into .repos/ with git subtree and pinned to the version we install.
+- Now the agent reads code, which is what it's good at: the signature and JSDoc, the option type, a test of exactly this case, and how Effect itself uses it.
+- That's the golden pattern, straight from the source, in context before the agent writes a line.
+- I wrote this up on the Effect blog: "The one weird git trick that makes coding agents more Effect-ive".
+
+→ But a whole repo is a lot of context. So how does the agent know where to look?
+-->
+
+---
+
+```yaml
+class: hero problem
+```
+
+<div class="eyebrow">Problem 2 of 4</div>
+<h1>How much context is too much?</h1>
+<p class="welcome-sub">A whole repo won't fit, and most of it is noise for any one task</p>
+
+<!--
+- We just gave the agent the entire Effect repo. That's thousands of files.
+- Dump it all into context and the agent drowns. Leave it out and it guesses again.
+
+→ The answer is routing.
+-->
+
+---
+
+```yaml
+clicks: 4
+```
+
+<div class="eyebrow">Routed context</div>
+
+# One stop at a time
+
+<ContextSubway :step="$clicks" />
+
+<!--
+- AGENTS.md is the hub. It's short on purpose: 37 lines.
+- Its job isn't to teach. It routes the agent to the right source for the task at hand.
+- [click] Writing Effect code? Start at .repos/effect/LLMS.md, then the package source and AI docs.
+- [click] Touching infrastructure? alchemy.run.ts, then the vendored alchemy-effect source and its examples.
+- [click] Debugging at runtime? The telemetry guide, then query Grafana with gcx or motel. That's exercise 2.
+- [click] And before handing work back: pnpm check, pnpm test.
+- The agent loads one line, not the whole map.
+
+→ So the agent has the patterns. Will it follow them?
+-->
+
+---
+
+```yaml
+class: hero problem
+```
+
+<div class="eyebrow">Problem 3 of 4</div>
+<h1>Will the agent follow them?</h1>
+<p class="welcome-sub">Patterns in context are still only suggestions</p>
+
+<!--
+- Now the agent has the real patterns, and a map to find them.
+- But knowing a pattern isn't the same as following it. Especially when the types push back and the user wants it done.
+
+→ Here's how most teams try to make it follow them.
+-->
+
+---
+
+```yaml
+clicks: 1
+```
+
+<div class="eyebrow">How we keep agents on track</div>
+
+# Rules are suggestions
+
+<ColdOpen :step="$clicks" />
+
+<!--
+- (PLAY IT STRAIGHT) The usual fix when an agent misbehaves: add a rule to AGENTS.md.
+- Then another. Then one in capitals. Then "Please."
+- Show of hands: whose rules file has the word IMPORTANT in it?
+- [click] And here's the agent, reading it. It finds the rule. It weighs it. It casts anyway.
+- The rule was right there in its context. Nothing stopped it.
+
+→ So instead of more rules, give the agent something that can say no.
+-->
+
+---
+
+```yaml
+clicks: 4
+```
+
+<div class="eyebrow">The Effect Language Service</div>
+
+# Precision backpressure
+
+<LspLoop :step="$clicks" />
+
+<!--
+- Same agent, different setup: the Effect Language Service is in its loop.
+- It's TypeScript-Go and tsrs with Effect built in: 156 Effect diagnostics, quick fixes and refactors, in the editor, in tsc, in Oxlint (that's our pnpm lint) and as a CLI for tools.
+- Here the agent merges two layers. Plain TypeScript is happy with this. It compiles.
+- [click] The Effect LSP isn't. It knows what every Layer needs and provides, so it knows PaymentsLive needs Db, and that mergeAll builds them side by side.
+- No generic linter can say this. It needs Effect's types: the errors and requirements live in the type.
+- And look at the last sentence: the diagnostic tells the agent how to fix it.
+- [click] So the agent doesn't guess. It reasons from the message.
+- [click] It applies the fix the diagnostic named.
+- [click] And runs pnpm check. Green.
+- That's what I mean by backpressure: the rule lives in the type checker, and the error message is the instruction.
+
+→ Last problem: how fast does the agent find out it's wrong?
+-->
+
+---
+
+```yaml
+class: hero problem
+```
+
+<div class="eyebrow">Problem 4 of 4</div>
+<h1>How fast does the agent find out it's wrong?</h1>
+<p class="welcome-sub">And when it does, does it know what to change?</p>
+
+<!--
+- All of these checks only help if the agent hears about a mistake while it can still act on it, and if the message tells it what to do.
+- Fast and vague means guessing. Precise and slow means waiting.
+
+→ So let's look at the loop.
+-->
+
+---
+
+```yaml
+clicks: 3
+```
+
+<div class="eyebrow">Fast feedback</div>
+
+# Tighten the loop
+
+<FeedbackCycle :step="$clicks" />
+
+<!--
+- This is the agent's loop: edit, check, read the diagnostic, fix. Round and round.
+- [click] Here it is at real speed. One lap is one pnpm check on this repo: about 4 seconds.
+- Each lap, the diagnostic that comes back is a real Effect rule, with a reason and usually the fix.
+- [click] Why it's fast: it runs on a native compiler. Use the TypeScript-Go build (tsgo) or the tsrs build, whichever your project uses. This repo uses tsrs. Effect's rules can run inside the type check itself, so one pass gives you types and Effect diagnostics. And the same rules run inside Oxlint, which is our pnpm lint.
+- Fast checks aren't only for the agent. The same command runs in CI, so CI gets faster too.
+- [click] Why it's precise: 156 diagnostics that read the error and requirement types of every Effect. Quick fixes and refactors in the editor. And a diagnostics command with JSON output for agents and tools, or github-actions annotations for CI.
+- Fast and precise: the agent hears about the mistake while the edit is still in its context, and the message tells it what to change.
+
+→ So what does code built for this look like?
+-->
+
+---
+
+```yaml
+class: hero
+```
+
+<div class="eyebrow">Block 1 · Lecture 2</div>
+<h1>Design for<br><span class="brand">fast tests</span></h1>
+<p class="welcome-sub">Clean interfaces, typed errors and swappable layers</p>
+<div class="welcome-meta">
+  <span class="tag brand">Lecture</span>
+  <span class="tag">14:30 – 14:45</span>
+  <span class="tag">15m</span>
 </div>

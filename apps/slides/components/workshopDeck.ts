@@ -1,6 +1,7 @@
 import { configs } from "@slidev/client"
 import { ref, shallowRef } from "vue"
 import { type DeckPresentation, decodePresentations } from "./deckPolls"
+import type { DeckResults } from "./deckResults"
 
 export const appOrigin: string | null = originOf(
   Reflect.get(configs, "workshopApp")
@@ -16,6 +17,15 @@ export const presentationId = ref<number | null>(
 export const presentations = shallowRef<ReadonlyArray<DeckPresentation> | null>(
   null
 )
+export const pollStatuses = shallowRef<
+  ReadonlyMap<number, DeckResults["status"]>
+>(new Map())
+
+export function setPollStatus(pollId: number, status: DeckResults["status"]) {
+  if (pollStatuses.value.get(pollId) === status) return
+  pollStatuses.value = new Map(pollStatuses.value).set(pollId, status)
+}
+
 export const loadError = ref<string | null>(null)
 
 let loading: Promise<void> | null = null
@@ -80,6 +90,17 @@ export async function activatePoll(pollId: number): Promise<string | null> {
   return response.ok
     ? null
     : `The Poll couldn't be activated (HTTP ${response.status}).`
+}
+
+export async function closePoll(pollId: number): Promise<string | null> {
+  const response = await callEmbed(`/polls/${pollId}/close`, "POST")
+  if (typeof response === "string") return response
+  if (response.status === 404) {
+    return "The Poll is gone. Check the Presentation on the setup slide."
+  }
+  return response.ok
+    ? null
+    : `The Poll couldn't be closed (HTTP ${response.status}).`
 }
 
 export async function loadJoinCode(): Promise<
