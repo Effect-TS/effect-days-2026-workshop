@@ -2,11 +2,11 @@ import { Component, Subscription, UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { PollId, ResultsSnapshot } from "@workshop/domain"
 import { Schema, Stream } from "effect"
-import { AsyncResult } from "effect/reactivity"
 import * as EmbedControl from "./EmbedControl.ts"
 import * as LiveStream from "./LiveStream.ts"
 import { resultsView } from "./ResultsView.ts"
 import { GetResults } from "./Queries.ts"
+import { matchLoadable, refreshFailure, staleText } from "./ui/Loadable.ts"
 
 const Props = Schema.Struct({ pollId: PollId })
 
@@ -65,10 +65,11 @@ export const EmbedPage = Html.component({
           .class("embed-results")
           .children(h.h2.class("embed-question").children(results.question), resultsView(h, results))
 
-      const body = AsyncResult.match(h.queries.results, {
-        onInitial: () => h.p.class("notice").children("Loading..."),
-        onFailure: () => h.p.class("notice").children("The results are unavailable."),
-        onSuccess: ({ value }) =>
+      const refreshFailed = refreshFailure(h.queries.results)
+      const body = matchLoadable(h.queries.results, {
+        onLoading: () => h.p.class("notice").children("Loading..."),
+        onFailure: (message) => h.p.class("notice").attr("role", "alert").children(message),
+        onValue: (value) =>
           value === null
             ? h.p.class("notice").children("That Poll doesn't exist.")
             : renderResults(LiveStream.newest(value, model.live)!)
@@ -76,7 +77,13 @@ export const EmbedPage = Html.component({
 
       return h.div
         .class("embed")
-        .children(body, model.controlError !== null ? h.p.class("embed-error").children(model.controlError) : null)
+        .children(
+          body,
+          refreshFailed !== null
+            ? h.p.class("embed-error").attr("role", "status").children(staleText(refreshFailed))
+            : null,
+          model.controlError !== null ? h.p.class("embed-error").children(model.controlError) : null
+        )
     }
   })
   .pipe(Component.provide([GetResults.layer, LiveStream.LiveStreamLayer]))

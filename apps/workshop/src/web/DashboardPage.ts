@@ -2,7 +2,7 @@ import { Command, Component, Subscription } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { PollId, presentPath, PresentationId, type Presentation } from "@workshop/domain"
 import { Stream } from "effect"
-import { AsyncResult } from "effect/reactivity"
+import type { AsyncResult } from "effect/reactivity"
 import {
   type ActionResult,
   ActivatePoll,
@@ -40,6 +40,7 @@ import { GetPresentations, GetPresenter } from "./Queries.ts"
 import { ToggleTheme } from "./Theme.ts"
 import { AppShell } from "./ui/AppShell.ts"
 import { Icon } from "./ui/Icon.ts"
+import { failureMessage, latestValue, matchLoadable, StaleBanner, refreshFailure } from "./ui/Loadable.ts"
 import { button } from "./ui/Styles.ts"
 
 /**
@@ -240,22 +241,23 @@ export const DashboardPage = Html.component({
       ]
     },
     view: (h, model) => {
-      const presentations = AsyncResult.isSuccess(h.queries.presentations) ? h.queries.presentations.value : null
+      const presentations = latestValue(h.queries.presentations)
       const presentation = presentations === null ? null : currentPresentation(presentations, h.props.presentationId)
       // The newest Presenter snapshot of the showing Presentation, so a changed Join Code shows at once.
       const presenter =
         presentation === null
           ? null
-          : LiveStream.newest(
-              AsyncResult.isSuccess(h.queries.presenter) ? h.queries.presenter.value : null,
-              sameKey(model.presenter, presentation.id)
-            )
+          : LiveStream.newest(latestValue(h.queries.presenter), sameKey(model.presenter, presentation.id))
       const poll = presentation === null ? null : selectedPoll(presentation, model)
 
-      const main = AsyncResult.match(h.queries.presentations, {
-        onInitial: () => h.p.class("p-7 text-subtle-foreground").children("Loading…"),
-        onFailure: () => h.p.class("p-7 text-destructive").children("The API is unavailable."),
-        onSuccess: () =>
+      // A failed refetch of the Presenter snapshot shows too: the Join Code may be out of date.
+      const refreshFailed =
+        refreshFailure(h.queries.presentations) ?? (presentation === null ? null : failureMessage(h.queries.presenter))
+
+      const main = matchLoadable(h.queries.presentations, {
+        onLoading: () => h.p.class("p-7 text-subtle-foreground").children("Loading…"),
+        onFailure: (message) => h.p.class("p-7 text-destructive").attr("role", "alert").children(message),
+        onValue: () =>
           presentation === null
             ? emptyState(h)
             : h.div
@@ -288,7 +290,7 @@ export const DashboardPage = Html.component({
                     .attr("href", presentPath(presentation.id))
                     .children(Icon(h, "play").class("size-3.5 fill-current stroke-0"), "Present")
                 ],
-          children: [main]
+          children: [refreshFailed === null ? null : StaleBanner(h, refreshFailed), main]
         }),
         DashboardDialog(h, model)
       )
@@ -322,12 +324,13 @@ export const DashboardPage = Html.component({
 // Helpers
 // -----------------------------------------------------------------------------
 
-/** The Presentation showing, once the list has loaded. */
+/** The Presentation showing, once the list has loaded. A failed refetch keeps the last list. */
 function showing(
   presentations: AsyncResult.AsyncResult<ReadonlyArray<Presentation>, unknown>,
   requested: PresentationId | null
 ): Presentation | null {
-  return AsyncResult.isSuccess(presentations) ? currentPresentation(presentations.value, requested) : null
+  const loaded = latestValue(presentations)
+  return loaded === null ? null : currentPresentation(loaded, requested)
 }
 
 /** The current snapshot when it belongs to `presentationId`, so another Presentation's revision doesn't win. */

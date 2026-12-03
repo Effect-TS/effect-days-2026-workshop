@@ -2,10 +2,10 @@ import { Command, Component, Subscription, UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { MAX_ENTRY_LENGTH, PollId, PollOptionId, type ParticipantPoll, ParticipantSnapshot } from "@workshop/domain"
 import { Schema, Stream } from "effect"
-import { AsyncResult } from "effect/reactivity"
 import { ActionResult, Respond } from "./Commands.ts"
 import * as LiveStream from "./LiveStream.ts"
 import { GetParticipantSnapshot } from "./Queries.ts"
+import { latestValue, matchLoadable, refreshFailure, staleText } from "./ui/Loadable.ts"
 
 const Props = Schema.Struct({
   /** True when the page was opened with a wrong Join Code. */
@@ -83,8 +83,7 @@ export const ParticipantPage = Html.component({
     subscriptions: ({ props, model, queries }) => [
       !props.joinFailed &&
         !model.signedOut &&
-        AsyncResult.isSuccess(queries.snapshot) &&
-        queries.snapshot.value !== null &&
+        latestValue(queries.snapshot) !== null &&
         Subscription.make(
           "live",
           LiveStream.participantSnapshots.pipe(
@@ -161,16 +160,13 @@ export const ParticipantPage = Html.component({
         poll.kind === "wordCloud" ? entryForm(poll, snapshot) : optionsForm(poll, snapshot)
 
       // A refused Response refetches the snapshot; once that says this device isn't a Participant, its error is moot.
-      const joined =
-        !model.signedOut &&
-        !h.props.joinFailed &&
-        AsyncResult.isSuccess(h.queries.snapshot) &&
-        h.queries.snapshot.value !== null
+      const joined = !model.signedOut && !h.props.joinFailed && latestValue(h.queries.snapshot) !== null
 
-      const body = AsyncResult.match(h.queries.snapshot, {
-        onInitial: () => h.div.class("card").children("Loading..."),
-        onFailure: () => h.div.class("card").children("Can't reach the Workshop. Check your connection and reload."),
-        onSuccess: ({ value }) => {
+      const refreshFailed = refreshFailure(h.queries.snapshot)
+      const body = matchLoadable(h.queries.snapshot, {
+        onLoading: () => h.div.class("card").children("Loading..."),
+        onFailure: (message) => h.div.class("card").attr("role", "alert").children(message),
+        onValue: (value) => {
           if (model.signedOut) {
             return invalidLink(SIGNED_OUT)
           }
@@ -187,6 +183,9 @@ export const ParticipantPage = Html.component({
         .children(
           h.header.class("header").children(h.h1("Effect Days Workshop")),
           model.error !== null && joined ? h.div.class("error").children(model.error) : null,
+          refreshFailed !== null && joined
+            ? h.div.class("error").attr("role", "status").children(staleText(refreshFailed))
+            : null,
           body
         )
     }

@@ -16,6 +16,7 @@ import * as LiveStream from "./LiveStream.ts"
 import { encodeQrMatrix } from "./QrCode.ts"
 import { GetPresentations, GetPresenter } from "./Queries.ts"
 import { resultsView } from "./ResultsView.ts"
+import { matchLoadable, refreshFailure, staleText } from "./ui/Loadable.ts"
 
 const Props = Schema.Struct({ presentationId: PresentationId })
 
@@ -161,10 +162,11 @@ export const PresenterPage = Html.component({
         )
       }
 
-      const body = AsyncResult.match(h.queries.presenter, {
-        onInitial: () => h.p.class("presenter-message").children("Loading..."),
-        onFailure: () => h.p.class("presenter-message").children("The API is unavailable."),
-        onSuccess: ({ value }) => {
+      const refreshFailed = refreshFailure(h.queries.presenter)
+      const body = matchLoadable(h.queries.presenter, {
+        onLoading: () => h.p.class("presenter-message").children("Loading..."),
+        onFailure: (message) => h.p.class("presenter-message").attr("role", "alert").children(message),
+        onValue: (value) => {
           if (value === null) {
             return h.p.class("presenter-message").children("That Presentation doesn't exist.")
           }
@@ -189,7 +191,11 @@ export const PresenterPage = Html.component({
           h.footer
             .class("presenter-footer")
             .children(
-              model.error !== null ? h.span.class("presenter-error").children(model.error) : null,
+              model.error !== null
+                ? h.span.class("presenter-error").children(model.error)
+                : refreshFailed !== null
+                  ? h.span.class("presenter-error").attr("role", "status").children(staleText(refreshFailed))
+                  : null,
               h.span.children("← → Poll · J join screen · R reveal results · F full screen"),
               h.a.attr("href", DASHBOARD_PATH).children("Dashboard")
             )
