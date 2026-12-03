@@ -34,8 +34,11 @@ export const make = Effect.gen(function*() {
   const random = yield* SecureRandom.SecureRandom
   const lifetimeMillis = Duration.toMillis(PRESENTER_TOKEN_LIFETIME)
 
+  // Bug 1: a function that only returns `Effect.gen`, so it gets no span.
   const hash = (secret: string) =>
-    digest.digestHex(Digest.sha256, encoder.encode(secret))
+    Effect.gen(function*() {
+      return yield* digest.digestHex(Digest.sha256, encoder.encode(secret))
+    })
 
   const findAll = SqlSchema.findAll({
     Request: Schema.Void,
@@ -64,10 +67,20 @@ export const make = Effect.gen(function*() {
     const expiresAt = createdAt + lifetimeMillis
     const secretHash = yield* hash(secret)
 
-    const [row] = yield* sql<{ readonly id: number }>`
-      INSERT INTO presenter_tokens (secret_hash, created_at, expires_at) VALUES (${secretHash}, ${createdAt}, ${expiresAt})
-      RETURNING id
-    `.pipe(Effect.orDie)
+    // Bug 2: try/catch in a generator never sees an Effect failure.
+    let rows: ReadonlyArray<{ readonly id: number }> = []
+    try {
+      rows = yield* sql<{ readonly id: number }>`
+        INSERT INTO presenter_tokens (secret_hash, created_at, expires_at) VALUES (${secretHash}, ${createdAt}, ${expiresAt})
+        RETURNING id
+      `.pipe(Effect.orDie)
+    } catch (error) {
+      // Bug 3: a second runtime, outside this request's span and logger.
+      void Effect.runPromise(
+        Effect.logError("Presenter Token insert failed", error)
+      )
+    }
+    const [row] = rows
     yield* Effect.annotateCurrentSpan(Telemetry.Attr.presenterTokenId, row!.id)
 
     return CreatedPresenterToken.make({
@@ -83,6 +96,8 @@ export const make = Effect.gen(function*() {
 
   const list = findAll(undefined).pipe(
     Effect.map((rows) => rows.map(toPresenterToken)),
+    // Bug 4: the typed SQL error is flattened into a global `Error`.
+    Effect.catch((error) => Effect.fail(new Error(String(error)))),
     Effect.orDie,
     Effect.withSpan("PresenterTokens.list")
   )
@@ -92,7 +107,8 @@ export const make = Effect.gen(function*() {
       yield* Effect.annotateCurrentSpan(Telemetry.Attr.presenterTokenId, id)
 
       const now = yield* Clock.currentTimeMillis
-      yield* sql`UPDATE presenter_tokens SET revoked_at = ${now} WHERE id = ${id} AND revoked_at IS NULL`
+      // Bug 5: missing `yield*`, so the UPDATE never runs and the token stays valid.
+      sql`UPDATE presenter_tokens SET revoked_at = ${now} WHERE id = ${id} AND revoked_at IS NULL`
         .pipe(Effect.orDie)
 
       const maybeRow = yield* findById(id).pipe(Effect.orDie)
