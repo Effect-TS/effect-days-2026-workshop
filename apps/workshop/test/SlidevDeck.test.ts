@@ -1,13 +1,16 @@
 import { assert, describe, it } from "@effect/vitest"
 import { Effect } from "effect"
-import { decodePresentations, pollAtPosition } from "../slidev/deckPolls.ts"
+import {
+  decodePresentations,
+  pollAtPosition
+} from "../slidev/components/deckPolls.ts"
 import {
   cloudWords,
   decodeResultsMessage,
   isNewer,
   resultRows,
   statusLabel
-} from "../slidev/deckResults.ts"
+} from "../slidev/components/deckResults.ts"
 import * as TestApp from "./TestApp.ts"
 
 describe("Slidev deck", () => {

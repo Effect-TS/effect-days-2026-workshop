@@ -1,5 +1,7 @@
 ---
 theme: default
+addons:
+  - "@workshop/slidev-addon"
 favicon: /favicon.svg
 title: Effect Days 2026 — Afternoon Workshop
 info: |

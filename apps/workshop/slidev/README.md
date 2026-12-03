@@ -7,7 +7,19 @@
 
 ## Set up a deck
 
-1. Copy `WorkshopSetup.vue`, `LivePoll.vue`, `LivePollStatus.vue`, `JoinQr.vue`, `workshopDeck.ts`, `deckPolls.ts`, `deckResults.ts` and `livePollActivation.ts` into the deck's `components/` folder. Slidev registers the components from there; no import is needed. Add `uqr` to the deck's dependencies: `JoinQr.vue` draws the QR code with it.
+1. Add the components to the deck. This folder is a Slidev addon, and Slidev registers every component in its `components/` folder; no import is needed.
+   - A deck in this repo, like `apps/slides`, links the addon as a dependency (`"@workshop/slidev-addon": "link:../workshop/slidev"`) and lists it in its headmatter:
+
+     ```yaml
+     ---
+     addons:
+       - "@workshop/slidev-addon"
+     ---
+     ```
+
+   - A deck elsewhere can copy the files in `components/` into its own `components/` folder instead.
+
+   Add `uqr` to the deck's dependencies: `JoinQr.vue` draws the QR code with it.
 2. Add the app's URL to the deck's headmatter:
 
    ```yaml
