@@ -2,12 +2,11 @@ import { ActionFailure } from "#domain"
 import { assert, describe, it } from "@effect/vitest"
 import { Effect, Option } from "effect"
 import { Story } from "effect/ui/testing"
+import { evolve } from "effect/ui/UiStruct"
 import { now, participantA, participantB } from "../../../testing/Samples.ts"
-import {
-  ParticipantsPageMessage,
-  ParticipantsPageNoDeps,
-  RemoveParticipant
-} from "./ParticipantsPage.ts"
+import { RemoveParticipant } from "./commands.ts"
+import { ParticipantsPageMessage } from "./definition.ts"
+import { ParticipantsPageNoDeps } from "./ParticipantsPage.ts"
 
 const offline = ActionFailure.Refused({ message: "You are offline" })
 
@@ -81,10 +80,7 @@ describe("ParticipantsPage", () => {
   it.effect("dismisses the last failure when another removal starts, and cancelling removes no one", () =>
     Effect.gen(function*() {
       const s = yield* participants
-      s.given((model) => ({
-        ...model,
-        maybeFailure: Option.some(offline)
-      }))
+      s.given(evolve({ maybeFailure: Option.some(offline) }))
         .send(
           ParticipantsPageMessage.ClickedRemove({
             participantId: participantA.id,

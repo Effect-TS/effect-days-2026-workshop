@@ -3,14 +3,12 @@ import { assert, describe, it } from "@effect/vitest"
 import { Effect, Option } from "effect"
 import { Component } from "effect/ui"
 import { Story } from "effect/ui/testing"
+import { evolve } from "effect/ui/UiStruct"
 import { issuedWith } from "../../../testing/Pending.ts"
 import { activeKey, now } from "../../../testing/Samples.ts"
-import {
-  CreateEmbedKey,
-  EmbedKeysPageMessage,
-  EmbedKeysPageNoDeps,
-  RevokeEmbedKey
-} from "./EmbedKeysPage.ts"
+import { CreateEmbedKey, RevokeEmbedKey } from "./commands.ts"
+import { EmbedKeysPageMessage } from "./definition.ts"
+import { EmbedKeysPageNoDeps } from "./EmbedKeysPage.ts"
 
 const offline = ActionFailure.Refused({ message: "You are offline" })
 
@@ -54,10 +52,7 @@ describe("EmbedKeysPage", () => {
   it.effect("revokes a key, keeping a secret just created on screen", () =>
     Effect.gen(function*() {
       const s = yield* embedKeys
-      s.given((model) => ({
-        ...model,
-        maybeNewSecret: Option.some("ek_secret")
-      }))
+      s.given(evolve({ maybeNewSecret: Option.some("ek_secret") }))
         .send(EmbedKeysPageMessage.ClickedRevoke({ embedKeyId: activeKey.id }))
         .expectExact(RevokeEmbedKey)
         .check(issuedWith({ embedKeyId: activeKey.id }))

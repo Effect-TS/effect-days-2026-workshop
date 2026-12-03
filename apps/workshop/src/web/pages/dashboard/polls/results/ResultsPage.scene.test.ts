@@ -1,5 +1,5 @@
+import { ActivatePoll, ClosePoll, HideEntry, RevealResults } from "#commands"
 import { ActionFailure, ApiUnreachable } from "#domain"
-import { ActivatePoll, ClosePoll, HideEntry, RevealResults } from "#services"
 import { describe, it } from "@effect/vitest"
 import { Effect, Option } from "effect"
 import { HtmlLocator, HtmlScene } from "effect/ui/html/testing"

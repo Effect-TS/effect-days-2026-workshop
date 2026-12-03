@@ -1,5 +1,5 @@
+import { HideEntry } from "#commands"
 import { ActionFailure, ApiUnreachable } from "#domain"
-import { HideEntry } from "#services"
 import { afterAll, beforeAll, describe, it, vi } from "@effect/vitest"
 import type { PresenterSnapshot } from "@workshop/domain"
 import { Effect, Option } from "effect"

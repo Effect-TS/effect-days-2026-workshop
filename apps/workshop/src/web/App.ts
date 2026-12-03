@@ -1,5 +1,5 @@
 import { Schema } from "effect"
-import type { AsyncResult } from "effect/reactivity"
+import { AsyncResult } from "effect/reactivity"
 import { Component, Head, Router, UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { ParticipantPage } from "./pages/join/ParticipantPage.ts"
@@ -50,19 +50,6 @@ const PresenterPage = Component.lazy(
     ) => module.PresenterPage)
 )
 
-/** What a lazy page shows while its chunk loads, or if it can't. */
-const PageFallback = <M>(
-  h: Html.H<M>,
-  result: AsyncResult.AsyncResult<unknown, unknown>
-) =>
-  h.p
-    .class("p-7 text-subtle-foreground")
-    .children(
-      result._tag === "Failure"
-        ? "Couldn't load this page. Reload to try again."
-        : "Loading…"
-    )
-
 export const AppProps = Schema.Struct({ route: AppRoute })
 
 export const AppModel = Schema.Struct({ route: AppRoute })
@@ -70,17 +57,34 @@ export const AppModel = Schema.Struct({ route: AppRoute })
 export const AppMessage = UiSchema.TaggedEnum({
   ChangedRoute: { route: AppRoute }
 })
+export type AppMessage = typeof AppMessage.Type
+
+const AppDef = Html.component({
+  name: "App",
+  props: AppProps,
+  model: AppModel,
+  message: AppMessage
+})
+
+/** What a lazy page shows while its chunk loads, or if it can't. */
+const pageFallback = AppDef.fragment((
+  h,
+  result: AsyncResult.AsyncResult<unknown, unknown>
+) =>
+  h.p
+    .class("p-7 text-subtle-foreground")
+    .children(
+      AsyncResult.isFailure(result)
+        ? "Couldn't load this page. Reload to try again."
+        : "Loading…"
+    )
+)
 
 /**
  * The root: holds the current route, follows the Router, and shows the page
  * for it. Each page provides its own Layers, so there is no `AppNoDeps`.
  */
-export const App = Html.component({
-  name: "App",
-  props: AppProps,
-  model: AppModel,
-  message: AppMessage
-}).make({
+export const App = AppDef.make({
   init: ($) => ({ route: $.props.route }),
   update: {
     ChangedRoute: ($, { route }) => $.evolve({ route })
@@ -109,29 +113,29 @@ export const App = Html.component({
             route.search.presentation ?? ""
           }`,
           props: { route },
-          fallback: (result) => PageFallback(h, result)
+          fallback: (result) => pageFallback(h, result)
         }),
       Participants: (route) =>
         ParticipantsPage(h, {
           key: AppRoute.printPath(route),
-          fallback: (result) => PageFallback(h, result)
+          fallback: (result) => pageFallback(h, result)
         }),
       EmbedKeys: (route) =>
         EmbedKeysPage(h, {
           key: AppRoute.printPath(route),
-          fallback: (result) => PageFallback(h, result)
+          fallback: (result) => pageFallback(h, result)
         }),
       Results: (route) =>
         ResultsPage(h, {
           key: AppRoute.printPath(route),
           props: { pollId: route.params.pollId },
-          fallback: (result) => PageFallback(h, result)
+          fallback: (result) => pageFallback(h, result)
         }),
       Present: (route) =>
         PresenterPage(h, {
           key: AppRoute.printPath(route),
           props: { presentationId: route.params.presentationId },
-          fallback: (result) => PageFallback(h, result)
+          fallback: (result) => pageFallback(h, result)
         })
     })
 })

@@ -5,11 +5,9 @@ import { HtmlLocator, HtmlScene } from "effect/ui/html/testing"
 import { Form, FormEvents } from "effect/ui/kit"
 import { Locator } from "effect/ui/testing"
 import { now, participantA, participantB } from "../../../testing/Samples.ts"
-import {
-  ParticipantsPageMessage,
-  ParticipantsPageNoDeps,
-  RemoveParticipant
-} from "./ParticipantsPage.ts"
+import { RemoveParticipant } from "./commands.ts"
+import { ParticipantsPageMessage } from "./definition.ts"
+import { ParticipantsPageNoDeps } from "./ParticipantsPage.ts"
 
 const submitted = FormEvents.Submitted({ fields: {}, entries: [] })
 const row = (id: string) =>

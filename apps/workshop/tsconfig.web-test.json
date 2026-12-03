@@ -2,6 +2,11 @@
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "noEmit": true,
+    // Never emitted, so no declarations: a component's `update.ts` exports a
+    // handler record whose type names Effect UI internals declarations can't.
+    "composite": false,
+    "declaration": false,
+    "declarationMap": false,
     "allowImportingTsExtensions": true,
     "lib": ["ES2024", "DOM", "DOM.Iterable"],
     "types": ["node"],

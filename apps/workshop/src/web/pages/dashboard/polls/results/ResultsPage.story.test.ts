@@ -1,11 +1,12 @@
+import { ActivatePoll, ClosePoll, HideEntry, RevealResults } from "#commands"
 import { ActionFailure } from "#domain"
-import { ActivatePoll, ClosePoll, HideEntry, RevealResults } from "#services"
 import { assert, describe, it } from "@effect/vitest"
 import { Effect, Option } from "effect"
 import { Story } from "effect/ui/testing"
 import { issuedWith } from "../../../../testing/Pending.ts"
 import { favourite, favouriteId, results } from "../../../../testing/Samples.ts"
-import { ResultsPageMessage, ResultsPageNoDeps } from "./ResultsPage.ts"
+import { ResultsPageMessage } from "./definition.ts"
+import { ResultsPageNoDeps } from "./ResultsPage.ts"
 
 const offline = ActionFailure.Refused({ message: "You are offline" })
 const props = { pollId: favouriteId }

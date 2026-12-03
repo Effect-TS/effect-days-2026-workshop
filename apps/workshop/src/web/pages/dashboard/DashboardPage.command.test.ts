@@ -5,7 +5,8 @@ import { MAX_POLL_OPTIONS, MIN_POLL_OPTIONS } from "@workshop/domain"
 import { Effect, Layer } from "effect"
 import { HttpClient } from "effect/http"
 import { makeApp } from "../../../../test/TestApp.ts"
-import { AddMultipleChoicePoll, DashboardPageMessage } from "./DashboardPage.ts"
+import { AddMultipleChoicePoll } from "./commands.ts"
+import { DashboardPageMessage } from "./definition.ts"
 
 describe("AddMultipleChoicePoll", () => {
   it.effect("adds the Poll, or reports why the server refused it", () =>

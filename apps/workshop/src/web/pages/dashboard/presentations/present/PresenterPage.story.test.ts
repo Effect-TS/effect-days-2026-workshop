@@ -1,5 +1,5 @@
+import { ClosePoll, HideEntry, RevealResults } from "#commands"
 import { ActionFailure } from "#domain"
-import { ClosePoll, HideEntry, RevealResults } from "#services"
 import { assert, describe, it } from "@effect/vitest"
 import type { PresenterSnapshot } from "@workshop/domain"
 import { Effect, Option } from "effect"
@@ -16,12 +16,9 @@ import {
   wordResults,
   wordsId
 } from "../../../../testing/Samples.ts"
-import {
-  EnterFullScreen,
-  PresenterPageMessage,
-  PresenterPageNoDeps,
-  StepPoll
-} from "./PresenterPage.ts"
+import { EnterFullScreen, StepPoll } from "./commands.ts"
+import { PresenterPageMessage } from "./definition.ts"
+import { PresenterPageNoDeps } from "./PresenterPage.ts"
 
 const offline = ActionFailure.Refused({ message: "You are offline" })
 

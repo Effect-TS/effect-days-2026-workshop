@@ -1,11 +1,11 @@
+import { ActivatePoll } from "#commands"
 import { ActionFailure, ApiUnreachable } from "#domain"
-import { ActivatePoll } from "#services"
+import { AppRoute } from "#routes"
 import { describe, it } from "@effect/vitest"
 import { Effect, Option } from "effect"
 import { HtmlLocator, HtmlScene } from "effect/ui/html/testing"
 import { Dialog, DialogEvents, Form, FormEvents } from "effect/ui/kit"
 import { Locator } from "effect/ui/testing"
-import { AppRoute } from "../../routes.ts"
 import { issuedWith } from "../../testing/Pending.ts"
 import {
   favourite,
@@ -15,13 +15,9 @@ import {
   results,
   words
 } from "../../testing/Samples.ts"
-import {
-  ChangeJoinCode,
-  CreatePresentation,
-  DashboardPageMessage,
-  DashboardPageNoDeps,
-  DeletePoll
-} from "./DashboardPage.ts"
+import { ChangeJoinCode, CreatePresentation, DeletePoll } from "./commands.ts"
+import { DashboardPageNoDeps } from "./DashboardPage.ts"
+import { DashboardPageMessage } from "./definition.ts"
 
 const route = AppRoute.Dashboard()
 const submitted = FormEvents.Submitted({ fields: {}, entries: [] })

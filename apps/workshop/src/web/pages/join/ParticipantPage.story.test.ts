@@ -1,10 +1,10 @@
 import { ActionFailure, ParticipantView } from "#domain"
+import { AppRoute } from "#routes"
 import { assert, describe, it } from "@effect/vitest"
 import type { ParticipantSnapshot } from "@workshop/domain"
 import { Effect, Option } from "effect"
 import { Router } from "effect/ui"
 import { Story } from "effect/ui/testing"
-import { AppRoute } from "../../routes.ts"
 import {
   favouriteId,
   noId,
@@ -14,13 +14,9 @@ import {
   wordsId,
   yesId
 } from "../../testing/Samples.ts"
-import {
-  JoinAttempt,
-  JoinWithCode,
-  ParticipantPageMessage,
-  ParticipantPageNoDeps,
-  Respond
-} from "./ParticipantPage.ts"
+import { JoinWithCode, Respond } from "./commands.ts"
+import { JoinAttempt, ParticipantPageMessage } from "./definition.ts"
+import { ParticipantPageNoDeps } from "./ParticipantPage.ts"
 
 const withCode = AppRoute.Join({ search: { code: "effect-days" } })
 const withoutCode = AppRoute.Join()

@@ -1,10 +1,10 @@
+import { ActivatePoll, ClosePoll, RevealResults } from "#commands"
 import { ActionFailure, Confirmation } from "#domain"
-import { ActivatePoll, ClosePoll, RevealResults } from "#services"
+import { AppRoute } from "#routes"
 import { assert, describe, it } from "@effect/vitest"
 import { Effect, Option } from "effect"
 import { Component, Router } from "effect/ui"
 import { Story } from "effect/ui/testing"
-import { AppRoute } from "../../routes.ts"
 import { issuedWith } from "../../testing/Pending.ts"
 import {
   favourite,
@@ -22,16 +22,15 @@ import {
   ChangeJoinCode,
   ClearResponses,
   CreatePresentation,
-  DashboardDialog,
-  DashboardPageMessage,
-  DashboardPageNoDeps,
   DeletePoll,
   DeletePresentation,
   EditPoll,
   RenamePresentation,
   ReorderPolls,
   SetHiddenResults
-} from "./DashboardPage.ts"
+} from "./commands.ts"
+import { DashboardPageNoDeps } from "./DashboardPage.ts"
+import { DashboardDialog, DashboardPageMessage } from "./definition.ts"
 
 const route = AppRoute.Dashboard()
 const offline = ActionFailure.Refused({ message: "You are offline" })
