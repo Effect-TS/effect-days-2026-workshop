@@ -154,6 +154,7 @@ export const make = Effect.fnUntraced(function* ({ room, schedule }: LiveStreams
             if (Option.isNone(maybeFirst)) {
               // Deleted (or the Join Code changed) since the check: there is nothing left to follow.
               yield* Queue.end(queue)
+
               return
             }
 
