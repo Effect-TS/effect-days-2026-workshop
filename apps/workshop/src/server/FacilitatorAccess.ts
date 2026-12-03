@@ -22,7 +22,11 @@ export const WORKSHOP_DOMAIN = "workshop.effect.website"
  * Path prefixes behind Access. Each covers everything below it.
  * `/api/live/presentations` is the Presenter View's live socket.
  */
-export const FACILITATOR_PATHS = [DASHBOARD_PATH, "/api/facilitator", "/api/live/presentations"] as const
+export const FACILITATOR_PATHS = [
+  DASHBOARD_PATH,
+  "/api/facilitator",
+  "/api/live/presentations"
+] as const
 
 const SESSION_DURATION = "24h"
 
@@ -40,7 +44,9 @@ const FacilitatorEmails = Config.String("FACILITATOR_EMAILS").pipe(
  * account and it already exists, so the stack looks it up rather than owning
  * it: deploys never change it and `alchemy destroy` never deletes it.
  */
-export const OneTimePin = Cloudflare.Access.IdentityProvider.lookup({ type: "onetimepin" })
+export const OneTimePin = Cloudflare.Access.IdentityProvider.lookup({
+  type: "onetimepin"
+})
 
 export const FacilitatorAccess = Cloudflare.Access.Application(
   "FacilitatorAccess",
@@ -80,18 +86,24 @@ export const FacilitatorAccess = Cloudflare.Access.Application(
  * Under `alchemy dev` it does nothing: there is no Access in front of the app,
  * and `ALCHEMY_DEV` turns on the stand-in Facilitator identity.
  */
-export const protectFacilitatorPaths = Effect.fnUntraced(function*(worker: Cloudflare.Worker) {
-  if (yield* Alchemy.ALCHEMY_DEV) {
-    return
+export const protectFacilitatorPaths = Effect.fnUntraced(
+  function*(worker: Cloudflare.Worker) {
+    if (yield* Alchemy.ALCHEMY_DEV) {
+      return
+    }
+
+    const teamDomain = yield* Config.String("CLOUDFLARE_ACCESS_TEAM_DOMAIN")
+    const access = yield* FacilitatorAccess
+
+    yield* worker.bind`FacilitatorAccess`({
+      bindings: [
+        {
+          type: "plain_text",
+          name: "CLOUDFLARE_ACCESS_TEAM_DOMAIN",
+          text: teamDomain
+        },
+        { type: "plain_text", name: "CLOUDFLARE_ACCESS_AUD", text: access.aud }
+      ]
+    })
   }
-
-  const teamDomain = yield* Config.String("CLOUDFLARE_ACCESS_TEAM_DOMAIN")
-  const access = yield* FacilitatorAccess
-
-  yield* worker.bind`FacilitatorAccess`({
-    bindings: [
-      { type: "plain_text", name: "CLOUDFLARE_ACCESS_TEAM_DOMAIN", text: teamDomain },
-      { type: "plain_text", name: "CLOUDFLARE_ACCESS_AUD", text: access.aud }
-    ]
-  })
-})
+)

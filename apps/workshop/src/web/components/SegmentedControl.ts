@@ -36,13 +36,23 @@ export const SegmentedControl = <M, V extends string>(
     },
     onEmit: ({ value }) =>
       Array.head(value).pipe(
-        Option.flatMap((picked) => Array.findFirst(options.segments, (segment) => segment.value === picked)),
+        Option.flatMap((picked) =>
+          Array.findFirst(
+            options.segments,
+            (segment) => segment.value === picked
+          )
+        ),
         Option.map((segment) => options.onPick(segment.value)),
         Option.getOrUndefined
       ),
     view: (group) =>
       group
-        .root(h.div.class("inline-flex rounded-md border border-border p-0.5", options.className))
+        .root(
+          h.div.class(
+            "inline-flex rounded-md border border-border p-0.5",
+            options.className
+          )
+        )
         .attr("aria-label", options.label)
         .children(
           Array.map(options.segments, (segment) =>
@@ -55,7 +65,9 @@ export const SegmentedControl = <M, V extends string>(
                 value: segment.value
               })
               .children(
-                segment.icon === undefined ? null : Icon(h, segment.icon).class("size-3.5"),
+                segment.icon === undefined
+                  ? null
+                  : Icon(h, segment.icon).class("size-3.5"),
                 segment.text
               ))
         )

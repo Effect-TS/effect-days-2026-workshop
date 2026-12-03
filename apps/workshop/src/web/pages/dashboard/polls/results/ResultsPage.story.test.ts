@@ -19,7 +19,9 @@ describe("ResultsPage", () => {
   it.effect("follows the Poll's results", () =>
     Effect.gen(function*() {
       const s = yield* Story.make(ResultsPageNoDeps, props)
-      assert.deepStrictEqual(s.queryInfo.map(({ args }) => args), [{ pollId: favouriteId }])
+      assert.deepStrictEqual(s.queryInfo.map(({ args }) => args), [{
+        pollId: favouriteId
+      }])
       s.loaded("results", Option.some(results()))
     }))
 
@@ -28,14 +30,26 @@ describe("ResultsPage", () => {
       const s = yield* Story.make(ResultsPageNoDeps, props)
       s.loaded("results", Option.some(results()))
       const cases = [
-        [ResultsPageMessage.ClickedActivate(), ActivatePoll.make(props), ResultsPageMessage.SucceededActivatePoll()],
-        [ResultsPageMessage.ClickedClose(), ClosePoll.make(props), ResultsPageMessage.SucceededClosePoll()],
+        [
+          ResultsPageMessage.ClickedActivate(),
+          ActivatePoll.make(props),
+          ResultsPageMessage.SucceededActivatePoll()
+        ],
+        [
+          ResultsPageMessage.ClickedClose(),
+          ClosePoll.make(props),
+          ResultsPageMessage.SucceededClosePoll()
+        ],
         [
           ResultsPageMessage.ClickedHide({ text: "fun" }),
           HideEntry.make({ pollId: favouriteId, text: "fun" }),
           ResultsPageMessage.SucceededHideEntry()
         ],
-        [ResultsPageMessage.ClickedReveal(), RevealResults.make(props), ResultsPageMessage.SucceededRevealResults()]
+        [
+          ResultsPageMessage.ClickedReveal(),
+          RevealResults.make(props),
+          ResultsPageMessage.SucceededRevealResults()
+        ]
       ] as const
       for (const [clicked, command, succeeded] of cases) {
         s.send(clicked).expectExact(command)
@@ -55,7 +69,11 @@ describe("ResultsPage", () => {
           ActivatePoll,
           ResultsPageMessage.FailedActivatePoll({ failure: offline })
         ],
-        [ResultsPageMessage.ClickedClose(), ClosePoll, ResultsPageMessage.FailedClosePoll({ failure: offline })],
+        [
+          ResultsPageMessage.ClickedClose(),
+          ClosePoll,
+          ResultsPageMessage.FailedClosePoll({ failure: offline })
+        ],
         [
           ResultsPageMessage.ClickedHide({ text: "fun" }),
           HideEntry,
@@ -71,12 +89,17 @@ describe("ResultsPage", () => {
         s.send(clicked)
         assert.deepStrictEqual(s.model.action, Action.Running())
         s.resolve(command, failed)
-        assert.deepStrictEqual(s.model.action, Action.Failed({ failure: offline }))
+        assert.deepStrictEqual(
+          s.model.action,
+          Action.Failed({ failure: offline })
+        )
       }
     }))
 
   it("always settles, whatever order the clicks and results come in", () => {
-    const settles = <A, B>(succeeded: A, failed: B) => ({ success: [succeeded, failed] })
+    const settles = <A, B>(succeeded: A, failed: B) => ({
+      success: [succeeded, failed]
+    })
     const { states } = Story.explore(ResultsPageNoDeps, props, {
       messages: [
         ResultsPageMessage.ClickedActivate(),
@@ -93,7 +116,10 @@ describe("ResultsPage", () => {
         ],
         [
           ClosePoll,
-          settles(ResultsPageMessage.SucceededClosePoll(), ResultsPageMessage.FailedClosePoll({ failure: offline }))
+          settles(
+            ResultsPageMessage.SucceededClosePoll(),
+            ResultsPageMessage.FailedClosePoll({ failure: offline })
+          )
         ],
         [
           RevealResults,
@@ -103,7 +129,8 @@ describe("ResultsPage", () => {
           )
         ]
       ],
-      invariant: (story) => story.pending.length > 0 || !Action.is("Running")(story.model.action),
+      invariant: (story) =>
+        story.pending.length > 0 || !Action.is("Running")(story.model.action),
       depth: 5
     })
     assert.isAbove(states, 1)

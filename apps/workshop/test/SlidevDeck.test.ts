@@ -1,15 +1,23 @@
 import { assert, describe, it } from "@effect/vitest"
 import { Effect } from "effect"
 import { decodePresentations, pollAtPosition } from "../slidev/deckPolls.ts"
-import { cloudWords, decodeResultsMessage, isNewer, resultRows } from "../slidev/deckResults.ts"
+import {
+  cloudWords,
+  decodeResultsMessage,
+  isNewer,
+  resultRows
+} from "../slidev/deckResults.ts"
 import * as TestApp from "./TestApp.ts"
 
 describe("Slidev deck", () => {
   it.effect("a deck lists the Presentations with its Embed Key and finds each Poll by position", () =>
     Effect.gen(function*() {
-      const { fetchRaw, makeClient, makeFacilitatorClient } = yield* TestApp.makeApp
+      const { fetchRaw, makeClient, makeFacilitatorClient } = yield* TestApp
+        .makeApp
       const { facilitator } = yield* makeFacilitatorClient()
-      const presentation = yield* facilitator.createPresentation({ payload: { title: "Afternoon" } })
+      const presentation = yield* facilitator.createPresentation({
+        payload: { title: "Afternoon" }
+      })
       const add = (question: string) =>
         facilitator.addMultipleChoicePoll({
           params: { presentationId: presentation.id },
@@ -22,18 +30,27 @@ describe("Slidev deck", () => {
       // As the deck's `workshopDeck.ts` does it.
       const listFromDeck = Effect.flatMap(
         fetchRaw("/api/embed/presentations", {
-          headers: { origin: "https://slides.example.com", authorization: `Bearer ${created.secret}` }
+          headers: {
+            origin: "https://slides.example.com",
+            authorization: `Bearer ${created.secret}`
+          }
         }),
         (response) => Effect.promise(() => response.json())
       ).pipe(Effect.map(decodePresentations))
 
       const listed = (yield* listFromDeck) ?? []
-      const before = [1, 2, 3].map((n) => pollAtPosition(listed, presentation.id, n))
+      const before = [1, 2, 3].map((n) =>
+        pollAtPosition(listed, presentation.id, n)
+      )
       yield* facilitator.reorderPolls({
         params: { presentationId: presentation.id },
         payload: { pollIds: [second.id, first.id] }
       })
-      const reordered = pollAtPosition((yield* listFromDeck) ?? [], presentation.id, 1)
+      const reordered = pollAtPosition(
+        (yield* listFromDeck) ?? [],
+        presentation.id,
+        1
+      )
       const missing = yield* anonymous.listPresentations().pipe(Effect.flip)
 
       assert.deepStrictEqual(listed, [
@@ -53,7 +70,9 @@ describe("Slidev deck", () => {
         { _tag: "NoPoll", pollCount: 2 }
       ])
       assert.deepStrictEqual(reordered, { _tag: "Found", pollId: second.id })
-      assert.deepStrictEqual(pollAtPosition(listed, presentation.id + 1, 1), { _tag: "NoPresentation" })
+      assert.deepStrictEqual(pollAtPosition(listed, presentation.id + 1, 1), {
+        _tag: "NoPresentation"
+      })
       assert.strictEqual(missing._tag, "Unauthorized")
     }))
 
@@ -80,29 +99,54 @@ describe("Slidev deck", () => {
       })
 
       assert.strictEqual(listing.status, 204)
-      assert.strictEqual(listing.headers.get("access-control-allow-origin"), "*")
-      assert.include(listing.headers.get("access-control-allow-headers") ?? "", "authorization")
-      assert.include(activating.headers.get("access-control-allow-methods") ?? "", "POST")
+      assert.strictEqual(
+        listing.headers.get("access-control-allow-origin"),
+        "*"
+      )
+      assert.include(
+        listing.headers.get("access-control-allow-headers") ?? "",
+        "authorization"
+      )
+      assert.include(
+        activating.headers.get("access-control-allow-methods") ?? "",
+        "POST"
+      )
       assert.strictEqual(unauthorized.status, 401)
-      assert.strictEqual(unauthorized.headers.get("access-control-allow-origin"), "*")
+      assert.strictEqual(
+        unauthorized.headers.get("access-control-allow-origin"),
+        "*"
+      )
       assert.isNull(facilitator.headers.get("access-control-allow-origin"))
     }))
 
   it.effect("a deck on another origin follows a Poll's live results and decodes them", () =>
     Effect.gen(function*() {
-      const { fetchRaw, makeClient, makeFacilitatorClient } = yield* TestApp.makeApp
+      const { fetchRaw, makeClient, makeFacilitatorClient } = yield* TestApp
+        .makeApp
       const { facilitator } = yield* makeFacilitatorClient()
-      const poll = yield* TestApp.addPoll(facilitator, "Tabs or spaces?", ["Tabs", "Spaces", "Both"])
+      const poll = yield* TestApp.addPoll(facilitator, "Tabs or spaces?", [
+        "Tabs",
+        "Spaces",
+        "Both"
+      ])
       yield* facilitator.activatePoll({ params: { pollId: poll.id } })
-      for (const option of [poll.options[1]!, poll.options[1]!, poll.options[0]!]) {
+      for (
+        const option of [poll.options[1]!, poll.options[1]!, poll.options[0]!]
+      ) {
         const participant = yield* TestApp.makeParticipant(makeClient)
-        yield* participant.participant.respond({ params: { pollId: poll.id }, payload: { optionId: option.id } })
+        yield* participant.participant.respond({
+          params: { pollId: poll.id },
+          payload: { optionId: option.id }
+        })
       }
       yield* TestApp.settle
 
       // As `<LivePoll>`'s EventSource does it: a plain GET, no credentials.
       const response = yield* fetchRaw(`/api/live/polls/${poll.id}`, {
-        headers: { origin: "https://slides.example.com", accept: "text/event-stream" }
+        headers: {
+          origin: "https://slides.example.com",
+          accept: "text/event-stream"
+        }
       })
       const data = yield* Effect.promise(() => firstEventData(response))
       const participantStream = yield* fetchRaw("/api/live/participant", {
@@ -110,9 +154,17 @@ describe("Slidev deck", () => {
       })
 
       assert.strictEqual(response.status, 200)
-      assert.strictEqual(response.headers.get("access-control-allow-origin"), "*")
-      assert.include(response.headers.get("content-type") ?? "", "text/event-stream")
-      assert.isNull(participantStream.headers.get("access-control-allow-origin"))
+      assert.strictEqual(
+        response.headers.get("access-control-allow-origin"),
+        "*"
+      )
+      assert.include(
+        response.headers.get("content-type") ?? "",
+        "text/event-stream"
+      )
+      assert.isNull(
+        participantStream.headers.get("access-control-allow-origin")
+      )
 
       const results = decodeResultsMessage(data)
       assert.isNotNull(results)
@@ -138,10 +190,18 @@ describe("Slidev deck", () => {
         { key: "B", label: "Spaces", count: 2, share: 67, leading: true },
         { key: "C", label: "Both", count: 0, share: 0, leading: false }
       ])
-      assert.isTrue(isNewer({ ...results, revision: results.revision + 1 }, results))
-      assert.isFalse(isNewer({ ...results, revision: results.revision - 1 }, results))
+      assert.isTrue(
+        isNewer({ ...results, revision: results.revision + 1 }, results)
+      )
+      assert.isFalse(
+        isNewer({ ...results, revision: results.revision - 1 }, results)
+      )
       assert.isNull(decodeResultsMessage("not json"))
-      assert.isNull(decodeResultsMessage(JSON.stringify({ _tag: "ParticipantSnapshot", snapshot: {} })))
+      assert.isNull(
+        decodeResultsMessage(
+          JSON.stringify({ _tag: "ParticipantSnapshot", snapshot: {} })
+        )
+      )
     }))
 
   it("a Word Cloud puts its most given entries in the middle, sized by count", () => {

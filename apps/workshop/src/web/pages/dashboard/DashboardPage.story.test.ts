@@ -52,13 +52,17 @@ describe("DashboardPage", () => {
     it.effect("follow the showing Presentation and the Poll the Facilitator picks", () =>
       Effect.gen(function*() {
         const s = yield* dashboard
-        assert.deepStrictEqual(s.queryInfo.map(({ args, name }) => [name, args]), [
-          ["presentations", {}],
-          ["presenter", { presentationId }],
-          ["inspected", { pollId: favouriteId }]
-        ])
+        assert.deepStrictEqual(
+          s.queryInfo.map(({ args, name }) => [name, args]),
+          [
+            ["presentations", {}],
+            ["presenter", { presentationId }],
+            ["inspected", { pollId: favouriteId }]
+          ]
+        )
 
-        s.send(DashboardPageMessage.ClickedPoll({ pollId: wordsId })).keepPending("inspected")
+        s.send(DashboardPageMessage.ClickedPoll({ pollId: wordsId }))
+          .keepPending("inspected")
         assert.deepStrictEqual(s.queryInfo[2]?.args, { pollId: wordsId })
       }))
 
@@ -66,7 +70,14 @@ describe("DashboardPage", () => {
       Effect.gen(function*() {
         const s = yield* Story.make(DashboardPageNoDeps, { route })
         s.loaded("presentations", [presentation])
-          .loaded("presenter", Option.some(presenter({ activePoll: results({ pollId: wordsId, kind: "wordCloud" }) })))
+          .loaded(
+            "presenter",
+            Option.some(
+              presenter({
+                activePoll: results({ pollId: wordsId, kind: "wordCloud" })
+              })
+            )
+          )
           .keepPending("inspected")
         assert.deepStrictEqual(s.queryInfo[2]?.args, { pollId: wordsId })
       }))
@@ -77,7 +88,10 @@ describe("DashboardPage", () => {
       Effect.gen(function*() {
         const newRoute = AppRoute.Dashboard({ search: { new: true } })
         const s = yield* Story.make(DashboardPageNoDeps, { route: newRoute })
-        assert.deepStrictEqual(s.model.maybeDialog, Option.some(DashboardDialog.NewPresentation({ title: "" })))
+        assert.deepStrictEqual(
+          s.model.maybeDialog,
+          Option.some(DashboardDialog.NewPresentation({ title: "" }))
+        )
         s.loaded("presentations", [])
           .expectExact(Router.PatchSearch)
         assert.deepStrictEqual(
@@ -100,12 +114,17 @@ describe("DashboardPage", () => {
       Effect.gen(function*() {
         const s = yield* dashboard
         s.send(DashboardPageMessage.ClickedNewPresentation())
-          .send(DashboardPageMessage.UpdatedNewTitle({ title: "Lightning talks" }))
+          .send(
+            DashboardPageMessage.UpdatedNewTitle({ title: "Lightning talks" })
+          )
           .send(DashboardPageMessage.SubmittedDialogForm())
           .expectExact(CreatePresentation.make({ title: "Lightning talks" }))
         assert.deepStrictEqual(s.model.action, Action.Running())
 
-        s.resolve(CreatePresentation, DashboardPageMessage.SucceededCreatePresentation())
+        s.resolve(
+          CreatePresentation,
+          DashboardPageMessage.SucceededCreatePresentation()
+        )
         assert.deepStrictEqual(s.model.action, Action.Idle())
         assert.deepStrictEqual(s.model.maybeDialog, Option.none())
       }))
@@ -115,8 +134,14 @@ describe("DashboardPage", () => {
         const s = yield* dashboard
         s.send(DashboardPageMessage.ClickedNewPresentation())
           .send(DashboardPageMessage.SubmittedDialogForm())
-          .resolve(CreatePresentation, DashboardPageMessage.FailedCreatePresentation({ failure: offline }))
-        assert.deepStrictEqual(s.model.action, Action.Failed({ failure: offline }))
+          .resolve(
+            CreatePresentation,
+            DashboardPageMessage.FailedCreatePresentation({ failure: offline })
+          )
+        assert.deepStrictEqual(
+          s.model.action,
+          Action.Failed({ failure: offline })
+        )
         assert.isTrue(Option.isSome(s.model.maybeDialog))
 
         s.send(DashboardPageMessage.RequestedCloseDialog())
@@ -129,34 +154,67 @@ describe("DashboardPage", () => {
     it.effect("adds a Multiple Choice Poll with one option per non-blank line", () =>
       Effect.gen(function*() {
         const s = yield* dashboard
-        s.send(DashboardPageMessage.ClickedAddPoll({ presentationId, kind: "multipleChoice" }))
-          .send(DashboardPageMessage.UpdatedPollQuestion({ question: "Tabs or spaces?" }))
-          .send(DashboardPageMessage.UpdatedPollOptions({ options: "Tabs\n\n  \nSpaces\n" }))
+        s.send(
+          DashboardPageMessage.ClickedAddPoll({
+            presentationId,
+            kind: "multipleChoice"
+          })
+        )
+          .send(
+            DashboardPageMessage.UpdatedPollQuestion({
+              question: "Tabs or spaces?"
+            })
+          )
+          .send(
+            DashboardPageMessage.UpdatedPollOptions({
+              options: "Tabs\n\n  \nSpaces\n"
+            })
+          )
           .send(DashboardPageMessage.SubmittedDialogForm())
           .expectExact(
-            AddMultipleChoicePoll.make({ presentationId, question: "Tabs or spaces?", options: ["Tabs", "Spaces"] })
+            AddMultipleChoicePoll.make({
+              presentationId,
+              question: "Tabs or spaces?",
+              options: ["Tabs", "Spaces"]
+            })
           )
-          .resolve(AddMultipleChoicePoll, DashboardPageMessage.SucceededAddMultipleChoicePoll())
+          .resolve(
+            AddMultipleChoicePoll,
+            DashboardPageMessage.SucceededAddMultipleChoicePoll()
+          )
         assert.deepStrictEqual(s.model.maybeDialog, Option.none())
       }))
 
     it.effect("adds a Word Cloud Poll once its kind is picked, without options", () =>
       Effect.gen(function*() {
         const s = yield* dashboard
-        s.send(DashboardPageMessage.ClickedAddPoll({ presentationId, kind: "multipleChoice" }))
+        s.send(
+          DashboardPageMessage.ClickedAddPoll({
+            presentationId,
+            kind: "multipleChoice"
+          })
+        )
           .send(DashboardPageMessage.UpdatedPollOptions({ options: "A\nB" }))
           .send(DashboardPageMessage.PickedPollKind({ kind: "wordCloud" }))
-          .send(DashboardPageMessage.UpdatedPollQuestion({ question: "One word?" }))
+          .send(
+            DashboardPageMessage.UpdatedPollQuestion({ question: "One word?" })
+          )
           .send(DashboardPageMessage.SubmittedDialogForm())
-          .expectExact(AddWordCloudPoll.make({ presentationId, question: "One word?" }))
+          .expectExact(
+            AddWordCloudPoll.make({ presentationId, question: "One word?" })
+          )
           .resolve(
             AddWordCloudPoll,
             DashboardPageMessage.FailedAddWordCloudPoll({
-              failure: ActionFailure.InvalidPoll({ reason: { _tag: "QuestionLength", max: 200 } })
+              failure: ActionFailure.InvalidPoll({
+                reason: { _tag: "QuestionLength", max: 200 }
+              })
             })
           )
         // A refused Poll keeps the form open, with what was typed.
-        assert.isTrue(Option.exists(s.model.maybeDialog, DashboardDialog.is("PollForm")))
+        assert.isTrue(
+          Option.exists(s.model.maybeDialog, DashboardDialog.is("PollForm"))
+        )
         assert.isTrue(Action.is("Failed")(s.model.action))
       }))
 
@@ -185,9 +243,19 @@ describe("DashboardPage", () => {
           }))
         )
 
-        s.send(DashboardPageMessage.UpdatedPollQuestion({ question: "Do you use Effect?" }))
+        s.send(
+          DashboardPageMessage.UpdatedPollQuestion({
+            question: "Do you use Effect?"
+          })
+        )
           .send(DashboardPageMessage.SubmittedDialogForm())
-          .expectExact(EditPoll.make({ pollId: favouriteId, question: "Do you use Effect?", options: ["Yes", "No"] }))
+          .expectExact(
+            EditPoll.make({
+              pollId: favouriteId,
+              question: "Do you use Effect?",
+              options: ["Yes", "No"]
+            })
+          )
           .resolve(EditPoll, DashboardPageMessage.SucceededEditPoll())
         assert.deepStrictEqual(s.model.maybeDialog, Option.none())
       }))
@@ -208,7 +276,8 @@ describe("DashboardPage", () => {
         assert.isTrue(
           Option.exists(
             s.model.maybeDialog,
-            (dialog) => DashboardDialog.is("PollForm")(dialog) && !dialog.optionsLocked
+            (dialog) =>
+              DashboardDialog.is("PollForm")(dialog) && !dialog.optionsLocked
           )
         )
       }))
@@ -220,24 +289,39 @@ describe("DashboardPage", () => {
         const s = yield* dashboard
         const cases = [
           [
-            Confirmation.DeletePresentation({ presentationId, title: presentation.title }),
+            Confirmation.DeletePresentation({
+              presentationId,
+              title: presentation.title
+            }),
             DeletePresentation.make({ presentationId }),
             DashboardPageMessage.SucceededDeletePresentation()
           ],
           [
-            Confirmation.DeletePoll({ pollId: favouriteId, question: favourite.question, responseCount: 0 }),
+            Confirmation.DeletePoll({
+              pollId: favouriteId,
+              question: favourite.question,
+              responseCount: 0
+            }),
             DeletePoll.make({ pollId: favouriteId }),
             DashboardPageMessage.SucceededDeletePoll()
           ],
           [
-            Confirmation.ClearResponses({ pollId: favouriteId, question: favourite.question, responseCount: 2 }),
+            Confirmation.ClearResponses({
+              pollId: favouriteId,
+              question: favourite.question,
+              responseCount: 2
+            }),
             ClearResponses.make({ pollId: favouriteId }),
             DashboardPageMessage.SucceededClearResponses()
           ]
         ] as const
         for (const [confirmation, command, succeeded] of cases) {
-          s.send(DashboardPageMessage.ClickedDestructive({ confirmation })).expectNone()
-          assert.deepStrictEqual(s.model.maybeDialog, Option.some(DashboardDialog.Confirm({ confirmation })))
+          s.send(DashboardPageMessage.ClickedDestructive({ confirmation }))
+            .expectNone()
+          assert.deepStrictEqual(
+            s.model.maybeDialog,
+            Option.some(DashboardDialog.Confirm({ confirmation }))
+          )
           s.send(DashboardPageMessage.SubmittedDialogForm())
             .expectExact(command)
             .resolve(command, succeeded)
@@ -250,7 +334,11 @@ describe("DashboardPage", () => {
       Effect.gen(function*() {
         const s = yield* dashboard
         s.send(DashboardPageMessage.ClickedDestructive({
-          confirmation: Confirmation.DeletePoll({ pollId: favouriteId, question: favourite.question, responseCount: 0 })
+          confirmation: Confirmation.DeletePoll({
+            pollId: favouriteId,
+            question: favourite.question,
+            responseCount: 0
+          })
         }))
           .send(DashboardPageMessage.RequestedCloseDialog())
           .expectNone()
@@ -262,13 +350,25 @@ describe("DashboardPage", () => {
     it.effect("changes it from its dialog, starting from the current code", () =>
       Effect.gen(function*() {
         const s = yield* dashboard
-        s.send(DashboardPageMessage.ClickedChangeJoinCode({ joinCode: "effect-days" }))
-        assert.deepStrictEqual(s.model.maybeDialog, Option.some(DashboardDialog.JoinCode({ joinCode: "effect-days" })))
+        s.send(
+          DashboardPageMessage.ClickedChangeJoinCode({
+            joinCode: "effect-days"
+          })
+        )
+        assert.deepStrictEqual(
+          s.model.maybeDialog,
+          Option.some(DashboardDialog.JoinCode({ joinCode: "effect-days" }))
+        )
 
-        s.send(DashboardPageMessage.UpdatedJoinCode({ joinCode: "effect-days-2" }))
+        s.send(
+          DashboardPageMessage.UpdatedJoinCode({ joinCode: "effect-days-2" })
+        )
           .send(DashboardPageMessage.SubmittedDialogForm())
           .expectExact(ChangeJoinCode.make({ joinCode: "effect-days-2" }))
-          .resolve(ChangeJoinCode, DashboardPageMessage.SucceededChangeJoinCode())
+          .resolve(
+            ChangeJoinCode,
+            DashboardPageMessage.SucceededChangeJoinCode()
+          )
         assert.deepStrictEqual(s.model.maybeDialog, Option.none())
       }))
   })
@@ -289,7 +389,10 @@ describe("DashboardPage", () => {
             DashboardPageMessage.SucceededClosePoll()
           ],
           [
-            DashboardPageMessage.ToggledHiddenResultsSwitch({ pollId: favouriteId, hiddenResults: true }),
+            DashboardPageMessage.ToggledHiddenResultsSwitch({
+              pollId: favouriteId,
+              hiddenResults: true
+            }),
             SetHiddenResults.make({ pollId: favouriteId, hiddenResults: true }),
             DashboardPageMessage.SucceededSetHiddenResults()
           ],
@@ -299,8 +402,14 @@ describe("DashboardPage", () => {
             DashboardPageMessage.SucceededRevealResults()
           ],
           [
-            DashboardPageMessage.ClickedMovePoll({ presentationId, pollIds: [wordsId, favouriteId] }),
-            ReorderPolls.make({ presentationId, pollIds: [wordsId, favouriteId] }),
+            DashboardPageMessage.ClickedMovePoll({
+              presentationId,
+              pollIds: [wordsId, favouriteId]
+            }),
+            ReorderPolls.make({
+              presentationId,
+              pollIds: [wordsId, favouriteId]
+            }),
             DashboardPageMessage.SucceededReorderPolls()
           ]
         ] as const
@@ -327,7 +436,10 @@ describe("DashboardPage", () => {
             DashboardPageMessage.FailedClosePoll({ failure: offline })
           ],
           [
-            DashboardPageMessage.ToggledHiddenResultsSwitch({ pollId: favouriteId, hiddenResults: false }),
+            DashboardPageMessage.ToggledHiddenResultsSwitch({
+              pollId: favouriteId,
+              hiddenResults: false
+            }),
             SetHiddenResults,
             DashboardPageMessage.FailedSetHiddenResults({ failure: offline })
           ],
@@ -337,7 +449,10 @@ describe("DashboardPage", () => {
             DashboardPageMessage.FailedRevealResults({ failure: offline })
           ],
           [
-            DashboardPageMessage.ClickedMovePoll({ presentationId, pollIds: [wordsId, favouriteId] }),
+            DashboardPageMessage.ClickedMovePoll({
+              presentationId,
+              pollIds: [wordsId, favouriteId]
+            }),
             ReorderPolls,
             DashboardPageMessage.FailedReorderPolls({ failure: offline })
           ]
@@ -347,7 +462,10 @@ describe("DashboardPage", () => {
           // The next action clears the last failure while it runs.
           assert.deepStrictEqual(s.model.action, Action.Running())
           s.resolve(command, failed)
-          assert.deepStrictEqual(s.model.action, Action.Failed({ failure: offline }))
+          assert.deepStrictEqual(
+            s.model.action,
+            Action.Failed({ failure: offline })
+          )
         }
 
         s.send(DashboardPageMessage.ClickedDismissError())
@@ -383,7 +501,8 @@ describe("DashboardPage", () => {
           }]
         ],
         // Once nothing is pending, the controls are back.
-        invariant: (story) => story.pending.length > 0 || !Action.is("Running")(story.model.action),
+        invariant: (story) =>
+          story.pending.length > 0 || !Action.is("Running")(story.model.action),
         depth: 5
       })
       assert.isAbove(states, 1)
@@ -394,11 +513,28 @@ describe("DashboardPage", () => {
     it.effect("renames the Presentation in place", () =>
       Effect.gen(function*() {
         const s = yield* dashboard
-        s.send(DashboardPageMessage.ClickedRename({ presentationId, title: presentation.title }))
-          .send(DashboardPageMessage.UpdatedRenameTitle({ title: "Effect Days 2026: Workshop" }))
+        s.send(
+          DashboardPageMessage.ClickedRename({
+            presentationId,
+            title: presentation.title
+          })
+        )
+          .send(
+            DashboardPageMessage.UpdatedRenameTitle({
+              title: "Effect Days 2026: Workshop"
+            })
+          )
           .send(DashboardPageMessage.SubmittedRenameForm())
-          .expectExact(RenamePresentation.make({ presentationId, title: "Effect Days 2026: Workshop" }))
-          .resolve(RenamePresentation, DashboardPageMessage.SucceededRenamePresentation())
+          .expectExact(
+            RenamePresentation.make({
+              presentationId,
+              title: "Effect Days 2026: Workshop"
+            })
+          )
+          .resolve(
+            RenamePresentation,
+            DashboardPageMessage.SucceededRenamePresentation()
+          )
         assert.deepStrictEqual(s.model.maybeRenaming, Option.none())
         assert.deepStrictEqual(s.model.action, Action.Idle())
       }))
@@ -406,12 +542,26 @@ describe("DashboardPage", () => {
     it.effect("keeps the title being typed when the rename fails, and cancelling drops both", () =>
       Effect.gen(function*() {
         const s = yield* dashboard
-        s.send(DashboardPageMessage.ClickedRename({ presentationId, title: presentation.title }))
+        s.send(
+          DashboardPageMessage.ClickedRename({
+            presentationId,
+            title: presentation.title
+          })
+        )
           .send(DashboardPageMessage.UpdatedRenameTitle({ title: "" }))
           .send(DashboardPageMessage.SubmittedRenameForm())
-          .resolve(RenamePresentation, DashboardPageMessage.FailedRenamePresentation({ failure: offline }))
-        assert.deepStrictEqual(s.model.maybeRenaming, Option.some({ presentationId, title: "" }))
-        assert.deepStrictEqual(s.model.action, Action.Failed({ failure: offline }))
+          .resolve(
+            RenamePresentation,
+            DashboardPageMessage.FailedRenamePresentation({ failure: offline })
+          )
+        assert.deepStrictEqual(
+          s.model.maybeRenaming,
+          Option.some({ presentationId, title: "" })
+        )
+        assert.deepStrictEqual(
+          s.model.action,
+          Action.Failed({ failure: offline })
+        )
 
         s.send(DashboardPageMessage.RequestedCloseRename())
         assert.deepStrictEqual(s.model.maybeRenaming, Option.none())
@@ -421,7 +571,12 @@ describe("DashboardPage", () => {
     it.effect("closes when a dialog opens", () =>
       Effect.gen(function*() {
         const s = yield* dashboard
-        s.send(DashboardPageMessage.ClickedRename({ presentationId, title: presentation.title }))
+        s.send(
+          DashboardPageMessage.ClickedRename({
+            presentationId,
+            title: presentation.title
+          })
+        )
           .send(DashboardPageMessage.ClickedNewPresentation())
         assert.deepStrictEqual(s.model.maybeRenaming, Option.none())
       }))

@@ -8,7 +8,9 @@ describe("Presentations", () => {
       const { makeFacilitatorClient } = yield* TestApp.makeApp
       const facilitator = yield* makeFacilitatorClient()
 
-      const created = yield* facilitator.facilitator.createPresentation({ payload: { title: "Opening keynote" } })
+      const created = yield* facilitator.facilitator.createPresentation({
+        payload: { title: "Opening keynote" }
+      })
       const listed = yield* facilitator.facilitator.listPresentations()
 
       assert.strictEqual(created.title, "Opening keynote")
@@ -24,7 +26,9 @@ describe("Presentations", () => {
       const { makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
 
-      const error = yield* facilitator.createPresentation({ payload: { title: "   " } }).pipe(Effect.flip)
+      const error = yield* facilitator.createPresentation({
+        payload: { title: "   " }
+      }).pipe(Effect.flip)
       const listed = yield* facilitator.listPresentations()
 
       assert.strictEqual(error._tag, "InvalidPresentation")

@@ -11,7 +11,10 @@ import Worker from "./src/server/Worker.ts"
 const INFISICAL_PROJECT = "effect-days-2026-workshop-x6rz"
 
 const StateLayer = Layer.unwrap(
-  Effect.map(Alchemy.Stage, (stage) => (stage === "prod" ? Cloudflare.state() : Alchemy.localState()))
+  Effect.map(
+    Alchemy.Stage,
+    (stage) => (stage === "prod" ? Cloudflare.state() : Alchemy.localState())
+  )
 )
 
 const DevProviders = Layer.mergeAll(Cloudflare.providers(), Docker.providers())
@@ -42,7 +45,9 @@ export default Alchemy.Stack(
   Effect.gen(function*() {
     // Under `alchemy dev` only: the Grafana stack, and its endpoint for the Worker's env.
     const collector = yield* LocalTelemetryStack
-    const worker = yield* Worker.pipe(Effect.provideService(LocalCollector, collector))
+    const worker = yield* Worker.pipe(
+      Effect.provideService(LocalCollector, collector)
+    )
     yield* protectFacilitatorPaths(worker)
 
     return { url: worker.url.as<string>() }

@@ -21,7 +21,9 @@ export const SettingSwitch = <M>(
       .class("flex-1")
       .children(
         h.p.class("font-medium").attr("id", labelId).children(options.label),
-        h.p.class("text-xs text-subtle-foreground").children(options.description)
+        h.p.class("text-xs text-subtle-foreground").children(
+          options.description
+        )
       ),
     Switch(h, {
       props: { checked: options.checked, disabled: options.disabled },

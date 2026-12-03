@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs"
 import { parseSync, Visitor } from "rolldown/utils"
 
-const isMethod = (link, next) => link.type === "MemberExpression" && !link.computed && next?.callee === link
+const isMethod = (link, next) =>
+  link.type === "MemberExpression" && !link.computed && next?.callee === link
 
 // Stacks method chains: the start of the chain stays on the first line and each
 // method call after it starts its own line.
@@ -39,7 +40,11 @@ const stackChains = (source, ext) => {
     const methods = links.filter((link, i) => isMethod(link, links[i + 1]))
     const first = links.indexOf(methods[0])
     if (methods.length - (first === 0 ? 1 : 0) < 2) return
-    const start = links[0].type === "CallExpression" ? 0 : first === 0 ? 1 : first - 1
+    const start = links[0].type === "CallExpression"
+      ? 0
+      : first === 0
+      ? 1
+      : first - 1
     stacked.add(top)
     for (const link of links) {
       if (link.type === "CallExpression") chainCalls.push(link)
@@ -54,16 +59,26 @@ const stackChains = (source, ext) => {
       if (i <= start) {
         // `1 .toFixed()` needs its space: `1.` would read as a decimal point.
         const operator = between.trim()
-        const integer = /^\d[\d_]*$/.test(source.slice(member.object.start, member.object.end))
-        if (!integer && between !== operator && (operator === "." || operator === "?.")) {
-          edits.set(member.object.end, { end: member.property.start, text: operator })
+        const integer = /^\d[\d_]*$/.test(
+          source.slice(member.object.start, member.object.end)
+        )
+        if (
+          !integer && between !== operator &&
+          (operator === "." || operator === "?.")
+        ) {
+          edits.set(member.object.end, {
+            end: member.property.start,
+            text: operator
+          })
         }
       } else if (pending) {
         pending = false
         // Each later call starts a line, along with any properties before it. A
         // gap holding a comment (the only thing with a `/` there) stays as written.
         const operator = between.search(/\S/)
-        if (!between.includes("/") && !between.slice(0, operator).includes("\n")) {
+        if (
+          !between.includes("/") && !between.slice(0, operator).includes("\n")
+        ) {
           breakAt(member.object.end + operator)
         }
       }
@@ -90,14 +105,23 @@ const stackChains = (source, ext) => {
   for (const node of chainCalls) {
     const args = node.arguments
     if (args.length === 0 || args.some(holdsStacked)) continue
-    if (args.some((arg) => source.slice(arg.start, arg.end).includes("\n"))) continue
+    if (args.some((arg) => source.slice(arg.start, arg.end).includes("\n"))) {
+      continue
+    }
     const gaps = [
-      [source.indexOf("(", (node.typeArguments ?? node.callee).end) + 1, args[0].start, ""],
+      [
+        source.indexOf("(", (node.typeArguments ?? node.callee).end) + 1,
+        args[0].start,
+        ""
+      ],
       ...args.slice(1).map((arg, i) => [args[i].end, arg.start, ", "]),
       [args.at(-1).end, node.end - 1, ""]
     ]
     const text = ([start, end]) => source.slice(start, end)
-    if (gaps.some((gap) => !/^[\s,]*$/.test(text(gap))) || !gaps.some((gap) => text(gap).includes("\n"))) continue
+    if (
+      gaps.some((gap) => !/^[\s,]*$/.test(text(gap))) ||
+      !gaps.some((gap) => text(gap).includes("\n"))
+    ) continue
     for (const [start, end, text] of gaps) edits.set(start, { end, text })
   }
 
@@ -107,10 +131,16 @@ const stackChains = (source, ext) => {
     const first = node.arguments[0].start
     if (!source.slice(node.callee.end, first).includes("\n")) breakAt(first)
     const last = node.end - 1
-    if (!/\n\s*$/.test(source.slice(node.arguments.at(-1).end, last))) breakAt(last)
+    if (!/\n\s*$/.test(source.slice(node.arguments.at(-1).end, last))) {
+      breakAt(last)
+    }
   }
 
-  for (const [start, { end, text }] of [...edits].sort(([left], [right]) => right - left)) {
+  for (
+    const [start, { end, text }] of [...edits].sort(([left], [right]) =>
+      right - left
+    )
+  ) {
     source = source.slice(0, start) + text + source.slice(end)
   }
   return source

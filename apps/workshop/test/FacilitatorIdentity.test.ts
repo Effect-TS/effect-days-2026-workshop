@@ -14,7 +14,9 @@ describe("Facilitator identity", () => {
       const { makeClient } = yield* TestApp.makeApp
       const stranger = yield* makeClient
 
-      const listError = yield* stranger.facilitator.listPresentations().pipe(Effect.flip)
+      const listError = yield* stranger.facilitator.listPresentations().pipe(
+        Effect.flip
+      )
       const createError = yield* stranger.facilitator
         .createPresentation({ payload: { title: "Sneaky" } })
         .pipe(Effect.flip)
@@ -28,7 +30,9 @@ describe("Facilitator identity", () => {
       const { makeFacilitatorClient } = yield* TestApp.makeApp
       const blank = yield* makeFacilitatorClient("   ")
 
-      const error = yield* blank.facilitator.listPresentations().pipe(Effect.flip)
+      const error = yield* blank.facilitator.listPresentations().pipe(
+        Effect.flip
+      )
 
       assert.strictEqual(error._tag, "Unauthorized")
     }))
@@ -43,7 +47,9 @@ describe("Facilitator identity", () => {
       })
       const pretender = yield* makeFacilitatorClient()
 
-      const error = yield* pretender.facilitator.listPresentations().pipe(Effect.flip)
+      const error = yield* pretender.facilitator.listPresentations().pipe(
+        Effect.flip
+      )
 
       assert.strictEqual(error._tag, "Unauthorized")
     }))

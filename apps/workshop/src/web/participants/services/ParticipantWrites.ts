@@ -22,8 +22,14 @@ export class ParticipantWrites extends Context.Service<
     let maybeWritten = Option.none<ParticipantSnapshot>()
     let maybeNewest = Option.none<ParticipantSnapshot>()
 
-    const isNewer = (snapshot: ParticipantSnapshot, maybeCurrent: Option.Option<ParticipantSnapshot>) =>
-      !Option.exists(maybeCurrent, (current) => current.revision >= snapshot.revision)
+    const isNewer = (
+      snapshot: ParticipantSnapshot,
+      maybeCurrent: Option.Option<ParticipantSnapshot>
+    ) =>
+      !Option.exists(
+        maybeCurrent,
+        (current) => current.revision >= snapshot.revision
+      )
 
     const sawSnapshot = (snapshot: ParticipantSnapshot) => {
       if (isNewer(snapshot, maybeNewest)) {
@@ -38,7 +44,8 @@ export class ParticipantWrites extends Context.Service<
           maybeWritten = Option.some(snapshot)
         }
       },
-      serverResponse: () => Option.flatMapNullishOr(maybeNewest, (newest) => newest.response),
+      serverResponse: () =>
+        Option.flatMapNullishOr(maybeNewest, (newest) => newest.response),
       overlay: (snapshot) => {
         sawSnapshot(snapshot)
         if (Option.isNone(maybeWritten)) {

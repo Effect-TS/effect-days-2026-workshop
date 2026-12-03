@@ -3,7 +3,13 @@
  * test harness. Groups are split by caller.
  */
 import { Schema } from "effect"
-import { HttpApi, HttpApiEndpoint, HttpApiError, HttpApiGroup, HttpApiSchema } from "effect/http-api"
+import {
+  HttpApi,
+  HttpApiEndpoint,
+  HttpApiError,
+  HttpApiGroup,
+  HttpApiSchema
+} from "effect/http-api"
 import {
   CreatedEmbedKey,
   EMBED_API_PREFIX,
@@ -59,25 +65,37 @@ export class FacilitatorApi extends HttpApiGroup.make("facilitator")
     })
   )
   .add(
-    HttpApiEndpoint.patch("renamePresentation", "/presentations/:presentationId", {
-      params: { presentationId: PresentationId },
-      payload: Schema.Struct({ title: Schema.String }),
-      success: Presentation,
-      error: [InvalidPresentation, PresentationNotFound]
-    })
+    HttpApiEndpoint.patch(
+      "renamePresentation",
+      "/presentations/:presentationId",
+      {
+        params: { presentationId: PresentationId },
+        payload: Schema.Struct({ title: Schema.String }),
+        success: Presentation,
+        error: [InvalidPresentation, PresentationNotFound]
+      }
+    )
   )
   .add(
-    HttpApiEndpoint.delete("deletePresentation", "/presentations/:presentationId", {
-      params: { presentationId: PresentationId },
-      error: PresentationNotFound
-    })
+    HttpApiEndpoint.delete(
+      "deletePresentation",
+      "/presentations/:presentationId",
+      {
+        params: { presentationId: PresentationId },
+        error: PresentationNotFound
+      }
+    )
   )
   .add(
-    HttpApiEndpoint.get("getPresenter", "/presentations/:presentationId/presenter", {
-      params: { presentationId: PresentationId },
-      success: PresenterSnapshot,
-      error: PresentationNotFound
-    })
+    HttpApiEndpoint.get(
+      "getPresenter",
+      "/presentations/:presentationId/presenter",
+      {
+        params: { presentationId: PresentationId },
+        success: PresenterSnapshot,
+        error: PresentationNotFound
+      }
+    )
   )
   .add(
     HttpApiEndpoint.put("changeJoinCode", "/join-code", {
@@ -86,31 +104,43 @@ export class FacilitatorApi extends HttpApiGroup.make("facilitator")
     })
   )
   .add(
-    HttpApiEndpoint.post("addMultipleChoicePoll", "/presentations/:presentationId/polls", {
-      params: { presentationId: PresentationId },
-      payload: Schema.Struct({
-        question: Schema.String,
-        options: Schema.Array(Schema.String)
-      }),
-      success: Poll,
-      error: [InvalidPoll, PresentationNotFound]
-    })
+    HttpApiEndpoint.post(
+      "addMultipleChoicePoll",
+      "/presentations/:presentationId/polls",
+      {
+        params: { presentationId: PresentationId },
+        payload: Schema.Struct({
+          question: Schema.String,
+          options: Schema.Array(Schema.String)
+        }),
+        success: Poll,
+        error: [InvalidPoll, PresentationNotFound]
+      }
+    )
   )
   .add(
-    HttpApiEndpoint.post("addWordCloudPoll", "/presentations/:presentationId/word-cloud-polls", {
-      params: { presentationId: PresentationId },
-      payload: Schema.Struct({ question: Schema.String }),
-      success: Poll,
-      error: [InvalidPoll, PresentationNotFound]
-    })
+    HttpApiEndpoint.post(
+      "addWordCloudPoll",
+      "/presentations/:presentationId/word-cloud-polls",
+      {
+        params: { presentationId: PresentationId },
+        payload: Schema.Struct({ question: Schema.String }),
+        success: Poll,
+        error: [InvalidPoll, PresentationNotFound]
+      }
+    )
   )
   .add(
-    HttpApiEndpoint.put("reorderPolls", "/presentations/:presentationId/polls/order", {
-      params: { presentationId: PresentationId },
-      payload: Schema.Struct({ pollIds: Schema.Array(PollId) }),
-      success: Presentation,
-      error: [InvalidPoll, PresentationNotFound]
-    })
+    HttpApiEndpoint.put(
+      "reorderPolls",
+      "/presentations/:presentationId/polls/order",
+      {
+        params: { presentationId: PresentationId },
+        payload: Schema.Struct({ pollIds: Schema.Array(PollId) }),
+        success: Presentation,
+        error: [InvalidPoll, PresentationNotFound]
+      }
+    )
   )
   .add(
     HttpApiEndpoint.patch("editPoll", "/polls/:pollId", {
@@ -179,9 +209,13 @@ export class FacilitatorApi extends HttpApiGroup.make("facilitator")
     })
   )
   .add(
-    HttpApiEndpoint.delete("removeParticipant", "/participants/:participantId", {
-      params: { participantId: ParticipantId }
-    })
+    HttpApiEndpoint.delete(
+      "removeParticipant",
+      "/participants/:participantId",
+      {
+        params: { participantId: ParticipantId }
+      }
+    )
   )
   .add(
     HttpApiEndpoint.get("listEmbedKeys", "/embed-keys", {
@@ -228,7 +262,13 @@ export class ParticipantApi extends HttpApiGroup.make("participant")
       params: { pollId: PollId },
       payload: ResponseInput,
       success: ParticipantSnapshot,
-      error: [PollNotFound, PollNotActive, InvalidResponse, ParticipantRemoved, HttpApiError.Unauthorized]
+      error: [
+        PollNotFound,
+        PollNotActive,
+        InvalidResponse,
+        ParticipantRemoved,
+        HttpApiError.Unauthorized
+      ]
     }).middleware(ParticipantAuthorization)
   )
   .prefix("/api/participant")
@@ -290,7 +330,10 @@ export class EmbedApi extends HttpApiGroup.make("embed")
 export class LiveApi extends HttpApiGroup.make("live")
   .add(
     HttpApiEndpoint.get("participant", "/participant", {
-      success: HttpApiSchema.StreamSse({ data: ParticipantLiveMessage, keepAlive: LIVE_KEEP_ALIVE }),
+      success: HttpApiSchema.StreamSse({
+        data: ParticipantLiveMessage,
+        keepAlive: LIVE_KEEP_ALIVE
+      }),
       // Also when the Join Code changed since the Participant joined.
       error: HttpApiError.Unauthorized
     }).middleware(ParticipantAuthorization)
@@ -298,14 +341,20 @@ export class LiveApi extends HttpApiGroup.make("live")
   .add(
     HttpApiEndpoint.get("poll", "/polls/:pollId", {
       params: { pollId: PollId },
-      success: HttpApiSchema.StreamSse({ data: ResultsLiveMessage, keepAlive: LIVE_KEEP_ALIVE }),
+      success: HttpApiSchema.StreamSse({
+        data: ResultsLiveMessage,
+        keepAlive: LIVE_KEEP_ALIVE
+      }),
       error: PollNotFound
     })
   )
   .add(
     HttpApiEndpoint.get("presentation", "/presentations/:presentationId", {
       params: { presentationId: PresentationId },
-      success: HttpApiSchema.StreamSse({ data: PresenterLiveMessage, keepAlive: LIVE_KEEP_ALIVE }),
+      success: HttpApiSchema.StreamSse({
+        data: PresenterLiveMessage,
+        keepAlive: LIVE_KEEP_ALIVE
+      }),
       error: PresentationNotFound
     }).middleware(FacilitatorAuthorization)
   )

@@ -19,5 +19,7 @@ export const ResultsView = <M>(
     return HiddenResults(h, results)
   }
 
-  return results.kind === "wordCloud" ? ResultsCloud(h, results, options) : ResultsBars(h, results)
+  return results.kind === "wordCloud"
+    ? ResultsCloud(h, results, options)
+    : ResultsBars(h, results)
 }

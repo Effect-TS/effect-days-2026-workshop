@@ -18,9 +18,13 @@ export interface DeckResults {
   readonly question: string
   /** True while Hidden Results are on and not yet revealed: only `total` is sent. */
   readonly hidden: boolean
-  readonly options: ReadonlyArray<{ readonly label: string; readonly count: number }>
+  readonly options: ReadonlyArray<
+    { readonly label: string; readonly count: number }
+  >
   /** Most given first. */
-  readonly entries: ReadonlyArray<{ readonly text: string; readonly count: number }>
+  readonly entries: ReadonlyArray<
+    { readonly text: string; readonly count: number }
+  >
   readonly total: number
   readonly revision: number
 }
@@ -57,8 +61,12 @@ export function decodeResultsMessage(data: unknown): DeckResults | null {
 }
 
 /** Whether `next` should replace `current`: snapshots after a reconnect can arrive older than the one shown. */
-export function isNewer(next: DeckResults, current: DeckResults | null): boolean {
-  return current === null || current.pollId !== next.pollId || next.revision >= current.revision
+export function isNewer(
+  next: DeckResults,
+  current: DeckResults | null
+): boolean {
+  return current === null || current.pollId !== next.pollId ||
+    next.revision >= current.revision
 }
 
 /** The Multiple Choice options as rows, in the Poll's order. */
@@ -79,7 +87,11 @@ export function cloudWords(results: DeckResults): ReadonlyArray<CloudWord> {
   const left: Array<CloudWord> = []
   const right: Array<CloudWord> = []
   results.entries.forEach((entry, i) =>
-    (i % 2 === 0 ? right : left).push({ text: entry.text, count: entry.count, size: wordSize(entry.count, most) })
+    (i % 2 === 0 ? right : left).push({
+      text: entry.text,
+      count: entry.count,
+      size: wordSize(entry.count, most)
+    })
   )
   return [...left.reverse(), ...right]
 }
@@ -99,7 +111,9 @@ const MAX_SIZE = 3.5
 
 function wordSize(count: number, most: number): number {
   if (most <= 1) return MIN_SIZE
-  return Math.round((MIN_SIZE + ((MAX_SIZE - MIN_SIZE) * (count - 1)) / (most - 1)) * 100) / 100
+  return Math.round(
+    (MIN_SIZE + ((MAX_SIZE - MIN_SIZE) * (count - 1)) / (most - 1)) * 100
+  ) / 100
 }
 
 function percent(count: number, total: number): number {
@@ -108,7 +122,8 @@ function percent(count: number, total: number): number {
 
 function decodeResults(snapshot: unknown): DeckResults | null {
   if (!isObject(snapshot)) return null
-  const { pollId, kind, question, hidden, options, entries, total, revision } = snapshot
+  const { pollId, kind, question, hidden, options, entries, total, revision } =
+    snapshot
   if (
     !isInt(pollId) ||
     (kind !== "multipleChoice" && kind !== "wordCloud") ||
@@ -131,10 +146,21 @@ function decodeResults(snapshot: unknown): DeckResults | null {
   }
   const decodedEntries: Array<DeckResults["entries"][number]> = []
   for (const entry of entries) {
-    if (!isObject(entry) || typeof entry.text !== "string" || !isInt(entry.count)) return null
+    if (
+      !isObject(entry) || typeof entry.text !== "string" || !isInt(entry.count)
+    ) return null
     decodedEntries.push({ text: entry.text, count: entry.count })
   }
-  return { pollId, kind, question, hidden, options: decodedOptions, entries: decodedEntries, total, revision }
+  return {
+    pollId,
+    kind,
+    question,
+    hidden,
+    options: decodedOptions,
+    entries: decodedEntries,
+    total,
+    revision
+  }
 }
 
 function isObject(value: unknown): value is Record<string, unknown> {

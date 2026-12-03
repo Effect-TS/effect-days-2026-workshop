@@ -10,9 +10,16 @@ import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing"
 import { Locator, TestHost } from "effect/ui/testing"
 import { AppRoute } from "../../routes.ts"
 import { participantSnapshot, results } from "../../testing/Samples.ts"
-import { JoinWithCode, ParticipantPageMessage, ParticipantPageNoDeps, Respond } from "./ParticipantPage.ts"
+import {
+  JoinWithCode,
+  ParticipantPageMessage,
+  ParticipantPageNoDeps,
+  Respond
+} from "./ParticipantPage.ts"
 
-const refused = ActionFailure.Refused({ message: "This Poll isn't active anymore." })
+const refused = ActionFailure.Refused({
+  message: "This Poll isn't active anymore."
+})
 
 /**
  * The page over a Participant whose live stream stays on `snapshot`, with a
@@ -27,28 +34,46 @@ const ParticipantPageTest = (
   ParticipantPageNoDeps.pipe(
     Component.provide(Layer.mergeAll(
       LiveParticipant.toLayer(() =>
-        Stream.make(ParticipantView.Joined({ snapshot })).pipe(Stream.concat(Stream.never))
+        Stream.make(ParticipantView.Joined({ snapshot })).pipe(
+          Stream.concat(Stream.never)
+        )
       ),
       LiveResults.toLayer(({ pollId }) =>
-        Stream.make(Option.some(results({ pollId }))).pipe(Stream.concat(Stream.never))
+        Stream.make(Option.some(results({ pollId }))).pipe(
+          Stream.concat(Stream.never)
+        )
       ),
       Respond.toLayer(() =>
         Deferred.await(answered).pipe(
-          Effect.flatMap(Option.match({ onNone: () => Effect.fail(refused), onSome: Effect.succeed }))
+          Effect.flatMap(
+            Option.match({
+              onNone: () => Effect.fail(refused),
+              onSome: Effect.succeed
+            })
+          )
         )
       ),
-      JoinWithCode.toLayer(() => Effect.succeed(ParticipantPageMessage.SucceededJoinWithCode()))
+      JoinWithCode.toLayer(() =>
+        Effect.succeed(ParticipantPageMessage.SucceededJoinWithCode())
+      )
     ))
   )
 
 const yes = HtmlLocator.role("button", { name: "Yes" })
 
-it.layer(Router.memory({ routes: AppRoute, url: "/join" }).pipe(Layer.provideMerge(TestHost.layer())), {
-  buildPerTest: true
-})("ParticipantPage", (it) => {
+it.layer(
+  Router.memory({ routes: AppRoute, url: "/join" }).pipe(
+    Layer.provideMerge(TestHost.layer())
+  ),
+  {
+    buildPerTest: true
+  }
+)("ParticipantPage", (it) => {
   it.effect("shows an answer before the server takes it, and drops it when the server refuses it", () =>
     Effect.gen(function*() {
-      const answered = yield* Deferred.make<Option.Option<ParticipantSnapshot>>()
+      const answered = yield* Deferred.make<
+        Option.Option<ParticipantSnapshot>
+      >()
       const play = yield* HtmlPlay.make(
         ParticipantPageTest({ snapshot: participantSnapshot(), answered }),
         { route: AppRoute.Join() }

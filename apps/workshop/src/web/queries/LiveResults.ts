@@ -12,19 +12,26 @@ import { ResultsWrites } from "../results/services/ResultsWrites.ts"
  * pushes. Every watcher of a Poll shares one entry and one open stream.
  * Closes soon after nothing watches it.
  */
-export class LiveResults extends Query.StreamService<LiveResults>()("workshop/LiveResults", {
-  args: { pollId: PollId },
-  success: Schema.Option(ResultsSnapshot),
-  error: LoadError,
-  idleTimeToLive: "30 seconds"
-}) {
+export class LiveResults
+  extends Query.StreamService<LiveResults>()("workshop/LiveResults", {
+    args: { pollId: PollId },
+    success: Schema.Option(ResultsSnapshot),
+    error: LoadError,
+    idleTimeToLive: "30 seconds"
+  })
+{
   /** The server's results as they are. */
   static readonly layer = this.toLayer(
     Effect.gen(function*() {
       const { queryClient } = yield* ApiClient
       const live = yield* LiveStream
 
-      return ({ pollId }) => followResults(pollId, { queryClient, live, overlay: (server) => server })
+      return ({ pollId }) =>
+        followResults(pollId, {
+          queryClient,
+          live,
+          overlay: (server) => server
+        })
     })
   )
 
@@ -40,7 +47,11 @@ export class LiveResults extends Query.StreamService<LiveResults>()("workshop/Li
       const writes = yield* ResultsWrites
 
       return ({ pollId }) =>
-        followResults(pollId, { queryClient, live, overlay: (server) => writes.follow(pollId, server) })
+        followResults(pollId, {
+          queryClient,
+          live,
+          overlay: (server) => writes.follow(pollId, server)
+        })
     })
   )
 }
@@ -51,12 +62,16 @@ function followResults(
   { live, overlay, queryClient }: {
     readonly queryClient: ApiClient["Service"]["queryClient"]
     readonly live: LiveStream["Service"]
-    readonly overlay: (server: Stream.Stream<ResultsSnapshot>) => Stream.Stream<ResultsSnapshot>
+    readonly overlay: (
+      server: Stream.Stream<ResultsSnapshot>
+    ) => Stream.Stream<ResultsSnapshot>
   }
 ): Stream.Stream<Option.Option<ResultsSnapshot>, LoadError> {
   return Stream.unwrap(
     Effect.gen(function*() {
-      const maybeFirst = yield* queryClient.results.getResults({ params: { pollId } }).pipe(
+      const maybeFirst = yield* queryClient.results.getResults({
+        params: { pollId }
+      }).pipe(
         Effect.asSome,
         Effect.catchTag("PollNotFound", () => Effect.succeedNone),
         Effect.mapError(toLoadError("this Poll's results"))
@@ -64,7 +79,10 @@ function followResults(
 
       return Option.match(maybeFirst, {
         onNone: () => Stream.make(Option.none<ResultsSnapshot>()),
-        onSome: (first) => overlay(following(first, live.poll(pollId))).pipe(Stream.map(Option.some))
+        onSome: (first) =>
+          overlay(following(first, live.poll(pollId))).pipe(
+            Stream.map(Option.some)
+          )
       })
     })
   )

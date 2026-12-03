@@ -14,7 +14,9 @@ describe("Hidden Results", () => {
         params: { pollId: poll.id },
         payload: { hiddenResults: true }
       })
-      const results = yield* (yield* makeClient).results.getResults({ params: { pollId: poll.id } })
+      const results = yield* (yield* makeClient).results.getResults({
+        params: { pollId: poll.id }
+      })
 
       assert.strictEqual(updated.resultsVisibility, "hidden")
       assert.isTrue(results.hidden)
@@ -30,11 +32,20 @@ describe("Hidden Results", () => {
       const { makeClient, makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
       const poll = yield* answeredPoll(facilitator, makeClient)
-      yield* facilitator.setHiddenResults({ params: { pollId: poll.id }, payload: { hiddenResults: true } })
+      yield* facilitator.setHiddenResults({
+        params: { pollId: poll.id },
+        payload: { hiddenResults: true }
+      })
 
-      const revealed = yield* facilitator.revealResults({ params: { pollId: poll.id } })
-      const results = yield* (yield* makeClient).results.getResults({ params: { pollId: poll.id } })
-      const snapshot = yield* facilitator.getPresenter({ params: { presentationId: poll.presentationId } })
+      const revealed = yield* facilitator.revealResults({
+        params: { pollId: poll.id }
+      })
+      const results = yield* (yield* makeClient).results.getResults({
+        params: { pollId: poll.id }
+      })
+      const snapshot = yield* facilitator.getPresenter({
+        params: { presentationId: poll.presentationId }
+      })
 
       assert.strictEqual(revealed.resultsVisibility, "revealed")
       for (const shown of [results, snapshot.activePoll!]) {
@@ -52,9 +63,14 @@ describe("Hidden Results", () => {
       const { makeClient, makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
       const poll = yield* answeredPoll(facilitator, makeClient)
-      yield* facilitator.setHiddenResults({ params: { pollId: poll.id }, payload: { hiddenResults: true } })
+      yield* facilitator.setHiddenResults({
+        params: { pollId: poll.id },
+        payload: { hiddenResults: true }
+      })
 
-      const snapshot = yield* facilitator.getPresenter({ params: { presentationId: poll.presentationId } })
+      const snapshot = yield* facilitator.getPresenter({
+        params: { presentationId: poll.presentationId }
+      })
 
       assert.isTrue(snapshot.activePoll?.hidden)
       assert.deepStrictEqual(counts(snapshot.activePoll), [
@@ -69,12 +85,23 @@ describe("Hidden Results", () => {
       const { makeClient, makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
       const poll = yield* answeredPoll(facilitator, makeClient)
-      yield* facilitator.setHiddenResults({ params: { pollId: poll.id }, payload: { hiddenResults: true } })
+      yield* facilitator.setHiddenResults({
+        params: { pollId: poll.id },
+        payload: { hiddenResults: true }
+      })
       yield* facilitator.revealResults({ params: { pollId: poll.id } })
 
-      yield* facilitator.setHiddenResults({ params: { pollId: poll.id }, payload: { hiddenResults: false } })
-      yield* facilitator.setHiddenResults({ params: { pollId: poll.id }, payload: { hiddenResults: true } })
-      const results = yield* facilitator.getPresenter({ params: { presentationId: poll.presentationId } })
+      yield* facilitator.setHiddenResults({
+        params: { pollId: poll.id },
+        payload: { hiddenResults: false }
+      })
+      yield* facilitator.setHiddenResults({
+        params: { pollId: poll.id },
+        payload: { hiddenResults: true }
+      })
+      const results = yield* facilitator.getPresenter({
+        params: { presentationId: poll.presentationId }
+      })
 
       assert.isTrue(results.activePoll?.hidden)
     }))
@@ -85,7 +112,9 @@ describe("Hidden Results", () => {
       const { facilitator } = yield* makeFacilitatorClient()
       const poll = yield* answeredPoll(facilitator, makeClient)
 
-      const results = yield* (yield* makeClient).results.getResults({ params: { pollId: poll.id } })
+      const results = yield* (yield* makeClient).results.getResults({
+        params: { pollId: poll.id }
+      })
       const [presentation] = yield* facilitator.listPresentations()
 
       assert.isFalse(results.hidden)
@@ -102,9 +131,16 @@ describe("Hidden Results", () => {
       const { facilitator } = yield* makeFacilitatorClient()
       const poll = yield* answeredPoll(facilitator, makeClient)
 
-      const revealed = yield* facilitator.revealResults({ params: { pollId: poll.id } })
-      yield* facilitator.setHiddenResults({ params: { pollId: poll.id }, payload: { hiddenResults: true } })
-      const results = yield* facilitator.getPresenter({ params: { presentationId: poll.presentationId } })
+      const revealed = yield* facilitator.revealResults({
+        params: { pollId: poll.id }
+      })
+      yield* facilitator.setHiddenResults({
+        params: { pollId: poll.id },
+        payload: { hiddenResults: true }
+      })
+      const results = yield* facilitator.getPresenter({
+        params: { presentationId: poll.presentationId }
+      })
 
       assert.strictEqual(revealed.resultsVisibility, "shown")
       assert.strictEqual(revealed.responseCount, 3)
@@ -115,13 +151,21 @@ describe("Hidden Results", () => {
     Effect.gen(function*() {
       const { makeClient, makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
-      const poll = yield* TestApp.addPoll(facilitator, "Tabs or spaces?", ["Tabs", "Spaces"])
+      const poll = yield* TestApp.addPoll(facilitator, "Tabs or spaces?", [
+        "Tabs",
+        "Spaces"
+      ])
       const ada = yield* TestApp.makeParticipant(makeClient)
 
       const hide = yield* ada.facilitator
-        .setHiddenResults({ params: { pollId: poll.id }, payload: { hiddenResults: true } })
+        .setHiddenResults({
+          params: { pollId: poll.id },
+          payload: { hiddenResults: true }
+        })
         .pipe(Effect.flip)
-      const reveal = yield* ada.facilitator.revealResults({ params: { pollId: poll.id } }).pipe(Effect.flip)
+      const reveal = yield* ada.facilitator.revealResults({
+        params: { pollId: poll.id }
+      }).pipe(Effect.flip)
 
       assert.strictEqual(hide._tag, "Unauthorized")
       assert.strictEqual(reveal._tag, "Unauthorized")
@@ -133,15 +177,22 @@ const answeredPoll = Effect.fnUntraced(function*(
   facilitator: TestApp.ApiClient["facilitator"],
   makeClient: Effect.Effect<TestApp.ApiClient>
 ) {
-  const poll: Poll = yield* TestApp.addPoll(facilitator, "Tabs or spaces?", ["Tabs", "Spaces"])
+  const poll: Poll = yield* TestApp.addPoll(facilitator, "Tabs or spaces?", [
+    "Tabs",
+    "Spaces"
+  ])
   const [tabs, spaces] = poll.options
   yield* facilitator.activatePoll({ params: { pollId: poll.id } })
   for (const optionId of [tabs!.id, spaces!.id, spaces!.id]) {
     const participant = yield* TestApp.makeParticipant(makeClient)
-    yield* participant.participant.respond({ params: { pollId: poll.id }, payload: { optionId } })
+    yield* participant.participant.respond({
+      params: { pollId: poll.id },
+      payload: { optionId }
+    })
   }
 
   return poll
 })
 
-const counts = (results: ResultsSnapshot) => results.options.map((option) => [option.label, option.count ?? null])
+const counts = (results: ResultsSnapshot) =>
+  results.options.map((option) => [option.label, option.count ?? null])

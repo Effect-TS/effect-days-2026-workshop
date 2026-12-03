@@ -18,7 +18,9 @@ const devToolsLayer = (): Layer.Layer<never> =>
   import.meta.env.MODE === "development"
     ? Layer.unwrap(
       Effect.promise(() => import("@effect/ui-devtools")).pipe(
-        Effect.map(({ DevTools }) => DevTools.layer({ server: DEVTOOLS_SERVER }))
+        Effect.map(({ DevTools }) =>
+          DevTools.layer({ server: DEVTOOLS_SERVER })
+        )
       )
     )
     : Layer.empty
@@ -29,7 +31,8 @@ const devToolsLayer = (): Layer.Layer<never> =>
  * `VITE_TELEMETRY=off` to leave it out of the dev build too.
  */
 const telemetryLayer = (): Layer.Layer<never> =>
-  import.meta.env.MODE === "development" && import.meta.env.VITE_TELEMETRY !== "off"
+  import.meta.env.MODE === "development" &&
+    import.meta.env.VITE_TELEMETRY !== "off"
     ? Layer.unwrap(
       Effect.promise(() => import("./telemetry/Telemetry.ts")).pipe(
         Effect.map(({ TelemetryLayer }) => TelemetryLayer)
@@ -42,8 +45,19 @@ const telemetryLayer = (): Layer.Layer<never> =>
  * only the platform's are provided here: the Router, the HTTP client, the
  * devtools and telemetry.
  */
-const Main = Layer.suspend(() => BrowserHost.mount(App, Router.props(AppRoute), document.getElementById("app")!)).pipe(
-  Layer.provide([BrowserRouter.layer({ routes: AppRoute }), FetchHttpClient.layer, devToolsLayer(), telemetryLayer()])
+const Main = Layer.suspend(() =>
+  BrowserHost.mount(
+    App,
+    Router.props(AppRoute),
+    document.getElementById("app")!
+  )
+).pipe(
+  Layer.provide([
+    BrowserRouter.layer({ routes: AppRoute }),
+    FetchHttpClient.layer,
+    devToolsLayer(),
+    telemetryLayer()
+  ])
 )
 
 // A browser can cache a failed chunk request and fail every later load of

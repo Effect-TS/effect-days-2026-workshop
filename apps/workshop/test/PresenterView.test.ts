@@ -8,9 +8,14 @@ describe("Presenter View", () => {
     Effect.gen(function*() {
       const { makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
-      const poll = yield* TestApp.addPoll(facilitator, "Tabs or spaces?", ["Tabs", "Spaces"])
+      const poll = yield* TestApp.addPoll(facilitator, "Tabs or spaces?", [
+        "Tabs",
+        "Spaces"
+      ])
 
-      const presenter = yield* facilitator.getPresenter({ params: { presentationId: poll.presentationId } })
+      const presenter = yield* facilitator.getPresenter({
+        params: { presentationId: poll.presentationId }
+      })
 
       assert.strictEqual(presenter.joinCode, TestApp.TEST_JOIN_CODE)
       assert.strictEqual(presenter.presentationId, poll.presentationId)
@@ -21,19 +26,29 @@ describe("Presenter View", () => {
     Effect.gen(function*() {
       const { makeClient, makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
-      const poll = yield* TestApp.addPoll(facilitator, "Tabs or spaces?", ["Tabs", "Spaces"])
+      const poll = yield* TestApp.addPoll(facilitator, "Tabs or spaces?", [
+        "Tabs",
+        "Spaces"
+      ])
       const [tabs, spaces] = poll.options
       yield* facilitator.activatePoll({ params: { pollId: poll.id } })
       for (const optionId of [tabs!.id, spaces!.id, spaces!.id]) {
         const participant = yield* TestApp.makeParticipant(makeClient)
-        yield* participant.participant.respond({ params: { pollId: poll.id }, payload: { optionId } })
+        yield* participant.participant.respond({
+          params: { pollId: poll.id },
+          payload: { optionId }
+        })
       }
 
-      const snapshot = yield* facilitator.getPresenter({ params: { presentationId: poll.presentationId } })
+      const snapshot = yield* facilitator.getPresenter({
+        params: { presentationId: poll.presentationId }
+      })
 
       assert.strictEqual(snapshot.activePoll?.pollId, poll.id)
       assert.deepStrictEqual(
-        snapshot.activePoll?.options.map((option) => [option.label, option.count]),
+        snapshot.activePoll?.options.map((
+          option
+        ) => [option.label, option.count]),
         [
           ["Tabs", 1],
           ["Spaces", 2]
@@ -46,11 +61,19 @@ describe("Presenter View", () => {
     Effect.gen(function*() {
       const { makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
-      const shown = yield* TestApp.addPoll(facilitator, "Tabs or spaces?", ["Tabs", "Spaces"])
-      const elsewhere = yield* TestApp.addPoll(facilitator, "Vim or Emacs?", ["Vim", "Emacs"])
+      const shown = yield* TestApp.addPoll(facilitator, "Tabs or spaces?", [
+        "Tabs",
+        "Spaces"
+      ])
+      const elsewhere = yield* TestApp.addPoll(facilitator, "Vim or Emacs?", [
+        "Vim",
+        "Emacs"
+      ])
       yield* facilitator.activatePoll({ params: { pollId: elsewhere.id } })
 
-      const snapshot = yield* facilitator.getPresenter({ params: { presentationId: shown.presentationId } })
+      const snapshot = yield* facilitator.getPresenter({
+        params: { presentationId: shown.presentationId }
+      })
 
       assert.isNull(snapshot.activePoll)
     }))
@@ -59,11 +82,16 @@ describe("Presenter View", () => {
     Effect.gen(function*() {
       const { makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
-      const poll = yield* TestApp.addPoll(facilitator, "Tabs or spaces?", ["Tabs", "Spaces"])
+      const poll = yield* TestApp.addPoll(facilitator, "Tabs or spaces?", [
+        "Tabs",
+        "Spaces"
+      ])
       yield* facilitator.activatePoll({ params: { pollId: poll.id } })
 
       yield* facilitator.closePoll({ params: { pollId: poll.id } })
-      const snapshot = yield* facilitator.getPresenter({ params: { presentationId: poll.presentationId } })
+      const snapshot = yield* facilitator.getPresenter({
+        params: { presentationId: poll.presentationId }
+      })
 
       assert.isNull(snapshot.activePoll)
     }))
@@ -72,7 +100,10 @@ describe("Presenter View", () => {
     Effect.gen(function*() {
       const { makeClient, makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
-      const poll = yield* TestApp.addPoll(facilitator, "Tabs or spaces?", ["Tabs", "Spaces"])
+      const poll = yield* TestApp.addPoll(facilitator, "Tabs or spaces?", [
+        "Tabs",
+        "Spaces"
+      ])
       const ada = yield* TestApp.makeParticipant(makeClient)
 
       const error = yield* ada.facilitator

@@ -18,13 +18,18 @@ export const JoinCodeVersion = Schema.Int.pipe(Schema.brand("JoinCodeVersion"))
 export type JoinCodeVersion = typeof JoinCodeVersion.Type
 
 /** A Participant as their signed cookie names them: their id and the Join Code they joined with. */
-export const Participant = Schema.Struct({ id: ParticipantId, joinCodeVersion: JoinCodeVersion })
+export const Participant = Schema.Struct({
+  id: ParticipantId,
+  joinCodeVersion: JoinCodeVersion
+})
 export type Participant = typeof Participant.Type
 
 /** The Participant making the current request, provided by `ParticipantAuthorization`. */
-export class CurrentParticipant extends Context.Service<CurrentParticipant, Participant>()(
-  "workshop/CurrentParticipant"
-) {}
+export class CurrentParticipant
+  extends Context.Service<CurrentParticipant, Participant>()(
+    "workshop/CurrentParticipant"
+  )
+{}
 
 /**
  * Fails with `Unauthorized` unless the request carries a valid, unexpired
@@ -87,19 +92,28 @@ export const ParticipantSummary = Schema.Struct({
 export type ParticipantSummary = typeof ParticipantSummary.Type
 
 /** A Facilitator removed this Participant, so their Responses are no longer accepted. */
-export class ParticipantRemoved extends Schema.TaggedError<ParticipantRemoved, { readonly brand: unique symbol }>()(
+export class ParticipantRemoved extends Schema.TaggedError<
+  ParticipantRemoved,
+  { readonly brand: unique symbol }
+>()(
   "ParticipantRemoved",
   { message: Schema.String },
   { httpApiStatus: 403 }
 ) {}
 
-export class InvalidJoinCode extends Schema.TaggedError<InvalidJoinCode, { readonly brand: unique symbol }>()(
+export class InvalidJoinCode extends Schema.TaggedError<
+  InvalidJoinCode,
+  { readonly brand: unique symbol }
+>()(
   "InvalidJoinCode",
   { message: Schema.String },
   { httpApiStatus: 400 }
 ) {}
 
-export class PollNotActive extends Schema.TaggedError<PollNotActive, { readonly brand: unique symbol }>()(
+export class PollNotActive extends Schema.TaggedError<
+  PollNotActive,
+  { readonly brand: unique symbol }
+>()(
   "PollNotActive",
   { message: Schema.String },
   { httpApiStatus: 409 }
@@ -116,7 +130,10 @@ export const InvalidResponseReason = Schema.TaggedUnion({
 })
 export type InvalidResponseReason = typeof InvalidResponseReason.Type
 
-export class InvalidResponse extends Schema.TaggedError<InvalidResponse, { readonly brand: unique symbol }>()(
+export class InvalidResponse extends Schema.TaggedError<
+  InvalidResponse,
+  { readonly brand: unique symbol }
+>()(
   "InvalidResponse",
   { reason: InvalidResponseReason },
   { httpApiStatus: 400 }
@@ -127,7 +144,10 @@ export class InvalidResponse extends Schema.TaggedError<InvalidResponse, { reado
  * they must join again. The API answers it as `Unauthorized`, like an expired
  * cookie; it is declared so it can cross Durable Object RPC.
  */
-export class JoinCodeChanged extends Schema.TaggedError<JoinCodeChanged, { readonly brand: unique symbol }>()(
+export class JoinCodeChanged extends Schema.TaggedError<
+  JoinCodeChanged,
+  { readonly brand: unique symbol }
+>()(
   "JoinCodeChanged",
   { message: Schema.String },
   { httpApiStatus: 401 }

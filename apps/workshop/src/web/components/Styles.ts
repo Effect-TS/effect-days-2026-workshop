@@ -12,8 +12,10 @@ const buttonBase =
 const buttonVariants: Record<ButtonVariant, string> = {
   primary: "border-primary bg-primary text-primary-foreground hover:opacity-90",
   outline: "border-border-strong bg-transparent text-foreground hover:bg-muted",
-  ghost: "border-transparent bg-transparent text-muted-foreground hover:bg-muted hover:text-foreground",
-  danger: "border-destructive/35 bg-transparent text-destructive hover:bg-destructive/10"
+  ghost:
+    "border-transparent bg-transparent text-muted-foreground hover:bg-muted hover:text-foreground",
+  danger:
+    "border-destructive/35 bg-transparent text-destructive hover:bg-destructive/10"
 }
 
 const buttonSizes: Record<ButtonSize, string> = {
@@ -23,8 +25,10 @@ const buttonSizes: Record<ButtonSize, string> = {
   iconSm: "size-6"
 }
 
-export const button = (variant: ButtonVariant = "outline", size: ButtonSize = "md") =>
-  `${buttonBase} ${buttonVariants[variant]} ${buttonSizes[size]}`
+export const button = (
+  variant: ButtonVariant = "outline",
+  size: ButtonSize = "md"
+) => `${buttonBase} ${buttonVariants[variant]} ${buttonSizes[size]}`
 
 /** A small outlined label, such as a Poll's kind. */
 export const badge =

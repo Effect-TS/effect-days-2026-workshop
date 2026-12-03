@@ -8,11 +8,16 @@ describe("Multiple Choice Polls", () => {
     Effect.gen(function*() {
       const { makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
-      const presentation = yield* facilitator.createPresentation({ payload: { title: "Effect in production" } })
+      const presentation = yield* facilitator.createPresentation({
+        payload: { title: "Effect in production" }
+      })
 
       const first = yield* facilitator.addMultipleChoicePoll({
         params: { presentationId: presentation.id },
-        payload: { question: "  Which runtime do you deploy to?  ", options: [" Node ", "Bun", "Workers"] }
+        payload: {
+          question: "  Which runtime do you deploy to?  ",
+          options: [" Node ", "Bun", "Workers"]
+        }
       })
       yield* facilitator.addMultipleChoicePoll({
         params: { presentationId: presentation.id },
@@ -33,8 +38,16 @@ describe("Multiple Choice Polls", () => {
           options: poll.options.map((option) => option.label)
         })),
         [
-          { question: "Which runtime do you deploy to?", kind: "multipleChoice", options: ["Node", "Bun", "Workers"] },
-          { question: "Tabs or spaces?", kind: "multipleChoice", options: ["Tabs", "Spaces"] }
+          {
+            question: "Which runtime do you deploy to?",
+            kind: "multipleChoice",
+            options: ["Node", "Bun", "Workers"]
+          },
+          {
+            question: "Tabs or spaces?",
+            kind: "multipleChoice",
+            options: ["Tabs", "Spaces"]
+          }
         ]
       )
     }))
@@ -43,7 +56,9 @@ describe("Multiple Choice Polls", () => {
     Effect.gen(function*() {
       const { makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
-      const presentation = yield* facilitator.createPresentation({ payload: { title: "Talk" } })
+      const presentation = yield* facilitator.createPresentation({
+        payload: { title: "Talk" }
+      })
 
       const poll = yield* facilitator.addMultipleChoicePoll({
         params: { presentationId: presentation.id },
@@ -51,7 +66,10 @@ describe("Multiple Choice Polls", () => {
       })
       const [listed] = yield* facilitator.listPresentations()
 
-      assert.strictEqual(new Set(poll.options.map((option) => option.id)).size, 3)
+      assert.strictEqual(
+        new Set(poll.options.map((option) => option.id)).size,
+        3
+      )
       assert.deepStrictEqual(listed?.polls[0]?.options, poll.options)
     }))
 
@@ -61,8 +79,12 @@ describe("Multiple Choice Polls", () => {
       const alice = yield* makeFacilitatorClient("alice@example.com")
       const bob = yield* makeFacilitatorClient("bob@example.com")
 
-      yield* alice.facilitator.createPresentation({ payload: { title: "Morning talk" } })
-      yield* bob.facilitator.createPresentation({ payload: { title: "Afternoon talk" } })
+      yield* alice.facilitator.createPresentation({
+        payload: { title: "Morning talk" }
+      })
+      yield* bob.facilitator.createPresentation({
+        payload: { title: "Afternoon talk" }
+      })
       const seenByAlice = yield* alice.facilitator.listPresentations()
 
       assert.deepStrictEqual(
@@ -75,7 +97,9 @@ describe("Multiple Choice Polls", () => {
     Effect.gen(function*() {
       const { makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
-      const presentation = yield* facilitator.createPresentation({ payload: { title: "Talk" } })
+      const presentation = yield* facilitator.createPresentation({
+        payload: { title: "Talk" }
+      })
       const add = (options: ReadonlyArray<string>) =>
         facilitator.addMultipleChoicePoll({
           params: { presentationId: presentation.id },
@@ -83,18 +107,31 @@ describe("Multiple Choice Polls", () => {
         })
 
       const tooFew = yield* add(["Only"]).pipe(Effect.flip)
-      const tooMany = yield* add(Array.from({ length: 11 }, (_, i) => `Option ${i + 1}`)).pipe(Effect.flip)
+      const tooMany = yield* add(
+        Array.from({ length: 11 }, (_, i) => `Option ${i + 1}`)
+      ).pipe(Effect.flip)
       const blankOption = yield* add(["Yes", "   "]).pipe(Effect.flip)
       yield* add(["Yes", "No"])
       yield* add(Array.from({ length: 10 }, (_, i) => `Option ${i + 1}`))
       const [listed] = yield* facilitator.listPresentations()
 
       assert.strictEqual(tooFew._tag, "InvalidPoll")
-      assert.deepStrictEqual(TestApp.reasonOf(tooFew), { _tag: "OptionCount", min: 2, max: 10 })
+      assert.deepStrictEqual(TestApp.reasonOf(tooFew), {
+        _tag: "OptionCount",
+        min: 2,
+        max: 10
+      })
       assert.strictEqual(tooMany._tag, "InvalidPoll")
-      assert.deepStrictEqual(TestApp.reasonOf(tooMany), { _tag: "OptionCount", min: 2, max: 10 })
+      assert.deepStrictEqual(TestApp.reasonOf(tooMany), {
+        _tag: "OptionCount",
+        min: 2,
+        max: 10
+      })
       assert.strictEqual(blankOption._tag, "InvalidPoll")
-      assert.deepStrictEqual(TestApp.reasonOf(blankOption), { _tag: "OptionLabelLength", max: 60 })
+      assert.deepStrictEqual(TestApp.reasonOf(blankOption), {
+        _tag: "OptionLabelLength",
+        max: 60
+      })
       assert.deepStrictEqual(
         listed?.polls.map((poll) => poll.options.length),
         [2, 10]
@@ -105,7 +142,9 @@ describe("Multiple Choice Polls", () => {
     Effect.gen(function*() {
       const { makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
-      const presentation = yield* facilitator.createPresentation({ payload: { title: "Talk" } })
+      const presentation = yield* facilitator.createPresentation({
+        payload: { title: "Talk" }
+      })
 
       const error = yield* facilitator
         .addMultipleChoicePoll({
@@ -115,7 +154,10 @@ describe("Multiple Choice Polls", () => {
         .pipe(Effect.flip)
 
       assert.strictEqual(error._tag, "InvalidPoll")
-      assert.deepStrictEqual(TestApp.reasonOf(error), { _tag: "QuestionLength", max: 200 })
+      assert.deepStrictEqual(TestApp.reasonOf(error), {
+        _tag: "QuestionLength",
+        max: 200
+      })
     }))
 
   it.effect("adding a Poll to a missing Presentation fails with PresentationNotFound", () =>

@@ -35,8 +35,12 @@ export const FormDialog = <M, C extends View.Children<M>>(
   const view = (dialog: DialogParts) =>
     h.div.class("contents").children(
       dialog.portal(h.div)?.children(
-        dialog.backdrop(h.div.class("fixed inset-0 bg-black/55 backdrop-blur-[2px]")),
-        dialog.viewport(h.div.class("fixed inset-0 grid place-items-center overflow-auto p-4")).children(
+        dialog.backdrop(
+          h.div.class("fixed inset-0 bg-black/55 backdrop-blur-[2px]")
+        ),
+        dialog.viewport(
+          h.div.class("fixed inset-0 grid place-items-center overflow-auto p-4")
+        ).children(
           dialog
             .popup(
               h.div.class(
@@ -48,12 +52,19 @@ export const FormDialog = <M, C extends View.Children<M>>(
                 onEmit: () => options.onSubmit,
                 view: (form) =>
                   form.root(h.form.class("flex flex-col gap-4 p-5")).children(
-                    dialog.title(h.h2.class("text-base font-semibold tracking-tight")).children(options.title),
+                    dialog.title(
+                      h.h2.class("text-base font-semibold tracking-tight")
+                    ).children(options.title),
                     options.body(dialog),
                     h.div.class("mt-1 flex justify-end gap-2").children(
-                      ActionButton(h, { element: dialog.close(h.button), variant: "ghost" }).children("Cancel"),
                       ActionButton(h, {
-                        element: options.focusSubmit === true ? dialog.initialFocus(h.button) : h.button,
+                        element: dialog.close(h.button),
+                        variant: "ghost"
+                      }).children("Cancel"),
+                      ActionButton(h, {
+                        element: options.focusSubmit === true
+                          ? dialog.initialFocus(h.button)
+                          : h.button,
                         type: "submit",
                         variant: options.variant,
                         disabled: options.busy
@@ -74,5 +85,10 @@ export const FormDialog = <M, C extends View.Children<M>>(
 
   return options.role === "alert"
     ? AlertDialog(h, { key: options.key, props: { open: true }, onEmit, view })
-    : Dialog(h, { key: options.key, props: { open: true, disablePointerDismissal: true }, onEmit, view })
+    : Dialog(h, {
+      key: options.key,
+      props: { open: true, disablePointerDismissal: true },
+      onEmit,
+      view
+    })
 }

@@ -25,10 +25,17 @@ import {
 
 const { $renderContext } = useSlideContext()
 const { isPrintMode } = useNav()
-const live = computed(() => shouldActivatePoll({ renderContext: $renderContext.value, printMode: isPrintMode.value }))
+const live = computed(() =>
+  shouldActivatePoll({
+    renderContext: $renderContext.value,
+    printMode: isPrintMode.value
+  })
+)
 
 const draft = ref("")
-const chosen = computed(() => presentations.value?.find((p) => p.id === presentationId.value) ?? null)
+const chosen = computed(() =>
+  presentations.value?.find((p) => p.id === presentationId.value) ?? null
+)
 
 function submitKey() {
   const key = draft.value.trim()
@@ -50,8 +57,18 @@ onMounted(() => {
     <template v-else-if="live">
       <section>
         <h3>Embed Key</h3>
-        <form v-if="embedKey === null" class="setup-row" @submit.prevent="submitKey">
-          <input v-model="draft" type="password" autocomplete="off" placeholder="ek_…" aria-label="Embed Key" />
+        <form
+          v-if="embedKey === null"
+          class="setup-row"
+          @submit.prevent="submitKey"
+        >
+          <input
+            v-model="draft"
+            type="password"
+            autocomplete="off"
+            placeholder="ek_…"
+            aria-label="Embed Key"
+          />
           <button type="submit">Save</button>
         </form>
         <div v-else class="setup-row">
@@ -63,7 +80,9 @@ onMounted(() => {
 
       <section v-if="embedKey !== null && presentations !== null">
         <h3>Presentation</h3>
-        <p v-if="presentations.length === 0">No Presentations yet. Create one on the Dashboard.</p>
+        <p v-if="presentations.length === 0">
+          No Presentations yet. Create one on the Dashboard.
+        </p>
         <div class="setup-choices">
           <button
             v-for="presentation in presentations"
@@ -72,17 +91,22 @@ onMounted(() => {
             :class="{ chosen: presentation.id === presentationId }"
             @click="choosePresentation(presentation.id)"
           >
-            {{ presentation.title }} <span>{{ presentation.polls.length }} Polls</span>
+            {{ presentation.title }} <span>{{ presentation.polls.length }}
+              Polls</span>
           </button>
         </div>
-        <button type="button" class="setup-refresh" @click="loadPresentations">Refresh</button>
+        <button type="button" class="setup-refresh" @click="loadPresentations">
+          Refresh
+        </button>
       </section>
 
       <section v-if="chosen !== null">
         <h3>Polls</h3>
         <ol class="setup-polls">
           <li v-for="(poll, index) in chosen.polls" :key="poll.id">
-            <code>&lt;LivePoll :poll="{{ index + 1 }}" /&gt;</code> {{ poll.question }}
+            <code>&lt;LivePoll :poll="{{ index + 1 }}" /&gt;</code> {{
+              poll.question
+            }}
           </li>
         </ol>
       </section>

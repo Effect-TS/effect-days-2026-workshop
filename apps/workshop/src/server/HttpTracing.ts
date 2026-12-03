@@ -6,9 +6,20 @@
  * Alchemy runs `HttpMiddleware.tracer` for every request; {@link EventLayer}
  * configures it, per event, through `Alchemy.Telemetry.layer`.
  */
-import { Api, CLOUDFLARE_ACCESS_JWT_HEADER, OTLP_PROXY_PREFIX, STAND_IN_FACILITATOR_HEADER } from "@workshop/domain"
+import {
+  Api,
+  CLOUDFLARE_ACCESS_JWT_HEADER,
+  OTLP_PROXY_PREFIX,
+  STAND_IN_FACILITATOR_HEADER
+} from "@workshop/domain"
 import { Layer } from "effect"
-import { FindMyWay, Headers, HttpMiddleware, type HttpServerRequest, UrlParams } from "effect/http"
+import {
+  FindMyWay,
+  Headers,
+  HttpMiddleware,
+  type HttpServerRequest,
+  UrlParams
+} from "effect/http"
 import { HttpApi } from "effect/http-api"
 
 /**
@@ -26,14 +37,21 @@ export const EventLayer = Layer.suspend(() =>
 )
 
 /** `METHOD /route/:template` for a known route, else just the method. Never raw ids or query strings. */
-export const serverSpanName = (request: HttpServerRequest.HttpServerRequest): string => {
+export const serverSpanName = (
+  request: HttpServerRequest.HttpServerRequest
+): string => {
   const found = routes.find(request.method, request.url)
-  return found === undefined ? request.method : `${request.method} ${found.handler}`
+  return found === undefined
+    ? request.method
+    : `${request.method} ${found.handler}`
 }
 
 /** True for a browser's telemetry post to the OTLP relay, which must not be traced itself. */
-export const isOtlpProxyRequest = (request: HttpServerRequest.HttpServerRequest) =>
-  request.url === OTLP_PROXY_PREFIX || request.url.startsWith(`${OTLP_PROXY_PREFIX}/`)
+export const isOtlpProxyRequest = (
+  request: HttpServerRequest.HttpServerRequest
+) =>
+  request.url === OTLP_PROXY_PREFIX ||
+  request.url.startsWith(`${OTLP_PROXY_PREFIX}/`)
 
 // -----------------------------------------------------------------------------
 // Helpers
@@ -68,7 +86,9 @@ const routes = (() => {
   HttpApi.reflect(Api, {
     onGroup: () => {},
     onEndpoint: ({ endpoint }) => {
-      if (isPathInput(endpoint.path)) router.on(endpoint.method, endpoint.path, endpoint.path)
+      if (isPathInput(endpoint.path)) {
+        router.on(endpoint.method, endpoint.path, endpoint.path)
+      }
     }
   })
   return router

@@ -1,8 +1,15 @@
 import { assert, describe, it } from "@effect/vitest"
 import { Cause, Effect, Option, Schema } from "effect"
-import { HttpClientError, HttpClientRequest, HttpClientResponse } from "effect/http"
+import {
+  HttpClientError,
+  HttpClientRequest,
+  HttpClientResponse
+} from "effect/http"
 import { AsyncResult } from "effect/reactivity"
-import { matchLoadable, refreshFailure } from "../src/web/components/Loadable.ts"
+import {
+  matchLoadable,
+  refreshFailure
+} from "../src/web/components/Loadable.ts"
 import {
   ApiRefused,
   ApiResponseInvalid,
@@ -17,23 +24,39 @@ const toError = toLoadError("the Presentations")
 describe("Query load errors", () => {
   it("a network failure is ApiUnreachable, and a timeout says so", () => {
     const network = toError(
-      new HttpClientError.HttpClientError({ reason: new HttpClientError.TransportError({ request }) })
+      new HttpClientError.HttpClientError({
+        reason: new HttpClientError.TransportError({ request })
+      })
     )
     assert.instanceOf(network, ApiUnreachable)
-    assert.strictEqual(network.message, "Couldn't reach the Workshop to load the Presentations. Check your connection.")
+    assert.strictEqual(
+      network.message,
+      "Couldn't reach the Workshop to load the Presentations. Check your connection."
+    )
 
     const timedOut = toError(
       new HttpClientError.HttpClientError({
-        reason: new HttpClientError.TransportError({ request, cause: new Cause.TimeoutError() })
+        reason: new HttpClientError.TransportError({
+          request,
+          cause: new Cause.TimeoutError()
+        })
       })
     )
-    assert.strictEqual(timedOut.message, "The Workshop took too long to send the Presentations. Check your connection.")
+    assert.strictEqual(
+      timedOut.message,
+      "The Workshop took too long to send the Presentations. Check your connection."
+    )
   })
 
   it("an error status is ApiRefused with its status in the message", () => {
-    const response = HttpClientResponse.fromWeb(request, new Response(null, { status: 503 }))
+    const response = HttpClientResponse.fromWeb(
+      request,
+      new Response(null, { status: 503 })
+    )
     const refused = toError(
-      new HttpClientError.HttpClientError({ reason: new HttpClientError.StatusCodeError({ request, response }) })
+      new HttpClientError.HttpClientError({
+        reason: new HttpClientError.StatusCodeError({ request, response })
+      })
     )
     assert.instanceOf(refused, ApiRefused)
     assert.strictEqual(
@@ -51,7 +74,9 @@ describe("Query load errors", () => {
   })
 
   it("an unreadable response is ApiResponseInvalid", () => {
-    const invalid = toError(Effect.runSync(Effect.flip(Schema.decodeUnknownEffect(Schema.String)(1))))
+    const invalid = toError(
+      Effect.runSync(Effect.flip(Schema.decodeUnknownEffect(Schema.String)(1)))
+    )
     assert.instanceOf(invalid, ApiResponseInvalid)
     assert.strictEqual(
       invalid.message,
@@ -61,7 +86,10 @@ describe("Query load errors", () => {
 })
 
 describe("Stale-while-revalidate rendering", () => {
-  const unreachable = new ApiUnreachable({ resource: "the Presentations", timedOut: false })
+  const unreachable = new ApiUnreachable({
+    resource: "the Presentations",
+    timedOut: false
+  })
   const render = (result: AsyncResult.AsyncResult<string, LoadError>) =>
     matchLoadable(result, {
       onLoading: () => "loading",
@@ -79,7 +107,10 @@ describe("Stale-while-revalidate rendering", () => {
   })
 
   it("shows the error's message when nothing has loaded", () => {
-    assert.strictEqual(render(AsyncResult.fail(unreachable)), `failed: ${unreachable.message}`)
+    assert.strictEqual(
+      render(AsyncResult.fail(unreachable)),
+      `failed: ${unreachable.message}`
+    )
   })
 
   it("keeps the last value through a failed refetch, with the failure alongside", () => {
@@ -88,11 +119,16 @@ describe("Stale-while-revalidate rendering", () => {
     })
     assert.strictEqual(render(failed), `loaded (stale: ${unreachable.message})`)
     assert.deepStrictEqual(AsyncResult.value(failed), Option.some("loaded"))
-    assert.deepStrictEqual(refreshFailure(failed), Option.some(unreachable.message))
+    assert.deepStrictEqual(
+      refreshFailure(failed),
+      Option.some(unreachable.message)
+    )
   })
 
   it("keeps the last value while a refetch runs", () => {
-    const refetching = AsyncResult.success<string, LoadError>("loaded", { waiting: true })
+    const refetching = AsyncResult.success<string, LoadError>("loaded", {
+      waiting: true
+    })
     assert.strictEqual(render(refetching), "loaded")
     assert.deepStrictEqual(refreshFailure(refetching), Option.none())
   })

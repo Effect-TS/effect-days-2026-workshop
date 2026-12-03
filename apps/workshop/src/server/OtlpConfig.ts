@@ -34,7 +34,8 @@ export const OtlpTarget: Config.Config<Option.Option<OtlpTarget>> = Config.all({
       ),
       (value): OtlpTarget => ({
         endpoint: value,
-        headers: Option.filter(headers, (value) => Redacted.value(value).trim() !== "")
+        headers: Option.filter(headers, (value) =>
+          Redacted.value(value).trim() !== "")
       })
     )
   )
@@ -44,11 +45,18 @@ export const OtlpTarget: Config.Config<Option.Option<OtlpTarget>> = Config.all({
 export const headersOf = (target: OtlpTarget): Record<string, string> =>
   Option.match(target.headers, {
     onNone: () => ({}),
-    onSome: (headers) => Object.fromEntries(Array.getSomes(Array.map(Redacted.value(headers).split(","), parseHeader)))
+    onSome: (headers) =>
+      Object.fromEntries(
+        Array.getSomes(
+          Array.map(Redacted.value(headers).split(","), parseHeader)
+        )
+      )
   })
 
 /** One `key=value` entry of `OTEL_EXPORTER_OTLP_HEADERS`, its value URL-decoded when it can be; none without a key. */
-const parseHeader = (entry: string): Option.Option<readonly [string, string]> => {
+const parseHeader = (
+  entry: string
+): Option.Option<readonly [string, string]> => {
   const eq = entry.indexOf("=")
   const key = entry.slice(0, eq).trim()
   if (eq === -1 || key === "") {
@@ -68,9 +76,12 @@ const parseHeader = (entry: string): Option.Option<readonly [string, string]> =>
  * (`LocalTelemetry.ts`), if any. Deploy time only: `alchemy.run.ts` provides
  * it to the Worker's declaration.
  */
-export const LocalCollector = Context.Reference<Option.Option<string>>("workshop/OtlpConfig/LocalCollector", {
-  defaultValue: () => Option.none()
-})
+export const LocalCollector = Context.Reference<Option.Option<string>>(
+  "workshop/OtlpConfig/LocalCollector",
+  {
+    defaultValue: () => Option.none()
+  }
+)
 
 /**
  * The telemetry entries of the Worker's env, at deploy time: the configured
@@ -84,7 +95,11 @@ export const envBindings = Effect.gen(function*() {
 
   const maybeTarget = Option.orElse(
     maybeConfigured,
-    () => Option.map(maybeLocal, (endpoint): OtlpTarget => ({ endpoint, headers: Option.none() }))
+    () =>
+      Option.map(
+        maybeLocal,
+        (endpoint): OtlpTarget => ({ endpoint, headers: Option.none() })
+      )
   )
   if (Option.isNone(maybeTarget)) {
     return {}
@@ -94,6 +109,8 @@ export const envBindings = Effect.gen(function*() {
 
   return {
     OTEL_EXPORTER_OTLP_ENDPOINT: target.endpoint,
-    ...(Option.isSome(target.headers) ? { OTEL_EXPORTER_OTLP_HEADERS: target.headers.value } : {})
+    ...(Option.isSome(target.headers)
+      ? { OTEL_EXPORTER_OTLP_HEADERS: target.headers.value }
+      : {})
   }
 })

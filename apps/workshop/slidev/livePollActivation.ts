@@ -22,5 +22,6 @@ export interface SlideRendering {
 export function shouldActivatePoll(rendering: SlideRendering): boolean {
   if (rendering.printMode) return false
 
-  return rendering.renderContext === "slide" || rendering.renderContext === "presenter"
+  return rendering.renderContext === "slide" ||
+    rendering.renderContext === "presenter"
 }

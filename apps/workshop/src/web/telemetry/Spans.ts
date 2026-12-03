@@ -34,20 +34,27 @@ export function redactedUrlParams(): ReadonlyArray<string | RegExp> {
 
 /** `workshop.outcome` for a failure: its `_tag`, or "failure" for an untagged error. */
 export function failureTag(error: unknown): string {
-  return Predicate.hasProperty(error, "_tag") && Predicate.isString(error._tag) ? error._tag : "failure"
+  return Predicate.hasProperty(error, "_tag") && Predicate.isString(error._tag)
+    ? error._tag
+    : "failure"
 }
 
 /**
  * Records the outcome on the current span as `workshop.outcome`: "ok", or the
  * failure's `_tag`. Use before the failure is turned into a value.
  */
-export const withOutcome = <A, E, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> =>
+export const withOutcome = <A, E, R>(
+  effect: Effect.Effect<A, E, R>
+): Effect.Effect<A, E, R> =>
   effect.pipe(
     Effect.tap(() => Effect.annotateCurrentSpan(Attr.outcome, "ok")),
-    Effect.tapError((error) => Effect.annotateCurrentSpan(Attr.outcome, failureTag(error)))
+    Effect.tapError((error) =>
+      Effect.annotateCurrentSpan(Attr.outcome, failureTag(error))
+    )
   )
 
 /** Adds `attributes` to the current span (a Command's run span, inside its handler) before running `effect`. */
 export const annotated =
-  (attributes: Record<string, unknown>) => <A, E, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> =>
+  (attributes: Record<string, unknown>) =>
+  <A, E, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> =>
     Effect.andThen(Effect.annotateCurrentSpan(attributes), effect)

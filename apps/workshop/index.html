@@ -9,7 +9,9 @@
       // first paint. Dark when nothing is stored, as on effect.website.
       try {
         var theme = localStorage.getItem("workshop.theme")
-        if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme
+        if (theme === "light" || theme === "dark") {
+          document.documentElement.dataset.theme = theme
+        }
       } catch (_) {}
     </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />

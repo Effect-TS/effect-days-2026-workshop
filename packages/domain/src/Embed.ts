@@ -28,7 +28,10 @@ export const CreatedEmbedKey = Schema.Struct({
 })
 export type CreatedEmbedKey = typeof CreatedEmbedKey.Type
 
-export class EmbedKeyNotFound extends Schema.TaggedError<EmbedKeyNotFound, { readonly brand: unique symbol }>()(
+export class EmbedKeyNotFound extends Schema.TaggedError<
+  EmbedKeyNotFound,
+  { readonly brand: unique symbol }
+>()(
   "EmbedKeyNotFound",
   { message: Schema.String },
   { httpApiStatus: 404 }
@@ -38,10 +41,12 @@ export class EmbedKeyNotFound extends Schema.TaggedError<EmbedKeyNotFound, { rea
 export const EMBED_API_PREFIX = "/api/embed"
 
 /** Fails with `Unauthorized` unless the request carries a valid Embed Key as a bearer token. */
-export class EmbedKeyAuthorization extends HttpApiMiddleware.Service<EmbedKeyAuthorization>()(
-  "workshop/EmbedKeyAuthorization",
-  { error: HttpApiError.Unauthorized }
-) {}
+export class EmbedKeyAuthorization
+  extends HttpApiMiddleware.Service<EmbedKeyAuthorization>()(
+    "workshop/EmbedKeyAuthorization",
+    { error: HttpApiError.Unauthorized }
+  )
+{}
 
 /** The Workshop's current Join Code, returned to a deck carrying a valid Embed Key. */
 export const EmbedJoinInfo = Schema.Struct({

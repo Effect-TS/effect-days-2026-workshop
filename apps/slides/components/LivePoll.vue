@@ -6,10 +6,30 @@
   the slide is reached in the play or presenter view (ADR 0005). See README.md.
 -->
 <script setup lang="ts">
-import { onSlideEnter, onSlideLeave, useIsSlideActive, useNav, useSlideContext } from "@slidev/client"
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from "vue"
+import {
+  onSlideEnter,
+  onSlideLeave,
+  useIsSlideActive,
+  useNav,
+  useSlideContext
+} from "@slidev/client"
+import {
+  computed,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  shallowRef,
+  watch
+} from "vue"
 import { pollAtPosition } from "./deckPolls"
-import { cloudWords, type DeckResults, decodeResultsMessage, isNewer, responsesLabel, resultRows } from "./deckResults"
+import {
+  cloudWords,
+  type DeckResults,
+  decodeResultsMessage,
+  isNewer,
+  responsesLabel,
+  resultRows
+} from "./deckResults"
 import { shouldActivatePoll } from "./livePollActivation"
 import {
   activatePoll,
@@ -38,19 +58,34 @@ const RESYNC_AFTER_HIDDEN_MS = 10_000
 const { $renderContext } = useSlideContext()
 const { isPrintMode } = useNav()
 const isSlideActive = useIsSlideActive()
-const live = computed(() => shouldActivatePoll({ renderContext: $renderContext.value, printMode: isPrintMode.value }))
+const live = computed(() =>
+  shouldActivatePoll({
+    renderContext: $renderContext.value,
+    printMode: isPrintMode.value
+  })
+)
 
 const lookup = computed(() =>
   presentations.value === null || presentationId.value === null
     ? null
-    : pollAtPosition(presentations.value, presentationId.value, Number(props.poll))
+    : pollAtPosition(
+      presentations.value,
+      presentationId.value,
+      Number(props.poll)
+    )
 )
-const pollId = computed(() => (lookup.value?._tag === "Found" ? lookup.value.pollId : null))
+const pollId = computed(
+  () => (lookup.value?._tag === "Found" ? lookup.value.pollId : null)
+)
 const notice = computed(() => {
   if (appOrigin === null) return "Set workshopApp in the deck's headmatter."
-  if (embedKey.value === null) return "No Embed Key yet. Enter it on the setup slide."
+  if (embedKey.value === null) {
+    return "No Embed Key yet. Enter it on the setup slide."
+  }
   if (loadError.value !== null) return loadError.value
-  if (presentationId.value === null) return "No Presentation chosen yet. Pick one on the setup slide."
+  if (presentationId.value === null) {
+    return "No Presentation chosen yet. Pick one on the setup slide."
+  }
   if (lookup.value?._tag === "NoPresentation") {
     return "The chosen Presentation is gone. Pick another on the setup slide."
   }
@@ -64,8 +99,12 @@ const results = shallowRef<DeckResults | null>(null)
 const activationError = ref<string | null>(null)
 const streamError = ref<string | null>(null)
 
-const rows = computed(() => (results.value === null ? [] : resultRows(results.value)))
-const words = computed(() => (results.value === null ? [] : cloudWords(results.value)))
+const rows = computed(
+  () => (results.value === null ? [] : resultRows(results.value))
+)
+const words = computed(
+  () => (results.value === null ? [] : cloudWords(results.value))
+)
 
 // -----------------------------------------------------------------------------
 // Activation: entering the slide in the play or presenter view
@@ -116,7 +155,8 @@ async function activate() {
 // -----------------------------------------------------------------------------
 
 const streamUrl = computed(() =>
-  appOrigin !== null && pollId.value !== null && (isSlideActive.value || isPrintMode.value)
+  appOrigin !== null && pollId.value !== null &&
+    (isSlideActive.value || isPrintMode.value)
     ? pollStreamUrl(appOrigin, pollId.value)
     : null
 )
@@ -130,7 +170,10 @@ function open(url: string) {
   const stream = new EventSource(url)
   stream.onmessage = (event) => {
     const next = decodeResultsMessage(event.data)
-    if (next === null || next.pollId !== pollId.value || !isNewer(next, results.value)) return
+    if (
+      next === null || next.pollId !== pollId.value ||
+      !isNewer(next, results.value)
+    ) return
     results.value = next
     streamError.value = null
   }
@@ -169,7 +212,8 @@ function onVisibilityChange() {
     hiddenAt = Date.now()
     return
   }
-  const wasHidden = hiddenAt !== null && Date.now() - hiddenAt >= RESYNC_AFTER_HIDDEN_MS
+  const wasHidden = hiddenAt !== null &&
+    Date.now() - hiddenAt >= RESYNC_AFTER_HIDDEN_MS
   hiddenAt = null
   // A new connection starts with the current results.
   if (wasHidden && streamUrl.value !== null) open(streamUrl.value)
@@ -211,7 +255,11 @@ onBeforeUnmount(() => {
       </div>
       <div v-else class="live-poll-rows">
         <ol>
-          <li v-for="row in rows" :key="row.key" :class="{ leading: row.leading }">
+          <li
+            v-for="row in rows"
+            :key="row.key"
+            :class="{ leading: row.leading }"
+          >
             <div class="fill" :style="{ width: `${row.share}%` }" />
             <span class="key">{{ row.key }}</span>
             <span class="label">{{ row.label }}</span>
@@ -222,7 +270,10 @@ onBeforeUnmount(() => {
         <p class="live-poll-total">{{ responsesLabel(results.total) }}</p>
       </div>
     </template>
-    <p v-if="live && (notice ?? activationError ?? streamError) !== null" class="live-poll-notice">
+    <p
+      v-if="live && (notice ?? activationError ?? streamError) !== null"
+      class="live-poll-notice"
+    >
       {{ notice ?? activationError ?? streamError }}
     </p>
   </div>

@@ -2,14 +2,20 @@
  * The words a person reads when the Workshop refuses a Poll or a Response:
  * the server sends each reason as data, and the web words it here.
  */
-import { InvalidPollReason, InvalidResponseReason, type PollKind } from "@workshop/domain"
+import {
+  InvalidPollReason,
+  InvalidResponseReason,
+  type PollKind
+} from "@workshop/domain"
 
 export const invalidPollText = InvalidPollReason.match({
   QuestionLength: ({ max }) => `A question must be 1 to ${max} characters.`,
-  OptionCount: ({ min, max }) => `A Multiple Choice Poll needs ${min} to ${max} options.`,
+  OptionCount: ({ min, max }) =>
+    `A Multiple Choice Poll needs ${min} to ${max} options.`,
   OptionLabelLength: ({ max }) => `Each option must be 1 to ${max} characters.`,
   WordCloudHasOptions: () => "A Word Cloud Poll has no options.",
-  PollOrderMismatch: () => "List each of this Presentation's Polls exactly once.",
+  PollOrderMismatch: () =>
+    "List each of this Presentation's Polls exactly once.",
   EntryLength: ({ max }) => `An entry must be 1 to ${max} characters.`,
   NotWordCloud: () => "Only Word Cloud entries can be hidden."
 })

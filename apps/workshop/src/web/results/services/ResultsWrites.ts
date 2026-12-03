@@ -18,8 +18,13 @@ export class ResultsWrites extends Context.Service<
     readonly track: (
       pollId: PollId,
       change: AnswerChange
-    ) => <A extends Revisioned, E, R>(write: Effect.Effect<A, E, R>) => Effect.Effect<A, E, R>
-    readonly follow: (pollId: PollId, server: Stream.Stream<ResultsSnapshot>) => Stream.Stream<ResultsSnapshot>
+    ) => <A extends Revisioned, E, R>(
+      write: Effect.Effect<A, E, R>
+    ) => Effect.Effect<A, E, R>
+    readonly follow: (
+      pollId: PollId,
+      server: Stream.Stream<ResultsSnapshot>
+    ) => Stream.Stream<ResultsSnapshot>
   }
 >()("results/ResultsWrites") {
   static readonly layer = Layer.effect(
@@ -52,9 +57,15 @@ export class ResultsWrites extends Context.Service<
           }),
         follow: (pollId, server) =>
           Stream.merge(
-            server.pipe(Stream.tap((snapshot) => Effect.sync(() => overlay.received(snapshot)))),
-            Stream.fromPubSub(changed).pipe(Stream.filter((changedId) => changedId === pollId))
-          ).pipe(Stream.filterMap(Filter.fromPredicateOption(() => overlay.view(pollId))))
+            server.pipe(Stream.tap((snapshot) =>
+              Effect.sync(() => overlay.received(snapshot))
+            )),
+            Stream.fromPubSub(changed).pipe(Stream.filter((changedId) =>
+              changedId === pollId
+            ))
+          ).pipe(Stream.filterMap(Filter.fromPredicateOption(() =>
+            overlay.view(pollId)
+          )))
       })
     })
   )

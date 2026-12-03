@@ -9,16 +9,26 @@ describe("Changing the Join Code", () => {
       const { makeClient, makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
       const ada = yield* TestApp.makeParticipant(makeClient)
-      const poll = yield* TestApp.addPoll(facilitator, "Tabs or spaces?", ["Tabs", "Spaces"])
+      const poll = yield* TestApp.addPoll(facilitator, "Tabs or spaces?", [
+        "Tabs",
+        "Spaces"
+      ])
       yield* facilitator.activatePoll({ params: { pollId: poll.id } })
       const [tabs] = poll.options
 
-      yield* facilitator.changeJoinCode({ payload: { joinCode: "second-code" } })
+      yield* facilitator.changeJoinCode({
+        payload: { joinCode: "second-code" }
+      })
       const snapshot = yield* ada.participant.getSnapshot().pipe(Effect.flip)
       const respond = yield* ada.participant
-        .respond({ params: { pollId: poll.id }, payload: { optionId: tabs!.id } })
+        .respond({
+          params: { pollId: poll.id },
+          payload: { optionId: tabs!.id }
+        })
         .pipe(Effect.flip)
-      const results = yield* facilitator.getPresenter({ params: { presentationId: poll.presentationId } })
+      const results = yield* facilitator.getPresenter({
+        params: { presentationId: poll.presentationId }
+      })
 
       assert.strictEqual(snapshot._tag, "Unauthorized")
       assert.strictEqual(respond._tag, "Unauthorized")
@@ -30,21 +40,39 @@ describe("Changing the Join Code", () => {
       const { makeClient, makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
       const ada = yield* TestApp.makeParticipant(makeClient)
-      const poll = yield* TestApp.addPoll(facilitator, "Tabs or spaces?", ["Tabs", "Spaces"])
+      const poll = yield* TestApp.addPoll(facilitator, "Tabs or spaces?", [
+        "Tabs",
+        "Spaces"
+      ])
       yield* facilitator.activatePoll({ params: { pollId: poll.id } })
       const [tabs, spaces] = poll.options
-      yield* ada.participant.respond({ params: { pollId: poll.id }, payload: { optionId: tabs!.id } })
+      yield* ada.participant.respond({
+        params: { pollId: poll.id },
+        payload: { optionId: tabs!.id }
+      })
 
-      yield* facilitator.changeJoinCode({ payload: { joinCode: "second-code" } })
-      const oldCode = yield* ada.participant.join({ payload: { joinCode: TestApp.TEST_JOIN_CODE } }).pipe(Effect.flip)
+      yield* facilitator.changeJoinCode({
+        payload: { joinCode: "second-code" }
+      })
+      const oldCode = yield* ada.participant.join({
+        payload: { joinCode: TestApp.TEST_JOIN_CODE }
+      }).pipe(Effect.flip)
       yield* ada.participant.join({ payload: { joinCode: "second-code" } })
       const snapshot = yield* ada.participant.getSnapshot()
-      yield* ada.participant.respond({ params: { pollId: poll.id }, payload: { optionId: spaces!.id } })
-      const results = yield* facilitator.getPresenter({ params: { presentationId: poll.presentationId } })
+      yield* ada.participant.respond({
+        params: { pollId: poll.id },
+        payload: { optionId: spaces!.id }
+      })
+      const results = yield* facilitator.getPresenter({
+        params: { presentationId: poll.presentationId }
+      })
       const participants = yield* facilitator.listParticipants()
 
       assert.strictEqual(oldCode._tag, "InvalidJoinCode")
-      assert.deepStrictEqual(TestApp.responseOf(snapshot), { pollId: poll.id, optionId: tabs!.id })
+      assert.deepStrictEqual(TestApp.responseOf(snapshot), {
+        pollId: poll.id,
+        optionId: tabs!.id
+      })
       assert.strictEqual(results.activePoll?.total, 1)
       assert.strictEqual(participants.length, 1)
     }))
@@ -55,9 +83,13 @@ describe("Changing the Join Code", () => {
       const { facilitator } = yield* makeFacilitatorClient()
       const ada = yield* TestApp.makeParticipant(makeClient)
 
-      yield* facilitator.changeJoinCode({ payload: { joinCode: TestApp.TEST_JOIN_CODE } })
+      yield* facilitator.changeJoinCode({
+        payload: { joinCode: TestApp.TEST_JOIN_CODE }
+      })
       const refused = yield* ada.participant.getSnapshot().pipe(Effect.flip)
-      yield* ada.participant.join({ payload: { joinCode: TestApp.TEST_JOIN_CODE } })
+      yield* ada.participant.join({
+        payload: { joinCode: TestApp.TEST_JOIN_CODE }
+      })
       const snapshot = yield* ada.participant.getSnapshot()
 
       assert.strictEqual(refused._tag, "Unauthorized")
@@ -73,7 +105,9 @@ describe("Changing the Join Code", () => {
       const reading = yield* Stream.runCollect(stream).pipe(Effect.forkScoped)
       yield* TestApp.delivered
 
-      yield* facilitator.changeJoinCode({ payload: { joinCode: "second-code" } })
+      yield* facilitator.changeJoinCode({
+        payload: { joinCode: "second-code" }
+      })
       yield* TestApp.settle
       const received = yield* Fiber.join(reading)
       const reopened = yield* ada.live.participant().pipe(Effect.flip)
@@ -87,24 +121,39 @@ describe("Changing the Join Code", () => {
       const { makeFacilitatorClient } = yield* TestApp.makeApp
       const facilitatorClient = yield* makeFacilitatorClient()
       const { facilitator } = facilitatorClient
-      const first = yield* facilitator.createPresentation({ payload: { title: "Morning" } })
-      const second = yield* facilitator.createPresentation({ payload: { title: "Afternoon" } })
-      const before = yield* facilitator.getPresenter({ params: { presentationId: first.id } })
+      const first = yield* facilitator.createPresentation({
+        payload: { title: "Morning" }
+      })
+      const second = yield* facilitator.createPresentation({
+        payload: { title: "Afternoon" }
+      })
+      const before = yield* facilitator.getPresenter({
+        params: { presentationId: first.id }
+      })
       const firstStream = yield* TestApp.follow(
-        facilitatorClient.live.presentation({ params: { presentationId: first.id } })
+        facilitatorClient.live.presentation({
+          params: { presentationId: first.id }
+        })
       )
       const secondStream = yield* TestApp.follow(
-        facilitatorClient.live.presentation({ params: { presentationId: second.id } })
+        facilitatorClient.live.presentation({
+          params: { presentationId: second.id }
+        })
       )
 
-      yield* facilitator.changeJoinCode({ payload: { joinCode: "  second-code  " } })
+      yield* facilitator.changeJoinCode({
+        payload: { joinCode: "  second-code  " }
+      })
       yield* TestApp.settle
-      const after = yield* facilitator.getPresenter({ params: { presentationId: second.id } })
+      const after = yield* facilitator.getPresenter({
+        params: { presentationId: second.id }
+      })
 
       assert.strictEqual(before.joinCode, TestApp.TEST_JOIN_CODE)
       assert.strictEqual(after.joinCode, "second-code")
       for (const stream of [firstStream, secondStream]) {
-        const snapshots: ReadonlyArray<PresenterSnapshot> = (yield* stream.messages).map((message) => message.snapshot)
+        const snapshots: ReadonlyArray<PresenterSnapshot> =
+          (yield* stream.messages).map((message) => message.snapshot)
         assert.deepStrictEqual(
           snapshots.map((snapshot) => snapshot.joinCode),
           [TestApp.TEST_JOIN_CODE, "second-code"]
@@ -118,11 +167,19 @@ describe("Changing the Join Code", () => {
       const { makeClient, makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
       const ada = yield* TestApp.makeParticipant(makeClient)
-      const presentation = yield* facilitator.createPresentation({ payload: { title: "Morning" } })
+      const presentation = yield* facilitator.createPresentation({
+        payload: { title: "Morning" }
+      })
 
-      const blank = yield* facilitator.changeJoinCode({ payload: { joinCode: "   " } }).pipe(Effect.flip)
-      const spaced = yield* facilitator.changeJoinCode({ payload: { joinCode: "two words" } }).pipe(Effect.flip)
-      const presenter = yield* facilitator.getPresenter({ params: { presentationId: presentation.id } })
+      const blank = yield* facilitator.changeJoinCode({
+        payload: { joinCode: "   " }
+      }).pipe(Effect.flip)
+      const spaced = yield* facilitator.changeJoinCode({
+        payload: { joinCode: "two words" }
+      }).pipe(Effect.flip)
+      const presenter = yield* facilitator.getPresenter({
+        params: { presentationId: presentation.id }
+      })
       const snapshot = yield* ada.participant.getSnapshot()
 
       assert.strictEqual(blank._tag, "InvalidJoinCode")
@@ -136,7 +193,9 @@ describe("Changing the Join Code", () => {
       const { makeClient } = yield* TestApp.makeApp
       const ada = yield* TestApp.makeParticipant(makeClient)
 
-      const error = yield* ada.facilitator.changeJoinCode({ payload: { joinCode: "mine-now" } }).pipe(Effect.flip)
+      const error = yield* ada.facilitator.changeJoinCode({
+        payload: { joinCode: "mine-now" }
+      }).pipe(Effect.flip)
       const snapshot = yield* ada.participant.getSnapshot()
 
       assert.strictEqual(error._tag, "Unauthorized")

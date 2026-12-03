@@ -6,7 +6,11 @@
  * tests there is no Access in front of the app, so `StandInIdentityLayer` trusts a
  * plain header carrying an email instead.
  */
-import { CLOUDFLARE_ACCESS_JWT_HEADER, Facilitator, STAND_IN_FACILITATOR_HEADER } from "@workshop/domain"
+import {
+  CLOUDFLARE_ACCESS_JWT_HEADER,
+  Facilitator,
+  STAND_IN_FACILITATOR_HEADER
+} from "@workshop/domain"
 import { Config, Context, Effect, Layer, Match, Result, Schema } from "effect"
 import { SecureRandom, Signature } from "effect/crypto"
 import { FetchHttpClient, type HttpServerRequest } from "effect/http"
@@ -23,7 +27,10 @@ export class FacilitatorIdentity extends Context.Service<
      */
     readonly identify: (
       request: HttpServerRequest.HttpServerRequest
-    ) => Effect.Effect<Result.Result<Facilitator, Auth.AuthReason>, JoseError.JoseError>
+    ) => Effect.Effect<
+      Result.Result<Facilitator, Auth.AuthReason>,
+      JoseError.JoseError
+    >
   }
 >()("workshop/FacilitatorIdentity") {}
 
@@ -36,7 +43,9 @@ export class FacilitatorIdentity extends Context.Service<
  */
 export const FacilitatorIdentityLayer = Layer.unwrap(
   Effect.gen(function*() {
-    const standIn = yield* Config.Boolean("ALCHEMY_DEV").pipe(Config.withDefault(false))
+    const standIn = yield* Config.Boolean("ALCHEMY_DEV").pipe(
+      Config.withDefault(false)
+    )
     if (standIn) {
       return StandInIdentityLayer
     }
@@ -47,11 +56,21 @@ export const FacilitatorIdentityLayer = Layer.unwrap(
     })
 
     return CloudflareAccessIdentityLayer(options).pipe(
-      Layer.provide(Jwks.layerRemote({ url: `https://${options.teamDomain}/cdn-cgi/access/certs` })),
+      Layer.provide(
+        Jwks.layerRemote({
+          url: `https://${options.teamDomain}/cdn-cgi/access/certs`
+        })
+      ),
       // The key set must come from the team domain itself, never a redirect.
       Layer.provide(FetchHttpClient.layer),
-      Layer.provide(Layer.succeed(FetchHttpClient.RequestInit, { redirect: "manual" })),
-      Layer.provide(Signature.layerWebCrypto.pipe(Layer.provide(SecureRandom.layerWebCrypto)))
+      Layer.provide(
+        Layer.succeed(FetchHttpClient.RequestInit, { redirect: "manual" })
+      ),
+      Layer.provide(
+        Signature.layerWebCrypto.pipe(
+          Layer.provide(SecureRandom.layerWebCrypto)
+        )
+      )
     )
   })
 ).pipe(Layer.orDie)
@@ -86,7 +105,9 @@ export interface CloudflareAccessOptions {
  * against the team's signing keys (`Jwks`) and the application audience, and
  * reads the Facilitator's email from it. Anything else is not a Facilitator.
  */
-export const CloudflareAccessIdentityLayer = (options: CloudflareAccessOptions) =>
+export const CloudflareAccessIdentityLayer = (
+  options: CloudflareAccessOptions
+) =>
   Layer.effect(
     FacilitatorIdentity,
     Effect.gen(function*() {
@@ -106,7 +127,9 @@ export const CloudflareAccessIdentityLayer = (options: CloudflareAccessOptions) 
           }
 
           return Jwt.verifyWithKeySet(AccessClaims, token, verifyOptions).pipe(
-            Effect.map(({ claims }) => Result.succeed(Facilitator.make({ email: claims.email }))),
+            Effect.map(({ claims }) =>
+              Result.succeed(Facilitator.make({ email: claims.email }))
+            ),
             // A key set that can't be fetched stays a failure: a fault, not a bad token.
             Effect.catchIf(
               (error) => !isKeySetUnavailable(error),
@@ -134,12 +157,18 @@ function rejectionReason(error: Jwt.JwtError): Auth.AuthReason {
     Match.withReturnType<Auth.AuthReason>(),
     Match.tag("InvalidToken", () => "malformed"),
     Match.tag("KeyNotFound", () => "unknown"),
-    Match.tag("ClaimValidationFailed", (reason) => (reason.reason === "expired" ? "expired" : "invalid")),
+    Match.tag(
+      "ClaimValidationFailed",
+      (reason) => (reason.reason === "expired" ? "expired" : "invalid")
+    ),
     // Every other reason is a token that didn't verify.
     Match.orElse(() => "invalid")
   )
 }
 
-function isKeySetUnavailable(error: Jwt.JwtError): error is JoseError.JoseError {
-  return JoseError.isJoseError(error) && error.reason._tag === "KeySetUnavailable"
+function isKeySetUnavailable(
+  error: Jwt.JwtError
+): error is JoseError.JoseError {
+  return JoseError.isJoseError(error) &&
+    error.reason._tag === "KeySetUnavailable"
 }

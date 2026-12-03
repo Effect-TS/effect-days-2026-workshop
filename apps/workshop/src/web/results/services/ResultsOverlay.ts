@@ -13,13 +13,26 @@
  * back and keeps showing the last one that arrived before the write was sent,
  * until every write in flight settles.
  */
-import type { EntryResult, ParticipantResponse, PollId, ResponseInput, ResultsSnapshot } from "@workshop/domain"
+import type {
+  EntryResult,
+  ParticipantResponse,
+  PollId,
+  ResponseInput,
+  ResultsSnapshot
+} from "@workshop/domain"
 import { Array, Option, Order, pipe } from "effect"
 
 /** The Response the server will store for `response`: a Word Cloud entry normalised as the server does. */
-export const expectedResponse = (pollId: PollId, response: ResponseInput): ParticipantResponse =>
+export const expectedResponse = (
+  pollId: PollId,
+  response: ResponseInput
+): ParticipantResponse =>
   "text" in response
-    ? { pollId, optionId: null, text: response.text.trim().replace(/\s+/g, " ").toLowerCase() }
+    ? {
+      pollId,
+      optionId: null,
+      text: response.text.trim().replace(/\s+/g, " ").toLowerCase()
+    }
     : { pollId, optionId: response.optionId, text: null }
 
 /** A write this overlay tracks, from `issue` until it's confirmed or dropped. */
@@ -59,7 +72,12 @@ export class ResultsOverlay {
   /** Records a snapshot from the server. Older ones than the newest seen are ignored. */
   received(snapshot: ResultsSnapshot): void {
     const state = this.state(snapshot.pollId)
-    if (Option.exists(state.maybeServer, (server) => snapshot.revision <= server.revision)) {
+    if (
+      Option.exists(
+        state.maybeServer,
+        (server) => snapshot.revision <= server.revision
+      )
+    ) {
       return
     }
 
@@ -77,14 +95,21 @@ export class ResultsOverlay {
   issue(pollId: PollId, { maybeFrom, to }: AnswerChange): WriteId {
     const state = this.state(pollId)
     if (Array.isReadonlyArrayEmpty(state.writes)) {
-      state.maybeBase = Option.filter(maybeFrom, (from) => from.pollId === pollId)
+      state.maybeBase = Option.filter(
+        maybeFrom,
+        (from) => from.pollId === pollId
+      )
     }
     if (!inFlight(state)) {
       state.maybeTrusted = state.maybeServer
     }
 
     const id = this.nextId++
-    state.writes = Array.append(state.writes, { id, to, maybeRevision: Option.none() })
+    state.writes = Array.append(state.writes, {
+      id,
+      to,
+      maybeRevision: Option.none()
+    })
 
     return { pollId, id }
   }
@@ -96,7 +121,10 @@ export class ResultsOverlay {
       return
     }
 
-    const maybeFound = Array.findFirst(state.writes, (each) => each.id === write.id)
+    const maybeFound = Array.findFirst(
+      state.writes,
+      (each) => each.id === write.id
+    )
     if (Option.isNone(maybeFound)) {
       return
     }
@@ -119,7 +147,12 @@ export class ResultsOverlay {
   /** The results to show for a Poll, or none before the server sent any. */
   view(pollId: PollId): Option.Option<ResultsSnapshot> {
     return Option.fromNullishOr(this.polls.get(pollId)).pipe(
-      Option.flatMap((state) => Option.map(state.maybeTrusted, (snapshot) => withWrites(snapshot, state)))
+      Option.flatMap((state) =>
+        Option.map(
+          state.maybeTrusted,
+          (snapshot) => withWrites(snapshot, state)
+        )
+      )
     )
   }
 
@@ -154,26 +187,41 @@ export class ResultsOverlay {
       return
     }
 
-    if (Array.every(state.writes, (write) => isCountedBy(write, maybeServer.value))) {
+    if (
+      Array.every(
+        state.writes,
+        (write) => isCountedBy(write, maybeServer.value)
+      )
+    ) {
       state.writes = []
       state.maybeBase = Option.none()
     }
   }
 }
 
-const inFlight = (state: PollState) => Array.some(state.writes, (write) => Option.isNone(write.maybeRevision))
+const inFlight = (state: PollState) =>
+  Array.some(state.writes, (write) => Option.isNone(write.maybeRevision))
 
 /** Whether `snapshot` already counts `write`: the server stored it at or before the snapshot's revision. */
 const isCountedBy = (write: Write, snapshot: ResultsSnapshot) =>
-  Option.exists(write.maybeRevision, (revision) => revision <= snapshot.revision)
+  Option.exists(
+    write.maybeRevision,
+    (revision) => revision <= snapshot.revision
+  )
 
 /** `snapshot` with this Participant's answer moved from the one it counts to the latest write's. */
-const withWrites = (snapshot: ResultsSnapshot, state: PollState): ResultsSnapshot =>
+const withWrites = (
+  snapshot: ResultsSnapshot,
+  state: PollState
+): ResultsSnapshot =>
   Array.match(state.writes, {
     onEmpty: () => snapshot,
     onNonEmpty: (writes) =>
       withResponseChanged(snapshot, {
-        maybeFrom: Array.findLast(writes, (write) => isCountedBy(write, snapshot)).pipe(
+        maybeFrom: Array.findLast(
+          writes,
+          (write) => isCountedBy(write, snapshot)
+        ).pipe(
           Option.map((write) => write.to),
           Option.orElse(() => state.maybeBase)
         ),
@@ -181,7 +229,8 @@ const withWrites = (snapshot: ResultsSnapshot, state: PollState): ResultsSnapsho
       })
   })
 
-const sameAnswer = (a: ParticipantResponse, b: ParticipantResponse) => a.optionId === b.optionId && a.text === b.text
+const sameAnswer = (a: ParticipantResponse, b: ParticipantResponse) =>
+  a.optionId === b.optionId && a.text === b.text
 
 /** Word Cloud entries in the server's order: most given first, then by text. */
 const entryOrder = Order.combine(
@@ -194,35 +243,56 @@ const entryOrder = Order.combine(
  * hadn't answered) to `to`. Counts the server hides stay hidden, and Word
  * Cloud entries keep the server's order: most given first, then by text.
  */
-export function withResponseChanged(results: ResultsSnapshot, change: AnswerChange): ResultsSnapshot {
+export function withResponseChanged(
+  results: ResultsSnapshot,
+  change: AnswerChange
+): ResultsSnapshot {
   const { maybeFrom, to } = change
   if (Option.exists(maybeFrom, (from) => sameAnswer(from, to))) {
     return results
   }
 
   const options = Array.map(results.options, (option) => {
-    const delta = countChange(change, (response) => response.optionId === option.id)
-    return option.count === undefined || delta === 0 ? option : { ...option, count: Math.max(0, option.count + delta) }
+    const delta = countChange(
+      change,
+      (response) => response.optionId === option.id
+    )
+    return option.count === undefined || delta === 0
+      ? option
+      : { ...option, count: Math.max(0, option.count + delta) }
   })
   const entries = !results.hidden && results.kind === "wordCloud"
     ? withEntryMoved(results.entries, change)
     : results.entries
 
-  return { ...results, options, entries, total: results.total + (Option.isNone(maybeFrom) ? 1 : 0) }
+  return {
+    ...results,
+    options,
+    entries,
+    total: results.total + (Option.isNone(maybeFrom) ? 1 : 0)
+  }
 }
 
 /** How `change` moves the count of the answers `matches` selects: -1, 0 or +1. */
-const countChange = ({ maybeFrom, to }: AnswerChange, matches: (response: ParticipantResponse) => boolean) =>
-  (Option.exists(maybeFrom, matches) ? -1 : 0) + (matches(to) ? 1 : 0)
+const countChange = (
+  { maybeFrom, to }: AnswerChange,
+  matches: (response: ParticipantResponse) => boolean
+) => (Option.exists(maybeFrom, matches) ? -1 : 0) + (matches(to) ? 1 : 0)
 
 /** Word Cloud entries with `change` applied: emptied entries dropped, `to`'s entry added when it's new. */
-function withEntryMoved(entries: ReadonlyArray<EntryResult>, change: AnswerChange): ReadonlyArray<EntryResult> {
+function withEntryMoved(
+  entries: ReadonlyArray<EntryResult>,
+  change: AnswerChange
+): ReadonlyArray<EntryResult> {
   const moved = Array.map(entries, (entry) => ({
     text: entry.text,
-    count: entry.count + countChange(change, (response) => response.text === entry.text)
+    count: entry.count +
+      countChange(change, (response) => response.text === entry.text)
   }))
   const maybeAdded = Option.fromNullishOr(change.to.text).pipe(
-    Option.filter((text) => !Array.some(entries, (entry) => entry.text === text)),
+    Option.filter((text) =>
+      !Array.some(entries, (entry) => entry.text === text)
+    ),
     Option.map((text) => ({ text, count: 1 }))
   )
 

@@ -90,17 +90,25 @@ const KeepaliveWhenHiddenLayer = Layer.effect(
   Effect.gen(function*() {
     const client = yield* HttpClient.HttpClient
 
-    return HttpClient.transform(client, (response) =>
-      Effect.suspend(() =>
-        document.visibilityState === "hidden"
-          ? Effect.provideService(response, FetchHttpClient.RequestInit, { keepalive: true })
-          : response
-      ))
+    return HttpClient.transform(
+      client,
+      (response) =>
+        Effect.suspend(() =>
+          document.visibilityState === "hidden"
+            ? Effect.provideService(response, FetchHttpClient.RequestInit, {
+              keepalive: true
+            })
+            : response
+        )
+    )
   })
 )
 
 /** Records `REDACTED` for the Join Code in the `url.full` and `url.query` of client spans. */
-const RedactJoinCodeLayer = Layer.succeed(UrlParams.CurrentRedactedNames, redactedUrlParams())
+const RedactJoinCodeLayer = Layer.succeed(
+  UrlParams.CurrentRedactedNames,
+  redactedUrlParams()
+)
 
 /**
  * The exporters' client, gated on the proxy accepting exports (see the
@@ -117,7 +125,9 @@ const exportGateLayer = (baseUrl: string) =>
       const shut = Effect.fnUntraced(function*(reason: string) {
         if (!open) return
         open = false
-        yield* Effect.logInfo(`Telemetry export is off: ${reason}. Retrying in the background.`)
+        yield* Effect.logInfo(
+          `Telemetry export is off: ${reason}. Retrying in the background.`
+        )
         yield* reopen.open
       })
       // Waits for a shut gate, then probes until the proxy accepts, and again after every shut.
@@ -125,23 +135,34 @@ const exportGateLayer = (baseUrl: string) =>
         yield* reopen.await
         yield* reopen.close
         yield* acceptsExports(client).pipe(
-          Effect.flatMap((accepted) => (accepted ? Effect.void : Effect.fail("not yet"))),
+          Effect.flatMap((
+            accepted
+          ) => (accepted ? Effect.void : Effect.fail("not yet"))),
           Effect.retry(probeSchedule)
         )
         open = true
         yield* Effect.logInfo(`Telemetry export is on: ${baseUrl}`)
       }).pipe(Effect.forever, Effect.forkScoped)
       const gate = (
-        response: Effect.Effect<HttpClientResponse.HttpClientResponse, HttpClientError.HttpClientError>,
+        response: Effect.Effect<
+          HttpClientResponse.HttpClientResponse,
+          HttpClientError.HttpClientError
+        >,
         request: HttpClientRequest.HttpClientRequest
       ): Effect.Effect<HttpClientResponse.HttpClientResponse> =>
         open
           ? response.pipe(
             Effect.filterOrElse(
               (res) => res.status >= 200 && res.status < 300,
-              (res) => Effect.as(shut(`the proxy answered ${res.status}`), dropped(request))
+              (res) =>
+                Effect.as(
+                  shut(`the proxy answered ${res.status}`),
+                  dropped(request)
+                )
             ),
-            Effect.catch(() => Effect.as(shut(`${baseUrl} is unreachable`), dropped(request)))
+            Effect.catch(() =>
+              Effect.as(shut(`${baseUrl} is unreachable`), dropped(request))
+            )
           )
           : Effect.succeed(dropped(request))
       return HttpClient.transform(client, gate)
@@ -150,7 +171,9 @@ const exportGateLayer = (baseUrl: string) =>
 
 /** 1, 2, 4 ... seconds between probes, at most 30. */
 const probeSchedule = Schedule.exponential(Duration.seconds(1)).pipe(
-  Schedule.modifyDelay(({ duration }) => Effect.succeed(Duration.min(duration, Duration.seconds(30))))
+  Schedule.modifyDelay(({ duration }) =>
+    Effect.succeed(Duration.min(duration, Duration.seconds(30)))
+  )
 )
 
 /** The answer for a batch the gate drops. */
@@ -164,7 +187,9 @@ function acceptsExports(client: HttpClient.HttpClient): Effect.Effect<boolean> {
     .get(OTLP_PROXY_STATUS_PATH)
     .pipe(
       Effect.flatMap((response) => response.json),
-      Effect.map((body) => Predicate.hasProperty(body, "accepting") && body.accepting === true),
+      Effect.map((body) =>
+        Predicate.hasProperty(body, "accepting") && body.accepting === true
+      ),
       Effect.timeout("5 seconds"),
       Effect.orElseSucceed(() => false),
       Effect.withTracerEnabled(false)

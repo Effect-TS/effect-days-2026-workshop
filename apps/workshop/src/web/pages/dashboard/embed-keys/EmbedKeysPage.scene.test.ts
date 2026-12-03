@@ -4,10 +4,16 @@ import { Effect } from "effect"
 import { HtmlLocator, HtmlScene } from "effect/ui/html/testing"
 import { Locator } from "effect/ui/testing"
 import { activeKey, now, revokedKey } from "../../../testing/Samples.ts"
-import { CreateEmbedKey, EmbedKeysPageMessage, EmbedKeysPageNoDeps, RevokeEmbedKey } from "./EmbedKeysPage.ts"
+import {
+  CreateEmbedKey,
+  EmbedKeysPageMessage,
+  EmbedKeysPageNoDeps,
+  RevokeEmbedKey
+} from "./EmbedKeysPage.ts"
 
 const create = HtmlLocator.role("button", { name: "Create Embed Key" })
-const row = (id: number) => HtmlLocator.role("row", { name: new RegExp(`#${id}`) })
+const row = (id: number) =>
+  HtmlLocator.role("row", { name: new RegExp(`#${id}`) })
 
 const embedKeys = Effect.gen(function*() {
   const s = yield* HtmlScene.make(EmbedKeysPageNoDeps, {})
@@ -21,16 +27,22 @@ describe("EmbedKeysPage", () => {
   it.effect("lists each key's status, with Revoke only for an active one", () =>
     Effect.gen(function*() {
       const s = yield* embedKeys
-      s.expect(Locator.inside(row(activeKey.id), Locator.text("Active"))).toExist()
-        .expect(Locator.inside(row(revokedKey.id), Locator.text("Revoked"))).toExist()
+      s.expect(Locator.inside(row(activeKey.id), Locator.text("Active")))
+        .toExist()
+        .expect(Locator.inside(row(revokedKey.id), Locator.text("Revoked")))
+        .toExist()
         .expect(HtmlLocator.role("button", { name: "Revoke" })).toHaveCount(1)
     }))
 
   it.effect("shows an expired key as expired once the clock passes it", () =>
     Effect.gen(function*() {
       const s = yield* embedKeys
-      s.subscription("clock", EmbedKeysPageMessage.TickedClock({ now: activeKey.expiresAt }))
-        .expect(Locator.inside(row(activeKey.id), Locator.text("Expired"))).toExist()
+      s.subscription(
+        "clock",
+        EmbedKeysPageMessage.TickedClock({ now: activeKey.expiresAt })
+      )
+        .expect(Locator.inside(row(activeKey.id), Locator.text("Expired")))
+        .toExist()
         .expect(HtmlLocator.role("button", { name: "Revoke" })).toBeAbsent()
     }))
 
@@ -41,8 +53,12 @@ describe("EmbedKeysPage", () => {
       s.click(create)
         .expectExact(CreateEmbedKey)
         .expect(create).toBeDisabled()
-        .resolve(CreateEmbedKey, EmbedKeysPageMessage.SucceededCreateEmbedKey({ secret: "ek_secret" }))
-        .expect(Locator.text("Copy this key now. It won't be shown again.")).toExist()
+        .resolve(
+          CreateEmbedKey,
+          EmbedKeysPageMessage.SucceededCreateEmbedKey({ secret: "ek_secret" })
+        )
+        .expect(Locator.text("Copy this key now. It won't be shown again."))
+        .toExist()
         .expect(secret).toHaveValue("ek_secret")
         .expect(secret).toHaveAttribute("readonly", "")
     }))
@@ -54,7 +70,9 @@ describe("EmbedKeysPage", () => {
         .expectExact(RevokeEmbedKey.make({ embedKeyId: activeKey.id }))
         .resolve(
           RevokeEmbedKey,
-          EmbedKeysPageMessage.FailedRevokeEmbedKey({ failure: ActionFailure.Refused({ message: "Not found" }) })
+          EmbedKeysPageMessage.FailedRevokeEmbedKey({
+            failure: ActionFailure.Refused({ message: "Not found" })
+          })
         )
         .expect(HtmlLocator.role("alert")).toHaveText("Not found")
     }))

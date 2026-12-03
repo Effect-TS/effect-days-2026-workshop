@@ -6,5 +6,11 @@ import { Toggle } from "effect/ui/kit"
  * pressed while it's the Participant's answer. Pressing it sends `onPress`
  * either way, so pressing the answer again sends it again.
  */
-export const ChoiceToggle = <M>(h: Html.H<M>, options: { readonly pressed: boolean; readonly onPress: M }) =>
-  Toggle(h, { props: { pressed: options.pressed }, onToggle: () => options.onPress }).class("answer-option")
+export const ChoiceToggle = <M>(
+  h: Html.H<M>,
+  options: { readonly pressed: boolean; readonly onPress: M }
+) =>
+  Toggle(h, {
+    props: { pressed: options.pressed },
+    onToggle: () => options.onPress
+  }).class("answer-option")

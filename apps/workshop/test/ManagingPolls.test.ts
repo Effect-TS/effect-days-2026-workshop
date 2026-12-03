@@ -7,14 +7,23 @@ describe("Managing Polls", () => {
     Effect.gen(function*() {
       const { makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
-      const poll = yield* TestApp.addPoll(facilitator, "Tabs or spaces", ["Tabs", "Spacse"])
+      const poll = yield* TestApp.addPoll(facilitator, "Tabs or spaces", [
+        "Tabs",
+        "Spacse"
+      ])
 
       const edited = yield* facilitator.editPoll({
         params: { pollId: poll.id },
-        payload: { question: " Tabs or spaces? ", options: ["Tabs", "Spaces", "Both"] }
+        payload: {
+          question: " Tabs or spaces? ",
+          options: ["Tabs", "Spaces", "Both"]
+        }
       })
       const invalid = yield* facilitator
-        .editPoll({ params: { pollId: poll.id }, payload: { question: "Tabs or spaces?", options: ["Tabs"] } })
+        .editPoll({
+          params: { pollId: poll.id },
+          payload: { question: "Tabs or spaces?", options: ["Tabs"] }
+        })
         .pipe(Effect.flip)
       const [listed] = yield* facilitator.listPresentations()
 
@@ -25,7 +34,11 @@ describe("Managing Polls", () => {
       )
       assert.strictEqual(edited.options[0]!.id, poll.options[0]!.id)
       assert.strictEqual(invalid._tag, "InvalidPoll")
-      assert.deepStrictEqual(TestApp.reasonOf(invalid), { _tag: "OptionCount", min: 2, max: 10 })
+      assert.deepStrictEqual(TestApp.reasonOf(invalid), {
+        _tag: "OptionCount",
+        min: 2,
+        max: 10
+      })
       assert.deepStrictEqual(listed?.polls, [edited])
     }))
 
@@ -33,7 +46,10 @@ describe("Managing Polls", () => {
     Effect.gen(function*() {
       const { makeClient, makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
-      const poll = yield* TestApp.addPoll(facilitator, "Tabs or spaces", ["Tabs", "Spaces"])
+      const poll = yield* TestApp.addPoll(facilitator, "Tabs or spaces", [
+        "Tabs",
+        "Spaces"
+      ])
       const participant = yield* TestApp.makeParticipant(makeClient)
       yield* facilitator.activatePoll({ params: { pollId: poll.id } })
       yield* participant.participant.respond({
@@ -42,13 +58,18 @@ describe("Managing Polls", () => {
       })
 
       const locked = yield* facilitator
-        .editPoll({ params: { pollId: poll.id }, payload: { question: "Tabs or spaces", options: ["Tabs", "Both"] } })
+        .editPoll({
+          params: { pollId: poll.id },
+          payload: { question: "Tabs or spaces", options: ["Tabs", "Both"] }
+        })
         .pipe(Effect.flip)
       const edited = yield* facilitator.editPoll({
         params: { pollId: poll.id },
         payload: { question: "Tabs or spaces?", options: ["Tabs", "Spaces"] }
       })
-      const results = yield* participant.results.getResults({ params: { pollId: poll.id } })
+      const results = yield* participant.results.getResults({
+        params: { pollId: poll.id }
+      })
 
       assert.strictEqual(locked._tag, "PollHasResponses")
       assert.include(locked.message, "Clear Responses")
@@ -66,17 +87,24 @@ describe("Managing Polls", () => {
     Effect.gen(function*() {
       const { makeClient, makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
-      const poll = yield* TestApp.addPoll(facilitator, "Rehearsal?", ["Yes", "No"])
+      const poll = yield* TestApp.addPoll(facilitator, "Rehearsal?", [
+        "Yes",
+        "No"
+      ])
       const participant = yield* TestApp.makeParticipant(makeClient)
       yield* facilitator.activatePoll({ params: { pollId: poll.id } })
       yield* participant.participant.respond({
         params: { pollId: poll.id },
         payload: { optionId: poll.options[0]!.id }
       })
-      const before = yield* participant.results.getResults({ params: { pollId: poll.id } })
+      const before = yield* participant.results.getResults({
+        params: { pollId: poll.id }
+      })
 
       yield* facilitator.clearResponses({ params: { pollId: poll.id } })
-      const after = yield* participant.results.getResults({ params: { pollId: poll.id } })
+      const after = yield* participant.results.getResults({
+        params: { pollId: poll.id }
+      })
       const snapshot = yield* participant.participant.getSnapshot()
       const edited = yield* facilitator.editPoll({
         params: { pollId: poll.id },
@@ -100,7 +128,10 @@ describe("Managing Polls", () => {
     Effect.gen(function*() {
       const { makeClient, makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
-      const first = yield* TestApp.addPoll(facilitator, "Keep me?", ["Yes", "No"])
+      const first = yield* TestApp.addPoll(facilitator, "Keep me?", [
+        "Yes",
+        "No"
+      ])
       const second = yield* facilitator.addMultipleChoicePoll({
         params: { presentationId: first.presentationId },
         payload: { question: "Drop me?", options: ["Yes", "No"] }
@@ -114,9 +145,13 @@ describe("Managing Polls", () => {
 
       yield* facilitator.deletePoll({ params: { pollId: second.id } })
       const [listed] = yield* facilitator.listPresentations()
-      const results = yield* participant.results.getResults({ params: { pollId: second.id } }).pipe(Effect.flip)
+      const results = yield* participant.results.getResults({
+        params: { pollId: second.id }
+      }).pipe(Effect.flip)
       const snapshot = yield* participant.participant.getSnapshot()
-      const again = yield* facilitator.deletePoll({ params: { pollId: second.id } }).pipe(Effect.flip)
+      const again = yield* facilitator.deletePoll({
+        params: { pollId: second.id }
+      }).pipe(Effect.flip)
 
       assert.deepStrictEqual(
         listed?.polls.map((poll) => poll.question),
@@ -146,7 +181,10 @@ describe("Managing Polls", () => {
         payload: { pollIds: [third.id, first.id, second.id] }
       })
       const missing = yield* facilitator
-        .reorderPolls({ params: { presentationId: first.presentationId }, payload: { pollIds: [third.id, first.id] } })
+        .reorderPolls({
+          params: { presentationId: first.presentationId },
+          payload: { pollIds: [third.id, first.id] }
+        })
         .pipe(Effect.flip)
       const foreign = yield* facilitator
         .reorderPolls({
@@ -163,9 +201,13 @@ describe("Managing Polls", () => {
         ["Third", "First", "Second"]
       )
       assert.strictEqual(missing._tag, "InvalidPoll")
-      assert.deepStrictEqual(TestApp.reasonOf(missing), { _tag: "PollOrderMismatch" })
+      assert.deepStrictEqual(TestApp.reasonOf(missing), {
+        _tag: "PollOrderMismatch"
+      })
       assert.strictEqual(foreign._tag, "InvalidPoll")
-      assert.deepStrictEqual(TestApp.reasonOf(foreign), { _tag: "PollOrderMismatch" })
+      assert.deepStrictEqual(TestApp.reasonOf(foreign), {
+        _tag: "PollOrderMismatch"
+      })
       assert.deepStrictEqual(listed?.polls, reordered.polls)
       assert.deepStrictEqual(
         afterAdd?.polls.map((poll) => poll.id),
@@ -188,15 +230,26 @@ describe("Managing Polls", () => {
       const alice = yield* TestApp.makeParticipant(makeClient)
       const bob = yield* TestApp.makeParticipant(makeClient)
       yield* facilitator.activatePoll({ params: { pollId: first.id } })
-      yield* alice.participant.respond({ params: { pollId: first.id }, payload: { optionId: first.options[0]!.id } })
-      yield* bob.participant.respond({ params: { pollId: first.id }, payload: { optionId: first.options[1]!.id } })
+      yield* alice.participant.respond({
+        params: { pollId: first.id },
+        payload: { optionId: first.options[0]!.id }
+      })
+      yield* bob.participant.respond({
+        params: { pollId: first.id },
+        payload: { optionId: first.options[1]!.id }
+      })
       yield* facilitator.activatePoll({ params: { pollId: second.id } })
-      yield* alice.participant.respond({ params: { pollId: second.id }, payload: { optionId: second.options[0]!.id } })
+      yield* alice.participant.respond({
+        params: { pollId: second.id },
+        payload: { optionId: second.options[0]!.id }
+      })
 
       const [listed] = yield* facilitator.listPresentations()
 
       assert.deepStrictEqual(
-        listed?.polls.map((poll) => [poll.question, poll.status, poll.responseCount]),
+        listed?.polls.map((
+          poll
+        ) => [poll.question, poll.status, poll.responseCount]),
         [
           ["First", "closed", 2],
           ["Second", "active", 1],

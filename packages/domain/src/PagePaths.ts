@@ -14,7 +14,8 @@ export const PRESENTATION_PARAM = "presentation"
 export const NEW_PRESENTATION_PARAM = "new"
 
 /** The Dashboard with the New Presentation dialog open. */
-export const NEW_PRESENTATION_PATH = `${DASHBOARD_PATH}?${NEW_PRESENTATION_PARAM}`
+export const NEW_PRESENTATION_PATH =
+  `${DASHBOARD_PATH}?${NEW_PRESENTATION_PARAM}`
 
 /** The Dashboard showing one Presentation and its Polls. */
 export const presentationPath = (presentationId: PresentationId) =>
@@ -31,7 +32,8 @@ export const presentPath = (presentationId: PresentationId) =>
   `${DASHBOARD_PATH}/presentations/${presentationId}/present`
 
 /** The Dashboard's results page for one Poll. */
-export const resultsPath = (pollId: PollId) => `${DASHBOARD_PATH}/polls/${pollId}/results`
+export const resultsPath = (pollId: PollId) =>
+  `${DASHBOARD_PATH}/polls/${pollId}/results`
 
 export const JOIN_PATH = "/join"
 

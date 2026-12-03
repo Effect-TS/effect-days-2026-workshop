@@ -18,15 +18,21 @@ import { ref, shallowRef } from "vue"
 import { type DeckPresentation, decodePresentations } from "./deckPolls"
 
 /** The app's origin from `workshopApp:` in the headmatter, or null when it is missing or not a URL. */
-export const appOrigin: string | null = originOf(Reflect.get(configs, "workshopApp"))
+export const appOrigin: string | null = originOf(
+  Reflect.get(configs, "workshopApp")
+)
 
 const keyStorage = `workshop:embed-key:${appOrigin}`
 const presentationStorage = `workshop:presentation:${appOrigin}`
 
 export const embedKey = ref<string | null>(read(keyStorage))
-export const presentationId = ref<number | null>(toId(read(presentationStorage)))
+export const presentationId = ref<number | null>(
+  toId(read(presentationStorage))
+)
 /** Every Presentation the Embed Key can see, or null before the first load. */
-export const presentations = shallowRef<ReadonlyArray<DeckPresentation> | null>(null)
+export const presentations = shallowRef<ReadonlyArray<DeckPresentation> | null>(
+  null
+)
 /** Why the last load failed, or null. */
 export const loadError = ref<string | null>(null)
 
@@ -90,18 +96,32 @@ export function joinUrl(origin: string, joinCode: string): string {
 export async function activatePoll(pollId: number): Promise<string | null> {
   const response = await callEmbed(`/polls/${pollId}/activate`, "POST")
   if (typeof response === "string") return response
-  if (response.status === 404) return "The Poll is gone. Check the Presentation on the setup slide."
-  return response.ok ? null : `The Poll couldn't be activated (HTTP ${response.status}).`
+  if (response.status === 404) {
+    return "The Poll is gone. Check the Presentation on the setup slide."
+  }
+  return response.ok
+    ? null
+    : `The Poll couldn't be activated (HTTP ${response.status}).`
 }
 
 /** The Workshop's current Join Code, or why it couldn't be read. */
-export async function loadJoinCode(): Promise<{ readonly joinCode: string } | { readonly error: string }> {
+export async function loadJoinCode(): Promise<
+  { readonly joinCode: string } | { readonly error: string }
+> {
   const response = await callEmbed("/join", "GET")
   if (typeof response === "string") return { error: response }
-  if (!response.ok) return { error: `The Join Code couldn't be loaded (HTTP ${response.status}).` }
+  if (!response.ok) {
+    return {
+      error: `The Join Code couldn't be loaded (HTTP ${response.status}).`
+    }
+  }
   const body: unknown = await response.json().catch(() => null)
-  const joinCode: unknown = typeof body === "object" && body !== null ? Reflect.get(body, "joinCode") : undefined
-  return typeof joinCode === "string" ? { joinCode } : { error: "The Workshop app answered with something unexpected." }
+  const joinCode: unknown = typeof body === "object" && body !== null
+    ? Reflect.get(body, "joinCode")
+    : undefined
+  return typeof joinCode === "string"
+    ? { joinCode }
+    : { error: "The Workshop app answered with something unexpected." }
 }
 
 // -----------------------------------------------------------------------------
@@ -109,15 +129,22 @@ export async function loadJoinCode(): Promise<{ readonly joinCode: string } | { 
 // -----------------------------------------------------------------------------
 
 /** Calls an Embed control endpoint with the Embed Key. Resolves to the response, or why there is none. */
-async function callEmbed(path: string, method: "GET" | "POST"): Promise<Response | string> {
+async function callEmbed(
+  path: string,
+  method: "GET" | "POST"
+): Promise<Response | string> {
   if (appOrigin === null) return "Set workshopApp in the deck's headmatter."
-  if (embedKey.value === null) return "No Embed Key yet. Enter it on the setup slide."
+  if (embedKey.value === null) {
+    return "No Embed Key yet. Enter it on the setup slide."
+  }
   try {
     const response = await fetch(`${appOrigin}/api/embed${path}`, {
       method,
       headers: { authorization: `Bearer ${embedKey.value}` }
     })
-    return response.status === 401 ? "The Embed Key is missing, expired or revoked." : response
+    return response.status === 401
+      ? "The Embed Key is missing, expired or revoked."
+      : response
   } catch {
     return "The Workshop app couldn't be reached."
   }
@@ -136,7 +163,8 @@ async function fetchPresentations(origin: string, key: string) {
     }
 
     if (!response.ok) {
-      loadError.value = `The Presentations couldn't be loaded (HTTP ${response.status}).`
+      loadError.value =
+        `The Presentations couldn't be loaded (HTTP ${response.status}).`
       return
     }
 
@@ -149,7 +177,9 @@ async function fetchPresentations(origin: string, key: string) {
     presentations.value = decoded
     loadError.value = null
   } catch {
-    if (embedKey.value === key) loadError.value = "The Workshop app couldn't be reached."
+    if (embedKey.value === key) {
+      loadError.value = "The Workshop app couldn't be reached."
+    }
   }
 }
 

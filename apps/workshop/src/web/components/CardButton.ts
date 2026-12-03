@@ -11,5 +11,8 @@ export const CardButton = <M>(
     readonly onPress?: M | undefined
   }
 ) =>
-  Button(h, { props: { type: options.type, disabled: options.disabled }, onPress: options.onPress })
+  Button(h, {
+    props: { type: options.type, disabled: options.disabled },
+    onPress: options.onPress
+  })
     .class("button", options.variant === "secondary" && "secondary")

@@ -7,8 +7,22 @@
  * It keeps its own table and migrations (in a separate migrations table) on
  * the same `SqlClient` as the Workshop room service.
  */
-import { CreatedEmbedKey, EmbedKey, EmbedKeyId, EmbedKeyNotFound } from "@workshop/domain"
-import { Clock, Context, Duration, Effect, Layer, Option, Result, Schema } from "effect"
+import {
+  CreatedEmbedKey,
+  EmbedKey,
+  EmbedKeyId,
+  EmbedKeyNotFound
+} from "@workshop/domain"
+import {
+  Clock,
+  Context,
+  Duration,
+  Effect,
+  Layer,
+  Option,
+  Result,
+  Schema
+} from "effect"
 import { Digest, SecureRandom } from "effect/crypto"
 import { Base64Url } from "effect/encoding"
 import { Migrator, SqlClient, SqlSchema } from "effect/sql"
@@ -25,13 +39,17 @@ export class EmbedKeys extends Context.Service<
     /** Every key, newest first, including expired and revoked ones. */
     readonly list: Effect.Effect<ReadonlyArray<EmbedKey>>
     /** Stops a key working at once. Revoking a revoked key changes nothing. */
-    readonly revoke: (id: EmbedKeyId) => Effect.Effect<EmbedKey, EmbedKeyNotFound>
+    readonly revoke: (
+      id: EmbedKeyId
+    ) => Effect.Effect<EmbedKey, EmbedKeyNotFound>
     /**
      * The key's id if `secret` is a key that exists, hasn't expired and
      * hasn't been revoked; otherwise why not (`missing`, `unknown`,
      * `expired` or `revoked`).
      */
-    readonly verify: (secret: string) => Effect.Effect<Result.Result<EmbedKeyId, Auth.AuthReason>>
+    readonly verify: (
+      secret: string
+    ) => Effect.Effect<Result.Result<EmbedKeyId, Auth.AuthReason>>
   }
 >()("workshop/EmbedKeys") {}
 
@@ -41,22 +59,28 @@ export const make = Effect.gen(function*() {
   const random = yield* SecureRandom.SecureRandom
   const lifetimeMillis = Duration.toMillis(EMBED_KEY_LIFETIME)
 
-  yield* Migrator.make({})({ loader: Migrator.fromRecord(migrations), table: "embed_key_migrations" }).pipe(
+  yield* Migrator.make({})({
+    loader: Migrator.fromRecord(migrations),
+    table: "embed_key_migrations"
+  }).pipe(
     Effect.orDie
   )
 
-  const hash = (secret: string) => digest.digestHex(Digest.sha256, encoder.encode(secret))
+  const hash = (secret: string) =>
+    digest.digestHex(Digest.sha256, encoder.encode(secret))
 
   const findAll = SqlSchema.findAll({
     Request: Schema.Void,
     Result: EmbedKeyRow,
-    execute: () => sql`SELECT id, created_at, expires_at, revoked_at FROM embed_keys ORDER BY id DESC`
+    execute: () =>
+      sql`SELECT id, created_at, expires_at, revoked_at FROM embed_keys ORDER BY id DESC`
   })
 
   const findById = SqlSchema.findOneOption({
     Request: Schema.Int,
     Result: EmbedKeyRow,
-    execute: (id) => sql`SELECT id, created_at, expires_at, revoked_at FROM embed_keys WHERE id = ${id}`
+    execute: (id) =>
+      sql`SELECT id, created_at, expires_at, revoked_at FROM embed_keys WHERE id = ${id}`
   })
 
   const findByHash = SqlSchema.findOneOption({
@@ -79,7 +103,12 @@ export const make = Effect.gen(function*() {
     yield* Effect.annotateCurrentSpan(Telemetry.Attr.embedKeyId, row!.id)
 
     return CreatedEmbedKey.make({
-      embedKey: toEmbedKey({ id: row!.id, created_at: createdAt, expires_at: expiresAt, revoked_at: null }),
+      embedKey: toEmbedKey({
+        id: row!.id,
+        created_at: createdAt,
+        expires_at: expiresAt,
+        revoked_at: null
+      }),
       secret
     })
   }).pipe(Effect.withSpan("EmbedKeys.create"))
@@ -94,11 +123,14 @@ export const make = Effect.gen(function*() {
     yield* Effect.annotateCurrentSpan(Telemetry.Attr.embedKeyId, id)
 
     const now = yield* Clock.currentTimeMillis
-    yield* sql`UPDATE embed_keys SET revoked_at = ${now} WHERE id = ${id} AND revoked_at IS NULL`.pipe(Effect.orDie)
+    yield* sql`UPDATE embed_keys SET revoked_at = ${now} WHERE id = ${id} AND revoked_at IS NULL`
+      .pipe(Effect.orDie)
 
     const maybeRow = yield* findById(id).pipe(Effect.orDie)
     if (Option.isNone(maybeRow)) {
-      return yield* new EmbedKeyNotFound({ message: "That Embed Key doesn't exist." })
+      return yield* new EmbedKeyNotFound({
+        message: "That Embed Key doesn't exist."
+      })
     }
 
     return toEmbedKey(maybeRow.value)
