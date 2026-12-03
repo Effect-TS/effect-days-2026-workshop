@@ -36,7 +36,7 @@ The Workshop room schema lives in `apps/workshop/src/server/WorkshopRoomMigratio
 
 Before writing or changing Effect code, read `.repos/effect/LLMS.md` and follow it. For any API you are unsure of, read its source, tests and examples in `.repos/effect/` (`packages/effect`, `packages/platform`, `packages/sql`, `packages/ui`, `ai-docs/`) instead of guessing or searching the web. For infrastructure in `alchemy.run.ts`, read `.repos/alchemy-effect/` (`packages/cloudflare`, `examples/`).
 
-The web app follows the project's traits in `.agents/traits/` (check changed files with the Traits tool), and otherwise the Effect UI guides in `.repos/effect/ai-docs/src/90_ui/` as its baseline, not only as API reference. Where a trait and a guide disagree, the trait wins: for example, shared Commands live in `commands/`, and a large component is split by role.
+The web app follows the Effect UI guides in `.repos/effect/ai-docs/src/90_ui/` as its baseline, not only as API reference. Where the guides and [Web app structure](#web-app-structure) disagree, the structure above wins: for example, shared Commands live in `commands/`, and a large component is split by role.
 
 Before changing `apps/workshop/src/web/`, read `index.md`, `01_basics/LLMS.md` and `02_composition/LLMS.md` there (project structure is `02_composition/70_project-structure.ts`), then the `LLMS.md` of each chapter the change touches:
 
