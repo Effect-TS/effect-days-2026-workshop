@@ -14,12 +14,13 @@ const StateLayer = Layer.unwrap(
   Effect.map(Alchemy.Stage, (stage) => (stage === "prod" ? Cloudflare.state() : Alchemy.localState()))
 )
 
+const DevProviders = Layer.mergeAll(Cloudflare.providers(), Docker.providers())
+
 /**
  * Docker only outside production, for the local telemetry stack
  * (`LocalTelemetry.ts`). Production never declares a Docker resource, so it
  * doesn't register the providers (CI has no Docker).
  */
-const DevProviders = Layer.mergeAll(Cloudflare.providers(), Docker.providers())
 const ProvidersLayer = Layer.unwrap(
   Effect.map(Alchemy.Stage, (stage) =>
     stage === "prod"
@@ -44,6 +45,7 @@ export default Alchemy.Stack(
     const collector = yield* LocalTelemetryStack
     const worker = yield* Worker.pipe(Effect.provideService(LocalCollector, collector))
     yield* protectFacilitatorPaths(worker)
+
     return { url: worker.url.as<string>() }
   })
 )

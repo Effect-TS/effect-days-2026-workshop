@@ -1,5 +1,14 @@
 import { Command } from "effect/ui"
-import { EmbedKeyId, ParticipantId, ParticipantSnapshot, PollId, PresentationId, ResponseInput } from "@workshop/domain"
+import {
+  EmbedKeyId,
+  InvalidPoll,
+  InvalidResponse,
+  ParticipantId,
+  ParticipantSnapshot,
+  PollId,
+  PresentationId,
+  ResponseInput
+} from "@workshop/domain"
 import { Effect, Layer, Schema } from "effect"
 import { makeApiClient } from "./ApiClient.ts"
 import {
@@ -13,6 +22,7 @@ import {
   ParticipantWrites,
   ResultsWrites
 } from "./Queries.ts"
+import { invalidPollText, invalidResponseText } from "./InvalidInputText.ts"
 import { expectedResponse } from "./ResultsOverlay.ts"
 import { annotated, Attr, withOutcome } from "./Spans.ts"
 
@@ -426,7 +436,16 @@ function toActionResult<A, E, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<
   })
 }
 
+/** The words for a refused call: a refused Poll or Response by its reason, any other error by its message. */
 function errorMessage(error: unknown): string {
+  if (Schema.is(InvalidPoll)(error)) {
+    return invalidPollText(error.reason)
+  }
+
+  if (Schema.is(InvalidResponse)(error)) {
+    return invalidResponseText(error.reason)
+  }
+
   if (typeof error === "object" && error !== null && "message" in error && typeof error.message === "string") {
     return error.message
   }

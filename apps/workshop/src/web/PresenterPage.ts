@@ -9,7 +9,7 @@ import {
   type Presentation,
   stepPoll
 } from "@workshop/domain"
-import { Effect, Schema, Stream } from "effect"
+import { Effect, Option, Schema, Stream } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { ActionResult, ClosePoll, HideEntry, RevealResults, StepPoll } from "./Commands.ts"
 import * as LiveStream from "./LiveStream.ts"
@@ -85,12 +85,13 @@ export const PresenterPage = Html.component({
           if (presentation === undefined) return $.model
           const from = activePoll?.pollId ?? $.model.lastShown
           const direction = message._tag === "PressedNext" ? "next" : "previous"
-          const target = stepPoll(
+          const maybeTarget = stepPoll(
             presentation.polls.map((poll) => poll.id),
-            from,
+            Option.fromNullishOr(from),
             direction
           )
-          if (target === undefined) return $.model
+          if (Option.isNone(maybeTarget)) return $.model
+          const target = maybeTarget.value
           return $.set({ ...$.model, lastShown: target, error: null }).run(
             Command.map(StepPoll.make({ direction, from, to: target }), complete)
           )

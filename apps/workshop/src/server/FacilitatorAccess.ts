@@ -50,6 +50,7 @@ export const FacilitatorAccess = Cloudflare.Access.Application(
       type: "public" as const,
       uri: `${WORKSHOP_DOMAIN}${path}`
     }))
+
     return {
       type: "self_hosted" as const,
       name: "Workshop Facilitators",
@@ -83,8 +84,10 @@ export const protectFacilitatorPaths = Effect.fnUntraced(function* (worker: Clou
   if (yield* Alchemy.ALCHEMY_DEV) {
     return
   }
+
   const teamDomain = yield* Config.String("CLOUDFLARE_ACCESS_TEAM_DOMAIN")
   const access = yield* FacilitatorAccess
+
   yield* worker.bind`FacilitatorAccess`({
     bindings: [
       { type: "plain_text", name: "CLOUDFLARE_ACCESS_TEAM_DOMAIN", text: teamDomain },

@@ -32,6 +32,7 @@ export const layer = (object: () => Stub) => {
     const open = forward(method)
     return Effect.fnUntraced(function* (key: K) {
       const stream = yield* open(key)
+
       return stream.pipe(
         Stream.catchCause((cause) =>
           Stream.fromEffect(Effect.logWarning("WorkshopObject dropped a live stream", cause)).pipe(Stream.drain)
@@ -94,6 +95,7 @@ export const layer = (object: () => Stub) => {
         revoke: forward((stub) => stub.revokeEmbedKey),
         verify: Effect.fnUntraced(function* (secret) {
           const verification = yield* verifyEmbedKey(secret)
+
           return verification.ok ? Result.succeed(verification.embedKeyId) : Result.fail(verification.reason)
         })
       })

@@ -7,7 +7,7 @@
  * plain header carrying an email instead.
  */
 import { CLOUDFLARE_ACCESS_JWT_HEADER, Facilitator, STAND_IN_FACILITATOR_HEADER } from "@workshop/domain"
-import { Config, Context, Effect, Layer, Result, Schema } from "effect"
+import { Config, Context, Effect, Layer, Match, Result, Schema } from "effect"
 import { SecureRandom, Signature } from "effect/crypto"
 import { FetchHttpClient, type HttpServerRequest } from "effect/http"
 import { JoseError, Jwks, Jwt } from "effect/jose"
@@ -40,10 +40,12 @@ export const FacilitatorIdentityLayer = Layer.unwrap(
     if (standIn) {
       return StandInIdentityLayer
     }
+
     const options = yield* Config.all({
       teamDomain: Config.String("CLOUDFLARE_ACCESS_TEAM_DOMAIN"),
       audience: Config.String("CLOUDFLARE_ACCESS_AUD")
     })
+
     return CloudflareAccessIdentityLayer(options).pipe(
       Layer.provide(Jwks.layerRemote({ url: `https://${options.teamDomain}/cdn-cgi/access/certs` })),
       // The key set must come from the team domain itself, never a redirect.
@@ -63,6 +65,7 @@ export const StandInIdentityLayer = Layer.succeed(
       if (email === undefined) {
         return Result.fail<Auth.AuthReason>("missing")
       }
+
       const trimmed = email.trim()
       return trimmed.length === 0
         ? Result.fail<Auth.AuthReason>("malformed")
@@ -101,6 +104,7 @@ export const CloudflareAccessIdentityLayer = (options: CloudflareAccessOptions) 
           if (token === undefined || token.length === 0) {
             return Effect.succeed(Result.fail("missing"))
           }
+
           return Jwt.verifyWithKeySet(AccessClaims, token, verifyOptions).pipe(
             Effect.map(({ claims }) => Result.succeed(Facilitator.make({ email: claims.email }))),
             // A key set that can't be fetched stays a failure: a fault, not a bad token.
@@ -122,17 +126,18 @@ const AccessClaims = Schema.Struct({
 
 /** Why Access's token was refused, for telemetry only: every reason gets the same `Unauthorized`. */
 function rejectionReason(error: Jwt.JwtError): Auth.AuthReason {
-  if (!JoseError.isJoseError(error)) return "invalid"
-  switch (error.reason._tag) {
-    case "InvalidToken":
-      return "malformed"
-    case "KeyNotFound":
-      return "unknown"
-    case "ClaimValidationFailed":
-      return error.reason.reason === "expired" ? "expired" : "invalid"
-    default:
-      return "invalid"
+  if (!JoseError.isJoseError(error)) {
+    return "invalid"
   }
+
+  return Match.value(error.reason).pipe(
+    Match.withReturnType<Auth.AuthReason>(),
+    Match.tag("InvalidToken", () => "malformed"),
+    Match.tag("KeyNotFound", () => "unknown"),
+    Match.tag("ClaimValidationFailed", (reason) => (reason.reason === "expired" ? "expired" : "invalid")),
+    // Every other reason is a token that didn't verify.
+    Match.orElse(() => "invalid")
+  )
 }
 
 function isKeySetUnavailable(error: Jwt.JwtError): error is JoseError.JoseError {
