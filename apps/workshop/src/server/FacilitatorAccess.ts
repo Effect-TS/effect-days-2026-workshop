@@ -12,8 +12,8 @@
  * `protectFacilitatorPaths`.
  */
 import * as Cloudflare from "@alchemy.run/cloudflare"
-import * as Alchemy from "alchemy"
 import { DASHBOARD_PATH } from "@workshop/domain"
+import * as Alchemy from "alchemy"
 import { Config, Effect } from "effect"
 
 export const WORKSHOP_DOMAIN = "workshop.effect.website"
@@ -44,7 +44,7 @@ export const OneTimePin = Cloudflare.Access.IdentityProvider.lookup({ type: "one
 
 export const FacilitatorAccess = Cloudflare.Access.Application(
   "FacilitatorAccess",
-  Effect.gen(function* () {
+  Effect.gen(function*() {
     const emails = yield* FacilitatorEmails.pipe(Effect.orDie)
     const destinations = FACILITATOR_PATHS.map((path) => ({
       type: "public" as const,
@@ -80,7 +80,7 @@ export const FacilitatorAccess = Cloudflare.Access.Application(
  * Under `alchemy dev` it does nothing: there is no Access in front of the app,
  * and `ALCHEMY_DEV` turns on the stand-in Facilitator identity.
  */
-export const protectFacilitatorPaths = Effect.fnUntraced(function* (worker: Cloudflare.Worker) {
+export const protectFacilitatorPaths = Effect.fnUntraced(function*(worker: Cloudflare.Worker) {
   if (yield* Alchemy.ALCHEMY_DEV) {
     return
   }

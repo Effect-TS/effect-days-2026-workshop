@@ -5,7 +5,6 @@
  * the component watching it and blank the page, while a typed failure keeps
  * the last Success for the view (see `ui/Loadable.ts`).
  */
-import { Query } from "effect/ui"
 import {
   EmbedKey,
   type ParticipantResponse,
@@ -18,6 +17,7 @@ import {
   ResultsSnapshot
 } from "@workshop/domain"
 import { Context, Effect, Exit, Layer, Predicate, PubSub, Schema, Stream } from "effect"
+import { Query } from "effect/ui"
 import { makeQueryClient } from "./ApiClient.ts"
 import * as LiveStream from "./LiveStream.ts"
 import { LoadError, toLoadError } from "./LoadErrors.ts"
@@ -31,7 +31,7 @@ export class GetPresentations extends Query.Service<GetPresentations>()("worksho
   staleTime: "10 seconds"
 }) {
   static readonly layer = this.toLayer(
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const client = yield* makeQueryClient
       return () => client.facilitator.listPresentations().pipe(Effect.mapError(toLoadError("the Presentations")))
     })
@@ -100,13 +100,13 @@ export class LiveParticipant extends Query.StreamService<LiveParticipant>()("wor
   error: LoadError
 }) {
   static readonly layer = this.toLayer(
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const client = yield* makeQueryClient
       const live = yield* LiveStream.LiveStream
       const writes = yield* ParticipantWrites
       return () =>
         Stream.unwrap(
-          Effect.gen(function* () {
+          Effect.gen(function*() {
             const first = yield* client.participant.getSnapshot().pipe(
               Effect.catchTag("Unauthorized", () => Effect.succeed(null)),
               Effect.mapError(toLoadError("the current Poll"))
@@ -136,7 +136,7 @@ export class GetResults extends Query.Service<GetResults>()("workshop/GetResults
   staleTime: "0 seconds"
 }) {
   static readonly layer = this.toLayer(
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const client = yield* makeQueryClient
       return ({ pollId }) =>
         client.results.getResults({ params: { pollId } }).pipe(
@@ -167,7 +167,7 @@ export class ResultsWrites extends Context.Service<
 >()("workshop/ResultsWrites") {
   static readonly layer = Layer.effect(
     ResultsWrites,
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const overlay = new ResultsOverlay()
       const changed = yield* PubSub.unbounded<PollId>()
       const changedUnsafe = (pollId: PollId) => {
@@ -216,13 +216,13 @@ export class LiveResults extends Query.StreamService<LiveResults>()("workshop/Li
   idleTimeToLive: "30 seconds"
 }) {
   static readonly layer = this.toLayer(
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const client = yield* makeQueryClient
       const live = yield* LiveStream.LiveStream
       const writes = yield* ResultsWrites
       return ({ pollId }) =>
         Stream.unwrap(
-          Effect.gen(function* () {
+          Effect.gen(function*() {
             const first = yield* client.results.getResults({ params: { pollId } }).pipe(
               Effect.catchTag("PollNotFound", () => Effect.succeed(null)),
               Effect.mapError(toLoadError("this Poll's results"))
@@ -244,7 +244,7 @@ export class GetPresenter extends Query.Service<GetPresenter>()("workshop/GetPre
   staleTime: "0 seconds"
 }) {
   static readonly layer = this.toLayer(
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const client = yield* makeQueryClient
       return ({ presentationId }) =>
         client.facilitator.getPresenter({ params: { presentationId } }).pipe(
@@ -263,7 +263,7 @@ export class GetEmbedKeys extends Query.Service<GetEmbedKeys>()("workshop/GetEmb
   staleTime: "10 seconds"
 }) {
   static readonly layer = this.toLayer(
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const client = yield* makeQueryClient
       return () => client.facilitator.listEmbedKeys().pipe(Effect.mapError(toLoadError("the Embed Keys")))
     })
@@ -279,7 +279,7 @@ export class GetParticipants extends Query.Service<GetParticipants>()("workshop/
   refetchInterval: "5 seconds"
 }) {
   static readonly layer = this.toLayer(
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const client = yield* makeQueryClient
       return () => client.facilitator.listParticipants().pipe(Effect.mapError(toLoadError("the Participants")))
     })

@@ -4,7 +4,7 @@ import * as TestApp from "./TestApp.ts"
 
 describe("Managing Presentations", () => {
   it.effect("a Facilitator renames a Presentation", () =>
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const { makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
       const presentation = yield* facilitator.createPresentation({ payload: { title: "Draft talk" } })
@@ -24,11 +24,10 @@ describe("Managing Presentations", () => {
         listed.map((p) => p.title),
         ["Effect in production"]
       )
-    })
-  )
+    }))
 
   it.effect("deleting a Presentation removes its Polls and their Responses", () =>
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const { makeClient, makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
       const kept = yield* facilitator.createPresentation({ payload: { title: "Kept" } })
@@ -55,6 +54,5 @@ describe("Managing Presentations", () => {
       assert.strictEqual(results._tag, "PollNotFound")
       assert.strictEqual(snapshot.activePoll, null)
       assert.strictEqual(again._tag, "PresentationNotFound")
-    })
-  )
+    }))
 })

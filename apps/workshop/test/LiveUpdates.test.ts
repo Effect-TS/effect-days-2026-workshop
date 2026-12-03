@@ -7,7 +7,7 @@ import * as TestApp from "./TestApp.ts"
 
 describe("Live updates", () => {
   it.effect("a Participant's stream starts with the Participant snapshot", () =>
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const { makeClient, makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
       const ada = yield* TestApp.makeParticipant(makeClient)
@@ -19,11 +19,10 @@ describe("Live updates", () => {
 
       assert.strictEqual(message?._tag, "ParticipantSnapshot")
       assert.strictEqual(message?.snapshot.activePoll?.id, poll.id)
-    })
-  )
+    }))
 
   it.effect("every Participant's stream gets the new Active Poll after the Facilitator activates it", () =>
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const { makeClient, makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
       const ada = yield* TestApp.makeParticipant(makeClient)
@@ -43,11 +42,10 @@ describe("Live updates", () => {
         )
         assert.isAbove(latest[1]!.revision, latest[0]!.revision)
       }
-    })
-  )
+    }))
 
   it.effect("a Participant's stream gets their own Response but nothing about anyone else's", () =>
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const { makeClient, makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
       const ada = yield* TestApp.makeParticipant(makeClient)
@@ -67,11 +65,10 @@ describe("Live updates", () => {
         null,
         { pollId: poll.id, optionId: tabs!.id }
       ])
-    })
-  )
+    }))
 
   it.effect("a results stream gets Responses coalesced into one snapshot per batch window", () =>
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const { makeClient, makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
       const poll = yield* TestApp.addPoll(facilitator, "Tabs or spaces?", ["Tabs", "Spaces"])
@@ -94,11 +91,10 @@ describe("Live updates", () => {
 
       assert.deepStrictEqual(beforeWindow, [0])
       assert.deepStrictEqual(totals(yield* stream.messages), [0, 3])
-    })
-  )
+    }))
 
   it.effect("a Presenter View stream follows the Active Poll's results within its Presentation", () =>
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const { makeClient, makeFacilitatorClient } = yield* TestApp.makeApp
       const facilitatorClient = yield* makeFacilitatorClient()
       const { facilitator } = facilitatorClient
@@ -119,11 +115,10 @@ describe("Live updates", () => {
         ),
         [null, { pollId: poll.id, total: 0 }, { pollId: poll.id, total: 1 }]
       )
-    })
-  )
+    }))
 
   it.effect("revealing Hidden Results reaches results and Presenter View streams but not Participants", () =>
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const { makeClient, makeFacilitatorClient } = yield* TestApp.makeApp
       const facilitatorClient = yield* makeFacilitatorClient()
       const { facilitator } = facilitatorClient
@@ -156,11 +151,10 @@ describe("Live updates", () => {
         [before, after]
       )
       assert.strictEqual((yield* adaStream.messages).length, 1)
-    })
-  )
+    }))
 
   it.effect("streams are refused before they start without the right identity or for something missing", () =>
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const { makeClient, makeFacilitatorClient } = yield* TestApp.makeApp
       const facilitatorClient = yield* makeFacilitatorClient()
       const poll = yield* TestApp.addPoll(facilitatorClient.facilitator, "Tabs or spaces?", ["Tabs", "Spaces"])
@@ -179,11 +173,10 @@ describe("Live updates", () => {
         yield* refused(facilitatorClient.live.presentation({ params: { presentationId: PresentationId.make(999) } })),
         "PresentationNotFound"
       )
-    })
-  )
+    }))
 
   it.effect("refusals are plain HTTP errors, and an accepted stream is Server-Sent Events", () =>
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const { fetchRaw, makeClient } = yield* TestApp.makeApp
       const ada = yield* TestApp.makeParticipant(makeClient)
       yield* TestApp.follow(ada.live.participant())
@@ -194,11 +187,10 @@ describe("Live updates", () => {
       assert.strictEqual(unauthorized.status, 401)
       assert.strictEqual(notFound.status, 404)
       assert.notInclude(notFound.headers.get("content-type") ?? "", "text/event-stream")
-    })
-  )
+    }))
 
   it.effect("a reconnecting stream starts again from the current snapshot", () =>
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const { makeClient, makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
       const poll = yield* TestApp.addPoll(facilitator, "Tabs or spaces?", ["Tabs", "Spaces"])
@@ -214,11 +206,10 @@ describe("Live updates", () => {
 
       assert.deepStrictEqual(totals(yield* first.messages), [0])
       assert.deepStrictEqual(totals(yield* second.messages), [1])
-    })
-  )
+    }))
 
   it.effect("closing a stream unsubscribes it", () =>
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const spans: Array<Tracer.NativeSpan> = []
       const { makeClient, makeFacilitatorClient } = yield* TestApp.makeAppWith({ spans })
       const { facilitator } = yield* makeFacilitatorClient()
@@ -237,11 +228,10 @@ describe("Live updates", () => {
       assert.strictEqual(first?.snapshot.total, 0)
       assert.strictEqual(flush.attributes.get(Attr.liveBatchRecipientsPoll), 1)
       assert.strictEqual((yield* kept.messages).length, 2)
-    })
-  )
+    }))
 
   it.effect("clearing the Active Poll's Responses reaches its results view and every Participant", () =>
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const { makeClient, makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
       const ada = yield* TestApp.makeParticipant(makeClient)
@@ -260,11 +250,10 @@ describe("Live updates", () => {
         { pollId: poll.id, optionId: poll.options[0]!.id },
         null
       ])
-    })
-  )
+    }))
 
   it.effect("editing or deleting the Active Poll reaches every Participant", () =>
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const { makeClient, makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
       const ada = yield* TestApp.makeParticipant(makeClient)
@@ -287,11 +276,10 @@ describe("Live updates", () => {
         ),
         ["Tabs or spaces?", "Tabs or spaces, really?", null]
       )
-    })
-  )
+    }))
 
   it.effect("deleting the Presentation holding the Active Poll sends Participants to the waiting screen", () =>
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const { makeClient, makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
       const ada = yield* TestApp.makeParticipant(makeClient)
@@ -307,8 +295,7 @@ describe("Live updates", () => {
         snapshots<ParticipantSnapshot>(yield* adaStream.messages).map((snapshot) => snapshot.activePoll?.id ?? null),
         [poll.id, null]
       )
-    })
-  )
+    }))
 })
 
 const snapshots = <S>(messages: ReadonlyArray<{ readonly snapshot: S }>) => messages.map((message) => message.snapshot)

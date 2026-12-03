@@ -133,14 +133,14 @@ export class WorkshopObject extends Cloudflare.DurableObject<WorkshopObject, Wor
 
 /** The object's implementation, provided by the Worker that hosts it. */
 export const WorkshopObjectLive = WorkshopObject.make(
-  Effect.gen(function* () {
+  Effect.gen(function*() {
     const state = yield* Cloudflare.DurableObjectState
     // Read in the Init phase, so Alchemy binds `JOIN_CODE` (the starting Join Code) at deploy time.
     const config = yield* WorkshopConfig.config.pipe(Effect.orDie)
 
     // The Init phase returns the per-activation Effect, so returning it unyielded is intended.
     // @effect-diagnostics-next-line returnEffectInGen:off
-    return Effect.gen(function* () {
+    return Effect.gen(function*() {
       // The scope this Effect runs in closes once the object is constructed,
       // which would unregister the hub's change listener. The services live
       // as long as the in-memory instance does, so they get a scope of their own.

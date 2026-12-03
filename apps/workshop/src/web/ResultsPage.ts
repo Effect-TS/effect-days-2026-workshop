@@ -1,7 +1,7 @@
-import { Command, Component, Subscription, UiSchema } from "effect/ui"
-import { Html } from "effect/ui/html"
 import { DASHBOARD_PATH, PollId, ResultsSnapshot } from "@workshop/domain"
 import { Schema, Stream } from "effect"
+import { Command, Component, Subscription, UiSchema } from "effect/ui"
+import { Html } from "effect/ui/html"
 import { ActionResult, ActivatePoll, ClosePoll, HideEntry, RevealResults } from "./Commands.ts"
 import * as LiveStream from "./LiveStream.ts"
 import { GetResults } from "./Queries.ts"
@@ -72,8 +72,7 @@ export const ResultsPage = Html.component({
       Subscription.make("live", props.pollId, (pollId) =>
         LiveStream.pollSnapshots(PollId.make(pollId)).pipe(
           Stream.map((snapshot) => Message.ReceivedResults({ snapshot }))
-        )
-      )
+        ))
     ],
     view: (h, model) => {
       const disabledAttr = model.busy ? "" : undefined
@@ -87,25 +86,25 @@ export const ResultsPage = Html.component({
           h.div.class("actions").children(
             results.hidden
               ? h.button
-                  .class("button")
-                  .attr("type", "button")
-                  .attr("disabled", disabledAttr)
-                  .on("click", () => Message.ClickedReveal())
-                  .children("Reveal results")
+                .class("button")
+                .attr("type", "button")
+                .attr("disabled", disabledAttr)
+                .on("click", () => Message.ClickedReveal())
+                .children("Reveal results")
               : null,
             results.status === "active"
               ? h.button
-                  .class("button secondary")
-                  .attr("type", "button")
-                  .attr("disabled", disabledAttr)
-                  .on("click", () => Message.ClickedClose())
-                  .children("Close")
+                .class("button secondary")
+                .attr("type", "button")
+                .attr("disabled", disabledAttr)
+                .on("click", () => Message.ClickedClose())
+                .children("Close")
               : h.button
-                  .class("button")
-                  .attr("type", "button")
-                  .attr("disabled", disabledAttr)
-                  .on("click", () => Message.ClickedActivate())
-                  .children("Activate")
+                .class("button")
+                .attr("type", "button")
+                .attr("disabled", disabledAttr)
+                .on("click", () => Message.ClickedActivate())
+                .children("Activate")
           )
         )
 

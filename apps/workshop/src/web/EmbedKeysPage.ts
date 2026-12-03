@@ -1,13 +1,13 @@
-import { Command, Component, UiSchema } from "effect/ui"
-import { Html } from "effect/ui/html"
 import { type EmbedKey, EmbedKeyId } from "@workshop/domain"
 import { Schema } from "effect"
-import { ActionResult, CreateEmbedKey, CreatedEmbedKeyResult, RevokeEmbedKey } from "./Commands.ts"
+import { Command, Component, UiSchema } from "effect/ui"
+import { Html } from "effect/ui/html"
+import { ActionResult, CreatedEmbedKeyResult, CreateEmbedKey, RevokeEmbedKey } from "./Commands.ts"
 import { GetEmbedKeys, GetPresentations } from "./Queries.ts"
 import { Theme, ToggleTheme } from "./Theme.ts"
 import { AppShell } from "./ui/AppShell.ts"
 import { Icon } from "./ui/Icon.ts"
-import { latestValue, matchLoadable, StaleBanner, refreshFailure } from "./ui/Loadable.ts"
+import { latestValue, matchLoadable, refreshFailure, StaleBanner } from "./ui/Loadable.ts"
 import { button, input } from "./ui/Styles.ts"
 
 const Model = Schema.Struct({
@@ -51,8 +51,9 @@ export const EmbedKeysPage = Html.component({
           )
         case "ClickedRevoke":
           return $.set({ ...$.model, busy: true, error: null }).run(
-            Command.map(RevokeEmbedKey.make({ embedKeyId: message.embedKeyId }), (result) =>
-              Message.CompletedRevoke({ result })
+            Command.map(
+              RevokeEmbedKey.make({ embedKeyId: message.embedKeyId }),
+              (result) => Message.CompletedRevoke({ result })
             )
           )
         case "ClickedToggleTheme":
@@ -90,11 +91,11 @@ export const EmbedKeysPage = Html.component({
             h.td.class("w-px py-3 pr-3 text-right whitespace-nowrap").children(
               status === "Active"
                 ? h.button
-                    .class(button("danger", "sm"))
-                    .attr("type", "button")
-                    .disabled(model.busy)
-                    .on("click", () => Message.ClickedRevoke({ embedKeyId: key.id }))
-                    .children("Revoke")
+                  .class(button("danger", "sm"))
+                  .attr("type", "button")
+                  .disabled(model.busy)
+                  .on("click", () => Message.ClickedRevoke({ embedKeyId: key.id }))
+                  .children("Revoke")
                 : null
             )
           )
@@ -108,36 +109,36 @@ export const EmbedKeysPage = Html.component({
         onValue: (value) =>
           value.length === 0
             ? h.div
-                .class(
-                  "rounded-lg border border-dashed border-border-strong px-6 py-10 text-center text-muted-foreground"
-                )
-                .children("No Embed Keys yet.")
+              .class(
+                "rounded-lg border border-dashed border-border-strong px-6 py-10 text-center text-muted-foreground"
+              )
+              .children("No Embed Keys yet.")
             : h.div
-                .class("overflow-hidden rounded-lg border border-border bg-card/30")
-                .children(
-                  h.table
-                    .class("w-full border-collapse")
-                    .children(
-                      h.thead.children(
-                        h.tr
-                          .class("border-b border-border font-mono text-[11px] text-subtle-foreground")
-                          .children(
-                            h.th
-                              .class("py-2.5 pr-3 pl-4 text-left font-normal")
-                              .attr("scope", "col")
-                              .children("Status"),
-                            h.th.class("py-2.5 pr-3 text-left font-normal").attr("scope", "col").children("Key"),
-                            h.th.class("py-2.5 pr-3 text-left font-normal").attr("scope", "col").children("Created"),
-                            h.th.class("py-2.5 pr-3 text-left font-normal").attr("scope", "col").children("Expires"),
-                            h.th
-                              .class("py-2.5 pr-3")
-                              .attr("scope", "col")
-                              .children(h.span.class("sr-only").children("Actions"))
-                          )
-                      ),
-                      h.tbody.children(...value.map(row))
-                    )
-                )
+              .class("overflow-hidden rounded-lg border border-border bg-card/30")
+              .children(
+                h.table
+                  .class("w-full border-collapse")
+                  .children(
+                    h.thead.children(
+                      h.tr
+                        .class("border-b border-border font-mono text-[11px] text-subtle-foreground")
+                        .children(
+                          h.th
+                            .class("py-2.5 pr-3 pl-4 text-left font-normal")
+                            .attr("scope", "col")
+                            .children("Status"),
+                          h.th.class("py-2.5 pr-3 text-left font-normal").attr("scope", "col").children("Key"),
+                          h.th.class("py-2.5 pr-3 text-left font-normal").attr("scope", "col").children("Created"),
+                          h.th.class("py-2.5 pr-3 text-left font-normal").attr("scope", "col").children("Expires"),
+                          h.th
+                            .class("py-2.5 pr-3")
+                            .attr("scope", "col")
+                            .children(h.span.class("sr-only").children("Actions"))
+                        )
+                    ),
+                    h.tbody.children(...value.map(row))
+                  )
+              )
       })
 
       return AppShell(h, {
@@ -174,24 +175,24 @@ export const EmbedKeysPage = Html.component({
                   model.error === null
                     ? null
                     : h.div
-                        .class(
-                          "flex items-start gap-2.5 rounded-md border border-destructive/35 bg-destructive/10 px-3 py-2.5 text-muted-foreground"
-                        )
-                        .attr("role", "alert")
-                        .children(Icon(h, "alert").class("mt-0.5 text-destructive"), model.error),
+                      .class(
+                        "flex items-start gap-2.5 rounded-md border border-destructive/35 bg-destructive/10 px-3 py-2.5 text-muted-foreground"
+                      )
+                      .attr("role", "alert")
+                      .children(Icon(h, "alert").class("mt-0.5 text-destructive"), model.error),
                   model.newSecret === null
                     ? null
                     : h.div
-                        .class("flex flex-col gap-2 rounded-lg border border-brand/40 bg-brand/10 p-4")
-                        .children(
-                          h.p.class("font-medium").children("Copy this key now. It won't be shown again."),
-                          h.input
-                            .class(input, "font-mono")
-                            .attr("type", "text")
-                            .attr("readonly", "")
-                            .attr("aria-label", "New Embed Key")
-                            .value(model.newSecret)
-                        ),
+                      .class("flex flex-col gap-2 rounded-lg border border-brand/40 bg-brand/10 p-4")
+                      .children(
+                        h.p.class("font-medium").children("Copy this key now. It won't be shown again."),
+                        h.input
+                          .class(input, "font-mono")
+                          .attr("type", "text")
+                          .attr("readonly", "")
+                          .attr("aria-label", "New Embed Key")
+                          .value(model.newSecret)
+                      ),
                   h.hr.class("hairline"),
                   h.section
                     .class("flex flex-col gap-3")

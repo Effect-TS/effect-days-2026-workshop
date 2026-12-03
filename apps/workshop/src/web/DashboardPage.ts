@@ -1,14 +1,14 @@
-import { Command, Component, Subscription } from "effect/ui"
-import { Html } from "effect/ui/html"
-import { PollId, presentPath, PresentationId, type Presentation, type PresenterSnapshot } from "@workshop/domain"
+import { PollId, type Presentation, PresentationId, type PresenterSnapshot, presentPath } from "@workshop/domain"
 import { Stream } from "effect"
 import type { AsyncResult } from "effect/reactivity"
+import { Command, Component, Subscription } from "effect/ui"
+import { Html } from "effect/ui/html"
 import {
   type ActionResult,
   ActivatePoll,
   AddMultipleChoicePoll,
-  ChangeJoinCode,
   AddWordCloudPoll,
+  ChangeJoinCode,
   ClearResponses,
   ClosePoll,
   CreatePresentation,
@@ -39,7 +39,7 @@ import { GetPresentations, GetPresenter } from "./Queries.ts"
 import { ToggleTheme } from "./Theme.ts"
 import { AppShell } from "./ui/AppShell.ts"
 import { Icon } from "./ui/Icon.ts"
-import { failureMessage, latestValue, matchLoadable, StaleBanner, refreshFailure } from "./ui/Loadable.ts"
+import { failureMessage, latestValue, matchLoadable, refreshFailure, StaleBanner } from "./ui/Loadable.ts"
 import { button } from "./ui/Styles.ts"
 
 /**
@@ -112,8 +112,8 @@ export const DashboardPage = Html.component({
           return $.model.renaming === null
             ? $.model
             : $.set(busy).run(
-                Command.map(RenamePresentation.make($.model.renaming), (result) => Message.CompletedRename({ result }))
-              )
+              Command.map(RenamePresentation.make($.model.renaming), (result) => Message.CompletedRename({ result }))
+            )
         case "ClickedAddPoll":
           return withDialog({
             _tag: "PollForm",
@@ -202,29 +202,32 @@ export const DashboardPage = Html.component({
             : $.model
         case "ReceivedPollResults":
           return $.model.inspected === null ||
-            $.model.inspected.pollId !== message.snapshot.pollId ||
-            LiveStream.isNewer(message.snapshot, $.model.inspected)
+              $.model.inspected.pollId !== message.snapshot.pollId ||
+              LiveStream.isNewer(message.snapshot, $.model.inspected)
             ? { ...$.model, inspected: message.snapshot }
             : $.model
       }
     },
     subscriptions: ({ props, model, queries }) => {
       const presentation = showing(queries.presentations, props.presentationId)
-      const poll =
-        presentation === null ? null : selectedPoll(presentation, withPresenter(model, presentation, queries))
+      const poll = presentation === null
+        ? null
+        : selectedPoll(presentation, withPresenter(model, presentation, queries))
       return [
         presentation !== null &&
-          Subscription.make("presentation", presentation.id, (presentationId) =>
+        Subscription.make(
+          "presentation",
+          presentation.id,
+          (presentationId) =>
             LiveStream.presenterSnapshots(PresentationId.make(presentationId)).pipe(
               Stream.map((snapshot) => Message.ReceivedPresenter({ snapshot }))
             )
-          ),
+        ),
         poll !== null &&
-          Subscription.make("poll", poll.id, (pollId) =>
-            LiveStream.pollSnapshots(PollId.make(pollId)).pipe(
-              Stream.map((snapshot) => Message.ReceivedPollResults({ snapshot }))
-            )
-          )
+        Subscription.make("poll", poll.id, (pollId) =>
+          LiveStream.pollSnapshots(PollId.make(pollId)).pipe(
+            Stream.map((snapshot) => Message.ReceivedPollResults({ snapshot }))
+          ))
       ]
     },
     view: (h, stored) => {
@@ -237,8 +240,8 @@ export const DashboardPage = Html.component({
       const poll = presentation === null ? null : selectedPoll(presentation, model)
 
       // A failed refetch of the Presenter snapshot shows too: the Join Code may be out of date.
-      const refreshFailed =
-        refreshFailure(h.queries.presentations) ?? (presentation === null ? null : failureMessage(h.queries.presenter))
+      const refreshFailed = refreshFailure(h.queries.presentations) ??
+        (presentation === null ? null : failureMessage(h.queries.presenter))
 
       const main = matchLoadable(h.queries.presentations, {
         onLoading: () => h.p.class("p-7 text-subtle-foreground").children("Loading…"),
@@ -247,16 +250,16 @@ export const DashboardPage = Html.component({
           presentation === null
             ? emptyState(h)
             : h.div
-                .class("min-h-0 flex-1 overflow-auto xl:grid xl:grid-cols-[minmax(0,1fr)_380px] xl:overflow-hidden")
-                .children(
-                  h.main
-                    .class("hero-glow min-w-0 px-7 pt-6 pb-10 xl:overflow-auto")
-                    .children(
-                      Overview(h, { presentation, model, presenter }),
-                      PollTable(h, { presentation, model, selected: poll })
-                    ),
-                  poll === null ? null : PollInspector(h, { presentation, poll, model })
-                )
+              .class("min-h-0 flex-1 overflow-auto xl:grid xl:grid-cols-[minmax(0,1fr)_380px] xl:overflow-hidden")
+              .children(
+                h.main
+                  .class("hero-glow min-w-0 px-7 pt-6 pb-10 xl:overflow-auto")
+                  .children(
+                    Overview(h, { presentation, model, presenter }),
+                    PollTable(h, { presentation, model, selected: poll })
+                  ),
+                poll === null ? null : PollInspector(h, { presentation, poll, model })
+              )
       })
 
       return h.div.children(
@@ -267,15 +270,14 @@ export const DashboardPage = Html.component({
           crumbs: presentation === null ? ["Presentations"] : ["Presentations", presentation.title],
           onToggleTheme: Message.ClickedToggleTheme(),
           onNewPresentation: Message.ClickedNewPresentation(),
-          actions:
-            presentation === null
-              ? []
-              : [
-                  h.a
-                    .class(button("primary"))
-                    .attr("href", presentPath(presentation.id))
-                    .children(Icon(h, "play").class("size-3.5 fill-current stroke-0"), "Present")
-                ],
+          actions: presentation === null
+            ? []
+            : [
+              h.a
+                .class(button("primary"))
+                .attr("href", presentPath(presentation.id))
+                .children(Icon(h, "play").class("size-3.5 fill-current stroke-0"), "Present")
+            ],
           children: [refreshFailed === null ? null : StaleBanner(h, refreshFailed), main]
         }),
         DashboardDialog(h, model)
@@ -364,10 +366,10 @@ function pollFormCommand(form: Extract<Dialog, { _tag: "PollForm" }>) {
   return form.kind === "wordCloud"
     ? AddWordCloudPoll.make({ presentationId: form.presentationId, question: form.question })
     : AddMultipleChoicePoll.make({
-        presentationId: form.presentationId,
-        question: form.question,
-        options: parseOptions(form.options)
-      })
+      presentationId: form.presentationId,
+      question: form.question,
+      options: parseOptions(form.options)
+    })
 }
 
 function destructiveCommand(pending: PendingConfirmation) {

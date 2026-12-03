@@ -1,14 +1,14 @@
-import type { View } from "effect/ui"
-import type { Html } from "effect/ui/html"
 import {
   DASHBOARD_PATH,
   EMBED_KEYS_PATH,
   NEW_PRESENTATION_PATH,
   PARTICIPANTS_PATH,
-  presentationPath,
   type Presentation,
-  type PresentationId
+  type PresentationId,
+  presentationPath
 } from "@workshop/domain"
+import type { View } from "effect/ui"
+import type { Html } from "effect/ui/html"
 import { Icon } from "./Icon.ts"
 import { button } from "./Styles.ts"
 
@@ -66,29 +66,28 @@ export const AppShell = <M, C extends View.Children<M>, A extends View.Children<
       )
   }
 
-  const newPresentation =
-    options.onNewPresentation === undefined
-      ? h.a
-          .class(button("ghost", "iconSm"))
-          .attr("href", NEW_PRESENTATION_PATH)
-          .attr("title", "New Presentation")
-          .attr("aria-label", "New Presentation")
-          .children(Icon(h, "plus").class("size-3.5"))
-      : h.button
-          .class(button("ghost", "iconSm"))
-          .attr("type", "button")
-          .attr("title", "New Presentation")
-          .attr("aria-label", "New Presentation")
-          .on("click", () => options.onNewPresentation)
-          .children(Icon(h, "plus").class("size-3.5"))
+  const newPresentation = options.onNewPresentation === undefined
+    ? h.a
+      .class(button("ghost", "iconSm"))
+      .attr("href", NEW_PRESENTATION_PATH)
+      .attr("title", "New Presentation")
+      .attr("aria-label", "New Presentation")
+      .children(Icon(h, "plus").class("size-3.5"))
+    : h.button
+      .class(button("ghost", "iconSm"))
+      .attr("type", "button")
+      .attr("title", "New Presentation")
+      .attr("aria-label", "New Presentation")
+      .on("click", () => options.onNewPresentation)
+      .children(Icon(h, "plus").class("size-3.5"))
 
   const crumbs = options.crumbs.flatMap((crumb, index) => {
     const last = index === options.crumbs.length - 1
     const item = last
       ? h.span.class("truncate font-medium text-foreground").attr("aria-current", "page").children(crumb)
       : index === 0
-        ? h.a.class("text-muted-foreground hover:text-foreground").attr("href", DASHBOARD_PATH).children(crumb)
-        : h.span.class("text-muted-foreground").children(crumb)
+      ? h.a.class("text-muted-foreground hover:text-foreground").attr("href", DASHBOARD_PATH).children(crumb)
+      : h.span.class("text-muted-foreground").children(crumb)
     return index === 0 ? [item] : [Icon(h, "chevronRight").class("size-3.5 text-subtle-foreground"), item]
   })
 
@@ -127,8 +126,8 @@ export const AppShell = <M, C extends View.Children<M>, A extends View.Children<
               options.presentations === null
                 ? h.p.class("px-2.5 py-1.5 text-subtle-foreground").children("Loading…")
                 : options.presentations.length === 0
-                  ? h.p.class("px-2.5 py-1.5 text-subtle-foreground").children("None yet.")
-                  : options.presentations.map(presentationLink)
+                ? h.p.class("px-2.5 py-1.5 text-subtle-foreground").children("None yet.")
+                : options.presentations.map(presentationLink)
             ),
           h.div.class("flex items-center justify-between border-t border-border px-4 py-3").children(
             h.span.class("font-mono text-[11px] text-subtle-foreground").children("facilitator"),

@@ -1,12 +1,12 @@
 import { assert, describe, it } from "@effect/vitest"
+import { EmbedKeyId } from "@workshop/domain"
 import { Duration, Effect } from "effect"
 import { TestClock } from "effect/testing"
-import { EmbedKeyId } from "@workshop/domain"
 import * as TestApp from "./TestApp.ts"
 
 describe("Embed Keys", () => {
   it.effect("an Embed activates and closes its Poll with a new Embed Key", () =>
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const { makeEmbedClient, makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
       const poll = yield* TestApp.addPoll(facilitator, "Ready?", ["Yes", "No"])
@@ -20,11 +20,10 @@ describe("Embed Keys", () => {
       assert.strictEqual(activated.status, "active")
       assert.deepStrictEqual(statusWhileActive, ["active"])
       assert.strictEqual(closed.status, "closed")
-    })
-  )
+    }))
 
   it.effect("Embed control rejects a request without an Embed Key or with an unknown one", () =>
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const { makeClient, makeEmbedClient, makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
       const poll = yield* TestApp.addPoll(facilitator, "Ready?", ["Yes", "No"])
@@ -40,11 +39,10 @@ describe("Embed Keys", () => {
       assert.strictEqual(unknown._tag, "Unauthorized")
       assert.strictEqual(unknownClose._tag, "Unauthorized")
       assert.deepStrictEqual(yield* TestApp.pollStatuses(facilitator), ["draft"])
-    })
-  )
+    }))
 
   it.effect("an Embed Key stops working 24 hours after it was created", () =>
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const { makeEmbedClient, makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
       const poll = yield* TestApp.addPoll(facilitator, "Ready?", ["Yes", "No"])
@@ -59,11 +57,10 @@ describe("Embed Keys", () => {
       assert.strictEqual(expired._tag, "Unauthorized")
       assert.deepStrictEqual(yield* TestApp.pollStatuses(facilitator), ["active"])
       assert.strictEqual(created.embedKey.expiresAt - created.embedKey.createdAt, Duration.toMillis(Duration.hours(24)))
-    })
-  )
+    }))
 
   it.effect("a revoked Embed Key stops working at once, and other keys keep working", () =>
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const { makeEmbedClient, makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
       const poll = yield* TestApp.addPoll(facilitator, "Ready?", ["Yes", "No"])
@@ -79,11 +76,10 @@ describe("Embed Keys", () => {
       assert.isNotNull(revoked.revokedAt)
       assert.strictEqual(rejected._tag, "Unauthorized")
       assert.strictEqual(activated.status, "active")
-    })
-  )
+    }))
 
   it.effect("revoking an Embed Key that doesn't exist fails", () =>
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const { makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
 
@@ -92,11 +88,10 @@ describe("Embed Keys", () => {
         .pipe(Effect.flip)
 
       assert.strictEqual(error._tag, "EmbedKeyNotFound")
-    })
-  )
+    }))
 
   it.effect("Facilitators list Embed Keys, newest first, without their secrets", () =>
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const { makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
       const first = yield* facilitator.createEmbedKey()
@@ -114,11 +109,10 @@ describe("Embed Keys", () => {
       )
       assert.notInclude(JSON.stringify(keys), first.secret)
       assert.notStrictEqual(first.secret, second.secret)
-    })
-  )
+    }))
 
   it.effect("only Facilitators manage Embed Keys", () =>
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const { makeClient, makeEmbedClient, makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
       const created = yield* facilitator.createEmbedKey()
@@ -134,11 +128,10 @@ describe("Embed Keys", () => {
       assert.strictEqual(fromParticipant._tag, "Unauthorized")
       assert.strictEqual(listFromEmbed._tag, "Unauthorized")
       assert.strictEqual(revokeFromEmbed._tag, "Unauthorized")
-    })
-  )
+    }))
 
   it.effect("a Join Embed reads the current Join Code with a valid Embed Key and reflects updates", () =>
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const { makeClient, makeEmbedClient, makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
       const created = yield* facilitator.createEmbedKey()
@@ -153,6 +146,5 @@ describe("Embed Keys", () => {
       assert.strictEqual(initial.joinCode, TestApp.TEST_JOIN_CODE)
       assert.strictEqual(updated.joinCode, "livorno-afternoon")
       assert.strictEqual(missing._tag, "Unauthorized")
-    })
-  )
+    }))
 })

@@ -9,15 +9,16 @@
     "typecheck": "effect-tsgo tsrs --build",
     "lint": "effect-tsgo oxlint --type-aware --disable-nested-config --no-error-on-unmatched-pattern",
     "lint:fix": "effect-tsgo oxlint --type-aware --disable-nested-config --no-error-on-unmatched-pattern --fix",
-    "fmt": "oxfmt --check --disable-nested-config",
-    "fmt:fix": "oxfmt --disable-nested-config",
+    "fmt": "dprint check",
+    "fmt:fix": "dprint fmt",
     "check": "pnpm fmt && pnpm lint && pnpm typecheck",
     "prepare": "effect-tsgo patch --typescript --oxlint --tsrs"
   },
   "devDependencies": {
     "@effect/tsgo": "catalog:",
-    "oxfmt": "catalog:",
+    "dprint": "catalog:",
     "oxlint": "catalog:",
+    "rolldown": "catalog:",
     "tsrs": "catalog:",
     "typescript": "catalog:"
   },

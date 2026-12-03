@@ -109,7 +109,7 @@ export interface LiveStreamsOptions {
  * closes. `WorkshopObject` builds it with the object's `waitUntil`;
  * {@link LiveStreamsLayer} with a fork into the layer's scope.
  */
-export const make = Effect.fnUntraced(function* ({ room, schedule }: LiveStreamsOptions) {
+export const make = Effect.fnUntraced(function*({ room, schedule }: LiveStreamsOptions) {
   const participants = makeTopic<ParticipantId, ParticipantLiveMessage>()
   const polls = makeTopic<PollId, ResultsLiveMessage>()
   const presentations = makeTopic<PresentationId, PresenterLiveMessage>()
@@ -137,14 +137,14 @@ export const make = Effect.fnUntraced(function* ({ room, schedule }: LiveStreams
     readonly toMessage: (snapshot: S, traceparent: string | undefined) => M
   }) =>
     Effect.fnUntraced(
-      function* (subject: A) {
+      function*(subject: A) {
         const key = keyOf(subject)
         yield* Effect.annotateCurrentSpan(keyAttribute, key)
         yield* read(subject)
         const traceparent = yield* Telemetry.currentTraceparent
 
         return Stream.callback<M>(
-          Effect.fnUntraced(function* (queue) {
+          Effect.fnUntraced(function*(queue) {
             yield* Effect.acquireRelease(
               Effect.sync(() => topic.add(key, queue)),
               () => Effect.sync(() => topic.remove(key, queue))
@@ -166,7 +166,7 @@ export const make = Effect.fnUntraced(function* ({ room, schedule }: LiveStreams
       Effect.withSpan("LiveStreams.subscribe", { attributes: { [Telemetry.Attr.liveRole]: role } })
     )
 
-  const flush = Effect.gen(function* () {
+  const flush = Effect.gen(function*() {
     const maybeBatch = yield* Ref.getAndSet(pending, Option.none())
     if (Option.isNone(maybeBatch)) {
       return
@@ -186,7 +186,7 @@ export const make = Effect.fnUntraced(function* ({ room, schedule }: LiveStreams
   })
 
   /** Pushes one round of snapshots for `batch`. A failed snapshot is logged and skipped; the rest still go out. */
-  const broadcast = Effect.fnUntraced(function* (batch: Pending) {
+  const broadcast = Effect.fnUntraced(function*(batch: Pending) {
     const startedAt = yield* Clock.currentTimeMillis
     const traceparent = yield* Telemetry.currentTraceparent
     const stats = emptyStats()
@@ -209,7 +209,7 @@ export const make = Effect.fnUntraced(function* ({ room, schedule }: LiveStreams
     const guarded = <E>(what: string, attributes: Record<string, unknown>, effect: Effect.Effect<void, E>) =>
       effect.pipe(
         Effect.catchCause((cause) =>
-          Effect.gen(function* () {
+          Effect.gen(function*() {
             stats.snapshotFailures++
             yield* Effect.logError(`Live ${what} snapshot failed`, Cause.squash(cause)).pipe(
               Effect.annotateLogs(attributes)
@@ -225,7 +225,7 @@ export const make = Effect.fnUntraced(function* ({ room, schedule }: LiveStreams
       yield* guarded(
         "participant",
         { [Telemetry.Attr.liveRole]: "participant" },
-        Effect.gen(function* () {
+        Effect.gen(function*() {
           const snapshots = yield* room.getParticipantSnapshots(participantIds)
           for (const [participantId, snapshot] of snapshots) {
             push(participants, {
@@ -284,7 +284,7 @@ export const make = Effect.fnUntraced(function* ({ room, schedule }: LiveStreams
     yield* report(stats, { open, durationMillis })
   })
 
-  const record = Effect.fnUntraced(function* (change: WorkshopChange) {
+  const record = Effect.fnUntraced(function*(change: WorkshopChange) {
     if (WorkshopChange.$is("JoinCodeChanged")(change)) {
       // Every Participant is signed out: end their streams now rather than in the next batch.
       for (const queue of participants.all()) {
@@ -345,7 +345,7 @@ export const make = Effect.fnUntraced(function* ({ room, schedule }: LiveStreams
  */
 export const LiveStreamsLayer = Layer.effect(
   LiveStreams,
-  Effect.gen(function* () {
+  Effect.gen(function*() {
     const room = yield* WorkshopRoom
     const scope = yield* Effect.scope
 
@@ -480,7 +480,7 @@ function emptyStats(): Stats {
 }
 
 /** Puts a flush's counts on its span and in the live metrics. */
-const report = Effect.fnUntraced(function* (
+const report = Effect.fnUntraced(function*(
   stats: Stats,
   { open, durationMillis }: { readonly open: Record<Telemetry.LiveRole, number>; readonly durationMillis: number }
 ) {

@@ -1,5 +1,5 @@
-import type { Html } from "effect/ui/html"
 import type { EntryResult, ResultsSnapshot } from "@workshop/domain"
+import type { Html } from "effect/ui/html"
 
 /** Font sizes (in `em`) of the least and most given entries. */
 const MIN_SIZE = 1
@@ -17,25 +17,25 @@ export const resultsCloud = <M>(h: Html.H<M>, results: ResultsSnapshot, onHide?:
     results.entries.length === 0
       ? h.p.class("cloud-empty").children("No entries yet.")
       : h.ul.class("cloud").children(
-          ...centreOut(results.entries).map((entry) =>
-            h.li
-              .class("cloud-entry")
-              .attr("style", `font-size: ${size(entry.count, most)}em`)
-              .attr("title", `${entry.text}: ${entry.count}`)
-              .children(
-                h.span.class("cloud-text").children(entry.text),
-                onHide === undefined
-                  ? null
-                  : h.button
-                      .class("cloud-hide")
-                      .attr("type", "button")
-                      .attr("aria-label", `Hide "${entry.text}"`)
-                      .attr("title", `Hide "${entry.text}"`)
-                      .on("click", () => onHide(entry.text))
-                      .children("×")
-              )
-          )
-        ),
+        ...centreOut(results.entries).map((entry) =>
+          h.li
+            .class("cloud-entry")
+            .attr("style", `font-size: ${size(entry.count, most)}em`)
+            .attr("title", `${entry.text}: ${entry.count}`)
+            .children(
+              h.span.class("cloud-text").children(entry.text),
+              onHide === undefined
+                ? null
+                : h.button
+                  .class("cloud-hide")
+                  .attr("type", "button")
+                  .attr("aria-label", `Hide "${entry.text}"`)
+                  .attr("title", `Hide "${entry.text}"`)
+                  .on("click", () => onHide(entry.text))
+                  .children("×")
+            )
+        )
+      ),
     h.p.class("results-total").children(`${results.total} ${results.total === 1 ? "Response" : "Responses"}`)
   )
 }

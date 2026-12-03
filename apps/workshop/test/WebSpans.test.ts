@@ -5,7 +5,7 @@ import { redactedUrlParams, withOutcome } from "../src/web/Spans.ts"
 
 describe("Browser spans", () => {
   it.effect("client spans record the Join Code as REDACTED in url.full and url.query", () =>
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const { spans, tracer } = recordingTracer()
       const client = HttpClient.make((request) =>
         Effect.succeed(HttpClientResponse.fromWeb(request, new Response(null, { status: 204 })))
@@ -22,11 +22,10 @@ describe("Browser spans", () => {
       for (const value of span.attributes.values()) {
         assert.notInclude(String(value), "hunter2")
       }
-    })
-  )
+    }))
 
   it.effect("records a failure's _tag, never its message, as workshop.outcome", () =>
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const { spans, tracer } = recordingTracer()
 
       yield* Effect.fail(new InvalidJoinCode({ message: "hunter2 is not the Join Code" })).pipe(
@@ -40,8 +39,7 @@ describe("Browser spans", () => {
       const outcome = (name: string) => spans.find((span) => span.name === name)?.attributes.get("workshop.outcome")
       assert.strictEqual(outcome("failing"), "InvalidJoinCode")
       assert.strictEqual(outcome("succeeding"), "ok")
-    })
-  )
+    }))
 })
 
 class InvalidJoinCode extends Data.TaggedError("InvalidJoinCode")<{ readonly message: string }> {}

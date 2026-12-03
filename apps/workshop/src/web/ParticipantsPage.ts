@@ -1,13 +1,13 @@
-import { Command, Component, UiSchema } from "effect/ui"
-import { Html } from "effect/ui/html"
 import { ParticipantId, type ParticipantSummary } from "@workshop/domain"
 import { Schema } from "effect"
+import { Command, Component, UiSchema } from "effect/ui"
+import { Html } from "effect/ui/html"
 import { ActionResult, RemoveParticipant } from "./Commands.ts"
 import { GetParticipants, GetPresentations } from "./Queries.ts"
 import { Theme, ToggleTheme } from "./Theme.ts"
 import { AppShell } from "./ui/AppShell.ts"
 import { Icon } from "./ui/Icon.ts"
-import { latestValue, matchLoadable, StaleBanner, refreshFailure } from "./ui/Loadable.ts"
+import { latestValue, matchLoadable, refreshFailure, StaleBanner } from "./ui/Loadable.ts"
 import { button } from "./ui/Styles.ts"
 
 const Model = Schema.Struct({
@@ -57,10 +57,11 @@ export const ParticipantsPage = Html.component({
           return $.model.confirming === null
             ? $.model
             : $.set({ ...$.model, busy: true, error: null }).run(
-                Command.map(RemoveParticipant.make({ participantId: $.model.confirming.participantId }), (result) =>
-                  Message.CompletedRemove({ result })
-                )
+              Command.map(
+                RemoveParticipant.make({ participantId: $.model.confirming.participantId }),
+                (result) => Message.CompletedRemove({ result })
               )
+            )
         case "ClickedCancel":
           return { ...$.model, confirming: null }
         case "ClickedDismissError":
@@ -112,8 +113,7 @@ export const ParticipantsPage = Html.component({
                 .attr("type", "button")
                 .disabled(model.busy)
                 .on("click", () =>
-                  Message.ClickedRemove({ participantId: participant.id, responseCount: participant.responseCount })
-                )
+                  Message.ClickedRemove({ participantId: participant.id, responseCount: participant.responseCount }))
                 .children(Icon(h, "userMinus").class("size-3.5"), "Remove")
             )
           )
@@ -126,97 +126,98 @@ export const ParticipantsPage = Html.component({
         onValue: (value) =>
           value.length === 0
             ? h.div
-                .class(
-                  "rounded-lg border border-dashed border-border-strong px-6 py-10 text-center text-muted-foreground"
-                )
-                .children("No one has responded yet. Participants show up here after their first Response.")
+              .class(
+                "rounded-lg border border-dashed border-border-strong px-6 py-10 text-center text-muted-foreground"
+              )
+              .children("No one has responded yet. Participants show up here after their first Response.")
             : h.div
-                .class("flex flex-col gap-5")
-                .children(
-                  h.div
-                    .class("grid grid-cols-2 rounded-lg border border-border bg-card/40 sm:max-w-md")
-                    .children(
-                      stat(h, "Participants", String(value.length)),
-                      stat(
-                        h,
-                        "Responses",
-                        String(value.reduce((sum, participant) => sum + participant.responseCount, 0))
-                      )
-                    ),
-                  h.div
-                    .class("overflow-hidden rounded-lg border border-border bg-card/30")
-                    .children(
-                      h.table
-                        .class("w-full border-collapse")
-                        .children(
-                          h.thead.children(
-                            h.tr
-                              .class("border-b border-border font-mono text-[11px] text-subtle-foreground")
-                              .children(
-                                h.th
-                                  .class("py-2.5 pr-3 pl-4 text-left font-normal")
-                                  .attr("scope", "col")
-                                  .children("Participant"),
-                                h.th
-                                  .class("py-2.5 pr-3 text-right font-normal")
-                                  .attr("scope", "col")
-                                  .children("Responses"),
-                                h.th
-                                  .class("py-2.5 pr-3 text-left font-normal")
-                                  .attr("scope", "col")
-                                  .children("Last active"),
-                                h.th
-                                  .class("py-2.5 pr-3")
-                                  .attr("scope", "col")
-                                  .children(h.span.class("sr-only").children("Actions"))
-                              )
-                          ),
-                          h.tbody.children(...value.map(row))
-                        )
+              .class("flex flex-col gap-5")
+              .children(
+                h.div
+                  .class("grid grid-cols-2 rounded-lg border border-border bg-card/40 sm:max-w-md")
+                  .children(
+                    stat(h, "Participants", String(value.length)),
+                    stat(
+                      h,
+                      "Responses",
+                      String(value.reduce((sum, participant) => sum + participant.responseCount, 0))
                     )
-                )
+                  ),
+                h.div
+                  .class("overflow-hidden rounded-lg border border-border bg-card/30")
+                  .children(
+                    h.table
+                      .class("w-full border-collapse")
+                      .children(
+                        h.thead.children(
+                          h.tr
+                            .class("border-b border-border font-mono text-[11px] text-subtle-foreground")
+                            .children(
+                              h.th
+                                .class("py-2.5 pr-3 pl-4 text-left font-normal")
+                                .attr("scope", "col")
+                                .children("Participant"),
+                              h.th
+                                .class("py-2.5 pr-3 text-right font-normal")
+                                .attr("scope", "col")
+                                .children("Responses"),
+                              h.th
+                                .class("py-2.5 pr-3 text-left font-normal")
+                                .attr("scope", "col")
+                                .children("Last active"),
+                              h.th
+                                .class("py-2.5 pr-3")
+                                .attr("scope", "col")
+                                .children(h.span.class("sr-only").children("Actions"))
+                            )
+                        ),
+                        h.tbody.children(...value.map(row))
+                      )
+                  )
+              )
       })
 
       const confirming = model.confirming
-      const dialog =
-        confirming === null
-          ? null
-          : h.dialog
-              .modal(true)
-              .attr("aria-labelledby", "remove-title")
-              .class(
-                "m-auto w-[min(440px,calc(100vw-32px))] rounded-xl border border-border bg-card p-0 font-sans text-[13px] text-foreground shadow-2xl"
-              )
-              .on("cancel", () => Message.ClickedCancel())
+      const dialog = confirming === null
+        ? null
+        : h.dialog
+          .modal(true)
+          .attr("aria-labelledby", "remove-title")
+          .class(
+            "m-auto w-[min(440px,calc(100vw-32px))] rounded-xl border border-border bg-card p-0 font-sans text-[13px] text-foreground shadow-2xl"
+          )
+          .on("cancel", () => Message.ClickedCancel())
+          .children(
+            h.form
+              .class("flex flex-col gap-4 p-5")
+              .on("submit", () => Message.ConfirmedRemove())
               .children(
-                h.form
-                  .class("flex flex-col gap-4 p-5")
-                  .on("submit", () => Message.ConfirmedRemove())
+                h.h2
+                  .attr("id", "remove-title")
+                  .class("text-base font-semibold tracking-tight")
+                  .children(`Remove Participant ${shortId(confirming.participantId)}?`),
+                h.p
+                  .class("text-muted-foreground")
                   .children(
-                    h.h2
-                      .attr("id", "remove-title")
-                      .class("text-base font-semibold tracking-tight")
-                      .children(`Remove Participant ${shortId(confirming.participantId)}?`),
-                    h.p
-                      .class("text-muted-foreground")
-                      .children(
-                        `Their ${confirming.responseCount === 1 ? "Response" : `${confirming.responseCount} Responses`} will be deleted and the results updated. That device can't respond again in this Workshop. This can't be undone.`
-                      ),
-                    h.div.class("mt-1 flex justify-end gap-2").children(
-                      h.button
-                        .class(button("ghost"))
-                        .attr("type", "button")
-                        .on("click", () => Message.ClickedCancel())
-                        .children("Cancel"),
-                      h.button
-                        .class(button("danger"))
-                        .attr("type", "submit")
-                        .attr("autofocus", "")
-                        .disabled(model.busy)
-                        .children("Remove Participant")
-                    )
-                  )
+                    `Their ${
+                      confirming.responseCount === 1 ? "Response" : `${confirming.responseCount} Responses`
+                    } will be deleted and the results updated. That device can't respond again in this Workshop. This can't be undone.`
+                  ),
+                h.div.class("mt-1 flex justify-end gap-2").children(
+                  h.button
+                    .class(button("ghost"))
+                    .attr("type", "button")
+                    .on("click", () => Message.ClickedCancel())
+                    .children("Cancel"),
+                  h.button
+                    .class(button("danger"))
+                    .attr("type", "submit")
+                    .attr("autofocus", "")
+                    .disabled(model.busy)
+                    .children("Remove Participant")
+                )
               )
+          )
 
       return h.div.children(
         AppShell(h, {
@@ -241,20 +242,20 @@ export const ParticipantsPage = Html.component({
                 model.error === null
                   ? null
                   : h.div
-                      .class(
-                        "flex items-start gap-2.5 rounded-md border border-destructive/35 bg-destructive/10 px-3 py-2.5"
-                      )
-                      .attr("role", "alert")
-                      .children(
-                        Icon(h, "alert").class("mt-0.5 text-destructive"),
-                        h.p.class("flex-1 text-muted-foreground").children(model.error),
-                        h.button
-                          .class(button("ghost", "iconSm"))
-                          .attr("type", "button")
-                          .attr("aria-label", "Dismiss")
-                          .on("click", () => Message.ClickedDismissError())
-                          .children(Icon(h, "x").class("size-3.5"))
-                      ),
+                    .class(
+                      "flex items-start gap-2.5 rounded-md border border-destructive/35 bg-destructive/10 px-3 py-2.5"
+                    )
+                    .attr("role", "alert")
+                    .children(
+                      Icon(h, "alert").class("mt-0.5 text-destructive"),
+                      h.p.class("flex-1 text-muted-foreground").children(model.error),
+                      h.button
+                        .class(button("ghost", "iconSm"))
+                        .attr("type", "button")
+                        .attr("aria-label", "Dismiss")
+                        .on("click", () => Message.ClickedDismissError())
+                        .children(Icon(h, "x").class("size-3.5"))
+                    ),
                 h.hr.class("hairline"),
                 list
               )

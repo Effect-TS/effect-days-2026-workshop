@@ -10,7 +10,7 @@ import * as TestApp from "./TestApp.ts"
 
 describe("Telemetry", () => {
   it.effect("server spans are named by route template, never by raw ids", () =>
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const spans: Array<Tracer.NativeSpan> = []
       const { makeClient, makeFacilitatorClient } = yield* TestApp.makeAppWith({ spans })
       const { facilitator } = yield* makeFacilitatorClient()
@@ -24,8 +24,7 @@ describe("Telemetry", () => {
       assert.include(serverNames, "PUT /api/participant/polls/:pollId/response")
       assert.include(serverNames, "POST /api/facilitator/polls/:pollId/activate")
       assert.isFalse(serverNames.some((name) => name.includes(String(poll.id))))
-    })
-  )
+    }))
 
   it("names live routes and spots relay posts", () => {
     assert.strictEqual(serverSpanName(requestTo("/api/live/polls/42")), "GET /api/live/polls/:pollId")
@@ -36,7 +35,7 @@ describe("Telemetry", () => {
   })
 
   it.effect("a live stream continues the trace in its request's traceparent header", () =>
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const spans: Array<Tracer.NativeSpan> = []
       const { fetchRaw, makeFacilitatorClient } = yield* TestApp.makeAppWith({ spans })
       const { facilitator } = yield* makeFacilitatorClient()
@@ -54,11 +53,10 @@ describe("Telemetry", () => {
       assert.strictEqual(server.traceId, traceId)
       assert.strictEqual(subscribe.traceId, traceId)
       assert.strictEqual(subscribe.attributes.get(Attr.liveRole), "poll")
-    })
-  )
+    }))
 
   it.effect("Room spans carry the actor and ids, and refused operations fail their span", () =>
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const spans: Array<Tracer.NativeSpan> = []
       const { makeClient, makeFacilitatorClient } = yield* TestApp.makeAppWith({ spans })
       const { facilitator } = yield* makeFacilitatorClient()
@@ -93,11 +91,10 @@ describe("Telemetry", () => {
       assert.isFalse(
         spans.some((span) => [...span.attributes.values()].some((value) => value === TestApp.FACILITATOR_EMAIL))
       )
-    })
-  )
+    }))
 
   it.effect("the Participant gate records why a cookie was refused", () =>
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const spans: Array<Tracer.NativeSpan> = []
       const { fetchRaw, makeClient, makeFacilitatorClient } = yield* TestApp.makeAppWith({ spans })
       const { facilitator } = yield* makeFacilitatorClient()
@@ -127,11 +124,10 @@ describe("Telemetry", () => {
         "expired"
       ])
       assert.isTrue(spans.some((span) => span.attributes.get(Attr.authReason) === "joinCodeChanged"))
-    })
-  )
+    }))
 
   it.effect("the Embed Key gate records missing, malformed, unknown, revoked and expired keys", () =>
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const spans: Array<Tracer.NativeSpan> = []
       const { fetchRaw, makeEmbedClient, makeFacilitatorClient } = yield* TestApp.makeAppWith({ spans })
       const { facilitator } = yield* makeFacilitatorClient()
@@ -163,11 +159,10 @@ describe("Telemetry", () => {
       ])
       const [, , , revokedSpan] = named(spans, "Auth.embedKey")
       assert.isFalse([...revokedSpan!.attributes.values()].includes(revoked.secret))
-    })
-  )
+    }))
 
   it.effect("the Facilitator gate tells an expired Access token from a forged one", () =>
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const team = yield* TestAccess.makeTeam
       const spans: Array<Tracer.NativeSpan> = []
       const { makeAccessClient, makeClient } = yield* TestApp.makeAppWith({ identity: team.identity, spans })
@@ -180,13 +175,12 @@ describe("Telemetry", () => {
       yield* (yield* makeAccessClient("not.a.jwt")).facilitator.listPresentations().pipe(Effect.flip)
 
       assert.deepStrictEqual(authReasons(spans, "Auth.facilitator"), ["missing", "expired", "invalid", "malformed"])
-    })
-  )
+    }))
 
   it.effect(
     "a flush is its own trace, linked to every change in its batch, and its messages carry its traceparent",
     () =>
-      Effect.gen(function* () {
+      Effect.gen(function*() {
         const spans: Array<Tracer.NativeSpan> = []
         const { makeClient, makeFacilitatorClient } = yield* TestApp.makeAppWith({ spans })
         const facilitatorClient = yield* makeFacilitatorClient()
@@ -230,7 +224,7 @@ describe("Telemetry", () => {
   )
 
   it.effect("live messages carry no traceparent when nothing is tracing", () =>
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const { makeClient, makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
       const poll = yield* TestApp.addPoll(facilitator, "Tabs or spaces?", ["Tabs", "Spaces"])
@@ -242,11 +236,10 @@ describe("Telemetry", () => {
       const messages = yield* stream.messages
       assert.strictEqual(messages.length, 2)
       assert.isTrue(messages.every((message) => message.traceparent === undefined))
-    })
-  )
+    }))
 
   it.effect("a snapshot that fails is logged and skipped, and the rest of the batch still goes out", () =>
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       let failing = false
       const spans: Array<Tracer.NativeSpan> = []
       const { makeClient, makeFacilitatorClient } = yield* TestApp.makeAppWith({
@@ -276,8 +269,7 @@ describe("Telemetry", () => {
       const flush = named(spans, "LiveStreams.flush").at(-1)!
       assert.strictEqual(flush.attributes.get(Attr.liveBatchSnapshotFailures), 1)
       assert.strictEqual(flush.attributes.get(Attr.liveBatchAllParticipants), true)
-    })
-  )
+    }))
 })
 
 const named = (spans: ReadonlyArray<Tracer.NativeSpan>, name: string) => spans.filter((span) => span.name === name)

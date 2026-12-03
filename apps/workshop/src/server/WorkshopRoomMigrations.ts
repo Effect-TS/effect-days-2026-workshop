@@ -8,7 +8,7 @@ import { Effect } from "effect"
 import { SqlClient } from "effect/sql"
 
 export const migrations = {
-  "0001_presentations_and_polls": Effect.gen(function* () {
+  "0001_presentations_and_polls": Effect.gen(function*() {
     const sql = yield* SqlClient.SqlClient
     yield* sql`
       CREATE TABLE presentations (
@@ -37,7 +37,7 @@ export const migrations = {
     `
     yield* sql`CREATE INDEX poll_options_by_poll ON poll_options (poll_id, position)`
   }),
-  "0002_live_polls_and_responses": Effect.gen(function* () {
+  "0002_live_polls_and_responses": Effect.gen(function*() {
     const sql = yield* SqlClient.SqlClient
     // Goes up with every change to a Poll's status or Responses.
     yield* sql`ALTER TABLE polls ADD COLUMN revision INTEGER NOT NULL DEFAULT 0`
@@ -54,7 +54,7 @@ export const migrations = {
       )
     `
   }),
-  "0003_workshop_revision": Effect.gen(function* () {
+  "0003_workshop_revision": Effect.gen(function*() {
     const sql = yield* SqlClient.SqlClient
     // One counter for the whole Workshop. Every change takes the next value,
     // and a changed Poll's revision is set to it, so revisions only go up.
@@ -66,12 +66,12 @@ export const migrations = {
     `
     yield* sql`INSERT INTO workshop_revision (id, revision) SELECT 1, COALESCE(MAX(revision), 0) FROM polls`
   }),
-  "0004_hidden_results": Effect.gen(function* () {
+  "0004_hidden_results": Effect.gen(function*() {
     const sql = yield* SqlClient.SqlClient
     yield* sql`ALTER TABLE polls ADD COLUMN hidden_results INTEGER NOT NULL DEFAULT 0`
     yield* sql`ALTER TABLE polls ADD COLUMN results_revealed INTEGER NOT NULL DEFAULT 0`
   }),
-  "0005_hidden_entries": Effect.gen(function* () {
+  "0005_hidden_entries": Effect.gen(function*() {
     const sql = yield* SqlClient.SqlClient
     // Word Cloud entries a Facilitator hid, by normalised text, per Poll.
     yield* sql`
@@ -82,7 +82,7 @@ export const migrations = {
       )
     `
   }),
-  "0006_removed_participants": Effect.gen(function* () {
+  "0006_removed_participants": Effect.gen(function*() {
     const sql = yield* SqlClient.SqlClient
     // Participants a Facilitator removed. Their cookies stay valid until they
     // expire, so Responses are checked against this table instead.
@@ -93,7 +93,7 @@ export const migrations = {
       )
     `
   }),
-  "0007_join_code": Effect.gen(function* () {
+  "0007_join_code": Effect.gen(function*() {
     const sql = yield* SqlClient.SqlClient
     // The one Join Code. `version` goes up each time a Facilitator changes it;
     // Participant cookies carry the version they joined with. The room service

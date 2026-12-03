@@ -1,15 +1,15 @@
-import { Command, Component, UiSchema } from "effect/ui"
-import { Html } from "effect/ui/html"
 import {
   MAX_ENTRY_LENGTH,
-  PollId,
-  PollOptionId,
   type ParticipantPoll,
   type ParticipantSnapshot,
+  PollId,
+  PollOptionId,
   type ResponseInput,
   type ResultsSnapshot
 } from "@workshop/domain"
 import { Schema } from "effect"
+import { Command, Component, UiSchema } from "effect/ui"
+import { Html } from "effect/ui/html"
 import { ParticipantLayer, Respond } from "./Commands.ts"
 import { LiveParticipant, LiveResults, type ParticipantView } from "./Queries.ts"
 import { resultsView } from "./ResultsView.ts"
@@ -182,11 +182,11 @@ export const ParticipantPage = Html.component({
           results === null
             ? h.p.class("notice").children("This Poll's results aren't available.")
             : results.hidden
-              ? h.div.children(
-                  resultsView(h, results),
-                  h.p.class("notice").children("Results show here once the Facilitator reveals them.")
-                )
-              : resultsView(h, results)
+            ? h.div.children(
+              resultsView(h, results),
+              h.p.class("notice").children("Results show here once the Facilitator reveals them.")
+            )
+            : resultsView(h, results)
         const resultsRefreshFailed = refreshFailure(h.queries.results)
         return h.div.class("card").children(
           h.h2(poll.question),
@@ -218,24 +218,24 @@ export const ParticipantPage = Html.component({
       const body = h.props.joinFailed
         ? invalidLink(INVALID_LINK)
         : matchLoadable(h.queries.participant, {
-            onLoading: () => h.div.class("card").children("Loading..."),
-            onFailure: (message) => h.div.class("card").attr("role", "alert").children(message),
-            onValue: (value) => {
-              switch (value._tag) {
-                case "SignedOut":
-                  return invalidLink(SIGNED_OUT)
-                case "NotJoined":
-                  return invalidLink(INVALID_LINK)
-                case "Joined": {
-                  const poll = value.snapshot.activePoll
-                  if (poll === null) return waiting()
-                  return showsResults(value.snapshot, model)
-                    ? resultsCard(poll, value.snapshot)
-                    : responseForm(poll, value.snapshot)
-                }
+          onLoading: () => h.div.class("card").children("Loading..."),
+          onFailure: (message) => h.div.class("card").attr("role", "alert").children(message),
+          onValue: (value) => {
+            switch (value._tag) {
+              case "SignedOut":
+                return invalidLink(SIGNED_OUT)
+              case "NotJoined":
+                return invalidLink(INVALID_LINK)
+              case "Joined": {
+                const poll = value.snapshot.activePoll
+                if (poll === null) return waiting()
+                return showsResults(value.snapshot, model)
+                  ? resultsCard(poll, value.snapshot)
+                  : responseForm(poll, value.snapshot)
               }
             }
-          })
+          }
+        })
 
       return h.div
         .class("container")

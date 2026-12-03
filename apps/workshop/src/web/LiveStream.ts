@@ -60,7 +60,7 @@ export class LiveStream extends Context.Service<
 
 export const LiveStreamLayer = Layer.effect(
   LiveStream,
-  Effect.gen(function* () {
+  Effect.gen(function*() {
     const client = yield* makeApiClient
     return LiveStream.of({
       participant: follow("participant", client.live.participant(), { endWhen: Predicate.isTagged("Unauthorized") }),
@@ -169,7 +169,7 @@ function follow<M extends LiveMessage, E, E2>(
         })
       )
     )
-    const reconnecting = Effect.fnUntraced(function* (error: unknown) {
+    const reconnecting = Effect.fnUntraced(function*(error: unknown) {
       attempt++
       yield* Metric.update(Metric.withAttributes(reconnects, { [Attr.liveRole]: role }), 1)
       if (attempt >= WARN_AFTER_ATTEMPTS) {

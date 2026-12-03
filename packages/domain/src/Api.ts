@@ -29,8 +29,8 @@ import {
   ParticipantRemoved,
   ParticipantSnapshot,
   ParticipantSummary,
-  ResponseInput,
-  PollNotActive
+  PollNotActive,
+  ResponseInput
 } from "./Participant.ts"
 import {
   InvalidPoll,
@@ -201,7 +201,8 @@ export class FacilitatorApi extends HttpApiGroup.make("facilitator")
     })
   )
   .middleware(FacilitatorAuthorization)
-  .prefix("/api/facilitator") {}
+  .prefix("/api/facilitator")
+{}
 
 /**
  * Joining needs no Participant cookie (it sets one); every other Participant
@@ -230,7 +231,8 @@ export class ParticipantApi extends HttpApiGroup.make("participant")
       error: [PollNotFound, PollNotActive, InvalidResponse, ParticipantRemoved, HttpApiError.Unauthorized]
     }).middleware(ParticipantAuthorization)
   )
-  .prefix("/api/participant") {}
+  .prefix("/api/participant")
+{}
 
 /** Public: anyone may read a Poll's results. */
 export class ResultsApi extends HttpApiGroup.make("results")
@@ -241,7 +243,8 @@ export class ResultsApi extends HttpApiGroup.make("results")
       error: PollNotFound
     })
   )
-  .prefix("/api/results") {}
+  .prefix("/api/results")
+{}
 
 /**
  * Embed control: a Slidev deck lists the Presentations to bind to, reads the
@@ -275,7 +278,8 @@ export class EmbedApi extends HttpApiGroup.make("embed")
     })
   )
   .middleware(EmbedKeyAuthorization)
-  .prefix(EMBED_API_PREFIX) {}
+  .prefix(EMBED_API_PREFIX)
+{}
 
 /**
  * Live updates as Server-Sent Events, one stream per role. Each stream starts
@@ -305,11 +309,13 @@ export class LiveApi extends HttpApiGroup.make("live")
       error: PresentationNotFound
     }).middleware(FacilitatorAuthorization)
   )
-  .prefix("/api/live") {}
+  .prefix("/api/live")
+{}
 
 export class Api extends HttpApi.make("workshop")
   .add(FacilitatorApi)
   .add(ParticipantApi)
   .add(ResultsApi)
   .add(EmbedApi)
-  .add(LiveApi) {}
+  .add(LiveApi)
+{}

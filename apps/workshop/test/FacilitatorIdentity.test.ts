@@ -10,7 +10,7 @@ const configuredIdentity = (env: Record<string, string>) =>
 
 describe("Facilitator identity", () => {
   it.effect("Facilitator endpoints reject a client with no Facilitator identity", () =>
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const { makeClient } = yield* TestApp.makeApp
       const stranger = yield* makeClient
 
@@ -21,22 +21,20 @@ describe("Facilitator identity", () => {
 
       assert.strictEqual(listError._tag, "Unauthorized")
       assert.strictEqual(createError._tag, "Unauthorized")
-    })
-  )
+    }))
 
   it.effect("a blank stand-in email is not a Facilitator", () =>
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const { makeFacilitatorClient } = yield* TestApp.makeApp
       const blank = yield* makeFacilitatorClient("   ")
 
       const error = yield* blank.facilitator.listPresentations().pipe(Effect.flip)
 
       assert.strictEqual(error._tag, "Unauthorized")
-    })
-  )
+    }))
 
   it.effect("the configured identity is Cloudflare Access unless alchemy dev turns the stand-in on", () =>
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const { makeFacilitatorClient } = yield* TestApp.makeAppWith({
         identity: configuredIdentity({
           CLOUDFLARE_ACCESS_TEAM_DOMAIN: "effect-days.cloudflareaccess.com",
@@ -48,11 +46,10 @@ describe("Facilitator identity", () => {
       const error = yield* pretender.facilitator.listPresentations().pipe(Effect.flip)
 
       assert.strictEqual(error._tag, "Unauthorized")
-    })
-  )
+    }))
 
   it.effect("alchemy dev turns the stand-in identity on", () =>
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const { makeFacilitatorClient } = yield* TestApp.makeAppWith({
         identity: configuredIdentity({ ALCHEMY_DEV: "true" })
       })
@@ -61,6 +58,5 @@ describe("Facilitator identity", () => {
       const presentations = yield* facilitator.facilitator.listPresentations()
 
       assert.deepStrictEqual(presentations, [])
-    })
-  )
+    }))
 })

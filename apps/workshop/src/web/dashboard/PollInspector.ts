@@ -1,5 +1,5 @@
+import { type Poll, type Presentation, resultsPath, type ResultsSnapshot } from "@workshop/domain"
 import type { Html } from "effect/ui/html"
-import { resultsPath, type Poll, type Presentation, type ResultsSnapshot } from "@workshop/domain"
 import { Icon } from "../ui/Icon.ts"
 import { badge, button } from "../ui/Styles.ts"
 import {
@@ -37,8 +37,9 @@ export const PollInspector = (
       .attr("title", text)
       .attr("aria-label", text)
       .disabled(model.busy || to < 0 || to >= pollIds.length)
-      .on("click", () =>
-        Message.ClickedMovePoll({ presentationId: presentation.id, pollIds: swap(pollIds, index, to) })
+      .on(
+        "click",
+        () => Message.ClickedMovePoll({ presentationId: presentation.id, pollIds: swap(pollIds, index, to) })
       )
       .children(Icon(h, icon).class("size-3.5"))
 
@@ -53,23 +54,22 @@ export const PollInspector = (
     }
   })
 
-  const statusButton =
-    status === "active"
-      ? h.button
-          .class(button("outline"), "flex-1")
-          .attr("type", "button")
-          .disabled(model.busy)
-          .on("click", () => Message.ClickedClosePoll({ pollId: poll.id }))
-          .children(Icon(h, "square").class("size-3.5"), "Close Poll")
-      : h.button
-          .class(button("primary"), "flex-1")
-          .attr("type", "button")
-          .disabled(model.busy)
-          .on("click", () => Message.ClickedActivatePoll({ pollId: poll.id }))
-          .children(
-            Icon(h, status === "closed" ? "rotate" : "play").class("size-3.5"),
-            status === "closed" ? "Reopen" : "Activate"
-          )
+  const statusButton = status === "active"
+    ? h.button
+      .class(button("outline"), "flex-1")
+      .attr("type", "button")
+      .disabled(model.busy)
+      .on("click", () => Message.ClickedClosePoll({ pollId: poll.id }))
+      .children(Icon(h, "square").class("size-3.5"), "Close Poll")
+    : h.button
+      .class(button("primary"), "flex-1")
+      .attr("type", "button")
+      .disabled(model.busy)
+      .on("click", () => Message.ClickedActivatePoll({ pollId: poll.id }))
+      .children(
+        Icon(h, status === "closed" ? "rotate" : "play").class("size-3.5"),
+        status === "closed" ? "Reopen" : "Activate"
+      )
 
   const destructive = (pending: PendingConfirmation, title: string, detail: string, text: string) =>
     h.div.class("flex items-center gap-3 px-3 py-2.5 [&+&]:border-t [&+&]:border-border").children(
@@ -113,9 +113,9 @@ export const PollInspector = (
             KindBadge(h, poll.kind),
             optionsLocked
               ? h.span
-                  .class(badge)
-                  .attr("title", "Clear Responses to change the options")
-                  .children(Icon(h, "lock").class("size-3.5"), "Options locked")
+                .class(badge)
+                .attr("title", "Clear Responses to change the options")
+                .children(Icon(h, "lock").class("size-3.5"), "Options locked")
               : null
           ),
         h.div
@@ -139,8 +139,8 @@ export const PollInspector = (
               h.span.class("text-subtle-foreground").children(count === 1 ? "response" : "responses"),
               status === "active"
                 ? h.span
-                    .class("ml-auto inline-flex items-center gap-1.5 font-mono text-xs text-brand")
-                    .children(h.span.class("live-dot"), "live")
+                  .class("ml-auto inline-flex items-center gap-1.5 font-mono text-xs text-brand")
+                  .children(h.span.class("live-dot"), "live")
                 : null
             ),
           results === null ? h.p.class("text-subtle-foreground").children("Loading results…") : resultsBody(h, results)
@@ -166,8 +166,9 @@ export const PollInspector = (
             .attr("aria-checked", `${poll.resultsVisibility !== "shown"}`)
             .attr("aria-labelledby", "hidden-results-label")
             .disabled(model.busy)
-            .on("click", () =>
-              Message.ClickedHiddenResults({ pollId: poll.id, hiddenResults: poll.resultsVisibility === "shown" })
+            .on(
+              "click",
+              () => Message.ClickedHiddenResults({ pollId: poll.id, hiddenResults: poll.resultsVisibility === "shown" })
             )
             .children(
               h.span.class(
@@ -203,11 +204,11 @@ export const PollInspector = (
             .children("danger zone"),
           count > 0
             ? destructive(
-                { action: "clearResponses", pollId: poll.id, question: poll.question, responseCount: count },
-                "Clear Responses",
-                `Removes ${responseCountLabel(count).toLowerCase()}. This can't be undone.`,
-                "Clear…"
-              )
+              { action: "clearResponses", pollId: poll.id, question: poll.question, responseCount: count },
+              "Clear Responses",
+              `Removes ${responseCountLabel(count).toLowerCase()}. This can't be undone.`,
+              "Clear…"
+            )
             : null,
           destructive(
             { action: "deletePoll", pollId: poll.id, question: poll.question, responseCount: count },
@@ -233,15 +234,15 @@ function resultsBody(h: Html.H<Message>, results: ResultsSnapshot) {
     return results.entries.length === 0
       ? h.p.class("text-subtle-foreground").children("No entries yet.")
       : h.ul.class("flex flex-wrap items-baseline gap-x-3 gap-y-1").children(
-          ...results.entries.map((entry, i) =>
-            h.li
-              .key(entry.text)
-              .class("font-semibold leading-tight", i === 0 ? "text-brand" : "text-foreground")
-              .style({ fontSize: `${(0.85 + (entry.count / most) * 0.9).toFixed(2)}rem` })
-              .attr("title", `${entry.text}: ${entry.count}`)
-              .children(entry.text)
-          )
+        ...results.entries.map((entry, i) =>
+          h.li
+            .key(entry.text)
+            .class("font-semibold leading-tight", i === 0 ? "text-brand" : "text-foreground")
+            .style({ fontSize: `${(0.85 + (entry.count / most) * 0.9).toFixed(2)}rem` })
+            .attr("title", `${entry.text}: ${entry.count}`)
+            .children(entry.text)
         )
+      )
   }
   const leader = Math.max(0, ...results.options.map((option) => option.count ?? 0))
   return h.ol.class("flex flex-col gap-3").children(

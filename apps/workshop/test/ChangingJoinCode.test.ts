@@ -5,7 +5,7 @@ import * as TestApp from "./TestApp.ts"
 
 describe("Changing the Join Code", () => {
   it.effect("signs every Participant out: their snapshot and Responses are refused until they join again", () =>
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const { makeClient, makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
       const ada = yield* TestApp.makeParticipant(makeClient)
@@ -23,11 +23,10 @@ describe("Changing the Join Code", () => {
       assert.strictEqual(snapshot._tag, "Unauthorized")
       assert.strictEqual(respond._tag, "Unauthorized")
       assert.strictEqual(results.activePoll?.total, 0)
-    })
-  )
+    }))
 
   it.effect("only the new Join Code joins, and joining again keeps the same Participant and their Response", () =>
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const { makeClient, makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
       const ada = yield* TestApp.makeParticipant(makeClient)
@@ -48,11 +47,10 @@ describe("Changing the Join Code", () => {
       assert.deepStrictEqual(TestApp.responseOf(snapshot), { pollId: poll.id, optionId: tabs!.id })
       assert.strictEqual(results.activePoll?.total, 1)
       assert.strictEqual(participants.length, 1)
-    })
-  )
+    }))
 
   it.effect("setting the same Join Code again still signs every Participant out", () =>
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const { makeClient, makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
       const ada = yield* TestApp.makeParticipant(makeClient)
@@ -64,11 +62,10 @@ describe("Changing the Join Code", () => {
 
       assert.strictEqual(refused._tag, "Unauthorized")
       assert.isNull(snapshot.activePoll)
-    })
-  )
+    }))
 
   it.effect("ends every Participant's live stream, and reopening it is refused", () =>
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const { makeClient, makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
       const ada = yield* TestApp.makeParticipant(makeClient)
@@ -83,11 +80,10 @@ describe("Changing the Join Code", () => {
 
       assert.strictEqual(received.length, 1)
       assert.strictEqual(reopened._tag, "Unauthorized")
-    })
-  )
+    }))
 
   it.effect("every Presenter View shows the new Join Code, live", () =>
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const { makeFacilitatorClient } = yield* TestApp.makeApp
       const facilitatorClient = yield* makeFacilitatorClient()
       const { facilitator } = facilitatorClient
@@ -115,11 +111,10 @@ describe("Changing the Join Code", () => {
         )
         assert.isAbove(snapshots[1]!.revision, snapshots[0]!.revision)
       }
-    })
-  )
+    }))
 
   it.effect("a blank Join Code, or one with spaces, is refused and changes nothing", () =>
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const { makeClient, makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
       const ada = yield* TestApp.makeParticipant(makeClient)
@@ -134,11 +129,10 @@ describe("Changing the Join Code", () => {
       assert.strictEqual(spaced._tag, "InvalidJoinCode")
       assert.strictEqual(presenter.joinCode, TestApp.TEST_JOIN_CODE)
       assert.isNull(snapshot.activePoll)
-    })
-  )
+    }))
 
   it.effect("only a Facilitator can change the Join Code", () =>
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const { makeClient } = yield* TestApp.makeApp
       const ada = yield* TestApp.makeParticipant(makeClient)
 
@@ -147,6 +141,5 @@ describe("Changing the Join Code", () => {
 
       assert.strictEqual(error._tag, "Unauthorized")
       assert.isNull(snapshot.activePoll)
-    })
-  )
+    }))
 })

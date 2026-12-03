@@ -5,7 +5,7 @@ import * as TestApp from "./TestApp.ts"
 
 describe("Joining as a Participant", () => {
   it.effect("a device with the Join Code becomes a Participant and sees the waiting screen", () =>
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const { makeClient } = yield* TestApp.makeApp
       const { participant } = yield* makeClient
 
@@ -14,11 +14,10 @@ describe("Joining as a Participant", () => {
 
       assert.isNull(snapshot.activePoll)
       assert.isNull(snapshot.response)
-    })
-  )
+    }))
 
   it.effect("the Participant cookie is signed, HttpOnly, Secure, SameSite=Lax and lasts 24 hours", () =>
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const { fetchRaw } = yield* TestApp.makeApp
 
       const response = yield* fetchRaw("/api/participant/join", {
@@ -36,11 +35,10 @@ describe("Joining as a Participant", () => {
       assert.include(attributes, "secure")
       assert.include(attributes, "samesite=lax")
       assert.include(attributes, "max-age=86400")
-    })
-  )
+    }))
 
   it.effect("a wrong Join Code is refused and gives no Participant cookie", () =>
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const { makeClient } = yield* TestApp.makeApp
       const { participant } = yield* makeClient
 
@@ -49,33 +47,30 @@ describe("Joining as a Participant", () => {
 
       assert.strictEqual(error._tag, "InvalidJoinCode")
       assert.strictEqual(snapshotError._tag, "Unauthorized")
-    })
-  )
+    }))
 
   it.effect("a missing Join Code is refused", () =>
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const { makeClient } = yield* TestApp.makeApp
       const { participant } = yield* makeClient
 
       const error = yield* participant.join({ payload: { joinCode: "" } }).pipe(Effect.flip)
 
       assert.strictEqual(error._tag, "InvalidJoinCode")
-    })
-  )
+    }))
 
   it.effect("a device that never joined is not a Participant", () =>
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const { makeClient } = yield* TestApp.makeApp
       const { participant } = yield* makeClient
 
       const error = yield* participant.getSnapshot().pipe(Effect.flip)
 
       assert.strictEqual(error._tag, "Unauthorized")
-    })
-  )
+    }))
 
   it.effect("a tampered Participant cookie is refused", () =>
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const { fetchRaw } = yield* TestApp.makeApp
 
       const joined = yield* fetchRaw("/api/participant/join", {
@@ -89,11 +84,10 @@ describe("Joining as a Participant", () => {
       const response = yield* fetchRaw("/api/participant/snapshot", { headers: { cookie: tampered } })
 
       assert.strictEqual(response.status, 401)
-    })
-  )
+    }))
 
   it.effect("a Participant stays joined for 24 hours and no longer", () =>
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const { makeClient } = yield* TestApp.makeApp
       const { participant } = yield* makeClient
       yield* participant.join({ payload: { joinCode: TestApp.TEST_JOIN_CODE } })
@@ -105,11 +99,10 @@ describe("Joining as a Participant", () => {
 
       assert.isNull(beforeExpiry.activePoll)
       assert.strictEqual(afterExpiry._tag, "Unauthorized")
-    })
-  )
+    }))
 
   it.effect("re-joining (scanning the QR code again) keeps the same Participant and their Response", () =>
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const { makeClient, makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
       const ada = yield* TestApp.makeParticipant(makeClient)
@@ -124,6 +117,5 @@ describe("Joining as a Participant", () => {
 
       assert.deepStrictEqual(TestApp.responseOf(snapshot), { pollId: poll.id, optionId: tabs!.id })
       assert.strictEqual(results.total, 1)
-    })
-  )
+    }))
 })

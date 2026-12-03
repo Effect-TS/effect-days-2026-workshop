@@ -417,9 +417,7 @@
   line-height: 1.45 !important;
   color: var(--fg);
   text-align: center;
-  transition:
-    opacity 0.45s ease,
-    transform 0.45s ease;
+  transition: opacity 0.45s ease, transform 0.45s ease;
 }
 .intro-blurb.slidev-vclick-hidden {
   opacity: 0 !important;

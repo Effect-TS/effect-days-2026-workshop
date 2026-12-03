@@ -1,5 +1,5 @@
-import { Command } from "effect/ui"
 import { Effect, Schema } from "effect"
+import { Command } from "effect/ui"
 
 export const Theme = Schema.Literals(["light", "dark"])
 export type Theme = typeof Theme.Type

@@ -62,22 +62,22 @@ function body(h: Html.H<Message>, dialog: Dialog, model: Model) {
         heading(adding ? `Add a ${kindLabel(dialog.kind)} Poll` : "Edit Poll"),
         adding
           ? h.div
-              .class("inline-flex self-start rounded-md border border-border p-0.5")
-              .attr("role", "group")
-              .attr("aria-label", "Kind")
-              .children(
-                ...(["multipleChoice", "wordCloud"] as const).map((kind) =>
-                  h.button
-                    .class(
-                      "inline-flex cursor-pointer items-center gap-1.5 rounded-sm px-2.5 py-1 text-xs font-medium",
-                      dialog.kind === kind ? "bg-muted text-foreground" : "text-muted-foreground hover:text-foreground"
-                    )
-                    .attr("type", "button")
-                    .attr("aria-pressed", `${dialog.kind === kind}`)
-                    .on("click", () => Message.ChangedPollKind({ kind }))
-                    .children(Icon(h, kind === "wordCloud" ? "cloud" : "list").class("size-3.5"), kindLabel(kind))
-                )
+            .class("inline-flex self-start rounded-md border border-border p-0.5")
+            .attr("role", "group")
+            .attr("aria-label", "Kind")
+            .children(
+              ...(["multipleChoice", "wordCloud"] as const).map((kind) =>
+                h.button
+                  .class(
+                    "inline-flex cursor-pointer items-center gap-1.5 rounded-sm px-2.5 py-1 text-xs font-medium",
+                    dialog.kind === kind ? "bg-muted text-foreground" : "text-muted-foreground hover:text-foreground"
+                  )
+                  .attr("type", "button")
+                  .attr("aria-pressed", `${dialog.kind === kind}`)
+                  .on("click", () => Message.ChangedPollKind({ kind }))
+                  .children(Icon(h, kind === "wordCloud" ? "cloud" : "list").class("size-3.5"), kindLabel(kind))
               )
+            )
           : null,
         h.div.class("flex flex-col gap-1.5").children(
           h.label.class(label).attr("for", "poll-question").children("Question"),
@@ -92,23 +92,23 @@ function body(h: Html.H<Message>, dialog: Dialog, model: Model) {
         dialog.kind === "wordCloud"
           ? h.p.class("text-xs text-subtle-foreground").children("Participants answer in their own words.")
           : h.div.class("flex flex-col gap-1.5").children(
-              h.label.class(label).attr("for", "poll-options").children("Options, 2 to 10, one per line"),
-              h.textarea
-                .class(input, "font-mono")
-                .attr("id", "poll-options")
-                .attr("rows", "5")
-                .disabled(dialog.optionsLocked)
-                .value(dialog.options)
-                .on("input", ({ value }) => Message.ChangedPollOptions({ value })),
-              dialog.optionsLocked
-                ? h.p
-                    .class("flex items-center gap-1.5 text-xs text-subtle-foreground")
-                    .children(
-                      Icon(h, "lock").class("size-3.5"),
-                      "This Poll has Responses, so only its question can change until you Clear Responses."
-                    )
-                : null
-            ),
+            h.label.class(label).attr("for", "poll-options").children("Options, 2 to 10, one per line"),
+            h.textarea
+              .class(input, "font-mono")
+              .attr("id", "poll-options")
+              .attr("rows", "5")
+              .disabled(dialog.optionsLocked)
+              .value(dialog.options)
+              .on("input", ({ value }) => Message.ChangedPollOptions({ value })),
+            dialog.optionsLocked
+              ? h.p
+                .class("flex items-center gap-1.5 text-xs text-subtle-foreground")
+                .children(
+                  Icon(h, "lock").class("size-3.5"),
+                  "This Poll has Responses, so only its question can change until you Clear Responses."
+                )
+              : null
+          ),
         footer(adding ? "Add Poll" : "Save")
       ]
     }
@@ -161,7 +161,9 @@ function confirmDetail(pending: PendingConfirmation): string {
     case "deletePoll":
       return `"${pending.question}" and its ${responseCountLabel(pending.responseCount)} will be deleted.`
     case "clearResponses":
-      return `${responseCountLabel(pending.responseCount)} to "${pending.question}" will be removed. This can't be undone.`
+      return `${
+        responseCountLabel(pending.responseCount)
+      } to "${pending.question}" will be removed. This can't be undone.`
   }
 }
 

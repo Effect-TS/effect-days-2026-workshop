@@ -32,7 +32,7 @@ const AccessClaims = Schema.Struct({
   type: Schema.String
 })
 
-export const makeTeam = Effect.gen(function* () {
+export const makeTeam = Effect.gen(function*() {
   const teamKeys = yield* Jwk.generateKeyPair({ algorithm: "RS256", kid: "team-key" })
   const strangerKeys = yield* Jwk.generateKeyPair({ algorithm: "RS256", kid: "team-key" })
   const teamSigningKey = yield* Jwk.importPrivate(teamKeys.privateKey, "RS256")
@@ -44,7 +44,7 @@ export const makeTeam = Effect.gen(function* () {
   }).pipe(Layer.provide(Jwks.layerLocal({ keys: [teamKeys.publicKey] })), Layer.provide(SignatureLayer))
 
   const signToken = Effect.fnUntraced(
-    function* (options: TokenOptions) {
+    function*(options: TokenOptions) {
       const now = Math.floor((yield* Clock.currentTimeMillis) / 1000)
       const token = yield* Jwt.sign(
         AccessClaims,

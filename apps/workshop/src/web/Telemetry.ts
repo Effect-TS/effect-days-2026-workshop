@@ -57,7 +57,7 @@ export const TelemetryLayer: Layer.Layer<never> = Layer.unwrap(
 
 /** Drains every signal's buffer when the page is hidden (tab switch, phone lock) or unloaded. */
 const FlushOnPageHideLayer = Layer.effectDiscard(
-  Effect.gen(function* () {
+  Effect.gen(function*() {
     const flusher = yield* OtlpExporter.Flusher
     const runFork = Effect.runForkWith(yield* Effect.context())
     const flush = () => {
@@ -87,15 +87,14 @@ const FlushOnPageHideLayer = Layer.effectDiscard(
  */
 const KeepaliveWhenHiddenLayer = Layer.effect(
   HttpClient.HttpClient,
-  Effect.gen(function* () {
+  Effect.gen(function*() {
     const client = yield* HttpClient.HttpClient
     return HttpClient.transform(client, (response) =>
       Effect.suspend(() =>
         document.visibilityState === "hidden"
           ? Effect.provideService(response, FetchHttpClient.RequestInit, { keepalive: true })
           : response
-      )
-    )
+      ))
   })
 )
 
@@ -110,18 +109,18 @@ const RedactJoinCodeLayer = Layer.succeed(UrlParams.CurrentRedactedNames, redact
 const exportGateLayer = (baseUrl: string) =>
   Layer.effect(
     HttpClient.HttpClient,
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const client = yield* HttpClient.HttpClient
       let open = false
       const reopen = yield* Latch.make(true)
-      const shut = Effect.fnUntraced(function* (reason: string) {
+      const shut = Effect.fnUntraced(function*(reason: string) {
         if (!open) return
         open = false
         yield* Effect.logInfo(`Telemetry export is off: ${reason}. Retrying in the background.`)
         yield* reopen.open
       })
       // Waits for a shut gate, then probes until the proxy accepts, and again after every shut.
-      yield* Effect.gen(function* () {
+      yield* Effect.gen(function*() {
         yield* reopen.await
         yield* reopen.close
         yield* acceptsExports(client).pipe(
@@ -137,12 +136,12 @@ const exportGateLayer = (baseUrl: string) =>
       ): Effect.Effect<HttpClientResponse.HttpClientResponse> =>
         open
           ? response.pipe(
-              Effect.filterOrElse(
-                (res) => res.status >= 200 && res.status < 300,
-                (res) => Effect.as(shut(`the proxy answered ${res.status}`), dropped(request))
-              ),
-              Effect.catch(() => Effect.as(shut(`${baseUrl} is unreachable`), dropped(request)))
-            )
+            Effect.filterOrElse(
+              (res) => res.status >= 200 && res.status < 300,
+              (res) => Effect.as(shut(`the proxy answered ${res.status}`), dropped(request))
+            ),
+            Effect.catch(() => Effect.as(shut(`${baseUrl} is unreachable`), dropped(request)))
+          )
           : Effect.succeed(dropped(request))
       return HttpClient.transform(client, gate)
     })

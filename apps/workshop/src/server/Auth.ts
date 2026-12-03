@@ -37,7 +37,7 @@ export const authenticate = <S, E, R>(
   gate: AuthGate,
   check: Effect.Effect<Result.Result<S, AuthReason>, E, R>
 ): Effect.Effect<Option.Option<S>, never, R> =>
-  Effect.gen(function* () {
+  Effect.gen(function*() {
     const result = yield* check
     if (Result.isSuccess(result)) {
       yield* Effect.annotateCurrentSpan(Telemetry.Attr.authResult, "ok")
@@ -62,8 +62,10 @@ export const authenticate = <S, E, R>(
 
 /** A short, stable, non-reversible id for a Facilitator: the first 12 hex digits of the email's SHA-256. */
 export const facilitatorId = (email: string): Effect.Effect<string, never, Digest.Digest> =>
-  Effect.flatMap(Digest.Digest, (digest) =>
-    Effect.map(digest.digestHex(Digest.sha256, encoder.encode(email.trim().toLowerCase())), (hex) => hex.slice(0, 12))
+  Effect.flatMap(
+    Digest.Digest,
+    (digest) =>
+      Effect.map(digest.digestHex(Digest.sha256, encoder.encode(email.trim().toLowerCase())), (hex) => hex.slice(0, 12))
   )
 
 // -----------------------------------------------------------------------------
@@ -73,7 +75,7 @@ export const facilitatorId = (email: string): Effect.Effect<string, never, Diges
 const encoder = new TextEncoder()
 
 /** Records a rejected request: on the current span, in `workshop.auth.failures` and as a Warning log. */
-export const rejected = Effect.fnUntraced(function* (gate: AuthGate, reason: AuthReason) {
+export const rejected = Effect.fnUntraced(function*(gate: AuthGate, reason: AuthReason) {
   yield* Effect.annotateCurrentSpan({ [Telemetry.Attr.authResult]: "rejected", [Telemetry.Attr.authReason]: reason })
   yield* Telemetry.count(Telemetry.authFailures, { gate, reason })
   yield* Effect.logWarning("Authentication rejected").pipe(

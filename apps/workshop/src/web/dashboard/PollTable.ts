@@ -1,5 +1,5 @@
-import type { Html } from "effect/ui/html"
 import type { Poll, Presentation } from "@workshop/domain"
+import type { Html } from "effect/ui/html"
 import { Icon } from "../ui/Icon.ts"
 import { button } from "../ui/Styles.ts"
 import { kindLabel, liveCount, liveStatus, Message, type Model, type PollFilter } from "./Model.ts"
@@ -26,12 +26,11 @@ export const PollTable = (
     .filter(({ status }) => model.filter === "all" || status === model.filter)
 
   const statusAction = (poll: Poll, status: Poll["status"]) => {
-    const [message, icon, text] =
-      status === "active"
-        ? ([Message.ClickedClosePoll({ pollId: poll.id }), "square", "Close"] as const)
-        : status === "closed"
-          ? ([Message.ClickedActivatePoll({ pollId: poll.id }), "rotate", "Reopen"] as const)
-          : ([Message.ClickedActivatePoll({ pollId: poll.id }), "play", "Activate"] as const)
+    const [message, icon, text] = status === "active"
+      ? ([Message.ClickedClosePoll({ pollId: poll.id }), "square", "Close"] as const)
+      : status === "closed"
+      ? ([Message.ClickedActivatePoll({ pollId: poll.id }), "rotate", "Reopen"] as const)
+      : ([Message.ClickedActivatePoll({ pollId: poll.id }), "play", "Activate"] as const)
     return h.button
       .class(
         button("outline", "sm"),
@@ -148,55 +147,55 @@ export const PollTable = (
     ),
     presentation.polls.length === 0
       ? h.div
-          .class(
-            "flex flex-col items-center gap-3 rounded-lg border border-dashed border-border-strong px-6 py-12 text-center"
-          )
-          .children(
-            h.p.class("font-medium").children("No Polls yet"),
-            h.p
-              .class("max-w-sm text-muted-foreground")
-              .children("Add a Multiple Choice or Word Cloud Poll. They run in the order listed here.")
-          )
+        .class(
+          "flex flex-col items-center gap-3 rounded-lg border border-dashed border-border-strong px-6 py-12 text-center"
+        )
+        .children(
+          h.p.class("font-medium").children("No Polls yet"),
+          h.p
+            .class("max-w-sm text-muted-foreground")
+            .children("Add a Multiple Choice or Word Cloud Poll. They run in the order listed here.")
+        )
       : h.div
-          .class("overflow-hidden rounded-lg border border-border bg-card/30")
-          .children(
-            h.table
-              .class("w-full border-collapse")
-              .children(
-                h.thead.children(
-                  h.tr
-                    .class("border-b border-border font-mono text-[11px] text-subtle-foreground")
-                    .children(
-                      h.th.class("py-2.5 pr-3 pl-4 text-left font-normal").attr("scope", "col").children("#"),
-                      h.th.class("py-2.5 pr-3 text-left font-normal").attr("scope", "col").children("Question"),
-                      h.th.class("py-2.5 pr-3 text-left font-normal").attr("scope", "col").children("Status"),
-                      h.th.class("py-2.5 pr-3 text-right font-normal").attr("scope", "col").children("Responses"),
-                      h.th
-                        .class("py-2.5 pr-2 text-left font-normal max-lg:hidden")
-                        .attr("scope", "col")
-                        .children(h.span.class("sr-only").children("Hidden Results")),
-                      h.th
-                        .class("py-2.5 pr-3")
-                        .attr("scope", "col")
-                        .children(h.span.class("sr-only").children("Actions"))
-                    )
-                ),
-                h.tbody.children(
-                  ...(polls.length === 0
-                    ? [
-                        h.tr
-                          .key("empty")
-                          .children(
-                            h.td
-                              .attr("colspan", "7")
-                              .class("px-4 py-8 text-center text-subtle-foreground")
-                              .children("No Polls with this status.")
-                          )
-                      ]
-                    : polls.map(row))
-                )
+        .class("overflow-hidden rounded-lg border border-border bg-card/30")
+        .children(
+          h.table
+            .class("w-full border-collapse")
+            .children(
+              h.thead.children(
+                h.tr
+                  .class("border-b border-border font-mono text-[11px] text-subtle-foreground")
+                  .children(
+                    h.th.class("py-2.5 pr-3 pl-4 text-left font-normal").attr("scope", "col").children("#"),
+                    h.th.class("py-2.5 pr-3 text-left font-normal").attr("scope", "col").children("Question"),
+                    h.th.class("py-2.5 pr-3 text-left font-normal").attr("scope", "col").children("Status"),
+                    h.th.class("py-2.5 pr-3 text-right font-normal").attr("scope", "col").children("Responses"),
+                    h.th
+                      .class("py-2.5 pr-2 text-left font-normal max-lg:hidden")
+                      .attr("scope", "col")
+                      .children(h.span.class("sr-only").children("Hidden Results")),
+                    h.th
+                      .class("py-2.5 pr-3")
+                      .attr("scope", "col")
+                      .children(h.span.class("sr-only").children("Actions"))
+                  )
+              ),
+              h.tbody.children(
+                ...(polls.length === 0
+                  ? [
+                    h.tr
+                      .key("empty")
+                      .children(
+                        h.td
+                          .attr("colspan", "7")
+                          .class("px-4 py-8 text-center text-subtle-foreground")
+                          .children("No Polls with this status.")
+                      )
+                  ]
+                  : polls.map(row))
               )
-          ),
+            )
+        ),
     h.p
       .class("text-xs text-subtle-foreground")
       .children("Only one Poll is active at a time: activating another closes the current one.")

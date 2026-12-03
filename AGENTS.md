@@ -16,7 +16,7 @@ Run from the repo root with pnpm.
 
 - `pnpm check`: format check, lint and typecheck. Run it before handing work back.
 - `pnpm test`: the test suite.
-- `pnpm fmt` / `pnpm fmt:fix`: check or apply formatting.
+- `pnpm fmt` / `pnpm fmt:fix`: check or apply formatting with dprint, configured as in the Effect repo. In `apps/workshop/src/web/` it also runs `scripts/stack-chains.mjs`, which puts each call after the start of a method chain on its own line, so a view reads as a tree.
 - `pnpm lint` / `pnpm lint:fix`: check or apply lint fixes.
 
 ## Effect guidance

@@ -1,4 +1,3 @@
-import { Command } from "effect/ui"
 import {
   EmbedKeyId,
   InvalidPoll,
@@ -10,7 +9,9 @@ import {
   ResponseInput
 } from "@workshop/domain"
 import { Effect, Layer, Schema } from "effect"
+import { Command } from "effect/ui"
 import { makeApiClient } from "./ApiClient.ts"
+import { invalidPollText, invalidResponseText } from "./InvalidInputText.ts"
 import {
   GetEmbedKeys,
   GetParticipants,
@@ -22,7 +23,6 @@ import {
   ParticipantWrites,
   ResultsWrites
 } from "./Queries.ts"
-import { invalidPollText, invalidResponseText } from "./InvalidInputText.ts"
 import { expectedResponse } from "./ResultsOverlay.ts"
 import { annotated, Attr, withOutcome } from "./Spans.ts"
 
@@ -38,7 +38,7 @@ export class CreatePresentation extends Command.Service<CreatePresentation>()("w
   invalidates: () => [GetPresentations]
 }) {
   static readonly layer = this.toLayer(
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const client = yield* makeApiClient
       return ({ title }) => client.facilitator.createPresentation({ payload: { title } }).pipe(toActionResult)
     })
@@ -51,7 +51,7 @@ export class AddMultipleChoicePoll extends Command.Service<AddMultipleChoicePoll
   invalidates: () => [GetPresentations]
 }) {
   static readonly layer = this.toLayer(
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const client = yield* makeApiClient
       return ({ presentationId, question, options }) =>
         client.facilitator
@@ -67,7 +67,7 @@ export class AddWordCloudPoll extends Command.Service<AddWordCloudPoll>()("works
   invalidates: () => [GetPresentations]
 }) {
   static readonly layer = this.toLayer(
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const client = yield* makeApiClient
       return ({ presentationId, question }) =>
         client.facilitator
@@ -84,7 +84,7 @@ export class HideEntry extends Command.Service<HideEntry>()("workshop/HideEntry"
   invalidates: () => [GetResults, GetPresenter]
 }) {
   static readonly layer = this.toLayer(
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const client = yield* makeApiClient
       return ({ pollId, text }) =>
         client.facilitator
@@ -100,7 +100,7 @@ export class ActivatePoll extends Command.Service<ActivatePoll>()("workshop/Acti
   invalidates: () => [GetPresentations, GetResults, GetPresenter]
 }) {
   static readonly layer = this.toLayer(
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const client = yield* makeApiClient
       return ({ pollId }) =>
         client.facilitator
@@ -121,7 +121,7 @@ export class StepPoll extends Command.Service<StepPoll>()("workshop/StepPoll", {
   invalidates: () => [GetPresentations, GetResults, GetPresenter]
 }) {
   static readonly layer = this.toLayer(
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const client = yield* makeApiClient
       return ({ direction, from, to }) =>
         client.facilitator.activatePoll({ params: { pollId: to } }).pipe(
@@ -146,7 +146,7 @@ export class ClosePoll extends Command.Service<ClosePoll>()("workshop/ClosePoll"
   invalidates: () => [GetPresentations, GetResults, GetPresenter]
 }) {
   static readonly layer = this.toLayer(
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const client = yield* makeApiClient
       return ({ pollId }) =>
         client.facilitator.closePoll({ params: { pollId } }).pipe(toActionResult, annotated({ [Attr.pollId]: pollId }))
@@ -160,7 +160,7 @@ export class RenamePresentation extends Command.Service<RenamePresentation>()("w
   invalidates: () => [GetPresentations]
 }) {
   static readonly layer = this.toLayer(
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const client = yield* makeApiClient
       return ({ presentationId, title }) =>
         client.facilitator
@@ -176,7 +176,7 @@ export class DeletePresentation extends Command.Service<DeletePresentation>()("w
   invalidates: () => [GetPresentations]
 }) {
   static readonly layer = this.toLayer(
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const client = yield* makeApiClient
       return ({ presentationId }) =>
         client.facilitator
@@ -192,7 +192,7 @@ export class ReorderPolls extends Command.Service<ReorderPolls>()("workshop/Reor
   invalidates: () => [GetPresentations]
 }) {
   static readonly layer = this.toLayer(
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const client = yield* makeApiClient
       return ({ presentationId, pollIds }) =>
         client.facilitator
@@ -208,7 +208,7 @@ export class EditPoll extends Command.Service<EditPoll>()("workshop/EditPoll", {
   invalidates: () => [GetPresentations, GetResults]
 }) {
   static readonly layer = this.toLayer(
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const client = yield* makeApiClient
       return ({ pollId, question, options }) =>
         client.facilitator
@@ -224,7 +224,7 @@ export class DeletePoll extends Command.Service<DeletePoll>()("workshop/DeletePo
   invalidates: () => [GetPresentations]
 }) {
   static readonly layer = this.toLayer(
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const client = yield* makeApiClient
       return ({ pollId }) =>
         client.facilitator.deletePoll({ params: { pollId } }).pipe(toActionResult, annotated({ [Attr.pollId]: pollId }))
@@ -238,7 +238,7 @@ export class ClearResponses extends Command.Service<ClearResponses>()("workshop/
   invalidates: () => [GetPresentations, GetResults]
 }) {
   static readonly layer = this.toLayer(
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const client = yield* makeApiClient
       return ({ pollId }) =>
         client.facilitator
@@ -254,7 +254,7 @@ export class SetHiddenResults extends Command.Service<SetHiddenResults>()("works
   invalidates: () => [GetPresentations, GetResults, GetPresenter]
 }) {
   static readonly layer = this.toLayer(
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const client = yield* makeApiClient
       return ({ pollId, hiddenResults }) =>
         client.facilitator
@@ -270,7 +270,7 @@ export class RevealResults extends Command.Service<RevealResults>()("workshop/Re
   invalidates: () => [GetPresentations, GetResults, GetPresenter]
 }) {
   static readonly layer = this.toLayer(
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const client = yield* makeApiClient
       return ({ pollId }) =>
         client.facilitator
@@ -291,7 +291,7 @@ export class ChangeJoinCode extends Command.Service<ChangeJoinCode>()("workshop/
   invalidates: () => [GetPresenter]
 }) {
   static readonly layer = this.toLayer(
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const client = yield* makeApiClient
       // Never record the Join Code itself.
       return ({ joinCode }) => client.facilitator.changeJoinCode({ payload: { joinCode } }).pipe(toActionResult)
@@ -318,18 +318,17 @@ export class Respond extends Command.Service<Respond>()("workshop/Respond", {
     LiveParticipant.patch({}, (view) =>
       view._tag === "Joined" && view.snapshot.activePoll?.id === pollId
         ? {
-            ...view,
-            snapshot: {
-              ...view.snapshot,
-              response: expectedResponse(pollId, response)
-            }
+          ...view,
+          snapshot: {
+            ...view.snapshot,
+            response: expectedResponse(pollId, response)
           }
-        : view
-    )
+        }
+        : view)
   ]
 }) {
   static readonly layer = this.toLayer(
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const client = yield* makeApiClient
       const writes = yield* ParticipantWrites
       const results = yield* ResultsWrites
@@ -370,7 +369,7 @@ export class CreateEmbedKey extends Command.Service<CreateEmbedKey>()("workshop/
   invalidates: () => [GetEmbedKeys]
 }) {
   static readonly layer = this.toLayer(
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const client = yield* makeApiClient
       return () =>
         client.facilitator.createEmbedKey().pipe(
@@ -390,7 +389,7 @@ export class RevokeEmbedKey extends Command.Service<RevokeEmbedKey>()("workshop/
   invalidates: () => [GetEmbedKeys]
 }) {
   static readonly layer = this.toLayer(
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const client = yield* makeApiClient
       return ({ embedKeyId }) =>
         client.facilitator
@@ -407,7 +406,7 @@ export class RemoveParticipant extends Command.Service<RemoveParticipant>()("wor
   invalidates: () => [GetParticipants, GetPresentations, GetResults, GetPresenter]
 }) {
   static readonly layer = this.toLayer(
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const client = yield* makeApiClient
       return ({ participantId }) =>
         client.facilitator

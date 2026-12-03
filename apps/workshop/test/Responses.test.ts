@@ -4,7 +4,7 @@ import * as TestApp from "./TestApp.ts"
 
 describe("Responses to a Multiple Choice Poll", () => {
   it.effect("each Participant has one Response, and the results count them", () =>
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const { makeClient, makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
       const ada = yield* TestApp.makeParticipant(makeClient)
@@ -34,11 +34,10 @@ describe("Responses to a Multiple Choice Poll", () => {
       assert.strictEqual(results.status, "active")
       assert.strictEqual(results.question, "Tabs or spaces?")
       assert.isDefined(spaces)
-    })
-  )
+    }))
 
   it.effect("a Participant changes their Response while the Poll is active", () =>
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const { makeClient, makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
       const ada = yield* TestApp.makeParticipant(makeClient)
@@ -59,11 +58,10 @@ describe("Responses to a Multiple Choice Poll", () => {
         [0, 1]
       )
       assert.strictEqual(results.total, 1)
-    })
-  )
+    }))
 
   it.effect("every Response moves the results revision forward", () =>
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const { makeClient, makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
       const ada = yield* TestApp.makeParticipant(makeClient)
@@ -75,11 +73,10 @@ describe("Responses to a Multiple Choice Poll", () => {
       const after = yield* ada.results.getResults({ params: { pollId: poll.id } })
 
       assert.isAbove(after.revision, before.revision)
-    })
-  )
+    }))
 
   it.effect("a Response to a Draft Poll is refused", () =>
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const { makeClient, makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
       const ada = yield* TestApp.makeParticipant(makeClient)
@@ -90,11 +87,10 @@ describe("Responses to a Multiple Choice Poll", () => {
         .pipe(Effect.flip)
 
       assert.strictEqual(error._tag, "PollNotActive")
-    })
-  )
+    }))
 
   it.effect("a Response after the Poll closed is refused and the earlier Response stays", () =>
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const { makeClient, makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
       const ada = yield* TestApp.makeParticipant(makeClient)
@@ -114,11 +110,10 @@ describe("Responses to a Multiple Choice Poll", () => {
         results.options.map((option) => option.count),
         [1, 0]
       )
-    })
-  )
+    }))
 
   it.effect("a Response with another Poll's option is refused", () =>
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const { makeClient, makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
       const ada = yield* TestApp.makeParticipant(makeClient)
@@ -132,11 +127,10 @@ describe("Responses to a Multiple Choice Poll", () => {
 
       assert.strictEqual(error._tag, "InvalidResponse")
       assert.deepStrictEqual(TestApp.reasonOf(error), { _tag: "UnknownOption" })
-    })
-  )
+    }))
 
   it.effect("a device that hasn't joined can't respond", () =>
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const { makeClient, makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
       const stranger = yield* makeClient
@@ -148,11 +142,10 @@ describe("Responses to a Multiple Choice Poll", () => {
         .pipe(Effect.flip)
 
       assert.strictEqual(error._tag, "Unauthorized")
-    })
-  )
+    }))
 
   it.effect("the Participant snapshot shows only the Response to the Active Poll", () =>
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const { makeClient, makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
       const ada = yield* TestApp.makeParticipant(makeClient)
@@ -169,6 +162,5 @@ describe("Responses to a Multiple Choice Poll", () => {
       assert.strictEqual(onSecond.activePoll?.id, second.id)
       assert.isNull(onSecond.response)
       assert.deepStrictEqual(TestApp.responseOf(backOnFirst), { pollId: first.id, optionId: first.options[0]!.id })
-    })
-  )
+    }))
 })

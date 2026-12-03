@@ -34,7 +34,7 @@ import { WorkshopRoom } from "./WorkshopRoom.ts"
 const FacilitatorApiLayer = HttpApiBuilder.group(
   Api,
   "facilitator",
-  Effect.fnUntraced(function* (handlers) {
+  Effect.fnUntraced(function*(handlers) {
     const room = yield* WorkshopRoom
     const embedKeys = yield* EmbedKeys
 
@@ -73,7 +73,7 @@ const FacilitatorApiLayer = HttpApiBuilder.group(
 const ParticipantApiLayer = HttpApiBuilder.group(
   Api,
   "participant",
-  Effect.fnUntraced(function* (handlers) {
+  Effect.fnUntraced(function*(handlers) {
     const room = yield* WorkshopRoom
     const identity = yield* ParticipantIdentity
 
@@ -84,8 +84,9 @@ const ParticipantApiLayer = HttpApiBuilder.group(
           Effect.catchTag("JoinCodeChanged", signedOut)
         ),
       respond: ({ params, payload }) =>
-        Effect.flatMap(CurrentParticipant, (participant) =>
-          room.respond({ participant, pollId: params.pollId, response: payload })
+        Effect.flatMap(
+          CurrentParticipant,
+          (participant) => room.respond({ participant, pollId: params.pollId, response: payload })
         ).pipe(Effect.catchTag("JoinCodeChanged", signedOut))
     })
   })
@@ -94,7 +95,7 @@ const ParticipantApiLayer = HttpApiBuilder.group(
 const ResultsApiLayer = HttpApiBuilder.group(
   Api,
   "results",
-  Effect.fnUntraced(function* (handlers) {
+  Effect.fnUntraced(function*(handlers) {
     const room = yield* WorkshopRoom
 
     return handlers.handleAll({
@@ -106,7 +107,7 @@ const ResultsApiLayer = HttpApiBuilder.group(
 const EmbedApiLayer = HttpApiBuilder.group(
   Api,
   "embed",
-  Effect.fnUntraced(function* (handlers) {
+  Effect.fnUntraced(function*(handlers) {
     const room = yield* WorkshopRoom
 
     return handlers.handleAll({
@@ -122,7 +123,7 @@ const EmbedApiLayer = HttpApiBuilder.group(
 const LiveApiLayer = HttpApiBuilder.group(
   Api,
   "live",
-  Effect.fnUntraced(function* (handlers) {
+  Effect.fnUntraced(function*(handlers) {
     const live = yield* LiveStreams
 
     return handlers.handleAll({
@@ -137,7 +138,7 @@ const LiveApiLayer = HttpApiBuilder.group(
 /** Embed control carries the Embed Key as `Authorization: Bearer <secret>`. */
 const EmbedKeyAuthorizationLayer = Layer.effect(
   EmbedKeyAuthorization,
-  Effect.gen(function* () {
+  Effect.gen(function*() {
     const embedKeys = yield* EmbedKeys
     const verify = (request: HttpServerRequest.HttpServerRequest) => {
       const authorization = request.headers.authorization
@@ -168,17 +169,15 @@ const ParticipantAuthorizationLayer = Layer.effect(
           Effect.succeed({
             [Telemetry.Attr.participantId]: participant.id,
             [Telemetry.Attr.joinCodeVersion]: participant.joinCodeVersion
-          })
-        ),
+          })),
         ({ identity, asActor }) => asActor(Effect.provideService(httpEffect, CurrentParticipant, identity))
       )
-    )
-  )
+    ))
 )
 
 const FacilitatorAuthorizationLayer = Layer.effect(
   FacilitatorAuthorization,
-  Effect.gen(function* () {
+  Effect.gen(function*() {
     const identity = yield* FacilitatorIdentity
     const digest = yield* Digest.Digest
     const attributes = (facilitator: Facilitator) =>
@@ -187,8 +186,9 @@ const FacilitatorAuthorizationLayer = Layer.effect(
       }))
 
     return FacilitatorAuthorization.of((httpEffect) =>
-      Effect.flatMap(authorize("facilitator", identity.identify, attributes), ({ identity, asActor }) =>
-        asActor(Effect.provideService(httpEffect, CurrentFacilitator, identity))
+      Effect.flatMap(
+        authorize("facilitator", identity.identify, attributes),
+        ({ identity, asActor }) => asActor(Effect.provideService(httpEffect, CurrentFacilitator, identity))
       )
     )
   })
@@ -204,10 +204,12 @@ const DeckCorsLayer = HttpRouter.middleware(
   (httpEffect) => {
     const withEmbedCors = embedCors(httpEffect)
     const withLiveCors = liveCors(httpEffect)
-    return Effect.flatMap(HttpServerRequest.HttpServerRequest, (request) =>
-      request.url.startsWith(`${EMBED_API_PREFIX}/`)
-        ? withEmbedCors
-        : request.url.startsWith(`${LIVE_POLLS_PREFIX}/`)
+    return Effect.flatMap(
+      HttpServerRequest.HttpServerRequest,
+      (request) =>
+        request.url.startsWith(`${EMBED_API_PREFIX}/`)
+          ? withEmbedCors
+          : request.url.startsWith(`${LIVE_POLLS_PREFIX}/`)
           ? withLiveCors
           : httpEffect
     )
@@ -242,7 +244,7 @@ export const ApiLayer = Layer.mergeAll(HttpApiBuilder.layer(Api), DeckCorsLayer)
  * `Auth.authenticate`): whoever `identify` finds, and a wrapper that
  * runs the handler as that actor, or fails with `Unauthorized`.
  */
-const authorize = Effect.fnUntraced(function* <S, IE>(
+const authorize = Effect.fnUntraced(function*<S, IE>(
   gate: Auth.AuthGate,
   identify: (request: HttpServerRequest.HttpServerRequest) => Effect.Effect<Result.Result<S, Auth.AuthReason>, IE>,
   identityAttributes: (identity: S) => Effect.Effect<Record<string, unknown>>

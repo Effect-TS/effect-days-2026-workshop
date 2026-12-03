@@ -5,7 +5,7 @@ import * as TestApp from "./TestApp.ts"
 
 describe("Facilitator identity through Cloudflare Access", () => {
   it.live("a valid Access JWT for the application signs the Facilitator in", () =>
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const access = yield* TestAccess.makeTeam
       const { makeAccessClient } = yield* TestApp.makeAppWith({ identity: access.identity })
       const token = yield* access.signToken({ email: "facilitator@example.com" })
@@ -18,11 +18,10 @@ describe("Facilitator identity through Cloudflare Access", () => {
         presentations.map((presentation) => presentation.title),
         [created.title]
       )
-    })
-  )
+    }))
 
   it.live("an expired Access JWT is not a Facilitator", () =>
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const access = yield* TestAccess.makeTeam
       const { makeAccessClient } = yield* TestApp.makeAppWith({ identity: access.identity })
       const token = yield* access.signToken({ email: "facilitator@example.com", expiresInSeconds: -60 })
@@ -31,11 +30,10 @@ describe("Facilitator identity through Cloudflare Access", () => {
       const error = yield* client.facilitator.listPresentations().pipe(Effect.flip)
 
       assert.strictEqual(error._tag, "Unauthorized")
-    })
-  )
+    }))
 
   it.live("an Access JWT for another application is not a Facilitator", () =>
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const access = yield* TestAccess.makeTeam
       const { makeAccessClient } = yield* TestApp.makeAppWith({ identity: access.identity })
       const token = yield* access.signToken({ email: "facilitator@example.com", audience: "some-other-app" })
@@ -44,11 +42,10 @@ describe("Facilitator identity through Cloudflare Access", () => {
       const error = yield* client.facilitator.listPresentations().pipe(Effect.flip)
 
       assert.strictEqual(error._tag, "Unauthorized")
-    })
-  )
+    }))
 
   it.live("an Access JWT not signed by the team's keys is not a Facilitator", () =>
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const access = yield* TestAccess.makeTeam
       const { makeAccessClient } = yield* TestApp.makeAppWith({ identity: access.identity })
       const token = yield* access.signToken({ email: "facilitator@example.com", signedByStranger: true })
@@ -57,11 +54,10 @@ describe("Facilitator identity through Cloudflare Access", () => {
       const error = yield* client.facilitator.createPresentation({ payload: { title: "Forged" } }).pipe(Effect.flip)
 
       assert.strictEqual(error._tag, "Unauthorized")
-    })
-  )
+    }))
 
   it.live("a Participant without an Access JWT is rejected, even with the stand-in header", () =>
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const access = yield* TestAccess.makeTeam
       const { makeClient, makeFacilitatorClient } = yield* TestApp.makeAppWith({ identity: access.identity })
       const participant = yield* TestApp.makeParticipant(makeClient)
@@ -74,6 +70,5 @@ describe("Facilitator identity through Cloudflare Access", () => {
 
       assert.strictEqual(participantError._tag, "Unauthorized")
       assert.strictEqual(pretenderError._tag, "Unauthorized")
-    })
-  )
+    }))
 })

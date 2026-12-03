@@ -35,7 +35,7 @@ export class FacilitatorIdentity extends Context.Service<
  * anyone in.
  */
 export const FacilitatorIdentityLayer = Layer.unwrap(
-  Effect.gen(function* () {
+  Effect.gen(function*() {
     const standIn = yield* Config.Boolean("ALCHEMY_DEV").pipe(Config.withDefault(false))
     if (standIn) {
       return StandInIdentityLayer
@@ -60,7 +60,7 @@ export const FacilitatorIdentityLayer = Layer.unwrap(
 export const StandInIdentityLayer = Layer.succeed(
   FacilitatorIdentity,
   FacilitatorIdentity.of({
-    identify: Effect.fnUntraced(function* (request) {
+    identify: Effect.fnUntraced(function*(request) {
       const email = request.headers[STAND_IN_FACILITATOR_HEADER]
       if (email === undefined) {
         return Result.fail<Auth.AuthReason>("missing")
@@ -89,7 +89,7 @@ export interface CloudflareAccessOptions {
 export const CloudflareAccessIdentityLayer = (options: CloudflareAccessOptions) =>
   Layer.effect(
     FacilitatorIdentity,
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const services = yield* Effect.context<Jwks.Jwks | Signature.Signature>()
       const verifyOptions: Jwt.VerifyWithKeySetOptions = {
         algorithms: ["RS256"],

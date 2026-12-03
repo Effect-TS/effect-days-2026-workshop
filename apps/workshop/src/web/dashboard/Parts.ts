@@ -1,5 +1,5 @@
-import type { Html } from "effect/ui/html"
 import type { PollKind, PollStatus } from "@workshop/domain"
+import type { Html } from "effect/ui/html"
 import { Icon } from "../ui/Icon.ts"
 import { badge } from "../ui/Styles.ts"
 import { kindLabel, statusLabel } from "./Model.ts"

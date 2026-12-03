@@ -13,9 +13,8 @@ const { $page, $nav } = useSlideContext()
     <header class="frame-header">
       <EffectLogo />
       <span class="frame-title">Effect Days 2026 <span>·</span> Afternoon Workshop</span>
-      <span class="frame-page"
-        >{{ String($page).padStart(2, "0") }}<span> / {{ String($nav.total).padStart(2, "0") }}</span></span
-      >
+      <span class="frame-page">{{ String($page).padStart(2, "0") }}<span>
+          / {{ String($nav.total).padStart(2, "0") }}</span></span>
     </header>
     <main class="frame-body"><slot /></main>
   </div>

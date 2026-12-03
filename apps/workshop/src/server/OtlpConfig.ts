@@ -78,12 +78,13 @@ export const LocalCollector = Context.Reference<Option.Option<string>>("workshop
  * is bound, so production gets no telemetry unless one is configured.
  * Headers are bound as a secret.
  */
-export const envBindings = Effect.gen(function* () {
+export const envBindings = Effect.gen(function*() {
   const maybeConfigured = yield* OtlpTarget
   const maybeLocal = yield* LocalCollector
 
-  const maybeTarget = Option.orElse(maybeConfigured, () =>
-    Option.map(maybeLocal, (endpoint): OtlpTarget => ({ endpoint, headers: Option.none() }))
+  const maybeTarget = Option.orElse(
+    maybeConfigured,
+    () => Option.map(maybeLocal, (endpoint): OtlpTarget => ({ endpoint, headers: Option.none() }))
   )
   if (Option.isNone(maybeTarget)) {
     return {}

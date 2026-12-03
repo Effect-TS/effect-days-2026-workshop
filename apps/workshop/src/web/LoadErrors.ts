@@ -64,24 +64,22 @@ export type LoadError = typeof LoadError.Type
 type UnhandledFailure = HttpClientError.HttpClientError | Schema.SchemaError | { readonly _tag: "Unauthorized" }
 
 /** Maps a failure loading `resource` (e.g. "the Presentations") to the {@link LoadError} that explains it. */
-export const toLoadError =
-  (resource: string) =>
-  (error: UnhandledFailure): LoadError => {
-    switch (error._tag) {
-      case "Unauthorized":
-        return new ApiRefused({ resource, status: 401 })
-      case "SchemaError":
-        return new ApiResponseInvalid({ resource })
-      case "HttpClientError": {
-        const reason = error.reason
-        switch (reason._tag) {
-          case "TransportError":
-            return new ApiUnreachable({ resource, timedOut: Cause.isTimeoutError(reason.cause) })
-          case "StatusCodeError":
-            return new ApiRefused({ resource, status: reason.response.status })
-          default:
-            return new ApiResponseInvalid({ resource })
-        }
+export const toLoadError = (resource: string) => (error: UnhandledFailure): LoadError => {
+  switch (error._tag) {
+    case "Unauthorized":
+      return new ApiRefused({ resource, status: 401 })
+    case "SchemaError":
+      return new ApiResponseInvalid({ resource })
+    case "HttpClientError": {
+      const reason = error.reason
+      switch (reason._tag) {
+        case "TransportError":
+          return new ApiUnreachable({ resource, timedOut: Cause.isTimeoutError(reason.cause) })
+        case "StatusCodeError":
+          return new ApiRefused({ resource, status: reason.response.status })
+        default:
+          return new ApiResponseInvalid({ resource })
       }
     }
   }
+}
