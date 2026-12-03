@@ -46,4 +46,8 @@ const Main = Layer.suspend(() => BrowserHost.mount(App, Router.props(AppRoute), 
   Layer.provide([BrowserRouter.layer({ routes: AppRoute }), FetchHttpClient.layer, devToolsLayer(), telemetryLayer()])
 )
 
+// A browser can cache a failed chunk request and fail every later load of
+// that page, so reload when Vite reports one.
+window.addEventListener("vite:preloadError", () => location.reload())
+
 Layer.launch(Main).pipe(Effect.runFork)
