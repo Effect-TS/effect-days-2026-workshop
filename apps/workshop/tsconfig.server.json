@@ -10,6 +10,7 @@
   "include": [
     "src/server",
     "src/web/LoadErrors.ts",
+    "src/web/ResultsOverlay.ts",
     "src/web/Spans.ts",
     "src/web/ui/Loadable.ts",
     "slidev",

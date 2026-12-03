@@ -9,8 +9,11 @@ import {
   GetPresenter,
   GetResults,
   LiveParticipant,
-  ParticipantWrites
+  LiveResults,
+  ParticipantWrites,
+  ResultsWrites
 } from "./Queries.ts"
+import { expectedResponse } from "./ResultsOverlay.ts"
 import { annotated, Attr, withOutcome } from "./Spans.ts"
 
 export const ActionResult = Schema.Union([
@@ -292,7 +295,9 @@ export class ChangeJoinCode extends Command.Service<ChangeJoinCode>()("workshop/
  * {@link LiveParticipant}, dropped if the server refuses it. Runs queue, so
  * quick changes of mind reach the server in the order they were made, and
  * the last one shows. Nothing is invalidated: the live stream brings the
- * server's snapshot, and `ParticipantWrites` covers it until then.
+ * server's snapshot, and `ParticipantWrites` covers it until then. The
+ * Poll's results count the new Response at once too: `ResultsWrites` lays it
+ * over {@link LiveResults} until the server's results count it.
  */
 export class Respond extends Command.Service<Respond>()("workshop/Respond", {
   args: { pollId: PollId, response: ResponseInput },
@@ -306,11 +311,7 @@ export class Respond extends Command.Service<Respond>()("workshop/Respond", {
             ...view,
             snapshot: {
               ...view.snapshot,
-              response:
-                "text" in response
-                  ? // As the server normalises a Word Cloud entry.
-                    { pollId, optionId: null, text: response.text.trim().replace(/\s+/g, " ").toLowerCase() }
-                  : { pollId, optionId: response.optionId, text: null }
+              response: expectedResponse(pollId, response)
             }
           }
         : view
@@ -321,8 +322,10 @@ export class Respond extends Command.Service<Respond>()("workshop/Respond", {
     Effect.gen(function* () {
       const client = yield* makeApiClient
       const writes = yield* ParticipantWrites
+      const results = yield* ResultsWrites
       return ({ pollId, response }) =>
         client.participant.respond({ params: { pollId }, payload: response }).pipe(
+          results.track(pollId, writes.serverResponse(), expectedResponse(pollId, response)),
           withOutcome,
           Effect.tap((snapshot) => Effect.sync(() => writes.record(snapshot))),
           Effect.mapError(errorMessage),
@@ -336,9 +339,12 @@ export class Respond extends Command.Service<Respond>()("workshop/Respond", {
   )
 }
 
-/** {@link LiveParticipant} and {@link Respond}, sharing one {@link ParticipantWrites}. */
-export const ParticipantLayer = Layer.mergeAll(LiveParticipant.layer, Respond.layer).pipe(
-  Layer.provide(ParticipantWrites.layer)
+/**
+ * {@link LiveParticipant}, {@link LiveResults} and {@link Respond}, sharing
+ * one {@link ParticipantWrites} and one {@link ResultsWrites}.
+ */
+export const ParticipantLayer = Layer.mergeAll(LiveParticipant.layer, LiveResults.layer, Respond.layer).pipe(
+  Layer.provide([ParticipantWrites.layer, ResultsWrites.layer])
 )
 
 /** The plain secret of a new Embed Key, which the server returns only once, or the error. */
