@@ -17,7 +17,7 @@
   ],
   "exclude": [
     // Built by Slidev with Vue, which this app doesn't depend on.
-    "slidev/workshopDeck.ts",
+    "slidev/components/workshopDeck.ts",
     // Type-checked by `tsconfig.web-test.json`.
     "test/ResultsOverlay.test.ts",
     "test/Routes.test.ts",

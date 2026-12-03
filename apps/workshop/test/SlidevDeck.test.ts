@@ -1,12 +1,16 @@
 import { assert, describe, it } from "@effect/vitest"
 import { Effect } from "effect"
-import { decodePresentations, pollAtPosition } from "../slidev/deckPolls.ts"
+import {
+  decodePresentations,
+  pollAtPosition
+} from "../slidev/components/deckPolls.ts"
 import {
   cloudWords,
   decodeResultsMessage,
   isNewer,
-  resultRows
-} from "../slidev/deckResults.ts"
+  resultRows,
+  statusLabel
+} from "../slidev/components/deckResults.ts"
 import * as TestApp from "./TestApp.ts"
 
 describe("Slidev deck", () => {
@@ -172,6 +176,7 @@ describe("Slidev deck", () => {
         { ...results, revision: 0 },
         {
           pollId: poll.id,
+          status: "active",
           kind: "multipleChoice",
           question: "Tabs or spaces?",
           hidden: false,
@@ -190,6 +195,8 @@ describe("Slidev deck", () => {
         { key: "B", label: "Spaces", count: 2, share: 67, leading: true },
         { key: "C", label: "Both", count: 0, share: 0, leading: false }
       ])
+      assert.strictEqual(statusLabel(results.status), "Live")
+      assert.strictEqual(statusLabel("closed"), "Closed")
       assert.isTrue(
         isNewer({ ...results, revision: results.revision + 1 }, results)
       )
@@ -207,6 +214,7 @@ describe("Slidev deck", () => {
   it("a Word Cloud puts its most given entries in the middle, sized by count", () => {
     const words = cloudWords({
       pollId: 1,
+      status: "active",
       kind: "wordCloud",
       question: "One word?",
       hidden: false,

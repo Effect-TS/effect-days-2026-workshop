@@ -1,12 +1,25 @@
 # Workshop components for Slidev
 
 - `WorkshopSetup.vue`: the deck's setup slide. Enter the Embed Key and pick the Presentation once; every other component uses them.
-- `LivePoll.vue`: shows a Poll's question and live results. When you reach the slide in the play or presenter view, it makes the Poll the Active Poll. Previews, the overview, and printing or exporting the deck never activate it.
+- `LivePoll.vue`: shows a Poll's question and live results. When you reach the slide in the play or presenter view, it makes the Poll the Active Poll, and leaving the slide closes it. Previews, the overview, and printing or exporting the deck never activate it.
+- `LivePollStatus.vue`: a pill showing whether a Poll is open (Live, Closed or Not open), from the status its `<LivePoll>` streams. Put it anywhere on the same slide, such as the header.
 - `JoinQr.vue`: shows the Workshop's join QR code.
 
 ## Set up a deck
 
-1. Copy `WorkshopSetup.vue`, `LivePoll.vue`, `JoinQr.vue`, `workshopDeck.ts`, `deckPolls.ts`, `deckResults.ts` and `livePollActivation.ts` into the deck's `components/` folder. Slidev registers the components from there; no import is needed. Add `uqr` to the deck's dependencies: `JoinQr.vue` draws the QR code with it.
+1. Add the components to the deck. This folder is a Slidev addon, and Slidev registers every component in its `components/` folder; no import is needed.
+   - A deck in this repo, like `apps/slides`, links the addon as a dependency (`"@workshop/slidev-addon": "link:../workshop/slidev"`) and lists it in its headmatter:
+
+     ```yaml
+     ---
+     addons:
+       - "@workshop/slidev-addon"
+     ---
+     ```
+
+   - A deck elsewhere can copy the files in `components/` into its own `components/` folder instead.
+
+   Add `uqr` to the deck's dependencies: `JoinQr.vue` draws the QR code with it.
 2. Add the app's URL to the deck's headmatter:
 
    ```yaml
@@ -53,7 +66,7 @@ An Embed Key lasts 24 hours. If it expires or is revoked, the slides say so; go 
 
 ## During the talk
 
-Reaching a `<LivePoll>` slide reads the Presentation again, then activates the Poll at that position, which closes whichever Poll was active before. Reordering Polls on the Dashboard changes which slide shows which Poll. Activation is idempotent, so the presenter and audience windows both sending it is fine. Leaving the slide leaves the Poll active; activate the next Poll, or close it from the Dashboard or the Presenter View.
+Reaching a `<LivePoll>` slide reads the Presentation again, then activates the Poll at that position, which closes whichever Poll was active before. Reordering Polls on the Dashboard changes which slide shows which Poll. Activation is idempotent, so the presenter and audience windows both sending it is fine. Leaving the slide closes the Poll again, so participants can't answer it after you move on. Only a window that opened the Poll closes it: flipping past a `<LivePoll>` slide quickly, before it opened its Poll, leaves a Poll opened from the Dashboard alone. Closing is idempotent too.
 
 A `<LivePoll>` needs the key to find its Poll, so a deck opened without the setup (a published deck, or an export from another browser) shows no results.
 

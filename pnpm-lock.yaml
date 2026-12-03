@@ -284,6 +284,9 @@ importers:
       '@slidev/theme-default':
         specifier: latest
         version: 0.25.0
+      '@workshop/slidev-addon':
+        specifier: link:../workshop/slidev
+        version: link:../workshop/slidev
       uqr:
         specifier: 'catalog:'
         version: 0.1.3
