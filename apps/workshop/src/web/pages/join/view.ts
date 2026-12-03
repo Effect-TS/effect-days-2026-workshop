@@ -73,10 +73,14 @@ const cardTextField = ParticipantPageDef.fragment((h, options: {
 )
 
 const invalidLink = ParticipantPageDef.fragment((h, notice: string) =>
-  h.div.class("card").children(
-    h.h2("Can't join"),
-    h.p.class("notice").children(notice)
-  )
+  h.div
+    .class("card")
+    .children(
+      h.h2("Can't join"),
+      h.p
+        .class("notice")
+        .children(notice)
+    )
 )
 
 const waiting = ParticipantPageDef.fragment((h) =>
@@ -84,9 +88,9 @@ const waiting = ParticipantPageDef.fragment((h) =>
     .class("card waiting")
     .children(
       h.h2("You're in"),
-      h.p.class("notice").children(
-        "Waiting for the next Poll. Keep this page open."
-      )
+      h.p
+        .class("notice")
+        .children("Waiting for the next Poll. Keep this page open.")
     )
 )
 
@@ -103,26 +107,33 @@ const optionsForm = ParticipantPageDef.fragment((h, { poll, snapshot }: {
     (chosen) => Array.findFirst(poll.options, (option) => option.id === chosen)
   ).pipe(Option.map((option) => option.label))
 
-  return h.div.class("card").children(
-    h.h2(poll.question),
-    h.div.class("answer-options").children(
-      Array.map(poll.options, (option) =>
-        choiceToggle(h, {
-          pressed: Option.contains(maybeChosen, option.id),
-          onPress: ParticipantPageMessage.ToggledOption({
-            pollId: poll.id,
-            optionId: option.id
-          })
-        }).children(option.label))
-    ),
-    Option.match(maybeChosenLabel, {
-      onNone: () => h.p.class("notice").children("Tap an option to answer."),
-      onSome: (label) =>
-        h.p.class("notice").children(
-          `Your answer: ${label}. Tap another option to change it.`
-        )
-    })
-  )
+  return h.div
+    .class("card")
+    .children(
+      h.h2(poll.question),
+      h.div
+        .class("answer-options")
+        .children(
+          Array.map(poll.options, (option) =>
+            choiceToggle(h, {
+              pressed: Option.contains(maybeChosen, option.id),
+              onPress: ParticipantPageMessage.ToggledOption({
+                pollId: poll.id,
+                optionId: option.id
+              })
+            }).children(option.label))
+        ),
+      Option.match(maybeChosenLabel, {
+        onNone: () =>
+          h.p
+            .class("notice")
+            .children("Tap an option to answer."),
+        onSome: (label) =>
+          h.p
+            .class("notice")
+            .children(`Your answer: ${label}. Tap another option to change it.`)
+      })
+    )
 })
 
 const entryForm = ParticipantPageDef.fragment((h, { model, poll, snapshot }: {
@@ -143,38 +154,45 @@ const entryForm = ParticipantPageDef.fragment((h, { model, poll, snapshot }: {
     Option.getOrElse(() => "")
   )
 
-  return h.div.class("card").children(
-    h.h2(poll.question),
-    Form(h, {
-      onEmit: () =>
-        ParticipantPageMessage.SubmittedEntryForm({ pollId: poll.id, text }),
-      view: (form) =>
-        form.root(h.form.class("entry-form")).children(
-          cardTextField(h, {
-            key: "entry",
-            label: "Your answer",
-            value: text,
-            onUpdate: (value) =>
-              ParticipantPageMessage.UpdatedEntry({
-                pollId: poll.id,
-                text: value
-              }),
-            element: h.input
-              .attr("maxlength", String(MAX_ENTRY_LENGTH))
-              .attr("autocomplete", "off")
-              .attr("placeholder", "Type a short answer")
-          }),
-          cardButton(h, { variant: "primary", type: "submit" }).children(
-            Option.isNone(maybeSaved) ? "Send" : "Update"
+  return h.div
+    .class("card")
+    .children(
+      h.h2(poll.question),
+      Form(h, {
+        onEmit: () =>
+          ParticipantPageMessage.SubmittedEntryForm({ pollId: poll.id, text }),
+        view: (form) =>
+          form.root(h.form.class("entry-form")).children(
+            cardTextField(h, {
+              key: "entry",
+              label: "Your answer",
+              value: text,
+              onUpdate: (value) =>
+                ParticipantPageMessage.UpdatedEntry({
+                  pollId: poll.id,
+                  text: value
+                }),
+              element: h.input
+                .attr("maxlength", String(MAX_ENTRY_LENGTH))
+                .attr("autocomplete", "off")
+                .attr("placeholder", "Type a short answer")
+            }),
+            cardButton(h, { variant: "primary", type: "submit" }).children(
+              Option.isNone(maybeSaved) ? "Send" : "Update"
+            )
           )
-        )
-    }),
-    Option.match(maybeSaved, {
-      onNone: () =>
-        h.p.class("notice").children(`Up to ${MAX_ENTRY_LENGTH} characters.`),
-      onSome: (saved) => h.p.class("notice").children(`Your answer: ${saved}.`)
-    })
-  )
+      }),
+      Option.match(maybeSaved, {
+        onNone: () =>
+          h.p
+            .class("notice")
+            .children(`Up to ${MAX_ENTRY_LENGTH} characters.`),
+        onSome: (saved) =>
+          h.p
+            .class("notice")
+            .children(`Your answer: ${saved}.`)
+      })
+    )
 })
 
 const answerResults = ParticipantPageDef.fragment((
@@ -184,9 +202,9 @@ const answerResults = ParticipantPageDef.fragment((
   results.hidden
     ? h.div.children(
       resultsView(h, results),
-      h.p.class("notice").children(
-        "Results show here once the Facilitator reveals them."
-      )
+      h.p
+        .class("notice")
+        .children("Results show here once the Facilitator reveals them.")
     )
     : resultsView(h, results)
 )
@@ -206,30 +224,47 @@ const resultsCard = ParticipantPageDef.fragment((h, { poll, snapshot }: {
     )
   const maybeRefreshFailure = refreshFailure(h.queries.results)
 
-  return h.div.class("card").children(
-    h.h2(poll.question),
-    h.p.class("notice").children(`Your answer: ${answerLabel ?? ""}`),
-    matchLoadable(h.queries.results, {
-      onLoading: () => h.p.class("notice").children("Loading results..."),
-      onFailure: (message) =>
-        h.p.class("notice").attr("role", "alert").children(message),
-      onValue: Option.match({
-        onNone: () =>
-          h.p.class("notice").children("This Poll's results aren't available."),
-        onSome: (results) => answerResults(h, results)
-      })
-    }),
-    Option.isSome(maybeRefreshFailure) &&
-      h.p.class("notice").attr("role", "status").children(
-        staleText(maybeRefreshFailure.value)
-      ),
-    h.div.class("actions").children(
-      cardButton(h, {
-        variant: "secondary",
-        onPress: ParticipantPageMessage.ClickedChangeAnswer({ pollId: poll.id })
-      }).children("Change answer")
+  return h.div
+    .class("card")
+    .children(
+      h.h2(poll.question),
+      h.p
+        .class("notice")
+        .children(`Your answer: ${answerLabel ?? ""}`),
+      matchLoadable(h.queries.results, {
+        onLoading: () =>
+          h.p
+            .class("notice")
+            .children("Loading results..."),
+        onFailure: (message) =>
+          h.p
+            .class("notice")
+            .attr("role", "alert")
+            .children(message),
+        onValue: Option.match({
+          onNone: () =>
+            h.p
+              .class("notice")
+              .children("This Poll's results aren't available."),
+          onSome: (results) => answerResults(h, results)
+        })
+      }),
+      Option.isSome(maybeRefreshFailure) &&
+        h.p
+          .class("notice")
+          .attr("role", "status")
+          .children(staleText(maybeRefreshFailure.value)),
+      h.div
+        .class("actions")
+        .children(
+          cardButton(h, {
+            variant: "secondary",
+            onPress: ParticipantPageMessage.ClickedChangeAnswer({
+              pollId: poll.id
+            })
+          }).children("Change answer")
+        )
     )
-  )
 })
 
 const participantView = ParticipantPageDef.fragment((h, { model, view }: {
@@ -272,22 +307,33 @@ export const view = ParticipantPageDef.view((h, model) => {
   const body = refused
     ? invalidLink(h, INVALID_LINK)
     : matchLoadable(h.queries.participant, {
-      onLoading: () => h.div.class("card").children("Loading..."),
+      onLoading: () =>
+        h.div
+          .class("card")
+          .children("Loading..."),
       onFailure: (message) =>
-        h.div.class("card").attr("role", "alert").children(message),
+        h.div
+          .class("card")
+          .attr("role", "alert")
+          .children(message),
       onValue: (view) => participantView(h, { view, model })
     })
 
   return h.div
     .class("container")
     .children(
-      h.header.class("header").children(h.h1("Effect Days Workshop")),
+      h.header
+        .class("header")
+        .children(h.h1("Effect Days Workshop")),
       Option.isSome(maybeFailure) &&
-        h.div.class("error").children(actionFailureText(maybeFailure.value)),
+        h.div
+          .class("error")
+          .children(actionFailureText(maybeFailure.value)),
       Option.isSome(maybeRefreshFailure) &&
-        h.div.class("error").attr("role", "status").children(
-          staleText(maybeRefreshFailure.value)
-        ),
+        h.div
+          .class("error")
+          .attr("role", "status")
+          .children(staleText(maybeRefreshFailure.value)),
       body
     )
 })

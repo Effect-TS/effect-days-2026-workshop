@@ -17,9 +17,9 @@ const failedAction = ($: EmbedKeysPageUpdate, failure: ActionFailure) =>
 
 export const update = EmbedKeysPageDef.update({
   ClickedCreate: ($) =>
-    startedAction($).evolve({ maybeNewSecret: Option.none() }).run(
-      CreateEmbedKey.make({})
-    ),
+    startedAction($)
+      .evolve({ maybeNewSecret: Option.none() })
+      .run(CreateEmbedKey.make({})),
 
   ClickedRevoke: ($, { embedKeyId }) =>
     startedAction($).run(

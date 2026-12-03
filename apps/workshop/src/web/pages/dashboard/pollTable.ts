@@ -97,37 +97,43 @@ const pollRow = DashboardPageDef.fragment((
           "w-12 py-3 pr-3 pl-4 align-top font-mono text-xs leading-5 text-subtle-foreground"
         )
         .children(String(index + 1)),
-      h.td.class("w-full max-w-0 py-3 pr-3").children(
-        h.button
-          .class(
-            "block max-w-full cursor-pointer text-left font-medium text-foreground focus-visible:underline focus-visible:outline-none"
-          )
-          .attr("type", "button")
-          .on(
-            "click",
-            () => DashboardPageMessage.ClickedPoll({ pollId: poll.id })
-          )
-          .children(poll.question),
-        h.div.class(
-          "mt-0.5 flex min-w-0 items-center gap-1.5 text-xs text-subtle-foreground"
-        ).children(
-          icon(h, poll.kind === "wordCloud" ? "cloud" : "list").class(
-            "size-3.5",
-            poll.kind === "wordCloud" && "text-word-cloud"
-          ),
-          h.span
-            .class("truncate")
-            .attr("title", kindLabel(poll.kind))
+      h.td
+        .class("w-full max-w-0 py-3 pr-3")
+        .children(
+          h.button
+            .class(
+              "block max-w-full cursor-pointer text-left font-medium text-foreground focus-visible:underline focus-visible:outline-none"
+            )
+            .attr("type", "button")
+            .on(
+              "click",
+              () => DashboardPageMessage.ClickedPoll({ pollId: poll.id })
+            )
+            .children(poll.question),
+          h.div
+            .class(
+              "mt-0.5 flex min-w-0 items-center gap-1.5 text-xs text-subtle-foreground"
+            )
             .children(
-              poll.kind === "wordCloud"
-                ? "Word Cloud · free text"
-                : Array.map(poll.options, (option) => option.label).join(
-                  " · "
+              icon(h, poll.kind === "wordCloud" ? "cloud" : "list").class(
+                "size-3.5",
+                poll.kind === "wordCloud" && "text-word-cloud"
+              ),
+              h.span
+                .class("truncate")
+                .attr("title", kindLabel(poll.kind))
+                .children(
+                  poll.kind === "wordCloud"
+                    ? "Word Cloud · free text"
+                    : Array.map(poll.options, (option) => option.label).join(
+                      " · "
+                    )
                 )
             )
-        )
-      ),
-      h.td.class("py-3 pr-3").children(statusPill(h, status)),
+        ),
+      h.td
+        .class("py-3 pr-3")
+        .children(statusPill(h, status)),
       h.td
         .class(
           "py-3 pr-3 text-right font-mono text-[12.5px]",
@@ -149,9 +155,9 @@ const pollRow = DashboardPageDef.fragment((
             ? icon(h, "eyeOff").class("size-3.5 text-hidden")
             : icon(h, "eye").class("size-3.5 text-border-strong")
         ),
-      h.td.class("w-px py-3 pr-3 text-right whitespace-nowrap").children(
-        statusAction(h, { poll, status, selected, busy })
-      )
+      h.td
+        .class("w-px py-3 pr-3 text-right whitespace-nowrap")
+        .children(statusAction(h, { poll, status, selected, busy }))
     )
 })
 
@@ -161,7 +167,9 @@ const noPolls = DashboardPageDef.fragment((h) =>
       "flex flex-col items-center gap-3 rounded-lg border border-dashed border-border-strong px-6 py-12 text-center"
     )
     .children(
-      h.p.class("font-medium").children("No Polls yet"),
+      h.p
+        .class("font-medium")
+        .children("No Polls yet"),
       h.p
         .class("max-w-sm text-muted-foreground")
         .children(
@@ -191,32 +199,38 @@ const pollRows = DashboardPageDef.fragment((
                 "border-b border-border font-mono text-[11px] text-subtle-foreground"
               )
               .children(
-                h.th.class("py-2.5 pr-3 pl-4 text-left font-normal").attr(
-                  "scope",
-                  "col"
-                ).children("#"),
-                h.th.class("py-2.5 pr-3 text-left font-normal").attr(
-                  "scope",
-                  "col"
-                ).children("Question"),
-                h.th.class("py-2.5 pr-3 text-left font-normal").attr(
-                  "scope",
-                  "col"
-                ).children("Status"),
-                h.th.class("py-2.5 pr-3 text-right font-normal").attr(
-                  "scope",
-                  "col"
-                ).children("Responses"),
+                h.th
+                  .class("py-2.5 pr-3 pl-4 text-left font-normal")
+                  .attr("scope", "col")
+                  .children("#"),
+                h.th
+                  .class("py-2.5 pr-3 text-left font-normal")
+                  .attr("scope", "col")
+                  .children("Question"),
+                h.th
+                  .class("py-2.5 pr-3 text-left font-normal")
+                  .attr("scope", "col")
+                  .children("Status"),
+                h.th
+                  .class("py-2.5 pr-3 text-right font-normal")
+                  .attr("scope", "col")
+                  .children("Responses"),
                 h.th
                   .class("py-2.5 pr-2 text-left font-normal max-lg:hidden")
                   .attr("scope", "col")
                   .children(
-                    h.span.class("sr-only").children("Hidden Results")
+                    h.span
+                      .class("sr-only")
+                      .children("Hidden Results")
                   ),
                 h.th
                   .class("py-2.5 pr-3")
                   .attr("scope", "col")
-                  .children(h.span.class("sr-only").children("Actions"))
+                  .children(
+                    h.span
+                      .class("sr-only")
+                      .children("Actions")
+                  )
               )
           ),
           h.tbody.children(
@@ -260,48 +274,54 @@ export const pollTable = DashboardPageDef.fragment((
     ({ status }) => filter === "all" || status === filter
   )
 
-  return h.section.class("flex flex-col gap-3").children(
-    h.div.class("flex flex-wrap items-center gap-2.5").children(
-      h.h2.class("text-[15px] font-semibold tracking-tight").children("Polls"),
-      h.span.class("font-mono text-xs text-subtle-foreground").children(
-        String(presentation.polls.length)
-      ),
-      segmentedControl(h, {
-        key: "filter",
-        label: "Show Polls",
-        segments: FILTERS,
-        value: filter,
-        size: "sm",
-        className: "ml-2"
+  return h.section
+    .class("flex flex-col gap-3")
+    .children(
+      h.div
+        .class("flex flex-wrap items-center gap-2.5")
+        .children(
+          h.h2
+            .class("text-[15px] font-semibold tracking-tight")
+            .children("Polls"),
+          h.span
+            .class("font-mono text-xs text-subtle-foreground")
+            .children(String(presentation.polls.length)),
+          segmentedControl(h, {
+            key: "filter",
+            label: "Show Polls",
+            segments: FILTERS,
+            value: filter,
+            size: "sm",
+            className: "ml-2"
+          }),
+          h.div.class("flex-1"),
+          actionButton(h, {
+            variant: "outline",
+            size: "sm",
+            onPress: DashboardPageMessage.ClickedAddPoll({
+              presentationId: presentation.id,
+              kind: "multipleChoice"
+            })
+          })
+            .children(icon(h, "list").class("size-3.5"), "Multiple Choice"),
+          actionButton(h, {
+            variant: "outline",
+            size: "sm",
+            onPress: DashboardPageMessage.ClickedAddPoll({
+              presentationId: presentation.id,
+              kind: "wordCloud"
+            })
+          })
+            .children(icon(h, "cloud").class("size-3.5"), "Word Cloud")
+        ),
+      Array.match(presentation.polls, {
+        onEmpty: () => noPolls(h),
+        onNonEmpty: () => pollRows(h, rows, { live, maybeSelectedPollId, busy })
       }),
-      h.div.class("flex-1"),
-      actionButton(h, {
-        variant: "outline",
-        size: "sm",
-        onPress: DashboardPageMessage.ClickedAddPoll({
-          presentationId: presentation.id,
-          kind: "multipleChoice"
-        })
-      })
-        .children(icon(h, "list").class("size-3.5"), "Multiple Choice"),
-      actionButton(h, {
-        variant: "outline",
-        size: "sm",
-        onPress: DashboardPageMessage.ClickedAddPoll({
-          presentationId: presentation.id,
-          kind: "wordCloud"
-        })
-      })
-        .children(icon(h, "cloud").class("size-3.5"), "Word Cloud")
-    ),
-    Array.match(presentation.polls, {
-      onEmpty: () => noPolls(h),
-      onNonEmpty: () => pollRows(h, rows, { live, maybeSelectedPollId, busy })
-    }),
-    h.p
-      .class("text-xs text-subtle-foreground")
-      .children(
-        "Only one Poll is active at a time: activating another closes the current one."
-      )
-  )
+      h.p
+        .class("text-xs text-subtle-foreground")
+        .children(
+          "Only one Poll is active at a time: activating another closes the current one."
+        )
+    )
 })

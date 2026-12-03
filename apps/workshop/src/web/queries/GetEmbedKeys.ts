@@ -17,9 +17,9 @@ export class GetEmbedKeys
       const { queryClient } = yield* ApiClient
 
       return () =>
-        queryClient.facilitator.listEmbedKeys().pipe(
-          Effect.mapError(toLoadError("the Embed Keys"))
-        )
+        queryClient.facilitator
+          .listEmbedKeys()
+          .pipe(Effect.mapError(toLoadError("the Embed Keys")))
     })
   )
 }

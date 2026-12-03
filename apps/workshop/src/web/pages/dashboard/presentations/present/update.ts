@@ -54,9 +54,13 @@ const stepped = PresenterPageDef.update(($, message) => {
   return Option.match(maybeTarget, {
     onNone: () => $.model,
     onSome: (target) =>
-      startedAction($).evolve({ maybeLastShown: Option.some(target) }).run(
-        StepPoll.make({ direction, maybeFrom, to: target }).pipe(reportFailure)
-      )
+      startedAction($)
+        .evolve({ maybeLastShown: Option.some(target) })
+        .run(
+          StepPoll.make({ direction, maybeFrom, to: target }).pipe(
+            reportFailure
+          )
+        )
   })
 })
 

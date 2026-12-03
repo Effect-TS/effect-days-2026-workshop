@@ -154,8 +154,7 @@ const dropped = (request: HttpClientRequest.HttpClientRequest) =>
   HttpClientResponse.fromWeb(request, new Response(null, { status: 204 }))
 
 function acceptsExports(client: HttpClient.HttpClient): Effect.Effect<boolean> {
-  return client
-    .pipe(HttpClient.filterStatusOk)
+  return client.pipe(HttpClient.filterStatusOk)
     .get(OTLP_PROXY_STATUS_PATH)
     .pipe(
       Effect.flatMap((response) => response.json),

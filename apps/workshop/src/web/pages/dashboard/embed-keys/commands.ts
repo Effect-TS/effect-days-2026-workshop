@@ -18,15 +18,17 @@ export class CreateEmbedKey
       const { client } = yield* ApiClient
 
       return () =>
-        client.facilitator.createEmbedKey().pipe(
-          failingWithActionFailure,
-          Effect.match({
-            onSuccess: ({ secret }) =>
-              EmbedKeysPageMessage.SucceededCreateEmbedKey({ secret }),
-            onFailure: (failure) =>
-              EmbedKeysPageMessage.FailedCreateEmbedKey({ failure })
-          })
-        )
+        client.facilitator
+          .createEmbedKey()
+          .pipe(
+            failingWithActionFailure,
+            Effect.match({
+              onSuccess: ({ secret }) =>
+                EmbedKeysPageMessage.SucceededCreateEmbedKey({ secret }),
+              onFailure: (failure) =>
+                EmbedKeysPageMessage.FailedCreateEmbedKey({ failure })
+            })
+          )
     })
   )
 }
@@ -43,10 +45,12 @@ export class RevokeEmbedKey
       const { client } = yield* ApiClient
 
       return ({ embedKeyId }) =>
-        client.facilitator.revokeEmbedKey({ params: { embedKeyId } }).pipe(
-          failingWithActionFailure,
-          annotated({ "workshop.embed_key.id": embedKeyId })
-        )
+        client.facilitator
+          .revokeEmbedKey({ params: { embedKeyId } })
+          .pipe(
+            failingWithActionFailure,
+            annotated({ "workshop.embed_key.id": embedKeyId })
+          )
     })
   )
 }

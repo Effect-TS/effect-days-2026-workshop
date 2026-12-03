@@ -22,20 +22,22 @@ export class StepPoll
       const { client } = yield* ApiClient
 
       return ({ direction, maybeFrom, to }) =>
-        client.facilitator.activatePoll({ params: { pollId: to } }).pipe(
-          Effect.withSpan("web.PresenterPage.navigate", {
-            attributes: {
-              "workshop.presenter.direction": direction,
-              ...Option.match(maybeFrom, {
-                onNone: () => ({}),
-                onSome: (from) => ({ "workshop.presenter.from": from })
-              }),
-              "workshop.presenter.to": to
-            }
-          }),
-          failingWithActionFailure,
-          annotated({ [Attr.pollId]: to })
-        )
+        client.facilitator
+          .activatePoll({ params: { pollId: to } })
+          .pipe(
+            Effect.withSpan("web.PresenterPage.navigate", {
+              attributes: {
+                "workshop.presenter.direction": direction,
+                ...Option.match(maybeFrom, {
+                  onNone: () => ({}),
+                  onSome: (from) => ({ "workshop.presenter.from": from })
+                }),
+                "workshop.presenter.to": to
+              }
+            }),
+            failingWithActionFailure,
+            annotated({ [Attr.pollId]: to })
+          )
     })
   )
 }
@@ -46,7 +48,9 @@ export const EnterFullScreen = Command.make(
   { args: {} },
   () =>
     Effect.promise(() =>
-      document.documentElement.requestFullscreen().catch(() => undefined)
+      document.documentElement
+        .requestFullscreen()
+        .catch(() => undefined)
     ).pipe(
       Effect.as(Component.noop)
     )

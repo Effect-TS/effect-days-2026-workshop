@@ -145,9 +145,9 @@ const pollFormDialog = DashboardPageDef.fragment((
         element: dialog.initialFocus(h.input)
       }),
       form.kind === "wordCloud"
-        ? h.p.class("text-xs text-subtle-foreground").children(
-          "Participants answer in their own words."
-        )
+        ? h.p
+          .class("text-xs text-subtle-foreground")
+          .children("Participants answer in their own words.")
         : pollOptionsField(h, {
           options: form.options,
           locked: form.optionsLocked
@@ -196,8 +196,7 @@ const joinCodeDialog = DashboardPageDef.fragment((
         value: joinCode,
         onUpdate: (joinCode) =>
           DashboardPageMessage.UpdatedJoinCode({ joinCode }),
-        element: dialog
-          .initialFocus(h.input)
+        element: dialog.initialFocus(h.input)
           .class("font-mono")
           .attr("autocomplete", "off")
           .attr("spellcheck", "false")

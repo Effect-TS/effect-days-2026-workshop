@@ -19,7 +19,8 @@ export class LiveParticipant
       return () =>
         Stream.unwrap(
           Effect.gen(function*() {
-            const maybeFirst = yield* queryClient.participant.getSnapshot()
+            const maybeFirst = yield* queryClient.participant
+              .getSnapshot()
               .pipe(
                 Effect.asSome,
                 Effect.catchTag("Unauthorized", () => Effect.succeedNone),

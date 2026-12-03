@@ -27,14 +27,18 @@ import { pollInspector } from "./pollInspector.ts"
 import { pollTable } from "./pollTable.ts"
 
 const emptyState = DashboardPageDef.fragment((h) =>
-  h.main.class("hero-glow flex flex-1 items-center justify-center p-7")
+  h.main
+    .class("hero-glow flex flex-1 items-center justify-center p-7")
     .children(
-      h.div.class("flex max-w-sm flex-col items-center gap-3 text-center")
+      h.div
+        .class("flex max-w-sm flex-col items-center gap-3 text-center")
         .children(
-          h.p.class("eyebrow").children("getting started"),
-          h.h1.class("text-xl font-semibold tracking-tight").children(
-            "No Presentations yet"
-          ),
+          h.p
+            .class("eyebrow")
+            .children("getting started"),
+          h.h1
+            .class("text-xl font-semibold tracking-tight")
+            .children("No Presentations yet"),
           h.p
             .class("text-muted-foreground")
             .children(
@@ -122,9 +126,14 @@ export const view = DashboardPageDef.view((h, model) => {
 
   const main = matchLoadable(h.queries.presentations, {
     onLoading: () =>
-      h.p.class("p-7 text-subtle-foreground").children("Loading…"),
+      h.p
+        .class("p-7 text-subtle-foreground")
+        .children("Loading…"),
     onFailure: (message) =>
-      h.p.class("p-7 text-destructive").attr("role", "alert").children(message),
+      h.p
+        .class("p-7 text-destructive")
+        .attr("role", "alert")
+        .children(message),
     onValue: () =>
       Option.match(maybePresentation, {
         onNone: () => emptyState(h),

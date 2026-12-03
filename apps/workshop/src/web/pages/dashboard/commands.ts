@@ -20,14 +20,17 @@ export class CreatePresentation extends Command.Service<CreatePresentation>()(
       const { client } = yield* ApiClient
 
       return ({ title }) =>
-        client.facilitator.createPresentation({ payload: { title } }).pipe(
-          failingWithActionFailure,
-          Effect.match({
-            onSuccess: () => DashboardPageMessage.SucceededCreatePresentation(),
-            onFailure: (failure) =>
-              DashboardPageMessage.FailedCreatePresentation({ failure })
-          })
-        )
+        client.facilitator
+          .createPresentation({ payload: { title } })
+          .pipe(
+            failingWithActionFailure,
+            Effect.match({
+              onSuccess: () =>
+                DashboardPageMessage.SucceededCreatePresentation(),
+              onFailure: (failure) =>
+                DashboardPageMessage.FailedCreatePresentation({ failure })
+            })
+          )
     })
   )
 }
@@ -45,18 +48,21 @@ export class RenamePresentation extends Command.Service<RenamePresentation>()(
       const { client } = yield* ApiClient
 
       return ({ presentationId, title }) =>
-        client.facilitator.renamePresentation({
-          params: { presentationId },
-          payload: { title }
-        }).pipe(
-          failingWithActionFailure,
-          Effect.match({
-            onSuccess: () => DashboardPageMessage.SucceededRenamePresentation(),
-            onFailure: (failure) =>
-              DashboardPageMessage.FailedRenamePresentation({ failure })
-          }),
-          annotated({ [Attr.presentationId]: presentationId })
-        )
+        client.facilitator
+          .renamePresentation({
+            params: { presentationId },
+            payload: { title }
+          })
+          .pipe(
+            failingWithActionFailure,
+            Effect.match({
+              onSuccess: () =>
+                DashboardPageMessage.SucceededRenamePresentation(),
+              onFailure: (failure) =>
+                DashboardPageMessage.FailedRenamePresentation({ failure })
+            }),
+            annotated({ [Attr.presentationId]: presentationId })
+          )
     })
   )
 }
@@ -74,7 +80,8 @@ export class DeletePresentation extends Command.Service<DeletePresentation>()(
       const { client } = yield* ApiClient
 
       return ({ presentationId }) =>
-        client.facilitator.deletePresentation({ params: { presentationId } })
+        client.facilitator
+          .deletePresentation({ params: { presentationId } })
           .pipe(
             failingWithActionFailure,
             Effect.match({
@@ -108,22 +115,24 @@ export class AddMultipleChoicePoll
       const { client } = yield* ApiClient
 
       return ({ options, presentationId, question }) =>
-        client.facilitator.addMultipleChoicePoll({
-          params: { presentationId },
-          payload: { question, options }
-        }).pipe(
-          failingWithActionFailure,
-          Effect.match({
-            onSuccess: () =>
-              DashboardPageMessage.SucceededAddMultipleChoicePoll(),
-            onFailure: (failure) =>
-              DashboardPageMessage.FailedAddMultipleChoicePoll({ failure })
-          }),
-          annotated({
-            [Attr.presentationId]: presentationId,
-            [Attr.pollKind]: "multipleChoice"
+        client.facilitator
+          .addMultipleChoicePoll({
+            params: { presentationId },
+            payload: { question, options }
           })
-        )
+          .pipe(
+            failingWithActionFailure,
+            Effect.match({
+              onSuccess: () =>
+                DashboardPageMessage.SucceededAddMultipleChoicePoll(),
+              onFailure: (failure) =>
+                DashboardPageMessage.FailedAddMultipleChoicePoll({ failure })
+            }),
+            annotated({
+              [Attr.presentationId]: presentationId,
+              [Attr.pollKind]: "multipleChoice"
+            })
+          )
     })
   )
 }
@@ -140,21 +149,23 @@ export class AddWordCloudPoll
       const { client } = yield* ApiClient
 
       return ({ presentationId, question }) =>
-        client.facilitator.addWordCloudPoll({
-          params: { presentationId },
-          payload: { question }
-        }).pipe(
-          failingWithActionFailure,
-          Effect.match({
-            onSuccess: () => DashboardPageMessage.SucceededAddWordCloudPoll(),
-            onFailure: (failure) =>
-              DashboardPageMessage.FailedAddWordCloudPoll({ failure })
-          }),
-          annotated({
-            [Attr.presentationId]: presentationId,
-            [Attr.pollKind]: "wordCloud"
+        client.facilitator
+          .addWordCloudPoll({
+            params: { presentationId },
+            payload: { question }
           })
-        )
+          .pipe(
+            failingWithActionFailure,
+            Effect.match({
+              onSuccess: () => DashboardPageMessage.SucceededAddWordCloudPoll(),
+              onFailure: (failure) =>
+                DashboardPageMessage.FailedAddWordCloudPoll({ failure })
+            }),
+            annotated({
+              [Attr.presentationId]: presentationId,
+              [Attr.pollKind]: "wordCloud"
+            })
+          )
     })
   )
 }
@@ -175,18 +186,20 @@ export class EditPoll
       const { client } = yield* ApiClient
 
       return ({ options, pollId, question }) =>
-        client.facilitator.editPoll({
-          params: { pollId },
-          payload: { question, options }
-        }).pipe(
-          failingWithActionFailure,
-          Effect.match({
-            onSuccess: () => DashboardPageMessage.SucceededEditPoll(),
-            onFailure: (failure) =>
-              DashboardPageMessage.FailedEditPoll({ failure })
-          }),
-          annotated({ [Attr.pollId]: pollId })
-        )
+        client.facilitator
+          .editPoll({
+            params: { pollId },
+            payload: { question, options }
+          })
+          .pipe(
+            failingWithActionFailure,
+            Effect.match({
+              onSuccess: () => DashboardPageMessage.SucceededEditPoll(),
+              onFailure: (failure) =>
+                DashboardPageMessage.FailedEditPoll({ failure })
+            }),
+            annotated({ [Attr.pollId]: pollId })
+          )
     })
   )
 }
@@ -203,15 +216,17 @@ export class DeletePoll
       const { client } = yield* ApiClient
 
       return ({ pollId }) =>
-        client.facilitator.deletePoll({ params: { pollId } }).pipe(
-          failingWithActionFailure,
-          Effect.match({
-            onSuccess: () => DashboardPageMessage.SucceededDeletePoll(),
-            onFailure: (failure) =>
-              DashboardPageMessage.FailedDeletePoll({ failure })
-          }),
-          annotated({ [Attr.pollId]: pollId })
-        )
+        client.facilitator
+          .deletePoll({ params: { pollId } })
+          .pipe(
+            failingWithActionFailure,
+            Effect.match({
+              onSuccess: () => DashboardPageMessage.SucceededDeletePoll(),
+              onFailure: (failure) =>
+                DashboardPageMessage.FailedDeletePoll({ failure })
+            }),
+            annotated({ [Attr.pollId]: pollId })
+          )
     })
   )
 }
@@ -228,13 +243,15 @@ export class ReorderPolls
       const { client } = yield* ApiClient
 
       return ({ pollIds, presentationId }) =>
-        client.facilitator.reorderPolls({
-          params: { presentationId },
-          payload: { pollIds }
-        }).pipe(
-          failingWithActionFailure,
-          annotated({ [Attr.presentationId]: presentationId })
-        )
+        client.facilitator
+          .reorderPolls({
+            params: { presentationId },
+            payload: { pollIds }
+          })
+          .pipe(
+            failingWithActionFailure,
+            annotated({ [Attr.presentationId]: presentationId })
+          )
     })
   )
 }
@@ -251,15 +268,17 @@ export class ClearResponses
       const { client } = yield* ApiClient
 
       return ({ pollId }) =>
-        client.facilitator.clearResponses({ params: { pollId } }).pipe(
-          failingWithActionFailure,
-          Effect.match({
-            onSuccess: () => DashboardPageMessage.SucceededClearResponses(),
-            onFailure: (failure) =>
-              DashboardPageMessage.FailedClearResponses({ failure })
-          }),
-          annotated({ [Attr.pollId]: pollId })
-        )
+        client.facilitator
+          .clearResponses({ params: { pollId } })
+          .pipe(
+            failingWithActionFailure,
+            Effect.match({
+              onSuccess: () => DashboardPageMessage.SucceededClearResponses(),
+              onFailure: (failure) =>
+                DashboardPageMessage.FailedClearResponses({ failure })
+            }),
+            annotated({ [Attr.pollId]: pollId })
+          )
     })
   )
 }
@@ -276,13 +295,12 @@ export class SetHiddenResults
       const { client } = yield* ApiClient
 
       return ({ hiddenResults, pollId }) =>
-        client.facilitator.setHiddenResults({
-          params: { pollId },
-          payload: { hiddenResults }
-        }).pipe(
-          failingWithActionFailure,
-          annotated({ [Attr.pollId]: pollId })
-        )
+        client.facilitator
+          .setHiddenResults({
+            params: { pollId },
+            payload: { hiddenResults }
+          })
+          .pipe(failingWithActionFailure, annotated({ [Attr.pollId]: pollId }))
     })
   )
 }
@@ -299,14 +317,16 @@ export class ChangeJoinCode
 
       // Never record the Join Code itself.
       return ({ joinCode }) =>
-        client.facilitator.changeJoinCode({ payload: { joinCode } }).pipe(
-          failingWithActionFailure,
-          Effect.match({
-            onSuccess: () => DashboardPageMessage.SucceededChangeJoinCode(),
-            onFailure: (failure) =>
-              DashboardPageMessage.FailedChangeJoinCode({ failure })
-          })
-        )
+        client.facilitator
+          .changeJoinCode({ payload: { joinCode } })
+          .pipe(
+            failingWithActionFailure,
+            Effect.match({
+              onSuccess: () => DashboardPageMessage.SucceededChangeJoinCode(),
+              onFailure: (failure) =>
+                DashboardPageMessage.FailedChangeJoinCode({ failure })
+            })
+          )
     })
   )
 }

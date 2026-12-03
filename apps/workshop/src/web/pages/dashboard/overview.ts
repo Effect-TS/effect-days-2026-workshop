@@ -22,23 +22,27 @@ const titleHeading = DashboardPageDef.fragment((
   h,
   presentation: Presentation
 ) =>
-  h.h1.class(
-    "group flex items-center gap-1.5 text-[26px] leading-tight font-semibold tracking-tight"
-  ).children(
-    h.span.class("min-w-0 truncate").children(presentation.title),
-    actionButton(h, {
-      variant: "ghost",
-      size: "icon",
-      onPress: DashboardPageMessage.ClickedRename({
-        presentationId: presentation.id,
-        title: presentation.title
+  h.h1
+    .class(
+      "group flex items-center gap-1.5 text-[26px] leading-tight font-semibold tracking-tight"
+    )
+    .children(
+      h.span
+        .class("min-w-0 truncate")
+        .children(presentation.title),
+      actionButton(h, {
+        variant: "ghost",
+        size: "icon",
+        onPress: DashboardPageMessage.ClickedRename({
+          presentationId: presentation.id,
+          title: presentation.title
+        })
       })
-    })
-      .class("opacity-0 group-hover:opacity-100 focus-visible:opacity-100")
-      .attr("title", "Rename")
-      .attr("aria-label", "Rename Presentation")
-      .children(icon(h, "pencil").class("size-3.5"))
-  )
+        .class("opacity-0 group-hover:opacity-100 focus-visible:opacity-100")
+        .attr("title", "Rename")
+        .attr("aria-label", "Rename Presentation")
+        .children(icon(h, "pencil").class("size-3.5"))
+    )
 )
 
 const renameForm = DashboardPageDef.fragment((
@@ -69,10 +73,9 @@ const renameForm = DashboardPageDef.fragment((
             value: renameTitle,
             onUpdate: (title) =>
               DashboardPageMessage.UpdatedRenameTitle({ title }),
-            element: h.input.class("h-9 text-lg font-semibold").attr(
-              "autofocus",
-              ""
-            )
+            element: h.input
+              .class("h-9 text-lg font-semibold")
+              .attr("autofocus", "")
           }),
           actionButton(h, {
             variant: "primary",
@@ -113,10 +116,12 @@ const stat = DashboardPageDef.fragment((
           ),
           label
         ),
-      h.div.class("mt-2").children(value),
-      h.div.class("mt-0.5 truncate text-xs text-subtle-foreground").children(
-        sub
-      )
+      h.div
+        .class("mt-2")
+        .children(value),
+      h.div
+        .class("mt-0.5 truncate text-xs text-subtle-foreground")
+        .children(sub)
     )
 )
 
@@ -128,9 +133,9 @@ const failureAlert = DashboardPageDef.fragment((h, failure: ActionFailure) =>
     .attr("role", "alert")
     .children(
       icon(h, "alert").class("mt-0.5 text-destructive"),
-      h.p.class("flex-1 text-muted-foreground").children(
-        actionFailureText(failure)
-      ),
+      h.p
+        .class("flex-1 text-muted-foreground")
+        .children(actionFailureText(failure)),
       actionButton(h, {
         variant: "ghost",
         size: "iconSm",
@@ -150,30 +155,34 @@ const joinCode = DashboardPageDef.fragment((
 ) =>
   Option.match(maybePresenter, {
     onNone: () =>
-      h.span.class("font-mono text-2xl text-subtle-foreground").children("…"),
+      h.span
+        .class("font-mono text-2xl text-subtle-foreground")
+        .children("…"),
     onSome: (presenter) =>
-      h.div.class("group flex min-w-0 items-center gap-1").children(
-        h.span
-          .class(
-            "min-w-0 truncate font-mono text-lg leading-8 font-medium tracking-[0.04em] text-brand"
-          )
-          .attr("title", presenter.joinCode)
-          .children(presenter.joinCode),
-        actionButton(h, {
-          variant: "ghost",
-          size: "iconSm",
-          disabled: busy,
-          onPress: DashboardPageMessage.ClickedChangeJoinCode({
-            joinCode: presenter.joinCode
+      h.div
+        .class("group flex min-w-0 items-center gap-1")
+        .children(
+          h.span
+            .class(
+              "min-w-0 truncate font-mono text-lg leading-8 font-medium tracking-[0.04em] text-brand"
+            )
+            .attr("title", presenter.joinCode)
+            .children(presenter.joinCode),
+          actionButton(h, {
+            variant: "ghost",
+            size: "iconSm",
+            disabled: busy,
+            onPress: DashboardPageMessage.ClickedChangeJoinCode({
+              joinCode: presenter.joinCode
+            })
           })
-        })
-          .class(
-            "shrink-0 opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
-          )
-          .attr("title", "Change the Join Code")
-          .attr("aria-label", "Change the Join Code")
-          .children(icon(h, "pencil").class("size-3.5"))
-      )
+            .class(
+              "shrink-0 opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+            )
+            .attr("title", "Change the Join Code")
+            .attr("aria-label", "Change the Join Code")
+            .children(icon(h, "pencil").class("size-3.5"))
+        )
   })
 )
 
@@ -186,44 +195,48 @@ const headline = DashboardPageDef.fragment((
     readonly busy: boolean
   }
 ) =>
-  h.div.class("flex flex-wrap items-end gap-4 pb-5").children(
-    h.div
-      .class("min-w-0 flex-1")
-      .children(
-        h.p
-          .class(
-            "mb-2 flex items-center gap-2.5 font-mono text-xs text-subtle-foreground"
-          )
-          .children(
-            live
-              ? h.span
-                .class("inline-flex items-center gap-1.5 text-brand")
-                .children(h.span.class("live-dot"), "live")
-              : h.span.children("// no poll live"),
-            h.span.children(
-              `// ${presentation.polls.length} ${
-                presentation.polls.length === 1 ? "poll" : "polls"
-              }`
+  h.div
+    .class("flex flex-wrap items-end gap-4 pb-5")
+    .children(
+      h.div
+        .class("min-w-0 flex-1")
+        .children(
+          h.p
+            .class(
+              "mb-2 flex items-center gap-2.5 font-mono text-xs text-subtle-foreground"
             )
-          ),
-        Option.match(maybeRenameTitle, {
-          onNone: () => titleHeading(h, presentation),
-          onSome: (renameTitle) => renameForm(h, { renameTitle, busy })
-        })
-      ),
-    h.div.class("flex items-center gap-2").children(
-      actionButton(h, {
-        variant: "danger",
-        disabled: busy,
-        onPress: DashboardPageMessage.ClickedDestructive({
-          confirmation: Confirmation.DeletePresentation({
-            presentationId: presentation.id,
-            title: presentation.title
+            .children(
+              live
+                ? h.span
+                  .class("inline-flex items-center gap-1.5 text-brand")
+                  .children(h.span.class("live-dot"), "live")
+                : h.span.children("// no poll live"),
+              h.span.children(
+                `// ${presentation.polls.length} ${
+                  presentation.polls.length === 1 ? "poll" : "polls"
+                }`
+              )
+            ),
+          Option.match(maybeRenameTitle, {
+            onNone: () => titleHeading(h, presentation),
+            onSome: (renameTitle) => renameForm(h, { renameTitle, busy })
           })
-        })
-      }).children(icon(h, "trash").class("size-3.5"), "Delete")
+        ),
+      h.div
+        .class("flex items-center gap-2")
+        .children(
+          actionButton(h, {
+            variant: "danger",
+            disabled: busy,
+            onPress: DashboardPageMessage.ClickedDestructive({
+              confirmation: Confirmation.DeletePresentation({
+                presentationId: presentation.id,
+                title: presentation.title
+              })
+            })
+          }).children(icon(h, "trash").class("size-3.5"), "Delete")
+        )
     )
-  )
 )
 
 const stats = DashboardPageDef.fragment((
@@ -254,67 +267,71 @@ const stats = DashboardPageDef.fragment((
   const countOf = (status: string) =>
     Array.filter(statuses, (each) => each === status).length
 
-  return h.div.class(
-    "mt-5 mb-7 grid grid-cols-2 rounded-lg border border-border bg-card/40 sm:grid-cols-4"
-  ).children(
-    stat(h, {
-      iconName: "list",
-      label: "Polls",
-      value: h.span
-        .class("font-mono text-2xl font-medium tracking-tight")
-        .children(String(presentation.polls.length)),
-      sub: `${countOf("active")} active · ${countOf("closed")} closed · ${
-        countOf("draft")
-      } draft`
-    }),
-    stat(h, {
-      iconName: "radio",
-      label: "Active Poll",
-      value: Option.match(maybeActive, {
-        onNone: () =>
-          h.span.class("block text-sm font-medium text-subtle-foreground")
-            .children("None"),
-        onSome: (active) =>
-          h.span
-            .class("block truncate text-sm font-medium")
-            .attr("title", active.question)
-            .children(
-              h.span
-                .class("font-mono text-brand")
-                .children(
-                  `#${Option.getOrElse(maybeActiveIndex, () => 0) + 1}`
-                ),
-              ` · ${active.question}`
-            )
+  return h.div
+    .class(
+      "mt-5 mb-7 grid grid-cols-2 rounded-lg border border-border bg-card/40 sm:grid-cols-4"
+    )
+    .children(
+      stat(h, {
+        iconName: "list",
+        label: "Polls",
+        value: h.span
+          .class("font-mono text-2xl font-medium tracking-tight")
+          .children(String(presentation.polls.length)),
+        sub: `${countOf("active")} active · ${countOf("closed")} closed · ${
+          countOf("draft")
+        } draft`
       }),
-      sub: Option.match(maybeActive, {
-        onNone: () => "Activate a Poll to start",
-        onSome: (active) => `${liveCount(active, live)} responses so far`
+      stat(h, {
+        iconName: "radio",
+        label: "Active Poll",
+        value: Option.match(maybeActive, {
+          onNone: () =>
+            h.span
+              .class("block text-sm font-medium text-subtle-foreground")
+              .children("None"),
+          onSome: (active) =>
+            h.span
+              .class("block truncate text-sm font-medium")
+              .attr("title", active.question)
+              .children(
+                h.span
+                  .class("font-mono text-brand")
+                  .children(
+                    `#${Option.getOrElse(maybeActiveIndex, () => 0) + 1}`
+                  ),
+                ` · ${active.question}`
+              )
+        }),
+        sub: Option.match(maybeActive, {
+          onNone: () => "Activate a Poll to start",
+          onSome: (active) => `${liveCount(active, live)} responses so far`
+        }),
+        highlight: Option.isSome(maybeActive)
       }),
-      highlight: Option.isSome(maybeActive)
-    }),
-    stat(h, {
-      iconName: "message",
-      label: "Responses",
-      value: h.span.class("font-mono text-2xl font-medium tracking-tight")
-        .children(String(totalResponses)),
-      sub: "across every Poll"
-    }),
-    stat(h, {
-      iconName: "qr",
-      label: "Join Code",
-      value: joinCode(h, { maybePresenter: live.maybePresenter, busy }),
-      sub: h.a
-        .class("hover:text-foreground hover:underline")
-        .attr(
-          "href",
-          AppRoute.Present.href({
-            params: { presentationId: presentation.id }
-          })
-        )
-        .children("Show on the Presenter View")
-    })
-  )
+      stat(h, {
+        iconName: "message",
+        label: "Responses",
+        value: h.span
+          .class("font-mono text-2xl font-medium tracking-tight")
+          .children(String(totalResponses)),
+        sub: "across every Poll"
+      }),
+      stat(h, {
+        iconName: "qr",
+        label: "Join Code",
+        value: joinCode(h, { maybePresenter: live.maybePresenter, busy }),
+        sub: h.a
+          .class("hover:text-foreground hover:underline")
+          .attr(
+            "href",
+            AppRoute.Present.href({
+              params: { presentationId: presentation.id }
+            })
+          )
+          .children("Show on the Presenter View")
+      })
+    )
 })
 
 export const overview = DashboardPageDef.fragment((
@@ -335,11 +352,13 @@ export const overview = DashboardPageDef.fragment((
     (poll) => liveStatus(poll, live.maybePresenter) === "active"
   )
 
-  return h.div.class("flex flex-col").children(
-    Option.isSome(model.maybeFailure) &&
-      failureAlert(h, model.maybeFailure.value),
-    headline(h, { presentation, maybeRenameTitle, live: anyLive, busy }),
-    h.hr.class("hairline"),
-    stats(h, { presentation, live, busy })
-  )
+  return h.div
+    .class("flex flex-col")
+    .children(
+      Option.isSome(model.maybeFailure) &&
+        failureAlert(h, model.maybeFailure.value),
+      headline(h, { presentation, maybeRenameTitle, live: anyLive, busy }),
+      h.hr.class("hairline"),
+      stats(h, { presentation, live, busy })
+    )
 })

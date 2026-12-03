@@ -18,10 +18,9 @@ export class ActivatePoll
       const { client } = yield* ApiClient
 
       return ({ pollId }) =>
-        client.facilitator.activatePoll({ params: { pollId } }).pipe(
-          failingWithActionFailure,
-          annotated({ [Attr.pollId]: pollId })
-        )
+        client.facilitator
+          .activatePoll({ params: { pollId } })
+          .pipe(failingWithActionFailure, annotated({ [Attr.pollId]: pollId }))
     })
   )
 }
@@ -39,10 +38,9 @@ export class ClosePoll
       const { client } = yield* ApiClient
 
       return ({ pollId }) =>
-        client.facilitator.closePoll({ params: { pollId } }).pipe(
-          failingWithActionFailure,
-          annotated({ [Attr.pollId]: pollId })
-        )
+        client.facilitator
+          .closePoll({ params: { pollId } })
+          .pipe(failingWithActionFailure, annotated({ [Attr.pollId]: pollId }))
     })
   )
 }
@@ -60,10 +58,9 @@ export class RevealResults
       const { client } = yield* ApiClient
 
       return ({ pollId }) =>
-        client.facilitator.revealResults({ params: { pollId } }).pipe(
-          failingWithActionFailure,
-          annotated({ [Attr.pollId]: pollId })
-        )
+        client.facilitator
+          .revealResults({ params: { pollId } })
+          .pipe(failingWithActionFailure, annotated({ [Attr.pollId]: pollId }))
     })
   )
 }
@@ -80,16 +77,18 @@ export class HideEntry
       const { client } = yield* ApiClient
 
       return ({ pollId, text }) =>
-        client.facilitator.hideEntry({
-          params: { pollId },
-          payload: { text }
-        }).pipe(
-          failingWithActionFailure,
-          annotated({
-            [Attr.pollId]: pollId,
-            [Attr.entryLength]: text.length
+        client.facilitator
+          .hideEntry({
+            params: { pollId },
+            payload: { text }
           })
-        )
+          .pipe(
+            failingWithActionFailure,
+            annotated({
+              [Attr.pollId]: pollId,
+              [Attr.entryLength]: text.length
+            })
+          )
     })
   )
 }
