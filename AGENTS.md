@@ -21,7 +21,14 @@ Run from the repo root with pnpm.
 
 ## Effect guidance
 
-Before writing or changing Effect code, read `node_modules/effect/AGENTS.md` (the Effect package's own guide for the installed version) and follow it, including the topic guides it links to under `node_modules/effect/ai-docs/`. The root `package.json` depends on `effect` only so that these paths exist; keep it on the same catalog version as the apps.
+Before writing or changing Effect code, read `.repos/effect/LLMS.md` and follow it. For any API you are unsure of, read its source, tests and examples in `.repos/effect/` (`packages/effect`, `packages/platform`, `packages/sql`, `packages/ui`, `ai-docs/`) instead of guessing or searching the web. For infrastructure in `alchemy.run.ts`, read `.repos/alchemy-effect/` (`packages/cloudflare`, `examples/`).
+
+## Vendored source
+
+`.repos/` holds `git subtree` copies of key dependencies at the versions this repo installs: `effect` at the catalog's `effect` version, `alchemy-effect` at the catalog's `alchemy` version. They are read-only reference material:
+
+- Never edit files under `.repos/` or import from them; app code imports from normal package dependencies.
+- When you bump `effect` or `alchemy` in `pnpm-workspace.yaml`, update the matching subtree to the same release (see `README.md`).
 
 ## Telemetry
 

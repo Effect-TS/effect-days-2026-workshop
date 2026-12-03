@@ -139,3 +139,14 @@ Formats, lints and type-checks the whole workspace.
 The Workshop room schema lives in `apps/workshop/src/server/WorkshopRoomMigrations.ts` and is applied by
 `effect/sql/Migrator` each time the Durable Object starts. Add a new entry numbered after the last one; never edit one
 that has been deployed.
+
+## Vendored source
+
+`.repos/` holds read-only `git subtree` copies of Effect and Alchemy so coding agents can read the real source, tests and
+examples for the versions this repo installs. When you bump `effect` or `alchemy` in `pnpm-workspace.yaml`, pull the
+matching release (`effect@<version>` for Effect, `v<version>` for Alchemy) from a clean working tree:
+
+```sh
+git subtree pull --prefix=.repos/effect https://github.com/Effect-TS/effect.git effect@<version> --squash
+git subtree pull --prefix=.repos/alchemy-effect https://github.com/alchemy-run/alchemy-effect.git v<version> --squash
+```
