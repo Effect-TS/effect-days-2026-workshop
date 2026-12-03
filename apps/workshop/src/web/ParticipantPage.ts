@@ -73,9 +73,11 @@ export const ParticipantPage = Html.component({
     participant: { query: LiveParticipant, args: ({ props }) => (props.joinFailed ? undefined : {}) },
     results: {
       query: LiveResults,
-      args: ({ model, queries }) => {
-        const snapshot = joinedSnapshot(latestValue(queries.participant))
-        return showsResults(snapshot, model) ? { pollId: snapshot.activePoll!.id } : undefined
+      // Open while a Poll is active, not only once answered, so the results
+      // are ready (and follow the answer optimistically) when the page shows them.
+      args: ({ queries }) => {
+        const poll = joinedSnapshot(latestValue(queries.participant))?.activePoll
+        return poll ? { pollId: poll.id } : undefined
       }
     }
   }
@@ -247,4 +249,4 @@ export const ParticipantPage = Html.component({
         )
     }
   })
-  .pipe(Component.provide([ParticipantLayer, LiveResults.layer]))
+  .pipe(Component.provide(ParticipantLayer))

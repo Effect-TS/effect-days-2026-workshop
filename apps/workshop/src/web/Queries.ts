@@ -8,6 +8,7 @@
 import { Query } from "effect/ui"
 import {
   EmbedKey,
+  type ParticipantResponse,
   ParticipantSnapshot,
   ParticipantSummary,
   PollId,
@@ -16,10 +17,11 @@ import {
   PresenterSnapshot,
   ResultsSnapshot
 } from "@workshop/domain"
-import { Context, Effect, Layer, Schema, Stream } from "effect"
+import { Context, Effect, Exit, Layer, Predicate, PubSub, Schema, Stream } from "effect"
 import { makeQueryClient } from "./ApiClient.ts"
 import * as LiveStream from "./LiveStream.ts"
 import { LoadError, toLoadError } from "./LoadErrors.ts"
+import { ResultsOverlay } from "./ResultsOverlay.ts"
 
 /** Every Presentation with its Polls in order. */
 export class GetPresentations extends Query.Service<GetPresentations>()("workshop/GetPresentations", {
@@ -60,15 +62,21 @@ export class ParticipantWrites extends Context.Service<
   {
     readonly record: (snapshot: ParticipantSnapshot) => void
     readonly overlay: (snapshot: ParticipantSnapshot) => ParticipantSnapshot
+    /** The Response the server last said it holds for this Participant, from either source. */
+    readonly serverResponse: () => ParticipantResponse | null
   }
 >()("workshop/ParticipantWrites") {
   static readonly layer = Layer.sync(ParticipantWrites, () => {
     let written: ParticipantSnapshot | null = null
+    let newest: ParticipantSnapshot | null = null
     return ParticipantWrites.of({
       record: (snapshot) => {
+        newest = LiveStream.newest(newest, snapshot)
         if (LiveStream.isNewer(snapshot, written)) written = snapshot
       },
+      serverResponse: () => newest?.response ?? null,
       overlay: (snapshot) => {
+        newest = LiveStream.newest(newest, snapshot)
         if (written === null) return snapshot
         // The stream caught up: drop the record.
         if (snapshot.revision >= written.revision) {
@@ -140,10 +148,66 @@ export class GetResults extends Query.Service<GetResults>()("workshop/GetResults
 }
 
 /**
+ * This Participant's answers, laid over {@link LiveResults} until the
+ * server's results count them (see `ResultsOverlay.ts`). `Respond` wraps
+ * each write in `track`, and `follow` turns a Poll's server snapshots into
+ * the ones to show, emitting again whenever a write starts or settles. One
+ * instance must back both (see `ParticipantLayer`).
+ */
+export class ResultsWrites extends Context.Service<
+  ResultsWrites,
+  {
+    readonly track: (
+      pollId: PollId,
+      from: ParticipantResponse | null,
+      to: ParticipantResponse
+    ) => <A extends { readonly revision: number }, E, R>(write: Effect.Effect<A, E, R>) => Effect.Effect<A, E, R>
+    readonly follow: (pollId: PollId, server: Stream.Stream<ResultsSnapshot>) => Stream.Stream<ResultsSnapshot>
+  }
+>()("workshop/ResultsWrites") {
+  static readonly layer = Layer.effect(
+    ResultsWrites,
+    Effect.gen(function* () {
+      const overlay = new ResultsOverlay()
+      const changed = yield* PubSub.unbounded<PollId>()
+      const changedUnsafe = (pollId: PollId) => {
+        PubSub.publishUnsafe(changed, pollId)
+      }
+      return ResultsWrites.of({
+        track: (pollId, from, to) => (write) =>
+          Effect.suspend(() => {
+            const id = overlay.issue(pollId, from, to)
+            changedUnsafe(pollId)
+            return write.pipe(
+              Effect.onExit((exit) =>
+                Effect.sync(() => {
+                  if (Exit.isSuccess(exit)) overlay.confirm(id, exit.value.revision)
+                  else overlay.drop(id)
+                  changedUnsafe(pollId)
+                })
+              )
+            )
+          }),
+        follow: (pollId, server) =>
+          Stream.merge(
+            server.pipe(Stream.tap((snapshot) => Effect.sync(() => overlay.received(snapshot)))),
+            Stream.fromPubSub(changed).pipe(Stream.filter((changedId) => changedId === pollId))
+          ).pipe(
+            Stream.map(() => overlay.view(pollId)),
+            Stream.filter(Predicate.isNotNull)
+          )
+      })
+    })
+  )
+}
+
+/**
  * One Poll's results, or `null` when the Poll doesn't exist, following the
  * live stream: fetched over HTTP first, then every newer snapshot the server
- * pushes. Closes soon after nothing watches it, so a Participant who goes
- * back to change their answer doesn't hold the stream open.
+ * pushes, with this Participant's unconfirmed answers laid over them (see
+ * {@link ResultsWrites}). The Participant View opens it as soon as a Poll is
+ * active, so the results are ready when they answer. Closes soon after
+ * nothing watches it.
  */
 export class LiveResults extends Query.StreamService<LiveResults>()("workshop/LiveResults", {
   args: { pollId: PollId },
@@ -155,6 +219,7 @@ export class LiveResults extends Query.StreamService<LiveResults>()("workshop/Li
     Effect.gen(function* () {
       const client = yield* makeQueryClient
       const live = yield* LiveStream.LiveStream
+      const writes = yield* ResultsWrites
       return ({ pollId }) =>
         Stream.unwrap(
           Effect.gen(function* () {
@@ -164,7 +229,7 @@ export class LiveResults extends Query.StreamService<LiveResults>()("workshop/Li
             )
             return first === null
               ? Stream.make(null)
-              : Stream.make(first).pipe(Stream.concat(newerThan(first, live.poll(pollId))))
+              : writes.follow(pollId, Stream.make(first).pipe(Stream.concat(newerThan(first, live.poll(pollId)))))
           })
         )
     })
