@@ -10,14 +10,14 @@
   "exec": {
     "cwd": "${configDir}",
     "associations": [
-      "apps/workshop/src/web/**/*.{ts,tsx}",
+      "**/apps/workshop/src/web/**/*.{ts,tsx}",
       "!**/*.test.{ts,tsx}"
     ],
     "commands": [
       {
         "command": "node scripts/stack-chains.mjs {{ext}}",
         "associations": [
-          "apps/workshop/src/web/**/*.{ts,tsx}"
+          "**/apps/workshop/src/web/**/*.{ts,tsx}"
         ],
         "cacheKeyFiles": [
           "scripts/stack-chains.mjs"
@@ -50,6 +50,7 @@
     ".agents",
     ".scratch",
     "docs/mockups",
+    "scripts/stack-chains.mjs",
     "**/.*",
     "!.gcx.yaml",
     "!.mcp.json",
