@@ -1,4 +1,5 @@
 import type { Presentation, PresentationId } from "@workshop/domain"
+import { Array, Option } from "effect"
 import type { View } from "effect/ui"
 import type { Html } from "effect/ui/html"
 import { AppRoute } from "../routes.ts"
@@ -16,9 +17,9 @@ export const AppShell = <M, C extends View.Children<M>, A extends View.Children<
   h: Html.H<M>,
   options: {
     readonly section: ShellSection
-    /** `null` while loading or when the list couldn't be fetched. */
-    readonly presentations: ReadonlyArray<Presentation> | null
-    readonly currentPresentationId: PresentationId | null
+    /** None while loading or when the list couldn't be fetched. */
+    readonly maybePresentations: Option.Option<ReadonlyArray<Presentation>>
+    readonly maybeCurrentPresentationId: Option.Option<PresentationId>
     /** The current page last, e.g. `["Presentations", "Workshop"]`. */
     readonly crumbs: ReadonlyArray<string>
     readonly onToggleTheme: M
@@ -28,7 +29,12 @@ export const AppShell = <M, C extends View.Children<M>, A extends View.Children<
     readonly children: C
   }
 ) => {
-  const navLink = (href: string, icon: "presentation" | "users" | "key", text: string, active: boolean) =>
+  const navLink = ({ active, href, icon, text }: {
+    readonly href: string
+    readonly icon: "presentation" | "users" | "key"
+    readonly text: string
+    readonly active: boolean
+  }) =>
     h.a
       .attr("href", href)
       .attr("aria-current", active ? "page" : undefined)
@@ -39,8 +45,8 @@ export const AppShell = <M, C extends View.Children<M>, A extends View.Children<
       .children(Icon(h, icon), text)
 
   const presentationLink = (presentation: Presentation) => {
-    const current = presentation.id === options.currentPresentationId
-    const live = presentation.polls.some((poll) => poll.status === "active")
+    const current = Option.contains(options.maybeCurrentPresentationId, presentation.id)
+    const live = Array.some(presentation.polls, (poll) => poll.status === "active")
     return h.a
       .key(String(presentation.id))
       .attr("href", AppRoute.Dashboard.href({ search: { presentation: presentation.id } }))
@@ -74,15 +80,22 @@ export const AppShell = <M, C extends View.Children<M>, A extends View.Children<
       .on("click", () => options.onNewPresentation)
       .children(Icon(h, "plus").class("size-3.5"))
 
-  const crumbs = options.crumbs.flatMap((crumb, index) => {
-    const last = index === options.crumbs.length - 1
-    const item = last
-      ? h.span.class("truncate font-medium text-foreground").attr("aria-current", "page").children(crumb)
-      : index === 0
-      ? h.a.class("text-muted-foreground hover:text-foreground").attr("href", AppRoute.Dashboard.href()).children(crumb)
-      : h.span.class("text-muted-foreground").children(crumb)
-    return index === 0 ? [item] : [Icon(h, "chevronRight").class("size-3.5 text-subtle-foreground"), item]
-  })
+  const crumb = (text: string, index: number) => {
+    if (index === options.crumbs.length - 1) {
+      return h.span.class("truncate font-medium text-foreground").attr("aria-current", "page").children(text)
+    } else if (index === 0) {
+      return h.a.class("text-muted-foreground hover:text-foreground").attr("href", AppRoute.Dashboard.href()).children(
+        text
+      )
+    } else {
+      return h.span.class("text-muted-foreground").children(text)
+    }
+  }
+
+  const crumbs = Array.flatMap(options.crumbs, (text, index) =>
+    index === 0
+      ? [crumb(text, index)]
+      : [Icon(h, "chevronRight").class("size-3.5 text-subtle-foreground"), crumb(text, index)])
 
   return h.div
     .attr("data-app-shell", "")
@@ -107,9 +120,24 @@ export const AppShell = <M, C extends View.Children<M>, A extends View.Children<
           h.nav
             .class("flex flex-col gap-px px-2.5 pt-3 pb-1")
             .children(
-              navLink(AppRoute.Dashboard.href(), "presentation", "Presentations", options.section === "presentations"),
-              navLink(AppRoute.Participants.href(), "users", "Participants", options.section === "participants"),
-              navLink(AppRoute.EmbedKeys.href(), "key", "Embed Keys", options.section === "embedKeys")
+              navLink({
+                href: AppRoute.Dashboard.href(),
+                icon: "presentation",
+                text: "Presentations",
+                active: options.section === "presentations"
+              }),
+              navLink({
+                href: AppRoute.Participants.href(),
+                icon: "users",
+                text: "Participants",
+                active: options.section === "participants"
+              }),
+              navLink({
+                href: AppRoute.EmbedKeys.href(),
+                icon: "key",
+                text: "Embed Keys",
+                active: options.section === "embedKeys"
+              })
             ),
           h.div
             .class("flex items-center justify-between px-5 pt-[18px] pb-1.5")
@@ -118,11 +146,13 @@ export const AppShell = <M, C extends View.Children<M>, A extends View.Children<
             .class("flex min-h-0 flex-1 flex-col gap-px overflow-auto px-2.5 pb-3")
             .attr("aria-label", "Presentations")
             .children(
-              options.presentations === null
-                ? h.p.class("px-2.5 py-1.5 text-subtle-foreground").children("Loading…")
-                : options.presentations.length === 0
-                ? h.p.class("px-2.5 py-1.5 text-subtle-foreground").children("None yet.")
-                : options.presentations.map(presentationLink)
+              Option.match(options.maybePresentations, {
+                onNone: () => h.p.class("px-2.5 py-1.5 text-subtle-foreground").children("Loading…"),
+                onSome: Array.match({
+                  onEmpty: () => h.p.class("px-2.5 py-1.5 text-subtle-foreground").children("None yet."),
+                  onNonEmpty: Array.map(presentationLink)
+                })
+              })
             ),
           h.div.class("flex items-center justify-between border-t border-border px-4 py-3").children(
             h.span.class("font-mono text-[11px] text-subtle-foreground").children("facilitator"),

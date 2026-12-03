@@ -13,10 +13,11 @@ import { ResultsCloud } from "./ResultsCloud.ts"
 export const ResultsView = <M>(
   h: Html.H<M>,
   results: ResultsSnapshot,
-  options?: { readonly onHide?: (text: string) => M }
-) =>
-  results.hidden
-    ? HiddenResults(h, results)
-    : results.kind === "wordCloud"
-    ? ResultsCloud(h, results, options?.onHide)
-    : ResultsBars(h, results)
+  options?: { readonly onHide?: ((text: string) => M) | undefined }
+) => {
+  if (results.hidden) {
+    return HiddenResults(h, results)
+  }
+
+  return results.kind === "wordCloud" ? ResultsCloud(h, results, options) : ResultsBars(h, results)
+}

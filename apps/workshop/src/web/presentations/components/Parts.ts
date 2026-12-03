@@ -1,6 +1,6 @@
 import { Icon } from "#components/Icon"
 import { badge } from "#components/Styles"
-import { kindLabel, statusLabel } from "#domain/Dashboard"
+import { kindLabel, statusLabel } from "#domain/Presentations"
 import type { PollKind, PollStatus } from "@workshop/domain"
 import type { Html } from "effect/ui/html"
 

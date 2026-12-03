@@ -23,6 +23,10 @@ const pageTitle = (route: AppRoute): string =>
     Present: () => TITLE
   })
 
+export const AppProps = Schema.Struct({ route: AppRoute })
+
+export const AppModel = Schema.Struct({ route: AppRoute })
+
 export const AppMessage = UiSchema.TaggedEnum({
   ChangedRoute: { route: AppRoute }
 })
@@ -33,8 +37,8 @@ export const AppMessage = UiSchema.TaggedEnum({
  */
 export const App = Html.component({
   name: "App",
-  props: Schema.Struct({ route: AppRoute }),
-  model: Schema.Struct({ route: AppRoute }),
+  props: AppProps,
+  model: AppModel,
   message: AppMessage
 }).make({
   init: ($) => ({ route: $.props.route }),

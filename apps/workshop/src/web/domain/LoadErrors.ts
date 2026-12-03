@@ -6,7 +6,7 @@
  * instead of the component dying with a defect. Each error builds its
  * user-facing `message` from its own fields.
  */
-import { Cause, Schema } from "effect"
+import { Cause, Match, Schema } from "effect"
 import type { HttpClientError } from "effect/http"
 
 /** The request never got a response: the network is down, the server is unreachable, or it took too long. */
@@ -33,11 +33,11 @@ export class ApiRefused extends Schema.TaggedError<ApiRefused, { readonly brand:
   override get message(): string {
     if (this.status === 401 || this.status === 403) {
       return `You're not signed in, so ${this.resource} couldn't load. Reload the page to sign in again.`
-    }
-    if (this.status >= 500) {
+    } else if (this.status >= 500) {
       return `The Workshop server failed while loading ${this.resource} (HTTP ${this.status}). Try again shortly.`
+    } else {
+      return `The Workshop refused to send ${this.resource} (HTTP ${this.status}).`
     }
-    return `The Workshop refused to send ${this.resource} (HTTP ${this.status}).`
   }
 }
 
@@ -64,22 +64,20 @@ export type LoadError = typeof LoadError.Type
 type UnhandledFailure = HttpClientError.HttpClientError | Schema.SchemaError | { readonly _tag: "Unauthorized" }
 
 /** Maps a failure loading `resource` (e.g. "the Presentations") to the {@link LoadError} that explains it. */
-export const toLoadError = (resource: string) => (error: UnhandledFailure): LoadError => {
-  switch (error._tag) {
-    case "Unauthorized":
-      return new ApiRefused({ resource, status: 401 })
-    case "SchemaError":
-      return new ApiResponseInvalid({ resource })
-    case "HttpClientError": {
-      const reason = error.reason
-      switch (reason._tag) {
-        case "TransportError":
-          return new ApiUnreachable({ resource, timedOut: Cause.isTimeoutError(reason.cause) })
-        case "StatusCodeError":
-          return new ApiRefused({ resource, status: reason.response.status })
-        default:
-          return new ApiResponseInvalid({ resource })
-      }
-    }
-  }
-}
+export const toLoadError = (resource: string) => (error: UnhandledFailure): LoadError =>
+  Match.valueTags(error, {
+    Unauthorized: () => new ApiRefused({ resource, status: 401 }),
+    SchemaError: () => new ApiResponseInvalid({ resource }),
+    HttpClientError: ({ reason }) => fromClientFailure(reason, resource)
+  })
+
+/** A transport failure or an error status, by its reason; any other reason means the response couldn't be read. */
+const fromClientFailure = (reason: HttpClientError.HttpClientErrorReason, resource: string): LoadError =>
+  Match.value(reason).pipe(
+    Match.tag(
+      "TransportError",
+      (transport) => new ApiUnreachable({ resource, timedOut: Cause.isTimeoutError(transport.cause) })
+    ),
+    Match.tag("StatusCodeError", (status) => new ApiRefused({ resource, status: status.response.status })),
+    Match.orElse(() => new ApiResponseInvalid({ resource }))
+  )

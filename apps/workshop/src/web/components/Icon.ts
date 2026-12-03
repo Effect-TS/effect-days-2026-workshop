@@ -1,3 +1,4 @@
+import { Array } from "effect"
 import type { Html } from "effect/ui/html"
 
 /** One shape of a 24×24 stroke icon (Lucide's geometry). */
@@ -85,14 +86,16 @@ export const Icon = <M>(h: Html.H<M>, name: IconName) =>
       "stroke-linejoin": "round",
       "aria-hidden": "true"
     })
-    .children(...icons[name].map((shape: Shape) => drawShape(h, shape)))
+    .children(Array.map(icons[name], (shape: Shape) => DrawShape(h, shape)))
 
-function drawShape<M>(h: Html.H<M>, shape: Shape) {
-  if ("path" in shape) return h.path.attr("d", shape.path)
-  if ("circle" in shape) {
+function DrawShape<M>(h: Html.H<M>, shape: Shape) {
+  if ("path" in shape) {
+    return h.path.attr("d", shape.path)
+  } else if ("circle" in shape) {
     const [cx, cy, r] = shape.circle
     return h.circle.attrs({ cx: String(cx), cy: String(cy), r: String(r) })
+  } else {
+    const [x, y, width, height, rx] = shape.rect
+    return h.rect.attrs({ x: String(x), y: String(y), width: String(width), height: String(height), rx: String(rx) })
   }
-  const [x, y, width, height, rx] = shape.rect
-  return h.rect.attrs({ x: String(x), y: String(y), width: String(width), height: String(height), rx: String(rx) })
 }

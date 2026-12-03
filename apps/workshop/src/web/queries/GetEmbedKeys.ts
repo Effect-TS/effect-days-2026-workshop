@@ -2,7 +2,7 @@ import { LoadError, toLoadError } from "#domain/LoadErrors"
 import { EmbedKey } from "@workshop/domain"
 import { Effect, Schema } from "effect"
 import { Query } from "effect/ui"
-import { makeQueryClient } from "../api/ApiClient.ts"
+import { ApiClient } from "../api/services/ApiClient.ts"
 
 /** Every Embed Key, newest first. The secrets are never listed. */
 export class GetEmbedKeys extends Query.Service<GetEmbedKeys>()("workshop/GetEmbedKeys", {
@@ -13,9 +13,9 @@ export class GetEmbedKeys extends Query.Service<GetEmbedKeys>()("workshop/GetEmb
 }) {
   static readonly layer = this.toLayer(
     Effect.gen(function*() {
-      const client = yield* makeQueryClient
+      const { queryClient } = yield* ApiClient
 
-      return () => client.facilitator.listEmbedKeys().pipe(Effect.mapError(toLoadError("the Embed Keys")))
+      return () => queryClient.facilitator.listEmbedKeys().pipe(Effect.mapError(toLoadError("the Embed Keys")))
     })
   )
 }

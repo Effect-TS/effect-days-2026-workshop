@@ -6,7 +6,7 @@
  * text (record its length instead). Failures are recorded by `_tag` only,
  * because error messages can quote what the user typed.
  */
-import { Effect } from "effect"
+import { Effect, Predicate } from "effect"
 import { UrlParams } from "effect/http"
 
 /** Span attribute keys shared with the server. */
@@ -17,7 +17,9 @@ export const Attr = {
   revision: "workshop.revision",
   outcome: "workshop.outcome",
   liveRole: "workshop.live.role",
-  participantId: "workshop.participant.id"
+  participantId: "workshop.participant.id",
+  /** The length of Word Cloud text, recorded instead of the text. */
+  entryLength: "workshop.entry.length"
 } as const
 
 /**
@@ -32,10 +34,7 @@ export function redactedUrlParams(): ReadonlyArray<string | RegExp> {
 
 /** `workshop.outcome` for a failure: its `_tag`, or "failure" for an untagged error. */
 export function failureTag(error: unknown): string {
-  if (typeof error === "object" && error !== null && "_tag" in error && typeof error._tag === "string") {
-    return error._tag
-  }
-  return "failure"
+  return Predicate.hasProperty(error, "_tag") && Predicate.isString(error._tag) ? error._tag : "failure"
 }
 
 /**

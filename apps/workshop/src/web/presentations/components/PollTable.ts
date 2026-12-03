@@ -1,16 +1,17 @@
-import { Icon } from "#components/Icon"
+import { Icon, type IconName } from "#components/Icon"
 import { button } from "#components/Styles"
-import {
-  DashboardMessage,
-  type DashboardModel,
-  kindLabel,
-  liveCount,
-  liveStatus,
-  type PollFilter
-} from "#domain/Dashboard"
-import type { Poll, Presentation } from "@workshop/domain"
+import { kindLabel, liveCount, type LiveSnapshots, liveStatus, type PollFilter } from "#domain/Presentations"
+import type { Poll, PollId, PollKind, PollStatus, Presentation } from "@workshop/domain"
+import { Array, Option } from "effect"
 import type { Html } from "effect/ui/html"
 import { StatusPill } from "./Parts.ts"
+
+/** What a row's button does for a Poll of each status. */
+const statusActions: Record<PollStatus, { readonly icon: IconName; readonly text: string }> = {
+  active: { icon: "square", text: "Close" },
+  closed: { icon: "rotate", text: "Reopen" },
+  draft: { icon: "play", text: "Activate" }
+}
 
 const FILTERS: ReadonlyArray<readonly [PollFilter, string]> = [
   ["all", "All"],
@@ -23,30 +24,41 @@ const FILTERS: ReadonlyArray<readonly [PollFilter, string]> = [
  * The Presentation's Polls in order, one row each. A row selects its Poll
  * for the inspector; its button runs the one action its status allows.
  */
-export const PollTable = (
-  h: Html.H<DashboardMessage>,
-  options: { readonly presentation: Presentation; readonly model: DashboardModel; readonly selected: Poll | null }
+export const PollTable = <M>(
+  h: Html.H<M>,
+  options: {
+    readonly presentation: Presentation
+    readonly live: LiveSnapshots
+    readonly filter: PollFilter
+    readonly maybeSelectedPollId: Option.Option<PollId>
+    /** True while an action runs: the controls are disabled. */
+    readonly busy: boolean
+    readonly onSelectPoll: (pollId: PollId) => M
+    readonly onFilter: (filter: PollFilter) => M
+    readonly onActivatePoll: (pollId: PollId) => M
+    readonly onClosePoll: (pollId: PollId) => M
+    readonly onAddPoll: (kind: PollKind) => M
+  }
 ) => {
-  const { presentation, model, selected } = options
-  const polls = presentation.polls
-    .map((poll, index) => ({ poll, index, status: liveStatus(poll, model) }))
-    .filter(({ status }) => model.filter === "all" || status === model.filter)
+  const { busy, filter, live, maybeSelectedPollId, presentation } = options
+  const isSelected = (poll: Poll) => Option.contains(maybeSelectedPollId, poll.id)
+  const polls = Array.filter(
+    Array.map(presentation.polls, (poll, index) => ({ poll, index, status: liveStatus(poll, live.maybePresenter) })),
+    ({ status }) => filter === "all" || status === filter
+  )
 
-  const statusAction = (poll: Poll, status: Poll["status"]) => {
-    const [message, icon, text] = status === "active"
-      ? ([DashboardMessage.ClickedClosePoll({ pollId: poll.id }), "square", "Close"] as const)
-      : status === "closed"
-      ? ([DashboardMessage.ClickedActivatePoll({ pollId: poll.id }), "rotate", "Reopen"] as const)
-      : ([DashboardMessage.ClickedActivatePoll({ pollId: poll.id }), "play", "Activate"] as const)
+  const statusAction = (poll: Poll, status: PollStatus) => {
+    const { icon, text } = statusActions[status]
+
     return h.button
       .class(
         button("outline", "sm"),
         "opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100",
-        poll.id === selected?.id && "opacity-100"
+        isSelected(poll) && "opacity-100"
       )
       .attr("type", "button")
-      .disabled(model.busy)
-      .on("click", () => message)
+      .disabled(busy)
+      .on("click", () => (status === "active" ? options.onClosePoll(poll.id) : options.onActivatePoll(poll.id)))
       .children(Icon(h, icon).class("size-3.5"), text)
   }
 
@@ -57,18 +69,19 @@ export const PollTable = (
   }: {
     readonly poll: Poll
     readonly index: number
-    readonly status: Poll["status"]
+    readonly status: PollStatus
   }) => {
-    const isSelected = poll.id === selected?.id
-    const count = liveCount(poll, model)
+    const selected = isSelected(poll)
+    const count = liveCount(poll, live)
+
     return h.tr
       .key(String(poll.id))
       .class(
         "group cursor-pointer border-b border-border transition-colors last:border-b-0",
-        isSelected ? "bg-muted/70 shadow-[inset_2px_0_0_var(--brand)]" : "hover:bg-muted/45"
+        selected ? "bg-muted/70 shadow-[inset_2px_0_0_var(--brand)]" : "hover:bg-muted/45"
       )
-      .attr("aria-selected", `${isSelected}`)
-      .on("click", () => DashboardMessage.ClickedSelectPoll({ pollId: poll.id }))
+      .attr("aria-selected", `${selected}`)
+      .on("click", () => options.onSelectPoll(poll.id))
       .children(
         h.td
           .class("w-12 py-3 pr-3 pl-4 align-top font-mono text-xs leading-5 text-subtle-foreground")
@@ -79,7 +92,7 @@ export const PollTable = (
               "block max-w-full cursor-pointer text-left font-medium text-foreground focus-visible:underline focus-visible:outline-none"
             )
             .attr("type", "button")
-            .on("click", () => DashboardMessage.ClickedSelectPoll({ pollId: poll.id }))
+            .on("click", () => options.onSelectPoll(poll.id))
             .children(poll.question),
           h.div.class("mt-0.5 flex min-w-0 items-center gap-1.5 text-xs text-subtle-foreground").children(
             Icon(h, poll.kind === "wordCloud" ? "cloud" : "list").class(
@@ -92,7 +105,7 @@ export const PollTable = (
               .children(
                 poll.kind === "wordCloud"
                   ? "Word Cloud · free text"
-                  : poll.options.map((option) => option.label).join(" · ")
+                  : Array.map(poll.options, (option) => option.label).join(" · ")
               )
           )
         ),
@@ -128,31 +141,30 @@ export const PollTable = (
         .attr("role", "group")
         .attr("aria-label", "Show Polls")
         .children(
-          ...FILTERS.map(([filter, text]) =>
+          Array.map(FILTERS, ([each, text]) =>
             h.button
               .class(
                 "cursor-pointer rounded-sm px-2.5 py-0.5 text-xs font-medium transition-colors",
-                model.filter === filter ? "bg-muted text-foreground" : "text-muted-foreground hover:text-foreground"
+                filter === each ? "bg-muted text-foreground" : "text-muted-foreground hover:text-foreground"
               )
               .attr("type", "button")
-              .attr("aria-pressed", `${model.filter === filter}`)
-              .on("click", () => DashboardMessage.ClickedFilter({ filter }))
-              .children(text)
-          )
+              .attr("aria-pressed", `${filter === each}`)
+              .on("click", () => options.onFilter(each))
+              .children(text))
         ),
       h.div.class("flex-1"),
       h.button
         .class(button("outline", "sm"))
         .attr("type", "button")
-        .on("click", () => DashboardMessage.ClickedAddPoll({ presentationId: presentation.id, kind: "multipleChoice" }))
+        .on("click", () => options.onAddPoll("multipleChoice"))
         .children(Icon(h, "list").class("size-3.5"), "Multiple Choice"),
       h.button
         .class(button("outline", "sm"))
         .attr("type", "button")
-        .on("click", () => DashboardMessage.ClickedAddPoll({ presentationId: presentation.id, kind: "wordCloud" }))
+        .on("click", () => options.onAddPoll("wordCloud"))
         .children(Icon(h, "cloud").class("size-3.5"), "Word Cloud")
     ),
-    presentation.polls.length === 0
+    Array.isReadonlyArrayEmpty(presentation.polls)
       ? h.div
         .class(
           "flex flex-col items-center gap-3 rounded-lg border border-dashed border-border-strong px-6 py-12 text-center"
@@ -188,8 +200,8 @@ export const PollTable = (
                   )
               ),
               h.tbody.children(
-                ...(polls.length === 0
-                  ? [
+                Array.match(polls, {
+                  onEmpty: () => [
                     h.tr
                       .key("empty")
                       .children(
@@ -198,8 +210,9 @@ export const PollTable = (
                           .class("px-4 py-8 text-center text-subtle-foreground")
                           .children("No Polls with this status.")
                       )
-                  ]
-                  : polls.map(row))
+                  ],
+                  onNonEmpty: Array.map(row)
+                })
               )
             )
         ),

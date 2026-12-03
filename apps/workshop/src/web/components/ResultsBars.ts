@@ -1,4 +1,6 @@
+import { percent } from "#domain/Presentations"
 import type { ResultsSnapshot } from "@workshop/domain"
+import { Array } from "effect"
 import type { Html } from "effect/ui/html"
 
 /** Hidden Results: no counts, just how many have answered so far. */
@@ -20,7 +22,7 @@ export const ResultsBars = <M>(h: Html.H<M>, results: ResultsSnapshot) =>
       h.ol
         .class("results")
         .children(
-          ...results.options.map(({ label, count = 0 }) =>
+          Array.map(results.options, ({ label, count = 0 }) =>
             h.li
               .class("result")
               .children(
@@ -29,8 +31,7 @@ export const ResultsBars = <M>(h: Html.H<M>, results: ResultsSnapshot) =>
                   .class("result-bar")
                   .children(h.div.class("result-fill").attr("style", `width: ${percent(count, results.total)}%`)),
                 h.div.class("result-count").children(`${count} (${percent(count, results.total)}%)`)
-              )
-          )
+              ))
         ),
       total(h, results)
     )
@@ -41,8 +42,4 @@ export const ResultsBars = <M>(h: Html.H<M>, results: ResultsSnapshot) =>
 
 function total<M>(h: Html.H<M>, results: ResultsSnapshot) {
   return h.p.class("results-total").children(`${results.total} ${results.total === 1 ? "Response" : "Responses"}`)
-}
-
-function percent(count: number, total: number): number {
-  return total === 0 ? 0 : Math.round((count / total) * 100)
 }

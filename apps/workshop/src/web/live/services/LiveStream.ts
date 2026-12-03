@@ -1,6 +1,6 @@
 /**
- * The browser side of live updates: one Server-Sent Events stream per page,
- * read through the typed `HttpApiClient` (`client.live.*`), that keeps itself
+ * The browser side of live updates: one Server-Sent Events stream per live
+ * resource (a Poll's results, a Presentation, this Participant), read through the typed `HttpApiClient` (`client.live.*`), that keeps itself
  * connected and emits every snapshot the server pushes.
  *
  * A stream is an ordinary `fetch`, so it carries the same cookies and headers
@@ -21,8 +21,10 @@
  * that is refused as `Unauthorized` (the Join Code changed, or the cookie
  * expired) ends, since reconnecting can't help until they join again.
  *
- * Callers keep the snapshot with the highest revision (`isNewer`), because
- * after a reconnect a snapshot can arrive older than one fetched over HTTP.
+ * The stream queries (`LiveResults`, `LivePresenter`, `LiveParticipant`)
+ * start from a snapshot fetched over HTTP and follow with {@link following},
+ * which drops a snapshot no newer than the last: after a reconnect one can
+ * arrive older than the one fetched.
  *
  * Tracing: each connection attempt is a root `web.LiveStream.connect` span;
  * its request's client span sends the `traceparent` header, so the server
@@ -38,9 +40,9 @@ import type {
   PresenterSnapshot,
   ResultsSnapshot
 } from "@workshop/domain"
-import { Context, Data, Effect, Layer, Metric, Option, Predicate, Schedule, Stream, type Tracer } from "effect"
+import { Clock, Context, Data, Effect, Layer, Metric, Option, Predicate, Schedule, Stream, type Tracer } from "effect"
 import { Headers, HttpTraceContext } from "effect/http"
-import { makeApiClient } from "../../api/ApiClient.ts"
+import { ApiClient } from "../../api/services/ApiClient.ts"
 import { Attr, failureTag, withOutcome } from "../../telemetry/Spans.ts"
 
 export class LiveStream extends Context.Service<
@@ -56,64 +58,41 @@ export class LiveStream extends Context.Service<
     /** A Presentation's Presenter snapshots, across reconnects. Never ends. */
     readonly presentation: (presentationId: PresentationId) => Stream.Stream<PresenterSnapshot>
   }
->()("workshop/LiveStream") {}
+>()("workshop/LiveStream") {
+  static readonly layer = Layer.effect(
+    LiveStream,
+    Effect.gen(function*() {
+      const { client } = yield* ApiClient
 
-export const LiveStreamLayer = Layer.effect(
-  LiveStream,
-  Effect.gen(function*() {
-    const client = yield* makeApiClient
-
-    return LiveStream.of({
-      participant: follow("participant", client.live.participant(), { endWhen: Predicate.isTagged("Unauthorized") }),
-      poll: (pollId) => follow("poll", client.live.poll({ params: { pollId } })),
-      presentation: (presentationId) => follow("presentation", client.live.presentation({ params: { presentationId } }))
-    })
-  })
-)
-
-/** {@link LiveStream.participant}, from the page's `LiveStream`. */
-export const participantSnapshots: Stream.Stream<ParticipantSnapshot, never, LiveStream> = Stream.unwrap(
-  Effect.map(Effect.service(LiveStream), (live) => live.participant)
-)
-
-/** {@link LiveStream.poll}, from the page's `LiveStream`. */
-export const pollSnapshots = (pollId: PollId): Stream.Stream<ResultsSnapshot, never, LiveStream> =>
-  Stream.unwrap(Effect.map(Effect.service(LiveStream), (live) => live.poll(pollId)))
-
-/** {@link LiveStream.presentation}, from the page's `LiveStream`. */
-export const presenterSnapshots = (
-  presentationId: PresentationId
-): Stream.Stream<PresenterSnapshot, never, LiveStream> =>
-  Stream.unwrap(Effect.map(Effect.service(LiveStream), (live) => live.presentation(presentationId)))
-
-/** True when `next` should replace `current`: there's nothing yet, or it has a higher revision. */
-export function isNewer<A extends { readonly revision: number }>(next: A, current: A | null | undefined): boolean {
-  return current === null || current === undefined || next.revision > current.revision
-}
-
-/** The newer of two snapshots by revision. */
-export function newest<A extends { readonly revision: number }>(
-  a: A | null | undefined,
-  b: A | null | undefined
-): A | null {
-  if (a === null || a === undefined) return b ?? null
-  if (b === null || b === undefined) return a
-  return b.revision > a.revision ? b : a
-}
-
-/** The snapshots of `live` newer than `first`, and newer than each other: a reconnect can replay older ones. */
-export function newerThan<A extends { readonly revision: number }>(first: A, live: Stream.Stream<A>): Stream.Stream<A> {
-  return Stream.suspend(() => {
-    let revision = first.revision
-    return live.pipe(
-      Stream.filter((snapshot) => {
-        if (snapshot.revision <= revision) return false
-        revision = snapshot.revision
-        return true
+      return LiveStream.of({
+        participant: follow("participant", client.live.participant(), {
+          endWhen: Predicate.isTagged("Unauthorized")
+        }),
+        poll: (pollId) => follow("poll", client.live.poll({ params: { pollId } })),
+        presentation: (presentationId) =>
+          follow("presentation", client.live.presentation({ params: { presentationId } }))
       })
-    )
-  })
+    })
+  )
 }
+
+/** A snapshot that carries the Workshop revision it was taken at. */
+export interface Revisioned {
+  readonly revision: number
+}
+
+/** `first`, then each snapshot of `live` newer than the last one emitted: a reconnect can replay older ones. */
+export const following = <A extends Revisioned>(first: A, live: Stream.Stream<A>): Stream.Stream<A> =>
+  Stream.make(first).pipe(
+    Stream.concat(
+      live.pipe(
+        Stream.mapAccum(
+          () => first.revision,
+          (revision, snapshot) => (snapshot.revision > revision ? [snapshot.revision, [snapshot]] : [revision, []])
+        )
+      )
+    )
+  )
 
 // -----------------------------------------------------------------------------
 // Helpers
@@ -142,24 +121,34 @@ const RESYNC_AFTER_HIDDEN_MS = 5_000
  * Fails with `LiveStreamResync` once the page is visible again after being
  * hidden for at least `RESYNC_AFTER_HIDDEN_MS`. Never completes outside a browser.
  */
-const resyncOnReturn: Effect.Effect<never, LiveStreamResync> = Effect.callback<never, LiveStreamResync>((resume) => {
-  if (typeof document === "undefined") return
-  let hiddenSince = document.visibilityState === "hidden" ? Date.now() : null
-  const onChange = () => {
-    if (document.visibilityState === "hidden") {
-      hiddenSince ??= Date.now()
+const resyncOnReturn: Effect.Effect<never, LiveStreamResync> = Clock.clockWith((clock) =>
+  Effect.callback<never, LiveStreamResync>((resume) => {
+    if (typeof document === "undefined") {
       return
     }
-    const wasHidden = hiddenSince
-    hiddenSince = null
-    if (wasHidden !== null && Date.now() - wasHidden >= RESYNC_AFTER_HIDDEN_MS) {
-      document.removeEventListener("visibilitychange", onChange)
-      resume(Effect.fail(new LiveStreamResync()))
+
+    const now = () => clock.currentTimeMillisUnsafe()
+    let maybeHiddenSince = document.visibilityState === "hidden" ? Option.some(now()) : Option.none<number>()
+    const onChange = () => {
+      if (document.visibilityState === "hidden") {
+        maybeHiddenSince = Option.orElse(maybeHiddenSince, () => Option.some(now()))
+        return
+      }
+
+      const maybeWasHidden = maybeHiddenSince
+      maybeHiddenSince = Option.none()
+
+      if (Option.exists(maybeWasHidden, (hiddenSince) => now() - hiddenSince >= RESYNC_AFTER_HIDDEN_MS)) {
+        document.removeEventListener("visibilitychange", onChange)
+        resume(Effect.fail(new LiveStreamResync()))
+      }
     }
-  }
-  document.addEventListener("visibilitychange", onChange)
-  return Effect.sync(() => document.removeEventListener("visibilitychange", onChange))
-})
+
+    document.addEventListener("visibilitychange", onChange)
+
+    return Effect.sync(() => document.removeEventListener("visibilitychange", onChange))
+  })
+)
 
 const reconnects = Metric.counter("workshop.web.live.reconnects", {
   description: "Live stream reconnects scheduled after a drop",
@@ -173,6 +162,7 @@ function follow<M extends LiveMessage, E, E2>(
   options?: { readonly endWhen?: (error: unknown) => boolean }
 ): Stream.Stream<M["snapshot"]> {
   const endWhen = options?.endWhen ?? (() => false)
+
   return Stream.suspend(() => {
     let attempt = 0
     const connect = Effect.suspend(() =>
@@ -187,6 +177,7 @@ function follow<M extends LiveMessage, E, E2>(
     const reconnecting = Effect.fnUntraced(function*(error: unknown) {
       attempt++
       yield* Metric.update(Metric.withAttributes(reconnects, { [Attr.liveRole]: role }), 1)
+
       if (attempt >= WARN_AFTER_ATTEMPTS) {
         yield* Effect.logWarning("Live stream still reconnecting").pipe(
           Effect.annotateLogs({
@@ -197,6 +188,7 @@ function follow<M extends LiveMessage, E, E2>(
         )
       }
     })
+
     return Stream.unwrap(connect).pipe(
       Stream.tap((message) =>
         Effect.sync(() => {
@@ -227,9 +219,11 @@ function follow<M extends LiveMessage, E, E2>(
 
 /** A link to the server span that pushed a message, from its W3C `traceparent`. */
 function senderLinks(traceparent: string | undefined): ReadonlyArray<Tracer.SpanLink> {
-  if (traceparent === undefined) return []
-  return Option.match(HttpTraceContext.w3c(Headers.fromInput({ traceparent })), {
-    onNone: () => [],
-    onSome: (span) => [{ span, attributes: { "workshop.link": "live.sent" } }]
-  })
+  return Option.fromUndefinedOr(traceparent).pipe(
+    Option.flatMap((traceparent) => HttpTraceContext.w3c(Headers.fromInput({ traceparent }))),
+    Option.match({
+      onNone: () => [],
+      onSome: (span) => [{ span, attributes: { "workshop.link": "live.sent" } }]
+    })
+  )
 }
