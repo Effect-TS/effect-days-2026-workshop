@@ -1,9 +1,10 @@
 /**
- * Embed Keys and the Embed control protocol (ADR 0005).
+ * Embed Keys (ADR 0005).
  *
  * A Facilitator creates an Embed Key on the Dashboard. Its plain secret is
- * shown once; the server keeps only a hash. An Embed sends the secret as a
- * bearer token to activate or close its Poll, and nothing else.
+ * shown once; the server keeps only a hash. A Slidev deck sends the secret as
+ * a bearer token to list the Presentations, read the Join Code, and activate
+ * or close a Poll, and nothing else.
  */
 import { Schema } from "effect"
 import { HttpApiError, HttpApiMiddleware } from "effect/http-api"
@@ -33,7 +34,7 @@ export class EmbedKeyNotFound extends Schema.TaggedError<EmbedKeyNotFound, { rea
   { httpApiStatus: 404 }
 ) {}
 
-/** Path prefix of the Embed control endpoints, the only API endpoints that answer cross-origin requests. */
+/** Path prefix of the Embed control endpoints, which answer cross-origin requests (as does `LIVE_POLLS_PREFIX`). */
 export const EMBED_API_PREFIX = "/api/embed"
 
 /** Fails with `Unauthorized` unless the request carries a valid Embed Key as a bearer token. */
@@ -42,46 +43,8 @@ export class EmbedKeyAuthorization extends HttpApiMiddleware.Service<EmbedKeyAut
   { error: HttpApiError.Unauthorized }
 ) {}
 
-/** The Workshop's current Join Code, returned to an Embed carrying a valid Embed Key. */
+/** The Workshop's current Join Code, returned to a deck carrying a valid Embed Key. */
 export const EmbedJoinInfo = Schema.Struct({
   joinCode: Schema.String
 })
 export type EmbedJoinInfo = typeof EmbedJoinInfo.Type
-
-/**
- * Messages a parent window (the Slidev `<LivePoll>` component) posts to the
- * Embed iframe. The Embed answers each with an `EmbedControlResult`.
- */
-export const EmbedControlMessage = Schema.Struct({
-  type: Schema.Literals(["workshop:activate", "workshop:close"]),
-  embedKey: Schema.String
-})
-export type EmbedControlMessage = typeof EmbedControlMessage.Type
-
-/** What the Embed posts back to its parent after an `EmbedControlMessage`. */
-export const EmbedControlResult = Schema.Struct({
-  type: Schema.Literal("workshop:result"),
-  request: Schema.Literals(["workshop:activate", "workshop:close"]),
-  ok: Schema.Boolean,
-  error: Schema.optional(Schema.String)
-})
-export type EmbedControlResult = typeof EmbedControlResult.Type
-
-/**
- * Message a parent window (the Slidev `<JoinQr>` component) posts to the Join
- * Embed iframe to authorize loading the current Join Code.
- */
-export const EmbedJoinMessage = Schema.Struct({
-  type: Schema.Literal("workshop:join-info"),
-  embedKey: Schema.String
-})
-export type EmbedJoinMessage = typeof EmbedJoinMessage.Type
-
-/** What the Join Embed posts back to its parent after an `EmbedJoinMessage`. */
-export const EmbedJoinResult = Schema.Struct({
-  type: Schema.Literal("workshop:result"),
-  request: Schema.Literal("workshop:join-info"),
-  ok: Schema.Boolean,
-  error: Schema.optional(Schema.String)
-})
-export type EmbedJoinResult = typeof EmbedJoinResult.Type

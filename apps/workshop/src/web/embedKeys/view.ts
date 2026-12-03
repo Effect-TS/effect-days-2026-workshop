@@ -30,7 +30,7 @@ const intro = EmbedKeysPageDef.fragment((h) =>
     h.p
       .class("mt-2 max-w-2xl text-muted-foreground")
       .children(
-        "An Embed Key lets the Embeds in your Slidev deck make their Poll active when you reach its slide. Paste it once on the deck's setup slide, in the browser you present from. It expires after 24 hours."
+        "An Embed Key lets your Slidev deck make a Poll active when you reach its slide, and show the join QR code. Paste it once on the deck's setup slide, in the browser you present from. It expires after 24 hours."
       )
   )
 )

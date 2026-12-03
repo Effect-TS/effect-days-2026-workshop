@@ -16,6 +16,7 @@ import {
   EmbedKeyAuthorization,
   type Facilitator,
   FacilitatorAuthorization,
+  LIVE_POLLS_PREFIX,
   ParticipantAuthorization
 } from "@workshop/domain"
 import { Effect, Layer, Option, Result } from "effect"
@@ -194,15 +195,21 @@ const FacilitatorAuthorizationLayer = Layer.effect(
 )
 
 /**
- * CORS for Embed control only. A Slidev deck on another origin calls it with
- * the Embed Key as a bearer token; no cookie is involved, so any origin may.
- * Every other endpoint keeps the browser's same-origin default.
+ * CORS for what a Slidev deck on another origin calls: Embed control, with
+ * the Embed Key as a bearer token, and a Poll's public live results stream.
+ * No cookie is involved in either, so any origin may. Every other endpoint
+ * keeps the browser's same-origin default.
  */
-const EmbedCorsLayer = HttpRouter.middleware(
+const DeckCorsLayer = HttpRouter.middleware(
   (httpEffect) => {
-    const withCors = embedCors(httpEffect)
+    const withEmbedCors = embedCors(httpEffect)
+    const withLiveCors = liveCors(httpEffect)
     return Effect.flatMap(HttpServerRequest.HttpServerRequest, (request) =>
-      request.url.startsWith(`${EMBED_API_PREFIX}/`) ? withCors : httpEffect
+      request.url.startsWith(`${EMBED_API_PREFIX}/`)
+        ? withEmbedCors
+        : request.url.startsWith(`${LIVE_POLLS_PREFIX}/`)
+          ? withLiveCors
+          : httpEffect
     )
   },
   { global: true }
@@ -214,8 +221,13 @@ const embedCors = HttpMiddleware.cors({
   maxAge: 600
 })
 
+const liveCors = HttpMiddleware.cors({
+  allowedMethods: ["GET"],
+  maxAge: 600
+})
+
 /** Every HttpApi group's handlers and middleware. */
-export const ApiLayer = Layer.mergeAll(HttpApiBuilder.layer(Api), EmbedCorsLayer).pipe(
+export const ApiLayer = Layer.mergeAll(HttpApiBuilder.layer(Api), DeckCorsLayer).pipe(
   Layer.provide([FacilitatorApiLayer, ParticipantApiLayer, ResultsApiLayer, EmbedApiLayer, LiveApiLayer]),
   Layer.provide([FacilitatorAuthorizationLayer, ParticipantAuthorizationLayer, EmbedKeyAuthorizationLayer]),
   Layer.provide(Digest.layerWebCrypto)

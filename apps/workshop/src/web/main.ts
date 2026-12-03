@@ -1,7 +1,6 @@
 import { BrowserHost } from "effect/ui/html"
 import {
   DASHBOARD_PATH,
-  EMBED_JOIN_PATH,
   EMBED_KEYS_PATH,
   JOIN_PATH,
   NEW_PRESENTATION_PARAM,
@@ -15,8 +14,6 @@ import { FetchHttpClient } from "effect/http"
 import { makeApiClient } from "./ApiClient.ts"
 import { DashboardPage } from "./dashboard/DashboardPage.ts"
 import { EmbedKeysPage } from "./embedKeys/EmbedKeysPage.ts"
-import { EmbedPage } from "./EmbedPage.ts"
-import { JoinEmbedPage } from "./JoinEmbedPage.ts"
 import { ParticipantPage } from "./participant/ParticipantPage.ts"
 import { ParticipantsPage } from "./participants/ParticipantsPage.ts"
 import { PresenterPage } from "./presenter/PresenterPage.ts"
@@ -30,7 +27,6 @@ const DEVTOOLS_SERVER = "http://127.0.0.1:4774"
 const app = document.getElementById("app")!
 const isDashboardPath = location.pathname === DASHBOARD_PATH || location.pathname.startsWith(`${DASHBOARD_PATH}/`)
 const resultsMatch = /^\/dashboard\/polls\/(\d+)\/results\/?$/.exec(location.pathname)
-const embedMatch = /^\/embed\/polls\/(\d+)\/?$/.exec(location.pathname)
 const presentMatch = /^\/dashboard\/presentations\/(\d+)\/present\/?$/.exec(location.pathname)
 
 const Main = Layer.unwrap(
@@ -39,21 +35,6 @@ const Main = Layer.unwrap(
       const joinFailed = yield* joinWithCodeFromUrl
 
       return BrowserHost.mount(ParticipantPage, { joinFailed }, app)
-    }
-
-    if (location.pathname === EMBED_JOIN_PATH || location.pathname === `${EMBED_JOIN_PATH}/`) {
-      document.body.classList.add("embed-body")
-      if (new URLSearchParams(location.search).get("theme") === "dark") {
-        document.body.classList.add("embed-dark")
-      }
-
-      return BrowserHost.mount(JoinEmbedPage, {}, app)
-    }
-
-    if (embedMatch !== null) {
-      document.body.classList.add("embed-body")
-
-      return BrowserHost.mount(EmbedPage, { pollId: PollId.make(Number(embedMatch[1])) }, app)
     }
 
     if (location.pathname === PARTICIPANTS_PATH || location.pathname === `${PARTICIPANTS_PATH}/`) {

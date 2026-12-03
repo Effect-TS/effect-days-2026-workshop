@@ -1,32 +1,24 @@
 <!--
-  <JoinQr theme="dark" />
+  <JoinQr />
 
-  Shows the Workshop's live join QR code in a Slidev slide, using the Embed
-  Key entered on the setup slide (`<WorkshopSetup>`). In overview, preview, or
-  print/PDF mode, or without a key, the Join Code is never loaded.
+  Shows the Workshop's live join QR code in a Slidev slide, reading the Join
+  Code with the Embed Key entered on the setup slide (`<WorkshopSetup>`). In
+  overview, preview, or print/PDF mode, or without a key, the Join Code is
+  never loaded: only the app's host shows, so a published deck can't leak it.
 -->
 <script setup lang="ts">
-import { onSlideEnter, onSlideLeave, useIsSlideActive, useNav, useSlideContext } from "@slidev/client"
-import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
+import { onSlideEnter, useIsSlideActive, useNav, useSlideContext } from "@slidev/client"
+import { encode } from "uqr"
+import { computed, ref, watch } from "vue"
 import { shouldActivatePoll } from "./livePollActivation"
-import { appOrigin, embedKey } from "./workshopDeck"
-
-const props = defineProps<{
-  /** Optional theme passed to the embed ("dark" keeps the iframe background transparent). */
-  theme?: "light" | "dark"
-}>()
-
-const RETRY_MS = 1500
-const MAX_ATTEMPTS = 5
-
-const src = appOrigin === null ? null : `${appOrigin}/embed/join${props.theme === "dark" ? "?theme=dark" : ""}`
+import { appOrigin, embedKey, joinUrl, loadJoinCode } from "./workshopDeck"
 
 const { $renderContext } = useSlideContext()
 const { isPrintMode } = useNav()
 const isSlideActive = useIsSlideActive()
 const live = computed(() => shouldActivatePoll({ renderContext: $renderContext.value, printMode: isPrintMode.value }))
 
-const iframe = ref<HTMLIFrameElement>()
+const joinCode = ref<string | null>(null)
 const error = ref<string | null>(null)
 const notice = computed(() => {
   if (appOrigin === null) return "Set workshopApp in the deck's headmatter."
@@ -34,72 +26,63 @@ const notice = computed(() => {
   return error.value
 })
 
-let loaded = false
-let wanted = false
-let attempts = 0
-let retry: ReturnType<typeof setTimeout> | undefined
-
-onSlideEnter(() => {
-  if (!live.value) return
-  wanted = true
-  attempts = 0
-  send()
+const host = appOrigin === null ? "" : new URL(appOrigin).host
+const url = computed(() => (appOrigin === null || joinCode.value === null ? null : joinUrl(appOrigin, joinCode.value)))
+const qr = computed(() => {
+  if (url.value === null) return null
+  const { data, size } = encode(url.value, { ecc: "M", border: 2 })
+  let path = ""
+  data.forEach((row, y) =>
+    row.forEach((dark, x) => {
+      if (dark) path += `M${x} ${y}h1v1h-1z`
+    })
+  )
+  return { size, path }
 })
 
-onSlideLeave(() => {
-  wanted = false
-  clearTimeout(retry)
-})
+let loading = 0
 
-function onLoad() {
-  loaded = true
-  if (live.value && isSlideActive.value) {
-    wanted = true
-    attempts = 0
+async function load() {
+  if (!live.value || embedKey.value === null) return
+  const request = ++loading
+  const result = await loadJoinCode()
+  if (request !== loading) return
+  if ("joinCode" in result) {
+    joinCode.value = result.joinCode
+    error.value = null
+  } else {
+    joinCode.value = null
+    error.value = result.error
   }
-  send()
 }
 
-function send() {
-  clearTimeout(retry)
-  if (!wanted || !loaded || embedKey.value === null || attempts >= MAX_ATTEMPTS) return
-  attempts++
-  iframe.value?.contentWindow?.postMessage({ type: "workshop:join-info", embedKey: embedKey.value }, appOrigin!)
-  retry = setTimeout(send, RETRY_MS)
-}
-
-function onMessage(event: MessageEvent) {
-  if (event.origin !== appOrigin || event.source !== iframe.value?.contentWindow) return
-  const data = event.data
-  if (data?.type !== "workshop:result" || data.request !== "workshop:join-info") return
-  wanted = false
-  clearTimeout(retry)
-  error.value = data.ok ? null : (data.error ?? "The Join Code couldn't be loaded.")
-}
+// Read it again on every visit: the Facilitator may have changed it.
+onSlideEnter(() => void load())
 
 // A key saved on the setup slide in another window arrives here too.
 watch(embedKey, (key) => {
   error.value = null
-  if (key !== null && live.value && isSlideActive.value) {
-    wanted = true
-    attempts = 0
-    send()
-  }
-})
-
-onMounted(() => {
-  window.addEventListener("message", onMessage)
-})
-
-onBeforeUnmount(() => {
-  clearTimeout(retry)
-  window.removeEventListener("message", onMessage)
+  if (key === null) joinCode.value = null
+  else if (isSlideActive.value) void load()
 })
 </script>
 
 <template>
   <div class="join-qr">
-    <iframe v-if="src !== null" ref="iframe" :src="src" title="Workshop join QR code" @load="onLoad" />
+    <template v-if="qr !== null && url !== null">
+      <svg
+        class="join-qr-code"
+        :viewBox="`0 0 ${qr.size} ${qr.size}`"
+        role="img"
+        :aria-label="`QR code for ${url}`"
+        shape-rendering="crispEdges"
+      >
+        <rect :width="qr.size" :height="qr.size" fill="#ffffff" />
+        <path :d="qr.path" fill="#000000" />
+      </svg>
+      <p class="join-qr-url">{{ url.replace(/^https?:\/\//, "") }}</p>
+    </template>
+    <div v-else class="join-qr-placeholder">{{ host }}</div>
     <p v-if="live && notice !== null" class="join-qr-notice">{{ notice }}</p>
   </div>
 </template>
@@ -110,14 +93,46 @@ onBeforeUnmount(() => {
   width: 100%;
   height: 100%;
   min-height: 220px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
 }
 
-.join-qr iframe {
-  width: 100%;
-  height: 100%;
-  min-height: 220px;
-  border: 0;
-  background: transparent;
+.join-qr-code {
+  flex: 1;
+  min-height: 0;
+  max-width: 100%;
+  aspect-ratio: 1 / 1;
+  display: block;
+  border-radius: 12px;
+}
+
+.join-qr-url {
+  margin: 0;
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 14px;
+  text-align: center;
+  overflow-wrap: anywhere;
+  color: var(--fg, #fafafa);
+}
+
+.join-qr-placeholder {
+  flex: 1;
+  min-height: 0;
+  max-width: 100%;
+  aspect-ratio: 1 / 1;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  box-sizing: border-box;
+  border: 1px dashed var(--border-strong, #3f3f46);
+  border-radius: 12px;
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 14px;
+  color: var(--subtle, #71717a);
+  text-align: center;
 }
 
 .join-qr-notice {

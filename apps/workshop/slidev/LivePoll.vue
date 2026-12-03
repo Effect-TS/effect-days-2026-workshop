@@ -2,23 +2,38 @@
   <LivePoll :poll="2" />
 
   Shows the 2nd Poll of the deck's Presentation (chosen on the setup slide,
-  `<WorkshopSetup>`) and makes it the Active Poll when the slide is reached in
-  the play or presenter view (ADR 0005). See README.md.
+  `<WorkshopSetup>`) with its live results, and makes it the Active Poll when
+  the slide is reached in the play or presenter view (ADR 0005). See README.md.
 -->
 <script setup lang="ts">
 import { onSlideEnter, onSlideLeave, useIsSlideActive, useNav, useSlideContext } from "@slidev/client"
-import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from "vue"
 import { pollAtPosition } from "./deckPolls"
+import { cloudWords, decodeResultsMessage, type DeckResults, isNewer, responsesLabel, resultRows } from "./deckResults"
 import { shouldActivatePoll } from "./livePollActivation"
-import { appOrigin, embedKey, loadError, loadPresentations, presentationId, presentations } from "./workshopDeck"
+import {
+  activatePoll,
+  appOrigin,
+  embedKey,
+  loadError,
+  loadPresentations,
+  pollStreamUrl,
+  presentationId,
+  presentations
+} from "./workshopDeck"
 
 const props = defineProps<{
   /** The Poll's position in the Presentation, counting from 1, as ordered on the Dashboard. */
   poll: number | string
 }>()
 
+/** Activation attempts before giving up, and the wait between them. */
+const MAX_ATTEMPTS = 3
 const RETRY_MS = 1500
-const MAX_ATTEMPTS = 5
+/** Wait before reopening a results stream the server refused or ended for good. */
+const RECONNECT_MS = 3000
+/** A page hidden at least this long reconnects when it comes back: its stream may have died silently. */
+const RESYNC_AFTER_HIDDEN_MS = 10_000
 
 const { $renderContext } = useSlideContext()
 const { isPrintMode } = useNav()
@@ -30,9 +45,7 @@ const lookup = computed(() =>
     ? null
     : pollAtPosition(presentations.value, presentationId.value, Number(props.poll))
 )
-const src = computed(() =>
-  appOrigin !== null && lookup.value?._tag === "Found" ? `${appOrigin}/embed/polls/${lookup.value.pollId}` : null
-)
+const pollId = computed(() => (lookup.value?._tag === "Found" ? lookup.value.pollId : null))
 const notice = computed(() => {
   if (appOrigin === null) return "Set workshopApp in the deck's headmatter."
   if (embedKey.value === null) return "No Embed Key yet. Enter it on the setup slide."
@@ -45,11 +58,18 @@ const notice = computed(() => {
   return null
 })
 
-const iframe = ref<HTMLIFrameElement>()
-const error = ref<string | null>(null)
+const results = shallowRef<DeckResults | null>(null)
+const activationError = ref<string | null>(null)
+const streamError = ref<string | null>(null)
 
-let loaded = false
-let wanted = false
+const rows = computed(() => (results.value === null ? [] : resultRows(results.value)))
+const words = computed(() => (results.value === null ? [] : cloudWords(results.value)))
+
+// -----------------------------------------------------------------------------
+// Activation: entering the slide in the play or presenter view
+// -----------------------------------------------------------------------------
+
+let wantActivation = false
 let attempts = 0
 let retry: ReturnType<typeof setTimeout> | undefined
 
@@ -58,88 +78,330 @@ onSlideEnter(async () => {
   // Pick up any reordering on the Dashboard before activating.
   await loadPresentations()
   if (!isSlideActive.value) return
-  wanted = true
+  wantActivation = true
   attempts = 0
-  send()
+  void activate()
 })
 
 onSlideLeave(() => {
-  wanted = false
+  wantActivation = false
   clearTimeout(retry)
 })
 
-// Sync, so a message is never sent to an iframe that is about to load another Poll.
-watch(
-  src,
-  () => {
-    loaded = false
-    error.value = null
-  },
-  { flush: "sync" }
+// The Poll may be found only after the slide was entered: once the Presentations load, or when it moved.
+watch(pollId, () => {
+  activationError.value = null
+  if (wantActivation) {
+    attempts = 0
+    void activate()
+  }
+})
+
+async function activate() {
+  clearTimeout(retry)
+  const id = pollId.value
+  if (!wantActivation || id === null || attempts >= MAX_ATTEMPTS) return
+  attempts++
+  const error = await activatePoll(id)
+  if (!wantActivation || pollId.value !== id) return
+  activationError.value = error
+  if (error === null) wantActivation = false
+  else retry = setTimeout(activate, RETRY_MS)
+}
+
+// -----------------------------------------------------------------------------
+// Live results: one stream while the slide is showing (or printing)
+// -----------------------------------------------------------------------------
+
+const streamUrl = computed(() =>
+  appOrigin !== null && pollId.value !== null && (isSlideActive.value || isPrintMode.value)
+    ? pollStreamUrl(appOrigin, pollId.value)
+    : null
 )
 
-function onLoad() {
-  loaded = true
-  // The iframe may load after the slide was entered: once the Presentations load, or when its Poll moved.
-  if (live.value && isSlideActive.value) {
-    wanted = true
-    attempts = 0
+let source: EventSource | null = null
+let reconnect: ReturnType<typeof setTimeout> | undefined
+let hiddenAt: number | null = null
+
+function open(url: string) {
+  close()
+  const stream = new EventSource(url)
+  stream.onmessage = (event) => {
+    const next = decodeResultsMessage(event.data)
+    if (next === null || next.pollId !== pollId.value || !isNewer(next, results.value)) return
+    results.value = next
+    streamError.value = null
   }
-  send()
+  stream.onerror = () => {
+    // While CONNECTING the browser retries on its own. CLOSED means it gave up
+    // (an error status, or not an event stream), so try again later.
+    if (stream.readyState !== EventSource.CLOSED) return
+    streamError.value = "Live results are unavailable. Retrying…"
+    reconnect = setTimeout(() => open(url), RECONNECT_MS)
+  }
+  source = stream
 }
 
-/**
- * Posts the activate message until the Embed answers. The Embed may still be
- * starting when the iframe loads; activation is idempotent, so resending is safe.
- */
-function send() {
-  clearTimeout(retry)
-  if (!wanted || !loaded || embedKey.value === null || src.value === null || attempts >= MAX_ATTEMPTS) return
-  attempts++
-  iframe.value?.contentWindow?.postMessage({ type: "workshop:activate", embedKey: embedKey.value }, appOrigin!)
-  retry = setTimeout(send, RETRY_MS)
+function close() {
+  clearTimeout(reconnect)
+  source?.close()
+  source = null
 }
 
-function onMessage(event: MessageEvent) {
-  if (event.origin !== appOrigin || event.source !== iframe.value?.contentWindow) return
-  const data = event.data
-  if (data?.type !== "workshop:result" || data.request !== "workshop:activate") return
-  wanted = false
-  clearTimeout(retry)
-  error.value = data.ok ? null : (data.error ?? "The Poll couldn't be activated.")
+watch(
+  streamUrl,
+  (url) => {
+    streamError.value = null
+    if (url === null) close()
+    else open(url)
+  },
+  { immediate: true }
+)
+
+watch(pollId, () => {
+  results.value = null
+})
+
+function onVisibilityChange() {
+  if (document.visibilityState === "hidden") {
+    hiddenAt = Date.now()
+    return
+  }
+  const wasHidden = hiddenAt !== null && Date.now() - hiddenAt >= RESYNC_AFTER_HIDDEN_MS
+  hiddenAt = null
+  // A new connection starts with the current results.
+  if (wasHidden && streamUrl.value !== null) open(streamUrl.value)
 }
 
 onMounted(() => {
-  window.addEventListener("message", onMessage)
+  document.addEventListener("visibilitychange", onVisibilityChange)
   if (presentations.value === null) void loadPresentations()
 })
 
 onBeforeUnmount(() => {
   clearTimeout(retry)
-  window.removeEventListener("message", onMessage)
+  close()
+  document.removeEventListener("visibilitychange", onVisibilityChange)
 })
 </script>
 
 <template>
   <div class="live-poll">
-    <iframe v-if="src !== null" ref="iframe" :src="src" title="Live Poll results" @load="onLoad" />
-    <p v-if="live && (notice ?? error) !== null" class="live-poll-notice">{{ notice ?? error }}</p>
+    <template v-if="results !== null">
+      <h2 class="live-poll-question">{{ results.question }}</h2>
+      <div v-if="results.hidden" class="live-poll-hidden">
+        <p class="live-poll-hidden-label">Results hidden</p>
+        <p class="live-poll-total">{{ responsesLabel(results.total) }}</p>
+      </div>
+      <div v-else-if="results.kind === 'wordCloud'" class="live-poll-cloud">
+        <p v-if="words.length === 0" class="live-poll-empty">No entries yet.</p>
+        <ul v-else>
+          <li
+            v-for="word in words"
+            :key="word.text"
+            :style="{ fontSize: `${word.size}em` }"
+            :title="`${word.text}: ${word.count}`"
+          >
+            {{ word.text }}
+          </li>
+        </ul>
+        <p class="live-poll-total">{{ responsesLabel(results.total) }}</p>
+      </div>
+      <div v-else class="live-poll-rows">
+        <ol>
+          <li v-for="row in rows" :key="row.key" :class="{ leading: row.leading }">
+            <div class="fill" :style="{ width: `${row.share}%` }" />
+            <span class="key">{{ row.key }}</span>
+            <span class="label">{{ row.label }}</span>
+            <span class="percent">{{ row.share }}%</span>
+            <span class="count">{{ row.count }}</span>
+          </li>
+        </ol>
+        <p class="live-poll-total">{{ responsesLabel(results.total) }}</p>
+      </div>
+    </template>
+    <p v-if="live && (notice ?? activationError ?? streamError) !== null" class="live-poll-notice">
+      {{ notice ?? activationError ?? streamError }}
+    </p>
   </div>
 </template>
 
 <style scoped>
+/* Colors come from the deck's tokens when it defines them (see style.css), with zinc and emerald fallbacks. */
 .live-poll {
+  --lp-fg: var(--fg, #fafafa);
+  --lp-fg-2: var(--fg-2, #d4d4d8);
+  --lp-muted: var(--muted, #a1a1aa);
+  --lp-subtle: var(--subtle, #71717a);
+  --lp-border: var(--border, #27272a);
+  --lp-brand: var(--brand, oklch(0.765 0.177 163.223));
+
   position: relative;
   width: 100%;
   height: 100%;
   min-height: 20rem;
+  display: flex;
+  flex-direction: column;
+  color: var(--lp-fg);
 }
 
-.live-poll iframe {
-  width: 100%;
-  height: 100%;
-  min-height: 20rem;
-  border: 0;
+.live-poll-question {
+  margin: 0 0 16px;
+  max-width: 1050px;
+  font-size: 46px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+}
+
+.live-poll-rows,
+.live-poll-cloud,
+.live-poll-hidden {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.live-poll-rows ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.live-poll-rows li {
+  position: relative;
+  flex: 0 1 74px;
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+  gap: 0.75em;
+  padding: 0 1.1em;
+  border: 1px solid var(--lp-border);
+  border-radius: 12px;
+  overflow: hidden;
+  background: rgb(24 24 27 / 0.6);
+  font-size: 23px;
+}
+
+.live-poll-rows li > :not(.fill) {
+  position: relative;
+}
+
+.live-poll-rows .fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: rgb(113 113 122 / 0.18);
+  border-right: 2px solid #52525b;
+  transition: width 0.4s ease;
+}
+
+.live-poll-rows .key,
+.live-poll-rows .count {
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 0.62em;
+  color: var(--lp-subtle);
+  font-variant-numeric: tabular-nums;
+}
+
+.live-poll-rows .key {
+  width: 1.4em;
+}
+
+.live-poll-rows .count {
+  width: 3.2em;
+  text-align: right;
+}
+
+.live-poll-rows .label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+}
+
+.live-poll-rows .percent {
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 1.3em;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.live-poll-rows li.leading {
+  border-color: color-mix(in srgb, var(--lp-brand) 45%, var(--lp-border));
+}
+
+.live-poll-rows li.leading .fill {
+  background: color-mix(in srgb, var(--lp-brand) 20%, transparent);
+  border-right-color: var(--lp-brand);
+}
+
+.live-poll-rows li.leading .key {
+  color: var(--lp-brand);
+}
+
+.live-poll-total {
+  margin: 18px 0 0;
+  text-align: right;
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--lp-fg-2);
+}
+
+.live-poll-cloud ul {
+  list-style: none;
+  margin: 0;
+  padding: 16px 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 0.25em 0.75em;
+  font-size: 26px;
+  line-height: 1.1;
+}
+
+.live-poll-cloud li {
+  font-weight: 700;
+  color: var(--lp-fg);
+}
+
+.live-poll-cloud li:nth-child(3n + 2) {
+  color: var(--lp-fg-2);
+}
+
+.live-poll-cloud li:nth-child(3n) {
+  color: var(--lp-muted);
+}
+
+.live-poll-empty {
+  margin: 0;
+  text-align: center;
+  color: var(--lp-muted);
+}
+
+.live-poll-hidden {
+  align-items: center;
+  text-align: center;
+}
+
+.live-poll-hidden-label {
+  margin: 0 0 8px;
+  font-size: 40px;
+  font-weight: 600;
+}
+
+.live-poll-hidden .live-poll-total {
+  margin: 0;
+  text-align: center;
 }
 
 .live-poll-notice {
