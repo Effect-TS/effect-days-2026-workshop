@@ -1,7 +1,7 @@
 import { assert, describe, it } from "@effect/vitest"
 import { Data, Effect, Tracer } from "effect"
 import { HttpClient, HttpClientRequest, HttpClientResponse, UrlParams } from "effect/http"
-import { redactedUrlParams, withOutcome } from "../src/web/Spans.ts"
+import { redactedUrlParams, withOutcome } from "../src/web/telemetry/Spans.ts"
 
 describe("Browser spans", () => {
   it.effect("client spans record the Join Code as REDACTED in url.full and url.query", () =>

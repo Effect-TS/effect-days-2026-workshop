@@ -6,7 +6,7 @@ Live audience polling for the Effect Days 2026 workshop: a full-stack Effect app
 
 - `packages/domain/`: shared domain models and the `HttpApi` definition (`@workshop/domain`), used by the server, the browser and the tests.
 - `apps/workshop/src/server/`: the API handlers, the Workshop room service, the stateless Worker that hosts the `HttpApi` (live updates as SSE), and the SQLite-backed `WorkshopObject` Durable Object that holds state and fans out live updates over DO RPC.
-- `apps/workshop/src/web/`: the frontend, built with Effect UI and Vite.
+- `apps/workshop/src/web/`: the frontend, built with Effect UI and Vite and laid out as the Effect UI guides describe: `App.ts` and `routes.ts`, `pages/` mirroring the URLs, `queries/`, `components/` and feature folders. UI tests (Stories, Scenes, Plays) sit beside their sources.
 - `apps/workshop/test/`: integration tests that run the real API in-process against Node SQLite.
 - `apps/workshop/alchemy.run.ts`: the infrastructure, defined with Alchemy.
 
@@ -22,6 +22,8 @@ Run from the repo root with pnpm.
 ## Effect guidance
 
 Before writing or changing Effect code, read `.repos/effect/LLMS.md` and follow it. For any API you are unsure of, read its source, tests and examples in `.repos/effect/` (`packages/effect`, `packages/platform`, `packages/sql`, `packages/ui`, `ai-docs/`) instead of guessing or searching the web. For infrastructure in `alchemy.run.ts`, read `.repos/alchemy-effect/` (`packages/cloudflare`, `examples/`).
+
+The web app follows the Effect UI guides in `.repos/effect/ai-docs/src/90_ui/` as its baseline, not only as API reference. Before changing `apps/workshop/src/web/`, read `index.md` and each chapter's `LLMS.md` there, and follow the guide for the kind of change: project structure (`02_composition/70_project-structure.ts`), routing, data and stream queries, the kit, and testing with Stories, Scenes and Plays.
 
 ## Vendored source
 

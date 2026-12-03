@@ -1,0 +1,13 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "lib": ["ES2024", "DOM", "DOM.Iterable"],
+    "types": ["node"],
+    "tsBuildInfoFile": "node_modules/.tsbuildinfo/web-test.tsbuildinfo"
+  },
+  "references": [{ "path": "../../packages/domain" }],
+  // The web app's tests, which can run the real API in-process (`test/TestApp.ts`).
+  "include": ["src/web", "src/server", "test/TestApp.ts"]
+}

@@ -2,6 +2,11 @@
   "name": "@workshop/app",
   "private": true,
   "type": "module",
+  "imports": {
+    "#components/*": "./src/web/components/*.ts",
+    "#domain/*": "./src/web/domain/*.ts",
+    "#queries/*": "./src/web/queries/*.ts"
+  },
   "scripts": {
     "build": "vite build",
     "dev": "pnpm run \"/^dev:/\"",

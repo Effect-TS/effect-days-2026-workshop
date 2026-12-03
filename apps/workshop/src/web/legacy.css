@@ -272,7 +272,7 @@ body {
   cursor: pointer;
 }
 
-.answer-option.chosen {
+.answer-option[data-pressed] {
   border-color: #111827;
   background: #111827;
   color: #ffffff;
