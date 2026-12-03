@@ -98,14 +98,14 @@ export const PollTable = (
           .class("py-3 pr-2 max-lg:hidden")
           .attr(
             "title",
-            poll.hiddenResults
-              ? poll.resultsRevealed
-                ? "Hidden Results, revealed"
-                : "Results hidden"
-              : "Results shown"
+            {
+              shown: "Results shown",
+              hidden: "Results hidden",
+              revealed: "Hidden Results, revealed"
+            }[poll.resultsVisibility]
           )
           .children(
-            poll.hiddenResults && !poll.resultsRevealed
+            poll.resultsVisibility === "hidden"
               ? Icon(h, "eyeOff").class("size-3.5 text-hidden")
               : Icon(h, "eye").class("size-3.5 text-border-strong")
           ),

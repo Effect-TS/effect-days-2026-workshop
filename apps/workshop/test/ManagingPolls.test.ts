@@ -25,6 +25,7 @@ describe("Managing Polls", () => {
       )
       assert.strictEqual(edited.options[0]!.id, poll.options[0]!.id)
       assert.strictEqual(invalid._tag, "InvalidPoll")
+      assert.deepStrictEqual(TestApp.reasonOf(invalid), { _tag: "OptionCount", min: 2, max: 10 })
       assert.deepStrictEqual(listed?.polls, [edited])
     })
   )
@@ -166,7 +167,9 @@ describe("Managing Polls", () => {
         ["Third", "First", "Second"]
       )
       assert.strictEqual(missing._tag, "InvalidPoll")
+      assert.deepStrictEqual(TestApp.reasonOf(missing), { _tag: "PollOrderMismatch" })
       assert.strictEqual(foreign._tag, "InvalidPoll")
+      assert.deepStrictEqual(TestApp.reasonOf(foreign), { _tag: "PollOrderMismatch" })
       assert.deepStrictEqual(listed?.polls, reordered.polls)
       assert.deepStrictEqual(
         afterAdd?.polls.map((poll) => poll.id),

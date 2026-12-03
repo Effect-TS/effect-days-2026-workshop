@@ -67,6 +67,7 @@ export const makeAppWith = Effect.fnUntraced(function* (appOptions?: AppOptions)
           Layer.provide(Digest.layerWebCrypto)
         )
   const tracer = appOptions?.spans === undefined ? undefined : recordingTracer(appOptions.spans)
+
   const app = HttpRouter.toWebHandler(
     ApiLayer.pipe(
       Layer.provide([LiveStreamsLayer, ParticipantIdentity.ParticipantIdentityLayer, EmbedKeys.EmbedKeysLayer]),
@@ -82,6 +83,7 @@ export const makeAppWith = Effect.fnUntraced(function* (appOptions?: AppOptions)
     { disableLogger: true }
   )
   yield* Effect.addFinalizer(() => Effect.promise(app.dispose))
+
   // Server spans get the same names as in the Worker and the Durable Object.
   const baseContext = Context.make(Clock.Clock, clock).pipe(
     Context.add(HttpMiddleware.SpanNameGenerator, HttpTracing.serverSpanName)
@@ -102,23 +104,29 @@ export const makeAppWith = Effect.fnUntraced(function* (appOptions?: AppOptions)
       if (cookieHeader !== undefined) {
         request.headers.set("cookie", cookieHeader)
       }
+
       if (options?.facilitatorEmail !== undefined) {
         request.headers.set(STAND_IN_FACILITATOR_HEADER, options.facilitatorEmail)
       }
+
       if (options?.accessJwt !== undefined) {
         request.headers.set(CLOUDFLARE_ACCESS_JWT_HEADER, options.accessJwt)
       }
+
       if (options?.embedKey !== undefined) {
         request.headers.set("authorization", `Bearer ${options.embedKey}`)
       }
+
       const response = await handle(request)
       applySetCookies(cookies, response.headers)
+
       return response
     }
 
     const httpClient = (yield* HttpClient.HttpClient.pipe(Effect.provide(FetchHttpClient.layer))).pipe(
       HttpClient.transformResponse(Effect.provideService(FetchHttpClient.Fetch, fetchFromApp))
     )
+
     return yield* HttpApiClient.makeWith(Api, { httpClient, baseUrl: "http://localhost" })
   })
 
@@ -144,17 +152,24 @@ export type ApiClient = HttpApiClient.ForApi<typeof Api>
 export const makeParticipant = Effect.fnUntraced(function* (makeClient: Effect.Effect<ApiClient>) {
   const client = yield* makeClient
   yield* client.participant.join({ payload: { joinCode: TEST_JOIN_CODE } })
+
   return client
 })
 
 /** A Participant snapshot's own Response as a plain object, or null. */
 export const responseOf = (snapshot: ParticipantSnapshot) => {
   const response = snapshot.response
-  if (response === null) return null
+  if (response === null) {
+    return null
+  }
+
   return response.text === null
     ? { pollId: response.pollId, optionId: response.optionId }
     : { pollId: response.pollId, text: response.text }
 }
+
+/** Why an `InvalidPoll` or `InvalidResponse` refused a call: its `reason`. */
+export const reasonOf = (error: object): unknown => ("reason" in error ? error.reason : undefined)
 
 /** A Word Cloud results snapshot's entries as plain objects. */
 export const entriesOf = (results: ResultsSnapshot) =>
@@ -196,6 +211,7 @@ export const follow = Effect.fnUntraced(function* <A, E, E2>(open: Effect.Effect
     )
   ).pipe(Effect.forkScoped)
   yield* Deferred.await(first)
+
   return {
     messages: Effect.sync((): ReadonlyArray<A> => [...messages]),
     close: Effect.andThen(Fiber.interrupt(fiber), delivered)
@@ -242,15 +258,22 @@ const TestConfigLayer = Layer.succeed(
 function applySetCookies(jar: Map<string, string>, headers: Headers): void {
   for (const header of headers.getSetCookie()) {
     const [pair, ...attrs] = header.split(";").map((part) => part.trim())
-    if (!pair) continue
+    if (!pair) {
+      continue
+    }
+
     const eq = pair.indexOf("=")
-    if (eq === -1) continue
+    if (eq === -1) {
+      continue
+    }
+
     const name = pair.slice(0, eq)
     const value = pair.slice(eq + 1)
     const expired = attrs.some((attr) => {
       const lower = attr.toLowerCase()
       return lower === "max-age=0" || lower.startsWith("expires=thu, 01 jan 1970")
     })
+
     if (expired || value === "") {
       jar.delete(name)
     } else {
@@ -260,6 +283,9 @@ function applySetCookies(jar: Map<string, string>, headers: Headers): void {
 }
 
 function formatCookieHeader(jar: Map<string, string>): string | undefined {
-  if (jar.size === 0) return undefined
-  return Array.from(jar.entries(), ([k, v]) => `${k}=${v}`).join("; ")
+  if (jar.size === 0) {
+    return undefined
+  }
+
+  return globalThis.Array.from(jar.entries(), ([k, v]) => `${k}=${v}`).join("; ")
 }

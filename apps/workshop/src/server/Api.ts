@@ -144,9 +144,12 @@ const EmbedKeyAuthorizationLayer = Layer.effect(
       if (authorization === undefined || authorization.length === 0) {
         return Effect.succeed(Result.fail<Auth.AuthReason>("missing"))
       }
+
       const match = /^Bearer\s+(\S+)$/i.exec(authorization)
+
       return match === null ? Effect.succeed(Result.fail<Auth.AuthReason>("malformed")) : embedKeys.verify(match[1]!)
     }
+
     return EmbedKeyAuthorization.of((httpEffect) =>
       Effect.flatMap(
         authorize("embedKey", verify, (embedKeyId) => Effect.succeed({ [Telemetry.Attr.embedKeyId]: embedKeyId })),
@@ -182,6 +185,7 @@ const FacilitatorAuthorizationLayer = Layer.effect(
       Effect.map(Auth.facilitatorId(facilitator.email).pipe(Effect.provideService(Digest.Digest, digest)), (id) => ({
         [Telemetry.Attr.facilitatorId]: id
       }))
+
     return FacilitatorAuthorization.of((httpEffect) =>
       Effect.flatMap(authorize("facilitator", identity.identify, attributes), ({ identity, asActor }) =>
         asActor(Effect.provideService(httpEffect, CurrentFacilitator, identity))
@@ -244,12 +248,15 @@ const authorize = Effect.fnUntraced(function* <S, IE>(
   identityAttributes: (identity: S) => Effect.Effect<Record<string, unknown>>
 ) {
   const request = yield* HttpServerRequest.HttpServerRequest
-  const identity = yield* Auth.authenticate(gate, identify(request))
-  if (Option.isNone(identity)) {
+  const maybeIdentity = yield* Auth.authenticate(gate, identify(request))
+  if (Option.isNone(maybeIdentity)) {
     return yield* new HttpApiError.Unauthorized()
   }
-  const attributes = yield* identityAttributes(identity.value)
-  return { identity: identity.value, asActor: Telemetry.asActor(actorOf[gate], attributes) }
+
+  const identity = maybeIdentity.value
+  const attributes = yield* identityAttributes(identity)
+
+  return { identity, asActor: Telemetry.asActor(actorOf[gate], attributes) }
 })
 
 /**

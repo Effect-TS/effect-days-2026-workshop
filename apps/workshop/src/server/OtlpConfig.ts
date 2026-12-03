@@ -10,7 +10,7 @@
  *
  * No Docker or Node imports: the Worker bundles this module.
  */
-import { Config, Context, Effect, Option, Redacted } from "effect"
+import { Array, Config, Context, Effect, Option, Redacted } from "effect"
 
 /** An OTLP/HTTP collector: its base URL and the headers to send it (`key=value,...`, values URL-encoded). */
 export interface OtlpTarget {
@@ -41,21 +41,26 @@ export const OtlpTarget: Config.Config<Option.Option<OtlpTarget>> = Config.all({
 )
 
 /** A target's headers as a record, parsed as the OTLP exporters parse `OTEL_EXPORTER_OTLP_HEADERS`. */
-export const headersOf = (target: OtlpTarget): Record<string, string> => {
-  const headers: Record<string, string> = {}
-  if (Option.isNone(target.headers)) return headers
-  for (const entry of Redacted.value(target.headers.value).split(",")) {
-    const eq = entry.indexOf("=")
-    const key = entry.slice(0, eq).trim()
-    if (eq === -1 || key === "") continue
-    const value = entry.slice(eq + 1).trim()
-    try {
-      headers[key] = decodeURIComponent(value)
-    } catch {
-      headers[key] = value
-    }
+export const headersOf = (target: OtlpTarget): Record<string, string> =>
+  Option.match(target.headers, {
+    onNone: () => ({}),
+    onSome: (headers) => Object.fromEntries(Array.getSomes(Array.map(Redacted.value(headers).split(","), parseHeader)))
+  })
+
+/** One `key=value` entry of `OTEL_EXPORTER_OTLP_HEADERS`, its value URL-decoded when it can be; none without a key. */
+const parseHeader = (entry: string): Option.Option<readonly [string, string]> => {
+  const eq = entry.indexOf("=")
+  const key = entry.slice(0, eq).trim()
+  if (eq === -1 || key === "") {
+    return Option.none()
   }
-  return headers
+
+  const value = entry.slice(eq + 1).trim()
+  try {
+    return Option.some([key, decodeURIComponent(value)])
+  } catch {
+    return Option.some([key, value])
+  }
 }
 
 /**
@@ -74,14 +79,20 @@ export const LocalCollector = Context.Reference<Option.Option<string>>("workshop
  * Headers are bound as a secret.
  */
 export const envBindings = Effect.gen(function* () {
-  const configured = yield* OtlpTarget
-  const local = yield* LocalCollector
-  const target = Option.isSome(configured)
-    ? configured
-    : Option.map(local, (endpoint): OtlpTarget => ({ endpoint, headers: Option.none() }))
-  if (Option.isNone(target)) return {}
+  const maybeConfigured = yield* OtlpTarget
+  const maybeLocal = yield* LocalCollector
+
+  const maybeTarget = Option.orElse(maybeConfigured, () =>
+    Option.map(maybeLocal, (endpoint): OtlpTarget => ({ endpoint, headers: Option.none() }))
+  )
+  if (Option.isNone(maybeTarget)) {
+    return {}
+  }
+
+  const target = maybeTarget.value
+
   return {
-    OTEL_EXPORTER_OTLP_ENDPOINT: target.value.endpoint,
-    ...(Option.isSome(target.value.headers) ? { OTEL_EXPORTER_OTLP_HEADERS: target.value.headers.value } : {})
+    OTEL_EXPORTER_OTLP_ENDPOINT: target.endpoint,
+    ...(Option.isSome(target.headers) ? { OTEL_EXPORTER_OTLP_HEADERS: target.headers.value } : {})
   }
 })

@@ -25,6 +25,14 @@ export type PollStatus = typeof PollStatus.Type
 export const PollKind = Schema.Literals(["multipleChoice", "wordCloud"])
 export type PollKind = typeof PollKind.Type
 
+/**
+ * Whether results views show a Poll's results. Shown: Hidden Results is off.
+ * Hidden: only the total, until a Facilitator reveals them. Revealed: revealed
+ * since Hidden Results was last turned on.
+ */
+export const ResultsVisibility = Schema.Literals(["shown", "hidden", "revealed"])
+export type ResultsVisibility = typeof ResultsVisibility.Type
+
 export const PollOption = Schema.Struct({
   id: PollOptionId,
   label: Schema.String
@@ -40,10 +48,7 @@ export const Poll = Schema.Struct({
   options: Schema.Array(PollOption),
   status: PollStatus,
   responseCount: Schema.Int,
-  /** Results views show only the total until a Facilitator reveals them. */
-  hiddenResults: Schema.Boolean,
-  /** Revealed since Hidden Results was last turned on. */
-  resultsRevealed: Schema.Boolean
+  resultsVisibility: ResultsVisibility
 })
 export type Poll = typeof Poll.Type
 
@@ -60,9 +65,28 @@ export class InvalidPresentation extends Schema.TaggedError<InvalidPresentation,
   { httpApiStatus: 400 }
 ) {}
 
+/** Why a Poll, or a change to one, was refused. */
+export const InvalidPollReason = Schema.TaggedUnion({
+  /** The question is blank or longer than `max` characters. */
+  QuestionLength: { max: Schema.Int },
+  /** A Multiple Choice Poll has fewer than `min` or more than `max` options. */
+  OptionCount: { min: Schema.Int, max: Schema.Int },
+  /** An option label is blank or longer than `max` characters. */
+  OptionLabelLength: { max: Schema.Int },
+  /** A Word Cloud Poll was given options. */
+  WordCloudHasOptions: {},
+  /** A reorder didn't list each of the Presentation's Polls exactly once. */
+  PollOrderMismatch: {},
+  /** An entry to hide is blank or longer than `max` characters after normalising. */
+  EntryLength: { max: Schema.Int },
+  /** Only a Word Cloud Poll has entries to hide. */
+  NotWordCloud: {}
+})
+export type InvalidPollReason = typeof InvalidPollReason.Type
+
 export class InvalidPoll extends Schema.TaggedError<InvalidPoll, { readonly brand: unique symbol }>()(
   "InvalidPoll",
-  { message: Schema.String },
+  { reason: InvalidPollReason },
   { httpApiStatus: 400 }
 ) {}
 

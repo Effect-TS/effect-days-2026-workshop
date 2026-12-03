@@ -16,7 +16,7 @@ describe("Hidden Results", () => {
       })
       const results = yield* (yield* makeClient).results.getResults({ params: { pollId: poll.id } })
 
-      assert.isTrue(updated.hiddenResults)
+      assert.strictEqual(updated.resultsVisibility, "hidden")
       assert.isTrue(results.hidden)
       assert.deepStrictEqual(counts(results), [
         ["Tabs", null],
@@ -33,10 +33,11 @@ describe("Hidden Results", () => {
       const poll = yield* answeredPoll(facilitator, makeClient)
       yield* facilitator.setHiddenResults({ params: { pollId: poll.id }, payload: { hiddenResults: true } })
 
-      yield* facilitator.revealResults({ params: { pollId: poll.id } })
+      const revealed = yield* facilitator.revealResults({ params: { pollId: poll.id } })
       const results = yield* (yield* makeClient).results.getResults({ params: { pollId: poll.id } })
       const snapshot = yield* facilitator.getPresenter({ params: { presentationId: poll.presentationId } })
 
+      assert.strictEqual(revealed.resultsVisibility, "revealed")
       for (const shown of [results, snapshot.activePoll!]) {
         assert.isFalse(shown.hidden)
         assert.deepStrictEqual(counts(shown), [
@@ -96,7 +97,23 @@ describe("Hidden Results", () => {
         ["Tabs", 1],
         ["Spaces", 2]
       ])
-      assert.isFalse(presentation!.polls[0]!.hiddenResults)
+      assert.strictEqual(presentation!.polls[0]!.resultsVisibility, "shown")
+    })
+  )
+
+  it.effect("revealing results that aren't hidden changes nothing", () =>
+    Effect.gen(function* () {
+      const { makeClient, makeFacilitatorClient } = yield* TestApp.makeApp
+      const { facilitator } = yield* makeFacilitatorClient()
+      const poll = yield* answeredPoll(facilitator, makeClient)
+
+      const revealed = yield* facilitator.revealResults({ params: { pollId: poll.id } })
+      yield* facilitator.setHiddenResults({ params: { pollId: poll.id }, payload: { hiddenResults: true } })
+      const results = yield* facilitator.getPresenter({ params: { presentationId: poll.presentationId } })
+
+      assert.strictEqual(revealed.resultsVisibility, "shown")
+      assert.strictEqual(revealed.responseCount, 3)
+      assert.isTrue(results.activePoll?.hidden)
     })
   )
 
@@ -130,6 +147,7 @@ const answeredPoll = Effect.fnUntraced(function* (
     const participant = yield* TestApp.makeParticipant(makeClient)
     yield* participant.participant.respond({ params: { pollId: poll.id }, payload: { optionId } })
   }
+
   return poll
 })
 

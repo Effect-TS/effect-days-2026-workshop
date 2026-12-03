@@ -122,9 +122,15 @@ export const asActor =
 
 /** The `traceparent` of the current span, or undefined when nothing is exporting it. */
 export const currentTraceparent: Effect.Effect<string | undefined> = Effect.gen(function* () {
-  if ((yield* Tracer.Tracer) === Tracer.nativeTracer) return undefined
-  const span = yield* Effect.option(Effect.currentSpan)
-  return Option.isSome(span) && span.value.sampled ? HttpTraceContext.toHeaders(span.value).traceparent : undefined
+  if ((yield* Tracer.Tracer) === Tracer.nativeTracer) {
+    return undefined
+  }
+
+  const maybeSpan = yield* Effect.option(Effect.currentSpan)
+
+  return Option.isSome(maybeSpan) && maybeSpan.value.sampled
+    ? HttpTraceContext.toHeaders(maybeSpan.value).traceparent
+    : undefined
 })
 
 /**

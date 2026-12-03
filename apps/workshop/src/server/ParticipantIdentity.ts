@@ -63,17 +63,20 @@ export const make = Effect.gen(function* () {
     const joinCodeVersion = yield* room
       .verifyJoinCode(joinCode)
       .pipe(Effect.tapError(() => Telemetry.count(Telemetry.joins, { outcome: "InvalidJoinCode", returning: "false" })))
+
     // A device that is already a Participant (scanning the QR code again, or
     // joining again after the Join Code changed) stays the same Participant.
     const existing = yield* identify(yield* HttpServerRequest.HttpServerRequest)
     const returning = Result.isSuccess(existing)
     const participantId = returning ? existing.success.id : ParticipantId.make(yield* random.uuidV4())
+
     yield* Effect.annotateCurrentSpan({
       [Telemetry.Attr.participantId]: participantId,
       [Telemetry.Attr.joinReturning]: returning,
       [Telemetry.Attr.joinCodeVersion]: joinCodeVersion
     })
     yield* Telemetry.count(Telemetry.joins, { outcome: "joined", returning: String(returning) })
+
     const expiresAt = (yield* Clock.currentTimeMillis) + lifetimeMillis
     const payload = `${participantId}.${expiresAt}.${joinCodeVersion}`
     const value = `${payload}.${yield* sign(payload).pipe(Effect.orDie)}`
@@ -88,6 +91,7 @@ export const make = Effect.gen(function* () {
         })
       )
     )
+
     return Participant.make({ id: participantId, joinCodeVersion })
   })
 
@@ -96,17 +100,21 @@ export const make = Effect.gen(function* () {
     if (cookie === undefined || cookie.length === 0) {
       return Result.fail<Auth.AuthReason>("missing")
     }
-    const parsed = parseCookie(cookie)
-    if (Option.isNone(parsed)) {
+
+    const maybeParsed = parseCookie(cookie)
+    if (Option.isNone(maybeParsed)) {
       return Result.fail<Auth.AuthReason>("malformed")
     }
-    const { participantId, expiresAt, joinCodeVersion, tag } = parsed.value
+
+    const { participantId, expiresAt, joinCodeVersion, tag } = maybeParsed.value
     if (!(yield* mac.verify(key, tag, encoder.encode(`${participantId}.${expiresAt}.${joinCodeVersion}`)))) {
       return Result.fail<Auth.AuthReason>("invalid")
     }
+
     if ((yield* Clock.currentTimeMillis) >= expiresAt) {
       return Result.fail<Auth.AuthReason>("expired")
     }
+
     return Result.succeed(
       Participant.make({
         id: ParticipantId.make(participantId),
@@ -146,6 +154,7 @@ function parseCookie(value: string): Option.Option<{
   ) {
     return Option.none()
   }
+
   const expiresAt = Number(expiresAtText)
   const joinCodeVersion = Number(versionText)
   const tag = Base64Url.decode(tagText)
@@ -157,5 +166,6 @@ function parseCookie(value: string): Option.Option<{
   ) {
     return Option.none()
   }
+
   return Option.some({ participantId, expiresAt, joinCodeVersion, tag: tag.success })
 }

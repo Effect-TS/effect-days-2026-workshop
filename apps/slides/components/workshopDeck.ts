@@ -35,9 +35,11 @@ let loading: Promise<void> | null = null
 /** Reads the Presentations again. Concurrent calls share one request. */
 export function loadPresentations(): Promise<void> {
   if (appOrigin === null || embedKey.value === null) return Promise.resolve()
+
   loading ??= fetchPresentations(appOrigin, embedKey.value).finally(() => {
     loading = null
   })
+
   return loading
 }
 
@@ -127,19 +129,23 @@ async function fetchPresentations(origin: string, key: string) {
       headers: { authorization: `Bearer ${key}` }
     })
     if (embedKey.value !== key) return
+
     if (response.status === 401) {
       loadError.value = "The Embed Key is missing, expired or revoked."
       return
     }
+
     if (!response.ok) {
       loadError.value = `The Presentations couldn't be loaded (HTTP ${response.status}).`
       return
     }
+
     const decoded = decodePresentations(await response.json())
     if (decoded === null) {
       loadError.value = "The Workshop app answered with something unexpected."
       return
     }
+
     presentations.value = decoded
     loadError.value = null
   } catch {

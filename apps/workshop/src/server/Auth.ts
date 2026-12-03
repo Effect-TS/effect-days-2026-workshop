@@ -4,7 +4,7 @@
  * own module decides who the caller is; {@link authenticate} traces, counts
  * and logs the outcome.
  */
-import { Effect, Option, type Result } from "effect"
+import { Effect, Option, Result } from "effect"
 import { Digest } from "effect/crypto"
 import * as Telemetry from "./Telemetry.ts"
 
@@ -39,11 +39,14 @@ export const authenticate = <S, E, R>(
 ): Effect.Effect<Option.Option<S>, never, R> =>
   Effect.gen(function* () {
     const result = yield* check
-    if (result._tag === "Success") {
+    if (Result.isSuccess(result)) {
       yield* Effect.annotateCurrentSpan(Telemetry.Attr.authResult, "ok")
+
       return Option.some(result.success)
     }
+
     yield* rejected(gate, result.failure)
+
     return Option.none<S>()
   }).pipe(
     Effect.tapError((cause) =>
