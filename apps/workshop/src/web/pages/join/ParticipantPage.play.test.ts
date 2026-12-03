@@ -1,21 +1,16 @@
-import { ActionFailure } from "#domain/Action"
-import { ParticipantView } from "#domain/ParticipantView"
-import { LiveParticipant } from "#queries/LiveParticipant"
-import { LiveResults } from "#queries/LiveResults"
+import { ActionFailure, ParticipantView } from "#domain"
+import { LiveParticipant, LiveResults } from "#queries"
+import { AppRoute } from "#routes"
 import { it } from "@effect/vitest"
 import type { ParticipantSnapshot } from "@workshop/domain"
 import { Deferred, Effect, Layer, Option, Stream } from "effect"
 import { Component, Router } from "effect/ui"
 import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing"
 import { Locator, TestHost } from "effect/ui/testing"
-import { AppRoute } from "../../routes.ts"
 import { participantSnapshot, results } from "../../testing/Samples.ts"
-import {
-  JoinWithCode,
-  ParticipantPageMessage,
-  ParticipantPageNoDeps,
-  Respond
-} from "./ParticipantPage.ts"
+import { JoinWithCode, Respond } from "./commands.ts"
+import { ParticipantPageMessage } from "./definition.ts"
+import { ParticipantPageNoDeps } from "./ParticipantPage.ts"
 
 const refused = ActionFailure.Refused({
   message: "This Poll isn't active anymore."

@@ -1,10 +1,11 @@
-import { ActionFailure } from "#domain/Action"
-import { ApiUnreachable } from "#domain/LoadErrors"
+import { HideEntry } from "#commands"
+import { ActionFailure, ApiUnreachable } from "#domain"
 import { afterAll, beforeAll, describe, it, vi } from "@effect/vitest"
 import type { PresenterSnapshot } from "@workshop/domain"
 import { Effect, Option } from "effect"
 import { HtmlLocator, HtmlScene } from "effect/ui/html/testing"
 import { Locator } from "effect/ui/testing"
+import { issuedWith } from "../../../../testing/Pending.ts"
 import {
   favourite,
   presentation,
@@ -14,11 +15,7 @@ import {
   wordResults,
   wordsId
 } from "../../../../testing/Samples.ts"
-import {
-  HideEntry,
-  PresenterPageMessage,
-  PresenterPageNoDeps
-} from "./PresenterPage.ts"
+import { PresenterPageNoDeps } from "./PresenterPage.ts"
 
 // The join screen shows the page's own origin.
 beforeAll(() => {
@@ -67,13 +64,9 @@ describe("PresenterPage", () => {
     Effect.gen(function*() {
       const s = yield* presenting(presenter({ activePoll: wordResults() }))
       s.click(HtmlLocator.role("button", { name: "Hide \"fun\"" }))
-        .expectExact(HideEntry.make({ pollId: wordsId, text: "fun" }))
-        .resolve(
-          HideEntry,
-          PresenterPageMessage.FailedHideEntry({
-            failure: ActionFailure.Refused({ message: "Poll not found" })
-          })
-        )
+        .expectExact(HideEntry)
+        .check(issuedWith({ pollId: wordsId, text: "fun" }))
+        .fail(HideEntry, ActionFailure.Refused({ message: "Poll not found" }))
         .expect(Locator.text("Poll not found")).toExist()
     }))
 

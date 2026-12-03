@@ -2,10 +2,14 @@
   "name": "@workshop/app",
   "private": true,
   "type": "module",
+  "sideEffects": ["*.css"],
   "imports": {
-    "#components/*": "./src/web/components/*.ts",
-    "#domain/*": "./src/web/domain/*.ts",
-    "#queries/*": "./src/web/queries/*.ts"
+    "#commands": "./src/web/commands/index.ts",
+    "#components": "./src/web/components/index.ts",
+    "#domain": "./src/web/domain/index.ts",
+    "#queries": "./src/web/queries/index.ts",
+    "#routes": "./src/web/routes.ts",
+    "#services": "./src/web/services/index.ts"
   },
   "scripts": {
     "build": "vite build",

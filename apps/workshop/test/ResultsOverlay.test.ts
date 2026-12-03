@@ -1,11 +1,11 @@
-import { assert, describe, it } from "@effect/vitest"
-import { PollId, PollOptionId, type ResultsSnapshot } from "@workshop/domain"
-import { Option } from "effect"
 import {
   expectedResponse,
   ResultsOverlay,
   withResponseChanged
-} from "../src/web/results/services/ResultsOverlay.ts"
+} from "#services"
+import { assert, describe, it } from "@effect/vitest"
+import { PollId, PollOptionId, type ResultsSnapshot } from "@workshop/domain"
+import { Option } from "effect"
 
 const pollId = PollId.make(1)
 const a = PollOptionId.make(10)

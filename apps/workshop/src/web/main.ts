@@ -34,7 +34,7 @@ const telemetryLayer = (): Layer.Layer<never> =>
   import.meta.env.MODE === "development" &&
     import.meta.env.VITE_TELEMETRY !== "off"
     ? Layer.unwrap(
-      Effect.promise(() => import("./telemetry/Telemetry.ts")).pipe(
+      Effect.promise(() => import("./services/Telemetry.ts")).pipe(
         Effect.map(({ TelemetryLayer }) => TelemetryLayer)
       )
     )

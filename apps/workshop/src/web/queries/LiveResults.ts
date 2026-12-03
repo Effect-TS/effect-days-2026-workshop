@@ -1,10 +1,8 @@
-import { LoadError, toLoadError } from "#domain/LoadErrors"
+import { LoadError, toLoadError } from "#domain"
+import { ApiClient, following, LiveStream, ResultsWrites } from "#services"
 import { PollId, ResultsSnapshot } from "@workshop/domain"
 import { Effect, Option, Schema, Stream } from "effect"
 import { Query } from "effect/ui"
-import { ApiClient } from "../api/services/ApiClient.ts"
-import { following, LiveStream } from "../live/services/LiveStream.ts"
-import { ResultsWrites } from "../results/services/ResultsWrites.ts"
 
 /**
  * One Poll's results, or none when the Poll doesn't exist, following the

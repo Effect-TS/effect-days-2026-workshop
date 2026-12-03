@@ -125,7 +125,7 @@ export const liveCount = (
     })
   )
 
-const statusLabels: Record<PollStatus, string> = {
+const statusLabels: globalThis.Record<PollStatus, string> = {
   draft: "Draft",
   active: "Active",
   closed: "Closed"
@@ -133,7 +133,7 @@ const statusLabels: Record<PollStatus, string> = {
 
 export const statusLabel = (status: PollStatus): string => statusLabels[status]
 
-const kindLabels: Record<PollKind, string> = {
+const kindLabels: globalThis.Record<PollKind, string> = {
   multipleChoice: "Multiple Choice",
   wordCloud: "Word Cloud"
 }

@@ -1,9 +1,10 @@
-import { ActionFailure } from "#domain/Action"
-import { ApiUnreachable } from "#domain/LoadErrors"
+import { ActivatePoll, ClosePoll, HideEntry, RevealResults } from "#commands"
+import { ActionFailure, ApiUnreachable } from "#domain"
 import { describe, it } from "@effect/vitest"
 import { Effect, Option } from "effect"
 import { HtmlLocator, HtmlScene } from "effect/ui/html/testing"
 import { Locator } from "effect/ui/testing"
+import { issuedWith } from "../../../../testing/Pending.ts"
 import {
   favourite,
   favouriteId,
@@ -11,14 +12,7 @@ import {
   wordResults,
   wordsId
 } from "../../../../testing/Samples.ts"
-import {
-  ActivatePoll,
-  ClosePoll,
-  HideEntry,
-  ResultsPageMessage,
-  ResultsPageNoDeps,
-  RevealResults
-} from "./ResultsPage.ts"
+import { ResultsPageNoDeps } from "./ResultsPage.ts"
 
 const button = (name: string) => HtmlLocator.role("button", { name })
 
@@ -34,9 +28,10 @@ describe("ResultsPage", () => {
         .expect(button("Activate")).toBeAbsent()
         .expect(button("Reveal results")).toBeAbsent()
         .click(button("Close"))
-        .expectExact(ClosePoll.make({ pollId: favouriteId }))
+        .expectExact(ClosePoll)
+        .check(issuedWith({ pollId: favouriteId }))
         .expect(button("Close")).toBeDisabled()
-        .resolve(ClosePoll, ResultsPageMessage.SucceededClosePoll())
+        .resolve(ClosePoll, { ...favourite, status: "closed" })
         .expect(button("Close")).toBeDisabled(false)
     }))
 
@@ -47,14 +42,19 @@ describe("ResultsPage", () => {
       })
       s.loaded("results", Option.some(results({ status: "closed" })))
         .click(button("Activate"))
-        .expectExact(ActivatePoll.make({ pollId: favouriteId }))
-        .resolve(
+        .expectExact(ActivatePoll)
+        .check(issuedWith({ pollId: favouriteId }))
+        .expect(button("Activate")).toBeDisabled()
+        .fail(
           ActivatePoll,
-          ResultsPageMessage.FailedActivatePoll({
-            failure: ActionFailure.Refused({ message: "Poll not found" })
-          })
+          ActionFailure.Refused({ message: "Poll not found" })
         )
         .expect(Locator.text("Poll not found")).toExist()
+        .expect(button("Activate")).toBeDisabled(false)
+        // The next action clears it.
+        .click(button("Activate"))
+        .expect(Locator.text("Poll not found")).toBeAbsent()
+        .resolve(ActivatePoll, { ...favourite, status: "active" })
     }))
 
   it.effect("reveals Hidden Results", () =>
@@ -64,8 +64,10 @@ describe("ResultsPage", () => {
       })
       s.loaded("results", Option.some(results({ hidden: true, options: [] })))
         .click(button("Reveal results"))
-        .expectExact(RevealResults.make({ pollId: favouriteId }))
-        .resolve(RevealResults, ResultsPageMessage.SucceededRevealResults())
+        .expectExact(RevealResults)
+        .check(issuedWith({ pollId: favouriteId }))
+        .expect(button("Reveal results")).toBeDisabled()
+        .resolve(RevealResults, { ...favourite, resultsVisibility: "revealed" })
     }))
 
   it.effect("hides a Word Cloud entry", () =>
@@ -73,8 +75,9 @@ describe("ResultsPage", () => {
       const s = yield* HtmlScene.make(ResultsPageNoDeps, { pollId: wordsId })
       s.loaded("results", Option.some(wordResults()))
         .click(button("Hide \"typed\""))
-        .expectExact(HideEntry.make({ pollId: wordsId, text: "typed" }))
-        .resolve(HideEntry, ResultsPageMessage.SucceededHideEntry())
+        .expectExact(HideEntry)
+        .check(issuedWith({ pollId: wordsId, text: "typed" }))
+        .resolve(HideEntry, wordResults())
     }))
 
   it.effect("says when the Poll doesn't exist, or why its results didn't load", () =>

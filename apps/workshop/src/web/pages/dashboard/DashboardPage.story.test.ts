@@ -1,10 +1,11 @@
-import { Action, ActionFailure } from "#domain/Action"
-import { Confirmation } from "#domain/Presentations"
+import { ActivatePoll, ClosePoll, RevealResults } from "#commands"
+import { ActionFailure, Confirmation } from "#domain"
+import { AppRoute } from "#routes"
 import { assert, describe, it } from "@effect/vitest"
 import { Effect, Option } from "effect"
-import { Router } from "effect/ui"
+import { Component, Router } from "effect/ui"
 import { Story } from "effect/ui/testing"
-import { AppRoute } from "../../routes.ts"
+import { issuedWith } from "../../testing/Pending.ts"
 import {
   favourite,
   favouriteId,
@@ -16,24 +17,20 @@ import {
   wordsId
 } from "../../testing/Samples.ts"
 import {
-  ActivatePoll,
   AddMultipleChoicePoll,
   AddWordCloudPoll,
   ChangeJoinCode,
   ClearResponses,
-  ClosePoll,
   CreatePresentation,
-  DashboardDialog,
-  DashboardPageMessage,
-  DashboardPageNoDeps,
   DeletePoll,
   DeletePresentation,
   EditPoll,
   RenamePresentation,
   ReorderPolls,
-  RevealResults,
   SetHiddenResults
-} from "./DashboardPage.ts"
+} from "./commands.ts"
+import { DashboardPageNoDeps } from "./DashboardPage.ts"
+import { DashboardDialog, DashboardPageMessage } from "./definition.ts"
 
 const route = AppRoute.Dashboard()
 const offline = ActionFailure.Refused({ message: "You are offline" })
@@ -119,13 +116,13 @@ describe("DashboardPage", () => {
           )
           .send(DashboardPageMessage.SubmittedDialogForm())
           .expectExact(CreatePresentation.make({ title: "Lightning talks" }))
-        assert.deepStrictEqual(s.model.action, Action.Running())
+        // The dialog stays open while the Presentation is created.
+        assert.isTrue(Option.isSome(s.model.maybeDialog))
 
         s.resolve(
           CreatePresentation,
           DashboardPageMessage.SucceededCreatePresentation()
         )
-        assert.deepStrictEqual(s.model.action, Action.Idle())
         assert.deepStrictEqual(s.model.maybeDialog, Option.none())
       }))
 
@@ -138,14 +135,11 @@ describe("DashboardPage", () => {
             CreatePresentation,
             DashboardPageMessage.FailedCreatePresentation({ failure: offline })
           )
-        assert.deepStrictEqual(
-          s.model.action,
-          Action.Failed({ failure: offline })
-        )
+        assert.deepStrictEqual(s.model.maybeFailure, Option.some(offline))
         assert.isTrue(Option.isSome(s.model.maybeDialog))
 
         s.send(DashboardPageMessage.RequestedCloseDialog())
-        assert.deepStrictEqual(s.model.action, Action.Idle())
+        assert.deepStrictEqual(s.model.maybeFailure, Option.none())
         assert.deepStrictEqual(s.model.maybeDialog, Option.none())
       }))
   })
@@ -215,7 +209,7 @@ describe("DashboardPage", () => {
         assert.isTrue(
           Option.exists(s.model.maybeDialog, DashboardDialog.is("PollForm"))
         )
-        assert.isTrue(Action.is("Failed")(s.model.action))
+        assert.isTrue(Option.isSome(s.model.maybeFailure))
       }))
 
     it.effect("edits a Poll, its options locked while it has Responses", () =>
@@ -326,7 +320,6 @@ describe("DashboardPage", () => {
             .expectExact(command)
             .resolve(command, succeeded)
           assert.deepStrictEqual(s.model.maybeDialog, Option.none())
-          assert.deepStrictEqual(s.model.action, Action.Idle())
         }
       }))
 
@@ -374,51 +367,50 @@ describe("DashboardPage", () => {
   })
 
   describe("Poll actions", () => {
-    it.effect("disable the controls until they succeed", () =>
+    it.effect("run on the Poll, reporting nothing when they succeed", () =>
       Effect.gen(function*() {
         const s = yield* dashboard
-        const cases = [
-          [
-            DashboardPageMessage.ClickedActivatePoll({ pollId: favouriteId }),
-            ActivatePoll.make({ pollId: favouriteId }),
-            DashboardPageMessage.SucceededActivatePoll()
-          ],
-          [
-            DashboardPageMessage.ClickedClosePoll({ pollId: favouriteId }),
-            ClosePoll.make({ pollId: favouriteId }),
-            DashboardPageMessage.SucceededClosePoll()
-          ],
-          [
+        s.send(
+          DashboardPageMessage.ClickedActivatePoll({ pollId: favouriteId })
+        )
+          .expectExact(ActivatePoll)
+          .check(issuedWith({ pollId: favouriteId }))
+          .resolve(ActivatePoll, { ...favourite, status: "active" })
+          .send(DashboardPageMessage.ClickedClosePoll({ pollId: favouriteId }))
+          .expectExact(ClosePoll)
+          .check(issuedWith({ pollId: favouriteId }))
+          .resolve(ClosePoll, { ...favourite, status: "closed" })
+          .send(
             DashboardPageMessage.ToggledHiddenResultsSwitch({
               pollId: favouriteId,
               hiddenResults: true
-            }),
-            SetHiddenResults.make({ pollId: favouriteId, hiddenResults: true }),
-            DashboardPageMessage.SucceededSetHiddenResults()
-          ],
-          [
-            DashboardPageMessage.ClickedRevealResults({ pollId: favouriteId }),
-            RevealResults.make({ pollId: favouriteId }),
-            DashboardPageMessage.SucceededRevealResults()
-          ],
-          [
+            })
+          )
+          .expectExact(SetHiddenResults)
+          .check(issuedWith({ pollId: favouriteId, hiddenResults: true }))
+          .resolve(SetHiddenResults, Component.noop)
+          .send(
+            DashboardPageMessage.ClickedRevealResults({ pollId: favouriteId })
+          )
+          .expectExact(RevealResults)
+          .check(issuedWith({ pollId: favouriteId }))
+          .resolve(RevealResults, {
+            ...favourite,
+            resultsVisibility: "revealed"
+          })
+          .send(
             DashboardPageMessage.ClickedMovePoll({
               presentationId,
               pollIds: [wordsId, favouriteId]
-            }),
-            ReorderPolls.make({
-              presentationId,
-              pollIds: [wordsId, favouriteId]
-            }),
-            DashboardPageMessage.SucceededReorderPolls()
-          ]
-        ] as const
-        for (const [clicked, command, succeeded] of cases) {
-          s.send(clicked).expectExact(command)
-          assert.deepStrictEqual(s.model.action, Action.Running())
-          s.resolve(command, succeeded)
-          assert.deepStrictEqual(s.model.action, Action.Idle())
-        }
+            })
+          )
+          .expectExact(ReorderPolls)
+          .check(issuedWith({
+            presentationId,
+            pollIds: [wordsId, favouriteId]
+          }))
+          .resolve(ReorderPolls, Component.noop)
+        assert.deepStrictEqual(s.model.maybeFailure, Option.none())
       }))
 
     it.effect("show why one failed until it's dismissed or the next starts", () =>
@@ -427,52 +419,44 @@ describe("DashboardPage", () => {
         const cases = [
           [
             DashboardPageMessage.ClickedActivatePoll({ pollId: favouriteId }),
-            ActivatePoll,
-            DashboardPageMessage.FailedActivatePoll({ failure: offline })
+            ActivatePoll
           ],
           [
             DashboardPageMessage.ClickedClosePoll({ pollId: favouriteId }),
-            ClosePoll,
-            DashboardPageMessage.FailedClosePoll({ failure: offline })
+            ClosePoll
           ],
           [
             DashboardPageMessage.ToggledHiddenResultsSwitch({
               pollId: favouriteId,
               hiddenResults: false
             }),
-            SetHiddenResults,
-            DashboardPageMessage.FailedSetHiddenResults({ failure: offline })
+            SetHiddenResults
           ],
           [
             DashboardPageMessage.ClickedRevealResults({ pollId: favouriteId }),
-            RevealResults,
-            DashboardPageMessage.FailedRevealResults({ failure: offline })
+            RevealResults
           ],
           [
             DashboardPageMessage.ClickedMovePoll({
               presentationId,
               pollIds: [wordsId, favouriteId]
             }),
-            ReorderPolls,
-            DashboardPageMessage.FailedReorderPolls({ failure: offline })
+            ReorderPolls
           ]
         ] as const
-        for (const [clicked, command, failed] of cases) {
+        for (const [clicked, command] of cases) {
           s.send(clicked)
           // The next action clears the last failure while it runs.
-          assert.deepStrictEqual(s.model.action, Action.Running())
-          s.resolve(command, failed)
-          assert.deepStrictEqual(
-            s.model.action,
-            Action.Failed({ failure: offline })
-          )
+          assert.deepStrictEqual(s.model.maybeFailure, Option.none())
+          s.fail(command, offline)
+          assert.deepStrictEqual(s.model.maybeFailure, Option.some(offline))
         }
 
         s.send(DashboardPageMessage.ClickedDismissError())
-        assert.deepStrictEqual(s.model.action, Action.Idle())
+        assert.deepStrictEqual(s.model.maybeFailure, Option.none())
       }))
 
-    it("always settle, whatever order the clicks and results come in", () => {
+    it("show a failure only once an action reports one, whatever order the clicks and results come in", () => {
       const { states } = Story.explore(DashboardPageNoDeps, { route }, {
         messages: [
           DashboardPageMessage.ClickedActivatePoll({ pollId: favouriteId }),
@@ -481,28 +465,14 @@ describe("DashboardPage", () => {
           DashboardPageMessage.ClickedDismissError()
         ],
         commands: [
-          [ActivatePoll, {
-            success: [
-              DashboardPageMessage.SucceededActivatePoll(),
-              DashboardPageMessage.FailedActivatePoll({ failure: offline })
-            ]
-          }],
-          [ClosePoll, {
-            success: [
-              DashboardPageMessage.SucceededClosePoll(),
-              DashboardPageMessage.FailedClosePoll({ failure: offline })
-            ]
-          }],
-          [RevealResults, {
-            success: [
-              DashboardPageMessage.SucceededRevealResults(),
-              DashboardPageMessage.FailedRevealResults({ failure: offline })
-            ]
-          }]
+          [ActivatePoll, { success: [favourite], error: [offline] }],
+          [ClosePoll, { success: [favourite], error: [offline] }],
+          [RevealResults, { success: [favourite], error: [offline] }]
         ],
-        // Once nothing is pending, the controls are back.
-        invariant: (story) =>
-          story.pending.length > 0 || !Action.is("Running")(story.model.action),
+        transition: ({ after, before, message }) =>
+          DashboardPageMessage.is("FailedPollAction")(message) ||
+          Option.isNone(after.maybeFailure) ||
+          Option.isSome(before.maybeFailure),
         depth: 5
       })
       assert.isAbove(states, 1)
@@ -536,7 +506,7 @@ describe("DashboardPage", () => {
             DashboardPageMessage.SucceededRenamePresentation()
           )
         assert.deepStrictEqual(s.model.maybeRenaming, Option.none())
-        assert.deepStrictEqual(s.model.action, Action.Idle())
+        assert.deepStrictEqual(s.model.maybeFailure, Option.none())
       }))
 
     it.effect("keeps the title being typed when the rename fails, and cancelling drops both", () =>
@@ -558,14 +528,11 @@ describe("DashboardPage", () => {
           s.model.maybeRenaming,
           Option.some({ presentationId, title: "" })
         )
-        assert.deepStrictEqual(
-          s.model.action,
-          Action.Failed({ failure: offline })
-        )
+        assert.deepStrictEqual(s.model.maybeFailure, Option.some(offline))
 
         s.send(DashboardPageMessage.RequestedCloseRename())
         assert.deepStrictEqual(s.model.maybeRenaming, Option.none())
-        assert.deepStrictEqual(s.model.action, Action.Idle())
+        assert.deepStrictEqual(s.model.maybeFailure, Option.none())
       }))
 
     it.effect("closes when a dialog opens", () =>

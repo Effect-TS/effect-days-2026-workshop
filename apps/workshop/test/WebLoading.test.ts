@@ -1,3 +1,11 @@
+import { matchLoadable, refreshFailure } from "#components"
+import {
+  ApiRefused,
+  ApiResponseInvalid,
+  ApiUnreachable,
+  type LoadError,
+  toLoadError
+} from "#domain"
 import { assert, describe, it } from "@effect/vitest"
 import { Cause, Effect, Option, Schema } from "effect"
 import {
@@ -6,17 +14,6 @@ import {
   HttpClientResponse
 } from "effect/http"
 import { AsyncResult } from "effect/reactivity"
-import {
-  matchLoadable,
-  refreshFailure
-} from "../src/web/components/Loadable.ts"
-import {
-  ApiRefused,
-  ApiResponseInvalid,
-  ApiUnreachable,
-  type LoadError,
-  toLoadError
-} from "../src/web/domain/LoadErrors.ts"
 
 const request = HttpClientRequest.get("http://localhost/presentations")
 const toError = toLoadError("the Presentations")

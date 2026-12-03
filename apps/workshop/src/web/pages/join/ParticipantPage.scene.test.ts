@@ -1,12 +1,11 @@
-import { ActionFailure } from "#domain/Action"
-import { ParticipantView } from "#domain/ParticipantView"
+import { ActionFailure, ParticipantView } from "#domain"
+import { AppRoute } from "#routes"
 import { assert, describe, it } from "@effect/vitest"
 import type { ParticipantSnapshot } from "@workshop/domain"
 import { Effect, Option } from "effect"
 import { HtmlLocator, HtmlScene } from "effect/ui/html/testing"
 import { Form, FormEvents } from "effect/ui/kit"
 import { Locator } from "effect/ui/testing"
-import { AppRoute } from "../../routes.ts"
 import {
   favourite,
   favouriteId,
@@ -16,12 +15,9 @@ import {
   wordsId,
   yesId
 } from "../../testing/Samples.ts"
-import {
-  JoinWithCode,
-  ParticipantPageMessage,
-  ParticipantPageNoDeps,
-  Respond
-} from "./ParticipantPage.ts"
+import { JoinWithCode, Respond } from "./commands.ts"
+import { ParticipantPageMessage } from "./definition.ts"
+import { ParticipantPageNoDeps } from "./ParticipantPage.ts"
 
 const route = AppRoute.Join()
 const submitted = FormEvents.Submitted({ fields: {}, entries: [] })

@@ -1,10 +1,7 @@
-import { LoadError, toLoadError } from "#domain/LoadErrors"
-import { ParticipantView } from "#domain/ParticipantView"
+import { LoadError, ParticipantView, toLoadError } from "#domain"
+import { ApiClient, following, LiveStream, ParticipantWrites } from "#services"
 import { Effect, Option, Stream } from "effect"
 import { Query } from "effect/ui"
-import { ApiClient } from "../api/services/ApiClient.ts"
-import { following, LiveStream } from "../live/services/LiveStream.ts"
-import { ParticipantWrites } from "../participants/services/ParticipantWrites.ts"
 
 /**
  * The Participant View's state, following the live stream: fetched over

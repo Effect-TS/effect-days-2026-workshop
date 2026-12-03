@@ -1,8 +1,8 @@
-import { LoadError, toLoadError } from "#domain/LoadErrors"
+import { LoadError, toLoadError } from "#domain"
+import { ApiClient } from "#services"
 import { EmbedKey } from "@workshop/domain"
 import { Effect, Schema } from "effect"
 import { Query } from "effect/ui"
-import { ApiClient } from "../api/services/ApiClient.ts"
 
 /** Every Embed Key, newest first. The secrets are never listed. */
 export class GetEmbedKeys

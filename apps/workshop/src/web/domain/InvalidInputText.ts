@@ -27,7 +27,7 @@ export const invalidResponseText = InvalidResponseReason.match({
 })
 
 /** What a Poll of each kind takes, for a Response of the other kind. */
-const wrongResponseKindText: Record<PollKind, string> = {
+const wrongResponseKindText: globalThis.Record<PollKind, string> = {
   multipleChoice: "That isn't one of this Poll's options.",
   wordCloud: "This Poll takes a typed entry, not an option."
 }

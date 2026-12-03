@@ -1,15 +1,13 @@
-import { ActionFailure } from "#domain/Action"
+import { ActionFailure } from "#domain"
 import { describe, it } from "@effect/vitest"
 import { Effect } from "effect"
 import { HtmlLocator, HtmlScene } from "effect/ui/html/testing"
 import { Locator } from "effect/ui/testing"
+import { issuedWith } from "../../../testing/Pending.ts"
 import { activeKey, now, revokedKey } from "../../../testing/Samples.ts"
-import {
-  CreateEmbedKey,
-  EmbedKeysPageMessage,
-  EmbedKeysPageNoDeps,
-  RevokeEmbedKey
-} from "./EmbedKeysPage.ts"
+import { CreateEmbedKey, RevokeEmbedKey } from "./commands.ts"
+import { EmbedKeysPageMessage } from "./definition.ts"
+import { EmbedKeysPageNoDeps } from "./EmbedKeysPage.ts"
 
 const create = HtmlLocator.role("button", { name: "Create Embed Key" })
 const row = (id: number) =>
@@ -67,14 +65,13 @@ describe("EmbedKeysPage", () => {
     Effect.gen(function*() {
       const s = yield* embedKeys
       s.click(HtmlLocator.role("button", { name: "Revoke" }))
-        .expectExact(RevokeEmbedKey.make({ embedKeyId: activeKey.id }))
-        .resolve(
-          RevokeEmbedKey,
-          EmbedKeysPageMessage.FailedRevokeEmbedKey({
-            failure: ActionFailure.Refused({ message: "Not found" })
-          })
-        )
+        .expectExact(RevokeEmbedKey)
+        .check(issuedWith({ embedKeyId: activeKey.id }))
+        .expect(create).toBeDisabled()
+        .expect(HtmlLocator.role("button", { name: "Revoke" })).toBeDisabled()
+        .fail(RevokeEmbedKey, ActionFailure.Refused({ message: "Not found" }))
         .expect(HtmlLocator.role("alert")).toHaveText("Not found")
+        .expect(create).toBeDisabled(false)
     }))
 
   it.effect("says when there are no keys", () =>

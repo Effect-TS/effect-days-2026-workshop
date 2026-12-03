@@ -1,8 +1,8 @@
-import { LoadError, toLoadError } from "#domain/LoadErrors"
+import { LoadError, toLoadError } from "#domain"
+import { ApiClient } from "#services"
 import { ParticipantSummary } from "@workshop/domain"
 import { Effect, Schema } from "effect"
 import { Query } from "effect/ui"
-import { ApiClient } from "../api/services/ApiClient.ts"
 
 /** Every Participant who has responded, most recently active first. Polled while shown, since joining and responding aren't streamed to the Dashboard. */
 export class GetParticipants

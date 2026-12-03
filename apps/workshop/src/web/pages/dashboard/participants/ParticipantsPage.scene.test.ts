@@ -1,15 +1,13 @@
-import { ActionFailure } from "#domain/Action"
+import { ActionFailure } from "#domain"
 import { describe, it } from "@effect/vitest"
 import { Effect } from "effect"
 import { HtmlLocator, HtmlScene } from "effect/ui/html/testing"
 import { Form, FormEvents } from "effect/ui/kit"
 import { Locator } from "effect/ui/testing"
 import { now, participantA, participantB } from "../../../testing/Samples.ts"
-import {
-  ParticipantsPageMessage,
-  ParticipantsPageNoDeps,
-  RemoveParticipant
-} from "./ParticipantsPage.ts"
+import { RemoveParticipant } from "./commands.ts"
+import { ParticipantsPageMessage } from "./definition.ts"
+import { ParticipantsPageNoDeps } from "./ParticipantsPage.ts"
 
 const submitted = FormEvents.Submitted({ fields: {}, entries: [] })
 const row = (id: string) =>
@@ -72,6 +70,7 @@ describe("ParticipantsPage", () => {
         .expectExact(RemoveParticipant.make({ participantId: participantA.id }))
         .expect(HtmlLocator.role("button", { name: "Remove Participant" }))
         .toBeDisabled()
+        .expect(removeIn(participantB.id)).toBeDisabled()
         .resolve(
           RemoveParticipant,
           ParticipantsPageMessage.SucceededRemoveParticipant()
@@ -92,6 +91,7 @@ describe("ParticipantsPage", () => {
           })
         )
         .expect(HtmlLocator.role("alert")).toHaveText("Gone")
+        .expect(removeIn(participantA.id)).toBeDisabled(false)
         .click(HtmlLocator.role("button", { name: "Dismiss" }))
         .expect(HtmlLocator.role("alert")).toBeAbsent()
     }))

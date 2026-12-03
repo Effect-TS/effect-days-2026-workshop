@@ -1,13 +1,12 @@
-import { Action, ActionFailure } from "#domain/Action"
+import { ActionFailure } from "#domain"
 import { assert, describe, it } from "@effect/vitest"
 import { Effect, Option } from "effect"
 import { Story } from "effect/ui/testing"
+import { evolve } from "effect/ui/UiStruct"
 import { now, participantA, participantB } from "../../../testing/Samples.ts"
-import {
-  ParticipantsPageMessage,
-  ParticipantsPageNoDeps,
-  RemoveParticipant
-} from "./ParticipantsPage.ts"
+import { RemoveParticipant } from "./commands.ts"
+import { ParticipantsPageMessage } from "./definition.ts"
+import { ParticipantsPageNoDeps } from "./ParticipantsPage.ts"
 
 const offline = ActionFailure.Refused({ message: "You are offline" })
 
@@ -46,15 +45,14 @@ describe("ParticipantsPage", () => {
 
       s.send(ParticipantsPageMessage.SubmittedRemoveForm())
         .expectExact(RemoveParticipant.make({ participantId: participantA.id }))
-      // The dialog stays open, its button disabled, while the removal runs.
-      assert.deepStrictEqual(s.model.action, Action.Running())
+      // The dialog stays open while the removal runs.
       assert.isTrue(Option.isSome(s.model.maybeConfirming))
 
       s.resolve(
         RemoveParticipant,
         ParticipantsPageMessage.SucceededRemoveParticipant()
       )
-      assert.deepStrictEqual(s.model.action, Action.Idle())
+      assert.deepStrictEqual(s.model.maybeFailure, Option.none())
       assert.deepStrictEqual(s.model.maybeConfirming, Option.none())
     }))
 
@@ -72,36 +70,30 @@ describe("ParticipantsPage", () => {
           RemoveParticipant,
           ParticipantsPageMessage.FailedRemoveParticipant({ failure: offline })
         )
-      assert.deepStrictEqual(
-        s.model.action,
-        Action.Failed({ failure: offline })
-      )
+      assert.deepStrictEqual(s.model.maybeFailure, Option.some(offline))
       assert.deepStrictEqual(s.model.maybeConfirming, Option.none())
 
       s.send(ParticipantsPageMessage.ClickedDismissError())
-      assert.deepStrictEqual(s.model.action, Action.Idle())
+      assert.deepStrictEqual(s.model.maybeFailure, Option.none())
     }))
 
   it.effect("dismisses the last failure when another removal starts, and cancelling removes no one", () =>
     Effect.gen(function*() {
       const s = yield* participants
-      s.given((model) => ({
-        ...model,
-        action: Action.Failed({ failure: offline })
-      }))
+      s.given(evolve({ maybeFailure: Option.some(offline) }))
         .send(
           ParticipantsPageMessage.ClickedRemove({
             participantId: participantA.id,
             responseCount: 3
           })
         )
-      assert.deepStrictEqual(s.model.action, Action.Idle())
+      assert.deepStrictEqual(s.model.maybeFailure, Option.none())
 
       s.send(ParticipantsPageMessage.RequestedCloseRemoveDialog()).expectNone()
       assert.deepStrictEqual(s.model.maybeConfirming, Option.none())
     }))
 
-  it("always settles a removal, and only removes the Participant confirmed", () => {
+  it("only runs a removal once a Participant is confirmed, whatever order the clicks and results come in", () => {
     const { states } = Story.explore(ParticipantsPageNoDeps, {}, {
       messages: [
         ParticipantsPageMessage.ClickedRemove({
@@ -125,9 +117,7 @@ describe("ParticipantsPage", () => {
       transition: ({ after, before, message }) =>
         !ParticipantsPageMessage.is("SubmittedRemoveForm")(message) ||
         Option.isSome(before.maybeConfirming) ||
-        after.action === before.action,
-      invariant: (story) =>
-        story.pending.length > 0 || !Action.is("Running")(story.model.action),
+        after === before,
       depth: 5
     })
     assert.isAbove(states, 1)
