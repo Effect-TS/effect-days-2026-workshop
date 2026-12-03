@@ -64,11 +64,11 @@ export const DashboardPage = Html.component({
   }
 })
   .make({
-    init: (): Model => ({
+    init: ($): Model => ({
       selectedPollId: null,
       filter: "all",
       renaming: null,
-      dialog: null,
+      dialog: $.props.newPresentation ? { _tag: "NewPresentation", title: "" } : null,
       copiedSnippet: null,
       busy: false,
       error: null,

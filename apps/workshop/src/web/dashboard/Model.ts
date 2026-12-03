@@ -54,7 +54,9 @@ export type PollFilter = typeof PollFilter.Type
 
 export const Props = Schema.Struct({
   /** The Presentation the URL asks for, if any. */
-  presentationId: Schema.NullOr(PresentationId)
+  presentationId: Schema.NullOr(PresentationId),
+  /** Whether the URL asks for the New Presentation dialog, as the sidebar's button does from other pages. */
+  newPresentation: Schema.Boolean
 })
 
 export const Model = Schema.Struct({

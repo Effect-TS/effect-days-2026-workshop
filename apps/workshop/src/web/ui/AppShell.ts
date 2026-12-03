@@ -3,6 +3,7 @@ import type { Html } from "effect/ui/html"
 import {
   DASHBOARD_PATH,
   EMBED_KEYS_PATH,
+  NEW_PRESENTATION_PATH,
   PARTICIPANTS_PATH,
   presentationPath,
   type Presentation,
@@ -28,7 +29,7 @@ export const AppShell = <M, C extends View.Children<M>, A extends View.Children<
     /** The current page last, e.g. `["Presentations", "Workshop"]`. */
     readonly crumbs: ReadonlyArray<string>
     readonly onToggleTheme: M
-    /** Without it, the sidebar's "New Presentation" button goes to the Dashboard. */
+    /** Without it, the sidebar's "New Presentation" button goes to the Dashboard with its dialog open. */
     readonly onNewPresentation?: M | undefined
     readonly actions?: A
     readonly children: C
@@ -69,7 +70,7 @@ export const AppShell = <M, C extends View.Children<M>, A extends View.Children<
     options.onNewPresentation === undefined
       ? h.a
           .class(button("ghost", "iconSm"))
-          .attr("href", DASHBOARD_PATH)
+          .attr("href", NEW_PRESENTATION_PATH)
           .attr("title", "New Presentation")
           .attr("aria-label", "New Presentation")
           .children(Icon(h, "plus").class("size-3.5"))

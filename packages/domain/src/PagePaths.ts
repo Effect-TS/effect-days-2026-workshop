@@ -10,6 +10,12 @@ export const DASHBOARD_PATH = "/dashboard"
 /** The search parameter that picks the Dashboard's Presentation. */
 export const PRESENTATION_PARAM = "presentation"
 
+/** The search parameter that opens the Dashboard's New Presentation dialog. */
+export const NEW_PRESENTATION_PARAM = "new"
+
+/** The Dashboard with the New Presentation dialog open. */
+export const NEW_PRESENTATION_PATH = `${DASHBOARD_PATH}?${NEW_PRESENTATION_PARAM}`
+
 /** The Dashboard showing one Presentation and its Polls. */
 export const presentationPath = (presentationId: PresentationId) =>
   `${DASHBOARD_PATH}?${PRESENTATION_PARAM}=${presentationId}`
