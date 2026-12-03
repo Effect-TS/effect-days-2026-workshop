@@ -2,7 +2,7 @@ import { Effect, Option, Result } from "effect"
 import { Digest } from "effect/crypto"
 import * as Telemetry from "./Telemetry.ts"
 
-export type AuthGate = "participant" | "facilitator" | "embedKey"
+export type AuthGate = "participant" | "facilitator" | "presenterToken"
 
 export type AuthReason =
   | "missing"

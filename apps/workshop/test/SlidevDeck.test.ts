@@ -14,7 +14,7 @@ import {
 import * as TestApp from "./TestApp.ts"
 
 describe("Slidev deck", () => {
-  it.effect("a deck lists the Presentations with its Embed Key and finds each Poll by position", () =>
+  it.effect("a deck lists the Presentations with its Presenter Token and finds each Poll by position", () =>
     Effect.gen(function*() {
       const { fetchRaw, makeClient, makeFacilitatorClient } = yield* TestApp
         .makeApp
@@ -29,7 +29,7 @@ describe("Slidev deck", () => {
         })
       const first = yield* add("Ready?")
       const second = yield* add("Coffee?")
-      const created = yield* facilitator.createEmbedKey()
+      const created = yield* facilitator.createPresenterToken()
       const { embed: anonymous } = yield* makeClient
       // As the deck's `workshopDeck.ts` does it.
       const listFromDeck = Effect.flatMap(

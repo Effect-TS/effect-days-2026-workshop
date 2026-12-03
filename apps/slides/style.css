@@ -809,7 +809,7 @@
   /* Every description wraps at the width of the first column (5fr of 25fr, after the two 28px gaps). */
   max-width: calc((100cqw - 56px) * 5 / 25);
   font-size: 15px;
-  line-height: 1.4;
+  line-height: 1.35;
 }
 
 /* Live poll slides (class: live-poll-slide): the embed fills the space below the title */
@@ -853,4 +853,63 @@
 }
 .frame.hero.problem .welcome-sub {
   max-width: 980px;
+}
+
+/* Code slides (class: code): tighter frame and smaller title so ~23 lines of code fit */
+.frame.code .frame-body {
+  padding: 26px 72px 22px;
+}
+.frame.code h1 {
+  font-size: 44px;
+  margin: 10px 0 18px;
+}
+.frame .slidev-code-wrapper {
+  margin: 0;
+}
+/* Slidev's .slidev-code rule sets these with !important from its variables, so size
+   code blocks by setting the variables, never font-size on the block itself. */
+.frame {
+  --slidev-code-font-family: "JetBrains Mono", monospace;
+  --slidev-code-font-size: 15px;
+  --slidev-code-line-height: 1.35;
+  --slidev-code-padding: 16px 24px;
+}
+.frame pre.slidev-code {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--card) !important;
+}
+.frame pre.slidev-code code {
+  font-size: inherit;
+  font-family: inherit;
+  line-height: inherit;
+}
+/* Code slides with few lines (class: code code-lg): read from the back of the room.
+   At 22px, keep each step to ~15 lines and ~76 characters. */
+.frame.code-lg {
+  --slidev-code-font-size: 22px;
+  --slidev-code-line-height: 1.35;
+  --slidev-code-padding: 22px 32px;
+}
+.code-note {
+  margin-top: 16px !important;
+  font-size: 20px !important;
+}
+
+/* Exercise kickoff panels */
+.ex-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+  margin-top: 30px;
+  max-width: 1040px;
+  text-align: left;
+}
+.ex-grid .panel {
+  background: var(--bg);
+}
+.ex-grid p {
+  margin-top: 10px !important;
+  font-size: 19px;
+  color: var(--fg-2);
 }

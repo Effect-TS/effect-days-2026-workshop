@@ -192,18 +192,18 @@ describe("Telemetry", () => {
       )
     }))
 
-  it.effect("the Embed Key gate records missing, malformed, unknown, revoked and expired keys", () =>
+  it.effect("the Presenter Token gate records missing, malformed, unknown, revoked and expired keys", () =>
     Effect.gen(function*() {
       const spans: Array<Tracer.NativeSpan> = []
       const { fetchRaw, makeEmbedClient, makeFacilitatorClient } =
         yield* TestApp.makeAppWith({ spans })
       const { facilitator } = yield* makeFacilitatorClient()
       const poll = yield* TestApp.addPoll(facilitator, "Ready?", ["Yes", "No"])
-      const revoked = yield* facilitator.createEmbedKey()
-      yield* facilitator.revokeEmbedKey({
-        params: { embedKeyId: revoked.embedKey.id }
+      const revoked = yield* facilitator.createPresenterToken()
+      yield* facilitator.revokePresenterToken({
+        params: { presenterTokenId: revoked.presenterToken.id }
       })
-      const expiring = yield* facilitator.createEmbedKey()
+      const expiring = yield* facilitator.createPresenterToken()
       const activate = `/api/embed/polls/${poll.id}/activate`
 
       yield* fetchRaw(activate, { method: "POST" })
@@ -211,7 +211,7 @@ describe("Telemetry", () => {
         method: "POST",
         headers: { authorization: "Basic abc" }
       })
-      yield* (yield* makeEmbedClient("ek_not-a-real-key")).embed
+      yield* (yield* makeEmbedClient("pt_not-a-real-key")).embed
         .activatePoll({ params: { pollId: poll.id } })
         .pipe(Effect.flip)
       yield* (yield* makeEmbedClient(revoked.secret)).embed
@@ -222,14 +222,14 @@ describe("Telemetry", () => {
         .activatePoll({ params: { pollId: poll.id } })
         .pipe(Effect.flip)
 
-      assert.deepStrictEqual(authReasons(spans, "Auth.embedKey"), [
+      assert.deepStrictEqual(authReasons(spans, "Auth.presenterToken"), [
         "missing",
         "malformed",
         "unknown",
         "revoked",
         "expired"
       ])
-      const [, , , revokedSpan] = named(spans, "Auth.embedKey")
+      const [, , , revokedSpan] = named(spans, "Auth.presenterToken")
       assert.isFalse(
         [...revokedSpan!.attributes.values()].includes(revoked.secret)
       )

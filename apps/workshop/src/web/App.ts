@@ -26,12 +26,12 @@ const ParticipantsPage = Component.lazy(
     ) => module.ParticipantsPage)
 )
 
-const EmbedKeysPage = Component.lazy(
-  "EmbedKeysPage",
+const PresenterTokensPage = Component.lazy(
+  "PresenterTokensPage",
   () =>
-    import("./pages/dashboard/embed-keys/EmbedKeysPage.ts").then((module) =>
-      module.EmbedKeysPage
-    )
+    import("./pages/dashboard/presenter-tokens/PresenterTokensPage.ts").then((
+      module
+    ) => module.PresenterTokensPage)
 )
 
 const ResultsPage = Component.lazy(
@@ -112,8 +112,8 @@ export const App = AppDef.make({
           key: AppRoute.printPath(route),
           fallback: (result) => pageFallback(h, result)
         }),
-      EmbedKeys: (route) =>
-        EmbedKeysPage(h, {
+      PresenterTokens: (route) =>
+        PresenterTokensPage(h, {
           key: AppRoute.printPath(route),
           fallback: (result) => pageFallback(h, result)
         }),

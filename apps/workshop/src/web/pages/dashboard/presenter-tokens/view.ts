@@ -8,18 +8,21 @@ import {
   textField
 } from "#components"
 import { type ActionFailure, actionFailureText } from "#domain"
-import type { EmbedKey } from "@workshop/domain"
+import type { PresenterToken } from "@workshop/domain"
 import { Array, Option } from "effect"
 import { AsyncResult } from "effect/reactivity"
-import { CreateEmbedKey, RevokeEmbedKey } from "./commands.ts"
-import { EmbedKeysPageDef, EmbedKeysPageMessage } from "./definition.ts"
+import { CreatePresenterToken, RevokePresenterToken } from "./commands.ts"
+import {
+  PresenterTokensPageDef,
+  PresenterTokensPageMessage
+} from "./definition.ts"
 
-type EmbedKeyStatus = "Active" | "Expired" | "Revoked"
+type PresenterTokenStatus = "Active" | "Expired" | "Revoked"
 
-const embedKeyStatus = (
-  key: EmbedKey,
+const presenterTokenStatus = (
+  key: PresenterToken,
   { now }: { readonly now: number }
-): EmbedKeyStatus => {
+): PresenterTokenStatus => {
   if (key.revokedAt !== null) {
     return "Revoked"
   } else if (now < key.expiresAt) {
@@ -35,56 +38,61 @@ const formatTime = (millis: number): string =>
     timeStyle: "short"
   })
 
-const keyRow = EmbedKeysPageDef.fragment((h, key: EmbedKey, { busy, now }: {
-  readonly now: number
-  readonly busy: boolean
-}) => {
-  const status = embedKeyStatus(key, { now })
+const keyRow = PresenterTokensPageDef.fragment(
+  (h, key: PresenterToken, { busy, now }: {
+    readonly now: number
+    readonly busy: boolean
+  }) => {
+    const status = presenterTokenStatus(key, { now })
 
-  return h.tr
-    .key(String(key.id))
-    .class("border-b border-border last:border-b-0")
-    .children(
-      h.td
-        .class("py-3 pr-3 pl-4")
-        .children(
-          h.span
-            .class(
-              "inline-flex h-[22px] items-center gap-1.5 rounded-sm px-2 font-mono text-[11px]",
-              status === "Active"
-                ? "bg-brand/15 text-brand"
-                : "bg-muted text-subtle-foreground"
-            )
-            .children(h.span.class("size-1.5 rounded-full bg-current"), status)
-        ),
-      h.td
-        .class("py-3 pr-3 font-mono text-xs text-muted-foreground")
-        .children(`#${key.id}`),
-      h.td
-        .class("py-3 pr-3 text-muted-foreground")
-        .children(formatTime(key.createdAt)),
-      h.td
-        .class("py-3 pr-3 text-muted-foreground")
-        .children(formatTime(key.expiresAt)),
-      h.td
-        .class("w-px py-3 pr-3 text-right whitespace-nowrap")
-        .children(
-          status === "Active" &&
-            actionButton(h, {
-              variant: "danger",
-              size: "sm",
-              disabled: busy,
-              onPress: EmbedKeysPageMessage.ClickedRevoke({
-                embedKeyId: key.id
-              })
-            }).children("Revoke")
-        )
-    )
-})
+    return h.tr
+      .key(String(key.id))
+      .class("border-b border-border last:border-b-0")
+      .children(
+        h.td
+          .class("py-3 pr-3 pl-4")
+          .children(
+            h.span
+              .class(
+                "inline-flex h-[22px] items-center gap-1.5 rounded-sm px-2 font-mono text-[11px]",
+                status === "Active"
+                  ? "bg-brand/15 text-brand"
+                  : "bg-muted text-subtle-foreground"
+              )
+              .children(
+                h.span.class("size-1.5 rounded-full bg-current"),
+                status
+              )
+          ),
+        h.td
+          .class("py-3 pr-3 font-mono text-xs text-muted-foreground")
+          .children(`#${key.id}`),
+        h.td
+          .class("py-3 pr-3 text-muted-foreground")
+          .children(formatTime(key.createdAt)),
+        h.td
+          .class("py-3 pr-3 text-muted-foreground")
+          .children(formatTime(key.expiresAt)),
+        h.td
+          .class("w-px py-3 pr-3 text-right whitespace-nowrap")
+          .children(
+            status === "Active" &&
+              actionButton(h, {
+                variant: "danger",
+                size: "sm",
+                disabled: busy,
+                onPress: PresenterTokensPageMessage.ClickedRevoke({
+                  presenterTokenId: key.id
+                })
+              }).children("Revoke")
+          )
+      )
+  }
+)
 
-const keysTable = EmbedKeysPageDef.fragment((
+const keysTable = PresenterTokensPageDef.fragment((
   h,
-  keys: ReadonlyArray<EmbedKey>,
+  keys: ReadonlyArray<PresenterToken>,
   context: {
     readonly now: number
     readonly busy: boolean
@@ -133,23 +141,26 @@ const keysTable = EmbedKeysPageDef.fragment((
     )
 )
 
-const intro = EmbedKeysPageDef.fragment((h) =>
+const intro = PresenterTokensPageDef.fragment((h) =>
   h.div.children(
     h.p
       .class("eyebrow mb-2")
       .children("slidev"),
     h.h1
       .class("text-[26px] leading-tight font-semibold tracking-tight")
-      .children("Embed Keys"),
+      .children("Presenter Tokens"),
     h.p
       .class("mt-2 max-w-2xl text-muted-foreground")
       .children(
-        "An Embed Key lets your Slidev deck make a Poll active when you reach its slide, and show the join QR code. Paste it once on the deck's setup slide, in the browser you present from. It expires after 24 hours."
+        "A Presenter Token lets your Slidev deck make a Poll active when you reach its slide, and show the join QR code. Paste it once on the deck's setup slide, in the browser you present from. It expires after 24 hours."
       )
   )
 )
 
-const failureAlert = EmbedKeysPageDef.fragment((h, failure: ActionFailure) =>
+const failureAlert = PresenterTokensPageDef.fragment((
+  h,
+  failure: ActionFailure
+) =>
   h.div
     .class(
       "flex items-start gap-2.5 rounded-md border border-destructive/35 bg-destructive/10 px-3 py-2.5 text-muted-foreground"
@@ -161,7 +172,7 @@ const failureAlert = EmbedKeysPageDef.fragment((h, failure: ActionFailure) =>
     )
 )
 
-const newSecret = EmbedKeysPageDef.fragment((h, secret: string) =>
+const newSecret = PresenterTokensPageDef.fragment((h, secret: string) =>
   h.div
     .class(
       "flex flex-col gap-2 rounded-lg border border-brand/40 bg-brand/10 p-4"
@@ -172,7 +183,7 @@ const newSecret = EmbedKeysPageDef.fragment((h, secret: string) =>
         .children("Copy this key now. It won't be shown again."),
       textField(h, {
         key: "newSecret",
-        label: "New Embed Key",
+        label: "New Presenter Token",
         hiddenLabel: true,
         value: secret,
         element: h.input.class("font-mono")
@@ -180,10 +191,11 @@ const newSecret = EmbedKeysPageDef.fragment((h, secret: string) =>
     )
 )
 
-export const view = EmbedKeysPageDef.view((h, model) => {
-  const busy = h.isRunning(CreateEmbedKey) || h.isRunning(RevokeEmbedKey)
+export const view = PresenterTokensPageDef.view((h, model) => {
+  const busy = h.isRunning(CreatePresenterToken) ||
+    h.isRunning(RevokePresenterToken)
 
-  const keys = matchLoadable(h.queries.embedKeys, {
+  const keys = matchLoadable(h.queries.presenterTokens, {
     onLoading: () =>
       h.p
         .class("text-subtle-foreground")
@@ -200,7 +212,7 @@ export const view = EmbedKeysPageDef.view((h, model) => {
             .class(
               "rounded-lg border border-dashed border-border-strong px-6 py-10 text-center text-muted-foreground"
             )
-            .children("No Embed Keys yet."),
+            .children("No Presenter Tokens yet."),
         onNonEmpty: (keys) =>
           Option.match(model.maybeNow, {
             onNone: () =>
@@ -213,21 +225,21 @@ export const view = EmbedKeysPageDef.view((h, model) => {
   })
 
   return appShell(h, {
-    section: "embedKeys",
+    section: "presenterTokens",
     maybePresentations: AsyncResult.value(h.queries.presentations),
     maybeCurrentPresentationId: Option.none(),
-    crumbs: ["Embed Keys"],
-    onToggleTheme: EmbedKeysPageMessage.ClickedToggleTheme(),
+    crumbs: ["Presenter Tokens"],
+    onToggleTheme: PresenterTokensPageMessage.ClickedToggleTheme(),
     actions: [
       actionButton(h, {
         variant: "primary",
         disabled: busy,
-        onPress: EmbedKeysPageMessage.ClickedCreate()
+        onPress: PresenterTokensPageMessage.ClickedCreate()
       })
-        .children(icon(h, "plus").class("size-3.5"), "Create Embed Key")
+        .children(icon(h, "plus").class("size-3.5"), "Create Presenter Token")
     ],
     children: [
-      staleBanner(h, refreshFailure(h.queries.embedKeys)),
+      staleBanner(h, refreshFailure(h.queries.presenterTokens)),
       h.main
         .class("hero-glow min-h-0 flex-1 overflow-auto px-7 pt-6 pb-10")
         .children(

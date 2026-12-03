@@ -1,17 +1,20 @@
 import { Clock, Schedule, Stream } from "effect"
 import { Subscription } from "effect/ui"
-import { EmbedKeysPageDef, EmbedKeysPageMessage } from "./definition.ts"
+import {
+  PresenterTokensPageDef,
+  PresenterTokensPageMessage
+} from "./definition.ts"
 
 const CLOCK_INTERVAL = "30 seconds"
 
-export const subscriptions = EmbedKeysPageDef.subscriptions(() => [
+export const subscriptions = PresenterTokensPageDef.subscriptions(() => [
   Subscription.make(
     "clock",
     Stream.fromEffectSchedule(
       Clock.currentTimeMillis,
       Schedule.spaced(CLOCK_INTERVAL)
     ).pipe(
-      Stream.map((now) => EmbedKeysPageMessage.TickedClock({ now }))
+      Stream.map((now) => PresenterTokensPageMessage.TickedClock({ now }))
     )
   )
 ])

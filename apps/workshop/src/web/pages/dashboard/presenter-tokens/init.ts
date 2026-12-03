@@ -1,7 +1,7 @@
 import { Option } from "effect"
-import { EmbedKeysPageDef } from "./definition.ts"
+import { PresenterTokensPageDef } from "./definition.ts"
 
-export const init = EmbedKeysPageDef.init(() => ({
+export const init = PresenterTokensPageDef.init(() => ({
   maybeNewSecret: Option.none(),
   maybeFailure: Option.none(),
   maybeNow: Option.none()

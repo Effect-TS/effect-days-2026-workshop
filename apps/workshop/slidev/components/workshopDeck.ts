@@ -7,10 +7,10 @@ export const appOrigin: string | null = originOf(
   Reflect.get(configs, "workshopApp")
 )
 
-const keyStorage = `workshop:embed-key:${appOrigin}`
+const tokenStorage = `workshop:presenter-token:${appOrigin}`
 const presentationStorage = `workshop:presentation:${appOrigin}`
 
-export const embedKey = ref<string | null>(read(keyStorage))
+export const presenterToken = ref<string | null>(read(tokenStorage))
 export const presentationId = ref<number | null>(
   toId(read(presentationStorage))
 )
@@ -31,26 +31,30 @@ export const loadError = ref<string | null>(null)
 let loading: Promise<void> | null = null
 
 export function loadPresentations(): Promise<void> {
-  if (appOrigin === null || embedKey.value === null) return Promise.resolve()
+  if (appOrigin === null || presenterToken.value === null) {
+    return Promise.resolve()
+  }
 
-  loading ??= fetchPresentations(appOrigin, embedKey.value).finally(() => {
-    loading = null
-  })
+  loading ??= fetchPresentations(appOrigin, presenterToken.value).finally(
+    () => {
+      loading = null
+    }
+  )
 
   return loading
 }
 
-export function saveKey(key: string) {
-  write(keyStorage, key)
-  embedKey.value = key
+export function saveToken(key: string) {
+  write(tokenStorage, key)
+  presenterToken.value = key
   presentations.value = null
   loadError.value = null
   void loadPresentations()
 }
 
-export function forgetKey() {
-  write(keyStorage, null)
-  embedKey.value = null
+export function forgetToken() {
+  write(tokenStorage, null)
+  presenterToken.value = null
   presentations.value = null
   loadError.value = null
 }
@@ -62,8 +66,8 @@ export function choosePresentation(id: number) {
 
 if (typeof window !== "undefined") {
   window.addEventListener("storage", (event) => {
-    if (event.key === keyStorage) {
-      embedKey.value = event.newValue
+    if (event.key === tokenStorage) {
+      presenterToken.value = event.newValue
       presentations.value = null
       loadError.value = null
       void loadPresentations()
@@ -127,16 +131,16 @@ async function callEmbed(
   method: "GET" | "POST"
 ): Promise<Response | string> {
   if (appOrigin === null) return "Set workshopApp in the deck's headmatter."
-  if (embedKey.value === null) {
-    return "No Embed Key yet. Enter it on the setup slide."
+  if (presenterToken.value === null) {
+    return "No Presenter Token yet. Enter it on the setup slide."
   }
   try {
     const response = await fetch(`${appOrigin}/api/embed${path}`, {
       method,
-      headers: { authorization: `Bearer ${embedKey.value}` }
+      headers: { authorization: `Bearer ${presenterToken.value}` }
     })
     return response.status === 401
-      ? "The Embed Key is missing, expired or revoked."
+      ? "The Presenter Token is missing, expired or revoked."
       : response
   } catch {
     return "The Workshop app couldn't be reached."
@@ -148,10 +152,10 @@ async function fetchPresentations(origin: string, key: string) {
     const response = await fetch(`${origin}/api/embed/presentations`, {
       headers: { authorization: `Bearer ${key}` }
     })
-    if (embedKey.value !== key) return
+    if (presenterToken.value !== key) return
 
     if (response.status === 401) {
-      loadError.value = "The Embed Key is missing, expired or revoked."
+      loadError.value = "The Presenter Token is missing, expired or revoked."
       return
     }
 
@@ -170,7 +174,7 @@ async function fetchPresentations(origin: string, key: string) {
     presentations.value = decoded
     loadError.value = null
   } catch {
-    if (embedKey.value === key) {
+    if (presenterToken.value === key) {
       loadError.value = "The Workshop app couldn't be reached."
     }
   }

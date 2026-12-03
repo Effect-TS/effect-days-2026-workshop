@@ -22,18 +22,31 @@ A Facilitator starts a Poll with a time limit, and the service runs every step t
 A sketch, settled when the starter branch is built:
 
 ```ts
-class PollTimer extends Context.Service<PollTimer, {
+interface PollTimerShape {
   readonly run: (input: {
     readonly pollId: PollId
     readonly duration: Duration.Input
-  }) => Effect.Effect<ResultsSnapshot, PollNotFound | ResultsDeliveryFailed>
-}>()("workshop/PollTimer") {}
+  }) => Effect.Effect<
+    ResultsSnapshot,
+    PollNotFound | ResultsDeliveryFailed
+  >
+}
 
-class ResultsSink extends Context.Service<ResultsSink, {
+class PollTimer extends Context.Service<
+  PollTimer,
+  PollTimerShape
+>()("workshop/PollTimer") {}
+
+interface ResultsSinkShape {
   readonly deliver: (
     snapshot: ResultsSnapshot
   ) => Effect.Effect<void, ResultsDeliveryFailed>
-}>()("workshop/ResultsSink") {}
+}
+
+class ResultsSink extends Context.Service<
+  ResultsSink,
+  ResultsSinkShape
+>()("workshop/ResultsSink") {}
 ```
 
 ## Exercise 1: build and test the service (20m)

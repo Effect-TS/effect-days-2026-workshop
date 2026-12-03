@@ -1,5 +1,5 @@
 <!--
-  Without a key, or in overview, preview or print mode, the Join Code is never
+  Without a token, or in overview, preview or print mode, the Join Code is never
   loaded, so a published deck can't leak it.
 -->
 <script setup lang="ts">
@@ -12,7 +12,12 @@ import {
 import { encode } from "uqr"
 import { computed, ref, watch } from "vue"
 import { shouldActivatePoll } from "./livePollActivation"
-import { appOrigin, embedKey, joinUrl, loadJoinCode } from "./workshopDeck"
+import {
+  appOrigin,
+  joinUrl,
+  loadJoinCode,
+  presenterToken
+} from "./workshopDeck"
 
 const { $renderContext } = useSlideContext()
 const { isPrintMode } = useNav()
@@ -28,8 +33,8 @@ const joinCode = ref<string | null>(null)
 const error = ref<string | null>(null)
 const notice = computed(() => {
   if (appOrigin === null) return "Set workshopApp in the deck's headmatter."
-  if (embedKey.value === null) {
-    return "No Embed Key yet. Enter it on the setup slide."
+  if (presenterToken.value === null) {
+    return "No Presenter Token yet. Enter it on the setup slide."
   }
   return error.value
 })
@@ -55,7 +60,7 @@ const qr = computed(() => {
 let loading = 0
 
 async function load() {
-  if (!live.value || embedKey.value === null) return
+  if (!live.value || presenterToken.value === null) return
   const request = ++loading
   const result = await loadJoinCode()
   if (request !== loading) return
@@ -71,8 +76,8 @@ async function load() {
 // Read it again on every visit: the Facilitator may have changed it.
 onSlideEnter(() => void load())
 
-// A key saved on the setup slide in another window arrives here too.
-watch(embedKey, (key) => {
+// A token saved on the setup slide in another window arrives here too.
+watch(presenterToken, (key) => {
   error.value = null
   if (key === null) joinCode.value = null
   else if (isSlideActive.value) void load()

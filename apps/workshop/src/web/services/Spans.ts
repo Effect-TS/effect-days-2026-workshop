@@ -1,5 +1,5 @@
 // Attribute keys match the server's. Never record the Join Code, cookie
-// values, Embed Key secrets or Word Cloud text; record failures by `_tag`
+// values, Presenter Token secrets or Word Cloud text; record failures by `_tag`
 // only, because error messages can quote what the user typed.
 import { Effect, Predicate } from "effect"
 import { UrlParams } from "effect/http"
