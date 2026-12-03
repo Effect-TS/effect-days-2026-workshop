@@ -36,9 +36,8 @@ export const TextAreaField = <M, D extends View.Children<M> = []>(
           .attr("rows", String(options.rows))
           .value(options.value)
           .on("input", ({ value }) => options.onUpdate(value)),
-        options.description === undefined
-          ? null
-          : field.description(
+        options.description !== undefined &&
+          field.description(
             h.p.class(
               "flex items-center gap-1.5 text-xs text-subtle-foreground"
             )

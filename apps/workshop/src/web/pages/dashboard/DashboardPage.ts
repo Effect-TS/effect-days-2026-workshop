@@ -8,7 +8,7 @@ import {
   StaleBanner
 } from "#components/Loadable"
 import { button } from "#components/Styles"
-import { Action, ActionFailure, isRunning } from "#domain/Action"
+import { ActionFailure } from "#domain/Action"
 import {
   Confirmation,
   currentPresentation,
@@ -46,10 +46,14 @@ import {
 import { Overview } from "../../presentations/components/Overview.ts"
 import { PollInspector } from "../../presentations/components/PollInspector.ts"
 import { PollTable } from "../../presentations/components/PollTable.ts"
-import { PollControls } from "../../presentations/services/PollControls.ts"
+import {
+  ActivatePoll,
+  ClosePoll,
+  RevealResults
+} from "../../presentations/PollActions.ts"
 import { AppRoute } from "../../routes.ts"
 import { annotated, Attr } from "../../telemetry/Spans.ts"
-import { ThemeStorage } from "../../theme/services/ThemeStorage.ts"
+import { ToggleTheme } from "../../theme/ToggleTheme.ts"
 
 const DashboardRoute = AppRoute.subset(["Dashboard"])
 
@@ -86,7 +90,8 @@ export const DashboardPageModel = Schema.Struct({
     Schema.Struct({ presentationId: PresentationId, title: Schema.String })
   ),
   maybeDialog: Schema.Option(DashboardDialog),
-  action: Action
+  /** Why the last action failed, shown until it's dismissed or the next one starts. */
+  maybeFailure: Schema.Option(ActionFailure)
 })
 export type DashboardPageModel = typeof DashboardPageModel.Type
 
@@ -142,20 +147,11 @@ export const DashboardPageMessage = UiSchema.TaggedEnum({
   FailedEditPoll: { failure: ActionFailure },
   SucceededDeletePoll: {},
   FailedDeletePoll: { failure: ActionFailure },
-  SucceededReorderPolls: {},
-  FailedReorderPolls: { failure: ActionFailure },
   SucceededClearResponses: {},
   FailedClearResponses: { failure: ActionFailure },
-  SucceededSetHiddenResults: {},
-  FailedSetHiddenResults: { failure: ActionFailure },
   SucceededChangeJoinCode: {},
   FailedChangeJoinCode: { failure: ActionFailure },
-  SucceededActivatePoll: {},
-  FailedActivatePoll: { failure: ActionFailure },
-  SucceededClosePoll: {},
-  FailedClosePoll: { failure: ActionFailure },
-  SucceededRevealResults: {},
-  FailedRevealResults: { failure: ActionFailure }
+  FailedPollAction: { failure: ActionFailure }
 })
 export type DashboardPageMessage = typeof DashboardPageMessage.Type
 
@@ -371,7 +367,7 @@ export class DeletePoll
 export class ReorderPolls
   extends Command.Service<ReorderPolls>()("dashboard/ReorderPolls", {
     args: { presentationId: PresentationId, pollIds: Schema.Array(PollId) },
-    success: DashboardPageMessage,
+    error: ActionFailure,
     invalidates: () => [GetPresentations]
   })
 {
@@ -385,11 +381,6 @@ export class ReorderPolls
           payload: { pollIds }
         }).pipe(
           failingWithActionFailure,
-          Effect.match({
-            onSuccess: () => DashboardPageMessage.SucceededReorderPolls(),
-            onFailure: (failure) =>
-              DashboardPageMessage.FailedReorderPolls({ failure })
-          }),
           annotated({ [Attr.presentationId]: presentationId })
         )
     })
@@ -424,7 +415,7 @@ export class ClearResponses
 export class SetHiddenResults
   extends Command.Service<SetHiddenResults>()("dashboard/SetHiddenResults", {
     args: { pollId: PollId, hiddenResults: Schema.Boolean },
-    success: DashboardPageMessage,
+    error: ActionFailure,
     invalidates: () => [GetPresentations]
   })
 {
@@ -438,11 +429,6 @@ export class SetHiddenResults
           payload: { hiddenResults }
         }).pipe(
           failingWithActionFailure,
-          Effect.match({
-            onSuccess: () => DashboardPageMessage.SucceededSetHiddenResults(),
-            onFailure: (failure) =>
-              DashboardPageMessage.FailedSetHiddenResults({ failure })
-          }),
           annotated({ [Attr.pollId]: pollId })
         )
     })
@@ -478,83 +464,32 @@ export class ChangeJoinCode
   )
 }
 
-export class ActivatePoll
-  extends Command.Service<ActivatePoll>()("dashboard/ActivatePoll", {
-    args: { pollId: PollId },
-    success: DashboardPageMessage,
-    invalidates: () => [GetPresentations]
-  })
-{
-  static readonly layer = this.toLayer(
-    Effect.gen(function*() {
-      const polls = yield* PollControls
+/** A Poll action reports nothing when it succeeds, and why it failed when it doesn't. */
+const reportingFailure = Command.match({
+  onSuccess: () => Component.noop,
+  onFailure: (failure: ActionFailure) =>
+    DashboardPageMessage.FailedPollAction({ failure })
+})
 
-      return ({ pollId }) =>
-        polls.activate(pollId).pipe(
-          Effect.match({
-            onSuccess: () => DashboardPageMessage.SucceededActivatePoll(),
-            onFailure: (failure) =>
-              DashboardPageMessage.FailedActivatePoll({ failure })
-          })
-        )
-    })
-  )
-}
-
-export class ClosePoll
-  extends Command.Service<ClosePoll>()("dashboard/ClosePoll", {
-    args: { pollId: PollId },
-    success: DashboardPageMessage,
-    invalidates: () => [GetPresentations]
-  })
-{
-  static readonly layer = this.toLayer(
-    Effect.gen(function*() {
-      const polls = yield* PollControls
-
-      return ({ pollId }) =>
-        polls.close(pollId).pipe(
-          Effect.match({
-            onSuccess: () => DashboardPageMessage.SucceededClosePoll(),
-            onFailure: (failure) =>
-              DashboardPageMessage.FailedClosePoll({ failure })
-          })
-        )
-    })
-  )
-}
-
-export class RevealResults
-  extends Command.Service<RevealResults>()("dashboard/RevealResults", {
-    args: { pollId: PollId },
-    success: DashboardPageMessage,
-    invalidates: () => [GetPresentations]
-  })
-{
-  static readonly layer = this.toLayer(
-    Effect.gen(function*() {
-      const polls = yield* PollControls
-
-      return ({ pollId }) =>
-        polls.revealResults(pollId).pipe(
-          Effect.match({
-            onSuccess: () => DashboardPageMessage.SucceededRevealResults(),
-            onFailure: (failure) =>
-              DashboardPageMessage.FailedRevealResults({ failure })
-          })
-        )
-    })
-  )
-}
-
-/** Switches between light and dark. Nothing on the page depends on which is showing. */
-export class ToggleTheme
-  extends Command.Service<ToggleTheme>()("dashboard/ToggleTheme", { args: {} })
-{
-  static readonly layer = this.toLayer(
-    ThemeStorage.useSync((storage) => () => storage.toggle)
-  )
-}
+/** The Commands that disable the Dashboard's controls while they run. */
+const actions: ReadonlyArray<
+  Command.Definition<never, unknown, false, unknown>
+> = [
+  CreatePresentation,
+  RenamePresentation,
+  DeletePresentation,
+  AddMultipleChoicePoll,
+  AddWordCloudPoll,
+  EditPoll,
+  DeletePoll,
+  ReorderPolls,
+  ClearResponses,
+  SetHiddenResults,
+  ChangeJoinCode,
+  ActivatePoll,
+  ClosePoll,
+  RevealResults
+]
 
 const DashboardPageDef = Html.component({
   name: "DashboardPage",
@@ -588,35 +523,19 @@ const DashboardPageDef = Html.component({
   }
 })
 
-/** The action is done: the controls come back. */
-const settled = { action: Action.Idle() } satisfies UiStruct.EvolveFields<
-  DashboardPageModel
->
-
-/** A dialog's action is done: the dialog closes. */
-const closedDialog = {
-  action: Action.Idle(),
-  maybeDialog: Option.none()
-} satisfies UiStruct.EvolveFields<DashboardPageModel>
-
-/** An action starts: the controls are disabled until it settles, and the last failure goes. */
-const running = { action: Action.Running() } satisfies UiStruct.EvolveFields<
+/** The last failure goes: an action starts, or the Facilitator dismissed it. */
+const cleared = { maybeFailure: Option.none() } satisfies UiStruct.EvolveFields<
   DashboardPageModel
 >
 
 const failed = (failure: ActionFailure) =>
-  ({ action: Action.Failed({ failure }) }) satisfies UiStruct.EvolveFields<
+  ({ maybeFailure: Option.some(failure) }) satisfies UiStruct.EvolveFields<
     DashboardPageModel
   >
 
-/** The last failure, dismissed. An action that's running keeps running. */
-const dismissedFailure = (
-  action: Action
-): Action => (Action.is("Failed")(action) ? Action.Idle() : action)
-
 const openedDialog = (dialog: DashboardDialog) =>
   ({
-    action: dismissedFailure,
+    maybeFailure: Option.none(),
     maybeRenaming: Option.none(),
     maybeDialog: Option.some(dialog)
   }) satisfies UiStruct.EvolveFields<DashboardPageModel>
@@ -704,10 +623,7 @@ const dashboardView = DashboardPageDef.view((h, model) => {
     maybePresenter: latestSnapshot(h.queries.presenter),
     maybeInspected: latestSnapshot(h.queries.inspected)
   }
-  const busy = isRunning(model.action)
-  const maybeFailure = Action.is("Failed")(model.action)
-    ? Option.some(model.action.failure)
-    : Option.none()
+  const busy = Array.some(actions, (action) => h.isRunning(action))
 
   // A failed refetch of the Presenter snapshot shows too: the Join Code may be out of date.
   const maybeRefreshFailure = Option.orElse(
@@ -743,7 +659,7 @@ const dashboardView = DashboardPageDef.view((h, model) => {
                 Option.map((renaming) => renaming.title)
               ),
               busy,
-              maybeFailure,
+              maybeFailure: model.maybeFailure,
               onRename: DashboardPageMessage.ClickedRename({
                 presentationId: presentation.id,
                 title: presentation.title
@@ -891,7 +807,7 @@ export const DashboardPageNoDeps = DashboardPageDef.make({
       filter: "all",
       maybeRenaming: Option.none(),
       maybeDialog,
-      action: Action.Idle()
+      maybeFailure: Option.none()
     })
 
     // `?new` opens the New Presentation dialog once: dropped from the URL, a reload doesn't reopen it.
@@ -911,7 +827,7 @@ export const DashboardPageNoDeps = DashboardPageDef.make({
 
     PickedPollFilter: ($, { filter }) => $.evolve({ filter }),
 
-    ClickedToggleTheme: ($) => $.run(ToggleTheme.make({})),
+    ClickedToggleTheme: ($) => $.run(ToggleTheme.make({}).pipe(Command.asNoop)),
 
     ClickedNewPresentation: ($) =>
       $.evolve(openedDialog(DashboardDialog.NewPresentation({ title: "" }))),
@@ -927,7 +843,7 @@ export const DashboardPageNoDeps = DashboardPageDef.make({
 
     ClickedRename: ($, { presentationId, title }) =>
       $.evolve({
-        action: dismissedFailure,
+        maybeFailure: Option.none(),
         maybeDialog: Option.none(),
         maybeRenaming: Option.some({ presentationId, title })
       }),
@@ -939,7 +855,7 @@ export const DashboardPageNoDeps = DashboardPageDef.make({
       Option.match($.model.maybeRenaming, {
         onNone: () => $.model,
         onSome: (renaming) =>
-          $.evolve(running).run(RenamePresentation.make(renaming))
+          $.evolve(cleared).run(RenamePresentation.make(renaming))
       }),
 
     ClickedAddPoll: ($, { kind, presentationId }) =>
@@ -975,29 +891,40 @@ export const DashboardPageNoDeps = DashboardPageDef.make({
         onNone: () => $.model,
         onSome: DashboardDialog.match({
           NewPresentation: ({ title }) =>
-            $.evolve(running).run(CreatePresentation.make({ title })),
-          PollForm: (form) => $.evolve(running).run(pollFormCommand(form)),
+            $.evolve(cleared).run(CreatePresentation.make({ title })),
+
+          PollForm: (form) => $.evolve(cleared).run(pollFormCommand(form)),
+
           Confirm: ({ confirmation }) =>
-            $.evolve(running).run(confirmationCommand(confirmation)),
+            $.evolve(cleared).run(confirmationCommand(confirmation)),
+
           JoinCode: ({ joinCode }) =>
-            $.evolve(running).run(ChangeJoinCode.make({ joinCode }))
+            $.evolve(cleared).run(ChangeJoinCode.make({ joinCode }))
         })
       }),
 
     ClickedActivatePoll: ($, { pollId }) =>
-      $.evolve(running).run(ActivatePoll.make({ pollId })),
+      $.evolve(cleared).run(
+        ActivatePoll.make({ pollId }).pipe(reportingFailure)
+      ),
 
     ClickedClosePoll: ($, { pollId }) =>
-      $.evolve(running).run(ClosePoll.make({ pollId })),
+      $.evolve(cleared).run(ClosePoll.make({ pollId }).pipe(reportingFailure)),
 
     ToggledHiddenResultsSwitch: ($, { hiddenResults, pollId }) =>
-      $.evolve(running).run(SetHiddenResults.make({ pollId, hiddenResults })),
+      $.evolve(cleared).run(
+        SetHiddenResults.make({ pollId, hiddenResults }).pipe(reportingFailure)
+      ),
 
     ClickedRevealResults: ($, { pollId }) =>
-      $.evolve(running).run(RevealResults.make({ pollId })),
+      $.evolve(cleared).run(
+        RevealResults.make({ pollId }).pipe(reportingFailure)
+      ),
 
     ClickedMovePoll: ($, { pollIds, presentationId }) =>
-      $.evolve(running).run(ReorderPolls.make({ presentationId, pollIds })),
+      $.evolve(cleared).run(
+        ReorderPolls.make({ presentationId, pollIds }).pipe(reportingFailure)
+      ),
 
     ClickedDestructive: ($, { confirmation }) =>
       $.evolve(openedDialog(DashboardDialog.Confirm({ confirmation }))),
@@ -1015,69 +942,54 @@ export const DashboardPageNoDeps = DashboardPageDef.make({
       }),
 
     RequestedCloseDialog: ($) =>
-      $.evolve({ action: dismissedFailure, maybeDialog: Option.none() }),
+      $.evolve({ maybeFailure: Option.none(), maybeDialog: Option.none() }),
 
     RequestedCloseRename: ($) =>
-      $.evolve({ action: dismissedFailure, maybeRenaming: Option.none() }),
+      $.evolve({ maybeFailure: Option.none(), maybeRenaming: Option.none() }),
 
-    ClickedDismissError: ($) => $.evolve({ action: dismissedFailure }),
+    ClickedDismissError: ($) => $.evolve(cleared),
 
-    SucceededCreatePresentation: ($) => $.evolve(closedDialog),
+    SucceededCreatePresentation: ($) =>
+      $.evolve({ maybeDialog: Option.none() }),
 
     FailedCreatePresentation: ($, { failure }) => $.evolve(failed(failure)),
 
     SucceededRenamePresentation: ($) =>
-      $.evolve({ action: Action.Idle(), maybeRenaming: Option.none() }),
+      $.evolve({ maybeRenaming: Option.none() }),
 
     FailedRenamePresentation: ($, { failure }) => $.evolve(failed(failure)),
 
-    SucceededDeletePresentation: ($) => $.evolve(closedDialog),
+    SucceededDeletePresentation: ($) =>
+      $.evolve({ maybeDialog: Option.none() }),
 
     FailedDeletePresentation: ($, { failure }) => $.evolve(failed(failure)),
 
-    SucceededAddMultipleChoicePoll: ($) => $.evolve(closedDialog),
+    SucceededAddMultipleChoicePoll: ($) =>
+      $.evolve({ maybeDialog: Option.none() }),
 
     FailedAddMultipleChoicePoll: ($, { failure }) => $.evolve(failed(failure)),
 
-    SucceededAddWordCloudPoll: ($) => $.evolve(closedDialog),
+    SucceededAddWordCloudPoll: ($) => $.evolve({ maybeDialog: Option.none() }),
 
     FailedAddWordCloudPoll: ($, { failure }) => $.evolve(failed(failure)),
 
-    SucceededEditPoll: ($) => $.evolve(closedDialog),
+    SucceededEditPoll: ($) => $.evolve({ maybeDialog: Option.none() }),
 
     FailedEditPoll: ($, { failure }) => $.evolve(failed(failure)),
 
-    SucceededDeletePoll: ($) => $.evolve(closedDialog),
+    SucceededDeletePoll: ($) => $.evolve({ maybeDialog: Option.none() }),
 
     FailedDeletePoll: ($, { failure }) => $.evolve(failed(failure)),
 
-    SucceededReorderPolls: ($) => $.evolve(settled),
-
-    FailedReorderPolls: ($, { failure }) => $.evolve(failed(failure)),
-
-    SucceededClearResponses: ($) => $.evolve(closedDialog),
+    SucceededClearResponses: ($) => $.evolve({ maybeDialog: Option.none() }),
 
     FailedClearResponses: ($, { failure }) => $.evolve(failed(failure)),
 
-    SucceededSetHiddenResults: ($) => $.evolve(settled),
-
-    FailedSetHiddenResults: ($, { failure }) => $.evolve(failed(failure)),
-
-    SucceededChangeJoinCode: ($) => $.evolve(closedDialog),
+    SucceededChangeJoinCode: ($) => $.evolve({ maybeDialog: Option.none() }),
 
     FailedChangeJoinCode: ($, { failure }) => $.evolve(failed(failure)),
 
-    SucceededActivatePoll: ($) => $.evolve(settled),
-
-    FailedActivatePoll: ($, { failure }) => $.evolve(failed(failure)),
-
-    SucceededClosePoll: ($) => $.evolve(settled),
-
-    FailedClosePoll: ($, { failure }) => $.evolve(failed(failure)),
-
-    SucceededRevealResults: ($) => $.evolve(settled),
-
-    FailedRevealResults: ($, { failure }) => $.evolve(failed(failure))
+    FailedPollAction: ($, { failure }) => $.evolve(failed(failure))
   },
   view: dashboardView
 })
@@ -1099,9 +1011,10 @@ export const DashboardPage = DashboardPageNoDeps.pipe(
       ClearResponses.layer,
       ChangeJoinCode.layer,
       SetHiddenResults.layer,
-      Layer.mergeAll(ActivatePoll.layer, ClosePoll.layer, RevealResults.layer)
-        .pipe(Layer.provide(PollControls.layer)),
-      ToggleTheme.layer.pipe(Layer.provide(ThemeStorage.layer))
+      ActivatePoll.layer,
+      ClosePoll.layer,
+      RevealResults.layer,
+      ToggleTheme.layer
     ).pipe(Layer.provide(LiveStream.layer), Layer.provide(ApiClient.layer))
   )
 )

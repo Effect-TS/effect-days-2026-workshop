@@ -2,7 +2,7 @@
  * The app's design tokens and Tailwind entry. The tokens follow
  * effect.website (Tailwind's zinc greys with an emerald brand colour, Inter
  * and JetBrains Mono), dark by default. `index.html` sets `data-theme` on
- * <html> before the first paint; `theme/services/ThemeStorage.ts` switches it.
+ * <html> before the first paint; `theme/ToggleTheme.ts` switches it.
  *
  * Use the semantic utilities (`bg-background`, `text-muted-foreground`,
  * `border-border`, `text-brand`, ...) rather than raw palette colours, so a

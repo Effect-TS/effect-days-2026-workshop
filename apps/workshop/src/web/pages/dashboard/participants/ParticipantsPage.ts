@@ -7,12 +7,7 @@ import {
   refreshFailure,
   StaleBanner
 } from "#components/Loadable"
-import {
-  Action,
-  ActionFailure,
-  actionFailureText,
-  isRunning
-} from "#domain/Action"
+import { ActionFailure, actionFailureText } from "#domain/Action"
 import { GetParticipants } from "#queries/GetParticipants"
 import { GetPresentations } from "#queries/GetPresentations"
 import { ParticipantId, type ParticipantSummary } from "@workshop/domain"
@@ -34,7 +29,7 @@ import {
   failingWithActionFailure
 } from "../../../api/services/ApiClient.ts"
 import { annotated, Attr } from "../../../telemetry/Spans.ts"
-import { ThemeStorage } from "../../../theme/services/ThemeStorage.ts"
+import { ToggleTheme } from "../../../theme/ToggleTheme.ts"
 
 /** How often the clock ticks, so "Last active" times stay current while the page is open. */
 const CLOCK_INTERVAL = "5 seconds"
@@ -44,7 +39,8 @@ export const ParticipantsPageModel = Schema.Struct({
   maybeConfirming: Schema.Option(
     Schema.Struct({ participantId: ParticipantId, responseCount: Schema.Int })
   ),
-  action: Action,
+  /** Why the last removal failed, shown until it's dismissed or another starts. */
+  maybeFailure: Schema.Option(ActionFailure),
   /** The time the clock last ticked, to say how long ago each Participant was active. None until the first tick. */
   maybeNow: Schema.Option(Schema.Int)
 })
@@ -88,17 +84,6 @@ export class RemoveParticipant extends Command.Service<RemoveParticipant>()(
             annotated({ [Attr.participantId]: participantId })
           )
     })
-  )
-}
-
-/** Switches between light and dark. Nothing on the page depends on which is showing. */
-export class ToggleTheme
-  extends Command.Service<ToggleTheme>()("participants/ToggleTheme", {
-    args: {}
-  })
-{
-  static readonly layer = this.toLayer(
-    ThemeStorage.useSync((storage) => () => storage.toggle)
   )
 }
 
@@ -273,11 +258,6 @@ const removeDialog = ParticipantsPageDef.fragment((h, { busy, confirming }: {
   })
 )
 
-/** The last failure, dismissed. An action that's running keeps running. */
-const dismissedFailure = (
-  action: Action
-): Action => (Action.is("Failed")(action) ? Action.Idle() : action)
-
 /**
  * The Participants who have responded, listed by their anonymous ids (ADR
  * 0004: nothing else is stored about them). Removing one deletes their
@@ -286,13 +266,13 @@ const dismissedFailure = (
 export const ParticipantsPageNoDeps = ParticipantsPageDef.make({
   init: () => ({
     maybeConfirming: Option.none(),
-    action: Action.Idle(),
+    maybeFailure: Option.none(),
     maybeNow: Option.none()
   }),
   update: {
     ClickedRemove: ($, { participantId, responseCount }) =>
       $.evolve({
-        action: dismissedFailure,
+        maybeFailure: Option.none(),
         maybeConfirming: Option.some({ participantId, responseCount })
       }),
 
@@ -300,7 +280,7 @@ export const ParticipantsPageNoDeps = ParticipantsPageDef.make({
       Option.match($.model.maybeConfirming, {
         onNone: () => $.model,
         onSome: ({ participantId }) =>
-          $.evolve({ action: Action.Running() }).run(
+          $.evolve({ maybeFailure: Option.none() }).run(
             RemoveParticipant.make({ participantId })
           )
       }),
@@ -308,18 +288,18 @@ export const ParticipantsPageNoDeps = ParticipantsPageDef.make({
     RequestedCloseRemoveDialog: ($) =>
       $.evolve({ maybeConfirming: Option.none() }),
 
-    ClickedDismissError: ($) => $.evolve({ action: dismissedFailure }),
+    ClickedDismissError: ($) => $.evolve({ maybeFailure: Option.none() }),
 
-    ClickedToggleTheme: ($) => $.run(ToggleTheme.make({})),
+    ClickedToggleTheme: ($) => $.run(ToggleTheme.make({}).pipe(Command.asNoop)),
 
     TickedClock: ($, { now }) => $.evolve({ maybeNow: Option.some(now) }),
 
     SucceededRemoveParticipant: ($) =>
-      $.evolve({ action: Action.Idle(), maybeConfirming: Option.none() }),
+      $.evolve({ maybeConfirming: Option.none() }),
 
     FailedRemoveParticipant: ($, { failure }) =>
       $.evolve({
-        action: Action.Failed({ failure }),
+        maybeFailure: Option.some(failure),
         maybeConfirming: Option.none()
       })
   },
@@ -335,7 +315,7 @@ export const ParticipantsPageNoDeps = ParticipantsPageDef.make({
     )
   ],
   view: (h, model) => {
-    const busy = isRunning(model.action)
+    const busy = h.isRunning(RemoveParticipant)
 
     const list = matchLoadable(h.queries.participants, {
       onLoading: () => h.p.class("text-subtle-foreground").children("Loading…"),
@@ -382,8 +362,8 @@ export const ParticipantsPageNoDeps = ParticipantsPageDef.make({
                       "Participants are anonymous: each device gets a random id when it joins, and nothing else about it is kept. Someone shows up here once they've responded to a Poll."
                     )
                 ),
-                Action.is("Failed")(model.action)
-                  ? h.div
+                Option.isSome(model.maybeFailure) &&
+                  h.div
                     .class(
                       "flex items-start gap-2.5 rounded-md border border-destructive/35 bg-destructive/10 px-3 py-2.5"
                     )
@@ -391,7 +371,7 @@ export const ParticipantsPageNoDeps = ParticipantsPageDef.make({
                     .children(
                       Icon(h, "alert").class("mt-0.5 text-destructive"),
                       h.p.class("flex-1 text-muted-foreground").children(
-                        actionFailureText(model.action.failure)
+                        actionFailureText(model.maybeFailure.value)
                       ),
                       ActionButton(h, {
                         variant: "ghost",
@@ -400,8 +380,7 @@ export const ParticipantsPageNoDeps = ParticipantsPageDef.make({
                       })
                         .attr("aria-label", "Dismiss")
                         .children(Icon(h, "x").class("size-3.5"))
-                    )
-                  : null,
+                    ),
                 h.hr.class("hairline"),
                 list
               )
@@ -422,7 +401,7 @@ export const ParticipantsPage = ParticipantsPageNoDeps.pipe(
       GetParticipants.layer,
       GetPresentations.layer,
       RemoveParticipant.layer,
-      ToggleTheme.layer.pipe(Layer.provide(ThemeStorage.layer))
+      ToggleTheme.layer
     ).pipe(Layer.provide(ApiClient.layer))
   )
 )

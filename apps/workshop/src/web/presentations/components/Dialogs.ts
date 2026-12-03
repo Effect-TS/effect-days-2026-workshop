@@ -107,7 +107,7 @@ export const PollFormDialog = <M>(
     submit: options.adding ? "Add Poll" : "Save",
     variant: "primary",
     body: (dialog) => [
-      options.adding ? kindPicker : null,
+      options.adding && kindPicker,
       TextField(h, {
         key: "question",
         label: "Question",

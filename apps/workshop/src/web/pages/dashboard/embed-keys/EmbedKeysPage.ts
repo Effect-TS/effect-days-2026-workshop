@@ -7,12 +7,7 @@ import {
   StaleBanner
 } from "#components/Loadable"
 import { TextField } from "#components/TextField"
-import {
-  Action,
-  ActionFailure,
-  actionFailureText,
-  isRunning
-} from "#domain/Action"
+import { ActionFailure, actionFailureText } from "#domain/Action"
 import { GetEmbedKeys } from "#queries/GetEmbedKeys"
 import { GetPresentations } from "#queries/GetPresentations"
 import { type EmbedKey, EmbedKeyId } from "@workshop/domain"
@@ -27,20 +22,14 @@ import {
   Stream
 } from "effect"
 import { AsyncResult } from "effect/reactivity"
-import {
-  Command,
-  Component,
-  Subscription,
-  UiSchema,
-  type UiStruct
-} from "effect/ui"
+import { Command, Component, Subscription, UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
 import {
   ApiClient,
   failingWithActionFailure
 } from "../../../api/services/ApiClient.ts"
 import { annotated } from "../../../telemetry/Spans.ts"
-import { ThemeStorage } from "../../../theme/services/ThemeStorage.ts"
+import { ToggleTheme } from "../../../theme/ToggleTheme.ts"
 
 /** How often the clock ticks, so a key that expires while the page is open shows as expired. */
 const CLOCK_INTERVAL = "30 seconds"
@@ -48,7 +37,8 @@ const CLOCK_INTERVAL = "30 seconds"
 export const EmbedKeysPageModel = Schema.Struct({
   /** The plain secret of the key just created. It is shown once and gone after leaving the page. */
   maybeNewSecret: Schema.Option(Schema.String),
-  action: Action,
+  /** Why the last action failed, shown until the next one starts. */
+  maybeFailure: Schema.Option(ActionFailure),
   /** The time the clock last ticked, to tell active keys from expired ones. None until the first tick. */
   maybeNow: Schema.Option(Schema.Int)
 })
@@ -61,7 +51,6 @@ export const EmbedKeysPageMessage = UiSchema.TaggedEnum({
   TickedClock: { now: Schema.Int },
   SucceededCreateEmbedKey: { secret: Schema.String },
   FailedCreateEmbedKey: { failure: ActionFailure },
-  SucceededRevokeEmbedKey: {},
   FailedRevokeEmbedKey: { failure: ActionFailure }
 })
 export type EmbedKeysPageMessage = typeof EmbedKeysPageMessage.Type
@@ -92,10 +81,11 @@ export class CreateEmbedKey
   )
 }
 
+/** Revokes an Embed Key. A success needs nothing more: the key list refetches. */
 export class RevokeEmbedKey
   extends Command.Service<RevokeEmbedKey>()("embed-keys/RevokeEmbedKey", {
     args: { embedKeyId: EmbedKeyId },
-    success: EmbedKeysPageMessage,
+    error: ActionFailure,
     invalidates: () => [GetEmbedKeys]
   })
 {
@@ -106,23 +96,9 @@ export class RevokeEmbedKey
       return ({ embedKeyId }) =>
         client.facilitator.revokeEmbedKey({ params: { embedKeyId } }).pipe(
           failingWithActionFailure,
-          Effect.match({
-            onSuccess: () => EmbedKeysPageMessage.SucceededRevokeEmbedKey(),
-            onFailure: (failure) =>
-              EmbedKeysPageMessage.FailedRevokeEmbedKey({ failure })
-          }),
           annotated({ "workshop.embed_key.id": embedKeyId })
         )
     })
-  )
-}
-
-/** Switches between light and dark. Nothing on the page depends on which is showing. */
-export class ToggleTheme
-  extends Command.Service<ToggleTheme>()("embed-keys/ToggleTheme", { args: {} })
-{
-  static readonly layer = this.toLayer(
-    ThemeStorage.useSync((storage) => () => storage.toggle)
   )
 }
 
@@ -135,11 +111,6 @@ const EmbedKeysPageDef = Html.component({
     presentations: { query: GetPresentations, args: () => ({}) }
   }
 })
-
-const failed = (failure: ActionFailure) =>
-  ({ action: Action.Failed({ failure }) }) satisfies UiStruct.EvolveFields<
-    EmbedKeysPageModel
-  >
 
 const keyRow = EmbedKeysPageDef.fragment((h, key: EmbedKey, { busy, now }: {
   readonly now: number
@@ -173,14 +144,13 @@ const keyRow = EmbedKeysPageDef.fragment((h, key: EmbedKey, { busy, now }: {
         formatTime(key.expiresAt)
       ),
       h.td.class("w-px py-3 pr-3 text-right whitespace-nowrap").children(
-        status === "Active"
-          ? ActionButton(h, {
+        status === "Active" &&
+          ActionButton(h, {
             variant: "danger",
             size: "sm",
             disabled: busy,
             onPress: EmbedKeysPageMessage.ClickedRevoke({ embedKeyId: key.id })
           }).children("Revoke")
-          : null
       )
     )
 })
@@ -240,32 +210,37 @@ const keysTable = EmbedKeysPageDef.fragment((
 export const EmbedKeysPageNoDeps = EmbedKeysPageDef.make({
   init: () => ({
     maybeNewSecret: Option.none(),
-    action: Action.Idle(),
+    maybeFailure: Option.none(),
     maybeNow: Option.none()
   }),
   update: {
     ClickedCreate: ($) =>
-      $.evolve({ action: Action.Running(), maybeNewSecret: Option.none() }).run(
-        CreateEmbedKey.make({})
-      ),
+      $.evolve({ maybeFailure: Option.none(), maybeNewSecret: Option.none() })
+        .run(CreateEmbedKey.make({})),
 
     ClickedRevoke: ($, { embedKeyId }) =>
-      $.evolve({ action: Action.Running() }).run(
-        RevokeEmbedKey.make({ embedKeyId })
+      $.evolve({ maybeFailure: Option.none() }).run(
+        RevokeEmbedKey.make({ embedKeyId }).pipe(
+          Command.match({
+            onSuccess: () => Component.noop,
+            onFailure: (failure) =>
+              EmbedKeysPageMessage.FailedRevokeEmbedKey({ failure })
+          })
+        )
       ),
 
-    ClickedToggleTheme: ($) => $.run(ToggleTheme.make({})),
+    ClickedToggleTheme: ($) => $.run(ToggleTheme.make({}).pipe(Command.asNoop)),
 
     TickedClock: ($, { now }) => $.evolve({ maybeNow: Option.some(now) }),
 
     SucceededCreateEmbedKey: ($, { secret }) =>
-      $.evolve({ action: Action.Idle(), maybeNewSecret: Option.some(secret) }),
+      $.evolve({ maybeNewSecret: Option.some(secret) }),
 
-    FailedCreateEmbedKey: ($, { failure }) => $.evolve(failed(failure)),
+    FailedCreateEmbedKey: ($, { failure }) =>
+      $.evolve({ maybeFailure: Option.some(failure) }),
 
-    SucceededRevokeEmbedKey: ($) => $.evolve({ action: Action.Idle() }),
-
-    FailedRevokeEmbedKey: ($, { failure }) => $.evolve(failed(failure))
+    FailedRevokeEmbedKey: ($, { failure }) =>
+      $.evolve({ maybeFailure: Option.some(failure) })
   },
   subscriptions: () => [
     Subscription.make(
@@ -279,7 +254,7 @@ export const EmbedKeysPageNoDeps = EmbedKeysPageDef.make({
     )
   ],
   view: (h, model) => {
-    const busy = isRunning(model.action)
+    const busy = h.isRunning(CreateEmbedKey) || h.isRunning(RevokeEmbedKey)
 
     const keys = matchLoadable(h.queries.embedKeys, {
       onLoading: () => h.p.class("text-subtle-foreground").children("Loading…"),
@@ -335,17 +310,16 @@ export const EmbedKeysPageNoDeps = EmbedKeysPageDef.make({
                       "An Embed Key lets your Slidev deck make a Poll active when you reach its slide, and show the join QR code. Paste it once on the deck's setup slide, in the browser you present from. It expires after 24 hours."
                     )
                 ),
-                Action.is("Failed")(model.action)
-                  ? h.div
+                Option.isSome(model.maybeFailure) &&
+                  h.div
                     .class(
                       "flex items-start gap-2.5 rounded-md border border-destructive/35 bg-destructive/10 px-3 py-2.5 text-muted-foreground"
                     )
                     .attr("role", "alert")
                     .children(
                       Icon(h, "alert").class("mt-0.5 text-destructive"),
-                      actionFailureText(model.action.failure)
-                    )
-                  : null,
+                      actionFailureText(model.maybeFailure.value)
+                    ),
                 Option.match(model.maybeNewSecret, {
                   onNone: () => null,
                   onSome: (secret) =>
@@ -388,7 +362,7 @@ export const EmbedKeysPage = EmbedKeysPageNoDeps.pipe(
       GetPresentations.layer,
       CreateEmbedKey.layer,
       RevokeEmbedKey.layer,
-      ToggleTheme.layer.pipe(Layer.provide(ThemeStorage.layer))
+      ToggleTheme.layer
     ).pipe(Layer.provide(ApiClient.layer))
   )
 )

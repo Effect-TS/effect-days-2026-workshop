@@ -149,12 +149,11 @@ export const PollInspector = <M>(
           .children(
             StatusPill(h, status),
             KindBadge(h, poll.kind),
-            optionsLocked
-              ? h.span
+            optionsLocked &&
+              h.span
                 .class(badge)
                 .attr("title", "Clear Responses to change the options")
                 .children(Icon(h, "lock").class("size-3.5"), "Options locked")
-              : null
           ),
         h.div
           .class("mt-3.5 flex gap-2")
@@ -181,13 +180,12 @@ export const PollInspector = <M>(
               h.span.class("text-subtle-foreground").children(
                 count === 1 ? "response" : "responses"
               ),
-              status === "active"
-                ? h.span
+              status === "active" &&
+                h.span
                   .class(
                     "ml-auto inline-flex items-center gap-1.5 font-mono text-xs text-brand"
                   )
                   .children(h.span.class("live-dot"), "live")
-                : null
             ),
           Option.match(maybeResults, {
             onNone: () =>
@@ -234,8 +232,8 @@ export const PollInspector = <M>(
               "eyebrow border-b border-destructive/35 px-3 py-2 font-normal text-destructive"
             )
             .children("danger zone"),
-          count > 0
-            ? destructive({
+          count > 0 &&
+            destructive({
               confirmation: Confirmation.ClearResponses({
                 pollId: poll.id,
                 question: poll.question,
@@ -246,8 +244,7 @@ export const PollInspector = <M>(
                 responseCountLabel(count).toLowerCase()
               }. This can't be undone.`,
               text: "Clear…"
-            })
-            : null,
+            }),
           destructive({
             confirmation: Confirmation.DeletePoll({
               pollId: poll.id,

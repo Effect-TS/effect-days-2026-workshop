@@ -1,26 +1,28 @@
 import { CardButton } from "#components/CardButton"
 import { matchLoadable, refreshFailure, staleText } from "#components/Loadable"
 import { ResultsView } from "#components/ResultsView"
-import {
-  Action,
-  ActionFailure,
-  actionFailureText,
-  isRunning
-} from "#domain/Action"
-import { GetPresentations } from "#queries/GetPresentations"
+import { ActionFailure, actionFailureText } from "#domain/Action"
 import { LiveResults } from "#queries/LiveResults"
 import { PollId, type ResultsSnapshot } from "@workshop/domain"
-import { Effect, Layer, Option, Schema } from "effect"
-import { Command, Component, UiSchema, type UiStruct } from "effect/ui"
+import { Layer, Option, Schema } from "effect"
+import { Command, Component, UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { ApiClient } from "../../../../api/services/ApiClient.ts"
 import { LiveStream } from "../../../../live/services/LiveStream.ts"
-import { PollControls } from "../../../../presentations/services/PollControls.ts"
+import {
+  ActivatePoll,
+  ClosePoll,
+  HideEntry,
+  RevealResults
+} from "../../../../presentations/PollActions.ts"
 import { AppRoute } from "../../../../routes.ts"
 
 export const ResultsPageProps = Schema.Struct({ pollId: PollId })
 
-export const ResultsPageModel = Schema.Struct({ action: Action })
+export const ResultsPageModel = Schema.Struct({
+  /** Why the last Poll action failed, shown until the next one starts. */
+  maybeFailure: Schema.Option(ActionFailure)
+})
 export type ResultsPageModel = typeof ResultsPageModel.Type
 
 export const ResultsPageMessage = UiSchema.TaggedEnum({
@@ -28,108 +30,16 @@ export const ResultsPageMessage = UiSchema.TaggedEnum({
   ClickedClose: {},
   ClickedHide: { text: Schema.String },
   ClickedReveal: {},
-  SucceededActivatePoll: {},
-  FailedActivatePoll: { failure: ActionFailure },
-  SucceededClosePoll: {},
-  FailedClosePoll: { failure: ActionFailure },
-  SucceededHideEntry: {},
-  FailedHideEntry: { failure: ActionFailure },
-  SucceededRevealResults: {},
-  FailedRevealResults: { failure: ActionFailure }
+  FailedPollAction: { failure: ActionFailure }
 })
 export type ResultsPageMessage = typeof ResultsPageMessage.Type
 
-export class ActivatePoll
-  extends Command.Service<ActivatePoll>()("results/ActivatePoll", {
-    args: { pollId: PollId },
-    success: ResultsPageMessage,
-    invalidates: () => [GetPresentations]
-  })
-{
-  static readonly layer = this.toLayer(
-    Effect.gen(function*() {
-      const polls = yield* PollControls
-
-      return ({ pollId }) =>
-        polls.activate(pollId).pipe(
-          Effect.match({
-            onSuccess: () => ResultsPageMessage.SucceededActivatePoll(),
-            onFailure: (failure) =>
-              ResultsPageMessage.FailedActivatePoll({ failure })
-          })
-        )
-    })
-  )
-}
-
-export class ClosePoll
-  extends Command.Service<ClosePoll>()("results/ClosePoll", {
-    args: { pollId: PollId },
-    success: ResultsPageMessage,
-    invalidates: () => [GetPresentations]
-  })
-{
-  static readonly layer = this.toLayer(
-    Effect.gen(function*() {
-      const polls = yield* PollControls
-
-      return ({ pollId }) =>
-        polls.close(pollId).pipe(
-          Effect.match({
-            onSuccess: () => ResultsPageMessage.SucceededClosePoll(),
-            onFailure: (failure) =>
-              ResultsPageMessage.FailedClosePoll({ failure })
-          })
-        )
-    })
-  )
-}
-
-/** Leaves a Word Cloud entry out of the results. The page updates over its live stream. */
-export class HideEntry
-  extends Command.Service<HideEntry>()("results/HideEntry", {
-    args: { pollId: PollId, text: Schema.String },
-    success: ResultsPageMessage
-  })
-{
-  static readonly layer = this.toLayer(
-    Effect.gen(function*() {
-      const polls = yield* PollControls
-
-      return (options) =>
-        polls.hideEntry(options).pipe(
-          Effect.match({
-            onSuccess: () => ResultsPageMessage.SucceededHideEntry(),
-            onFailure: (failure) =>
-              ResultsPageMessage.FailedHideEntry({ failure })
-          })
-        )
-    })
-  )
-}
-
-export class RevealResults
-  extends Command.Service<RevealResults>()("results/RevealResults", {
-    args: { pollId: PollId },
-    success: ResultsPageMessage,
-    invalidates: () => [GetPresentations]
-  })
-{
-  static readonly layer = this.toLayer(
-    Effect.gen(function*() {
-      const polls = yield* PollControls
-
-      return ({ pollId }) =>
-        polls.revealResults(pollId).pipe(
-          Effect.match({
-            onSuccess: () => ResultsPageMessage.SucceededRevealResults(),
-            onFailure: (failure) =>
-              ResultsPageMessage.FailedRevealResults({ failure })
-          })
-        )
-    })
-  )
-}
+/** A Poll action reports nothing when it succeeds, and why it failed when it doesn't. */
+const reportingFailure = Command.match({
+  onSuccess: () => Component.noop,
+  onFailure: (failure: ActionFailure) =>
+    ResultsPageMessage.FailedPollAction({ failure })
+})
 
 const ResultsPageDef = Html.component({
   name: "ResultsPage",
@@ -143,19 +53,6 @@ const ResultsPageDef = Html.component({
     }
   }
 })
-
-const running = { action: Action.Running() } satisfies UiStruct.EvolveFields<
-  ResultsPageModel
->
-
-const settled = { action: Action.Idle() } satisfies UiStruct.EvolveFields<
-  ResultsPageModel
->
-
-const failed = (failure: ActionFailure) =>
-  ({ action: Action.Failed({ failure }) }) satisfies UiStruct.EvolveFields<
-    ResultsPageModel
-  >
 
 const resultsCard = ResultsPageDef.fragment((h, { busy, results }: {
   readonly results: ResultsSnapshot
@@ -172,14 +69,13 @@ const resultsCard = ResultsPageDef.fragment((h, { busy, results }: {
       onHide: (text) => ResultsPageMessage.ClickedHide({ text })
     }),
     h.div.class("actions").children(
-      results.hidden
-        ? CardButton(h, {
+      results.hidden &&
+        CardButton(h, {
           variant: "primary",
           disabled: busy,
           onPress: ResultsPageMessage.ClickedReveal()
         })
-          .children("Reveal results")
-        : null,
+          .children("Reveal results"),
       results.status === "active"
         ? CardButton(h, {
           variant: "secondary",
@@ -203,38 +99,34 @@ const resultsCard = ResultsPageDef.fragment((h, { busy, results }: {
  * While results are hidden it shows only the total and a Reveal button.
  */
 export const ResultsPageNoDeps = ResultsPageDef.make({
-  init: () => ({ action: Action.Idle() }),
+  init: () => ({ maybeFailure: Option.none() }),
   update: {
     ClickedActivate: ($) =>
-      $.evolve(running).run(ActivatePoll.make({ pollId: $.props.pollId })),
+      $.evolve({ maybeFailure: Option.none() }).run(
+        ActivatePoll.make({ pollId: $.props.pollId }).pipe(reportingFailure)
+      ),
 
     ClickedClose: ($) =>
-      $.evolve(running).run(ClosePoll.make({ pollId: $.props.pollId })),
+      $.evolve({ maybeFailure: Option.none() }).run(
+        ClosePoll.make({ pollId: $.props.pollId }).pipe(reportingFailure)
+      ),
 
     ClickedHide: ($, { text }) =>
-      $.evolve(running).run(HideEntry.make({ pollId: $.props.pollId, text })),
+      $.evolve({ maybeFailure: Option.none() }).run(
+        HideEntry.make({ pollId: $.props.pollId, text }).pipe(reportingFailure)
+      ),
 
     ClickedReveal: ($) =>
-      $.evolve(running).run(RevealResults.make({ pollId: $.props.pollId })),
+      $.evolve({ maybeFailure: Option.none() }).run(
+        RevealResults.make({ pollId: $.props.pollId }).pipe(reportingFailure)
+      ),
 
-    SucceededActivatePoll: ($) => $.evolve(settled),
-
-    FailedActivatePoll: ($, { failure }) => $.evolve(failed(failure)),
-
-    SucceededClosePoll: ($) => $.evolve(settled),
-
-    FailedClosePoll: ($, { failure }) => $.evolve(failed(failure)),
-
-    SucceededHideEntry: ($) => $.evolve(settled),
-
-    FailedHideEntry: ($, { failure }) => $.evolve(failed(failure)),
-
-    SucceededRevealResults: ($) => $.evolve(settled),
-
-    FailedRevealResults: ($, { failure }) => $.evolve(failed(failure))
+    FailedPollAction: ($, { failure }) =>
+      $.evolve({ maybeFailure: Option.some(failure) })
   },
   view: (h, model) => {
-    const busy = isRunning(model.action)
+    const busy = h.isRunning(ActivatePoll) || h.isRunning(ClosePoll) ||
+      h.isRunning(HideEntry) || h.isRunning(RevealResults)
 
     const body = matchLoadable(h.queries.results, {
       onLoading: () => h.div.class("card").children("Loading..."),
@@ -257,11 +149,10 @@ export const ResultsPageNoDeps = ResultsPageDef.make({
               "Back to the Dashboard"
             )
           ),
-        Action.is("Failed")(model.action)
-          ? h.div.class("error").children(
-            actionFailureText(model.action.failure)
-          )
-          : null,
+        Option.isSome(model.maybeFailure) &&
+          h.div.class("error").children(
+            actionFailureText(model.maybeFailure.value)
+          ),
         Option.match(refreshFailure(h.queries.results), {
           onNone: () => null,
           onSome: (message) =>
@@ -278,14 +169,10 @@ export const ResultsPage = ResultsPageNoDeps.pipe(
   Component.provide(
     Layer.mergeAll(
       LiveResults.layer,
-      Layer.mergeAll(
-        ActivatePoll.layer,
-        ClosePoll.layer,
-        HideEntry.layer,
-        RevealResults.layer
-      ).pipe(
-        Layer.provide(PollControls.layer)
-      )
+      ActivatePoll.layer,
+      ClosePoll.layer,
+      HideEntry.layer,
+      RevealResults.layer
     ).pipe(Layer.provide(LiveStream.layer), Layer.provide(ApiClient.layer))
   )
 )

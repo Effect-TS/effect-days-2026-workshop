@@ -72,6 +72,7 @@ describe("ParticipantsPage", () => {
         .expectExact(RemoveParticipant.make({ participantId: participantA.id }))
         .expect(HtmlLocator.role("button", { name: "Remove Participant" }))
         .toBeDisabled()
+        .expect(removeIn(participantB.id)).toBeDisabled()
         .resolve(
           RemoveParticipant,
           ParticipantsPageMessage.SucceededRemoveParticipant()
@@ -92,6 +93,7 @@ describe("ParticipantsPage", () => {
           })
         )
         .expect(HtmlLocator.role("alert")).toHaveText("Gone")
+        .expect(removeIn(participantA.id)).toBeDisabled(false)
         .click(HtmlLocator.role("button", { name: "Dismiss" }))
         .expect(HtmlLocator.role("alert")).toBeAbsent()
     }))

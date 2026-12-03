@@ -1,7 +1,7 @@
 /**
- * Where a page's action stands, and why the Workshop didn't do what a person
- * asked, kept as data. The words for a failure are in `actionFailureText`,
- * which every view that shows one calls.
+ * Why the Workshop didn't do what a person asked, kept as data. The words for
+ * a failure are in `actionFailureText`, which every view that shows one
+ * calls.
  */
 import {
   InvalidPoll,
@@ -23,17 +23,6 @@ export const ActionFailure = UiSchema.TaggedEnum({
   Unexplained: {}
 })
 export type ActionFailure = typeof ActionFailure.Type
-
-/** Where a page's action stands: nothing running, one running, or the last one failed. */
-export const Action = UiSchema.TaggedEnum({
-  Idle: {},
-  Running: {},
-  Failed: { failure: ActionFailure }
-})
-export type Action = typeof Action.Type
-
-/** True while an action runs: the page's controls are disabled. */
-export const isRunning = Action.is("Running")
 
 /** The {@link ActionFailure} for a failed API call. */
 export const toActionFailure = (error: unknown): ActionFailure =>

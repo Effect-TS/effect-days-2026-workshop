@@ -1,16 +1,16 @@
-import { Action, ActionFailure } from "#domain/Action"
+import { ActionFailure } from "#domain/Action"
 import { assert, describe, it } from "@effect/vitest"
 import { Effect, Option } from "effect"
 import { Story } from "effect/ui/testing"
-import { favouriteId, results } from "../../../../testing/Samples.ts"
 import {
   ActivatePoll,
   ClosePoll,
   HideEntry,
-  ResultsPageMessage,
-  ResultsPageNoDeps,
   RevealResults
-} from "./ResultsPage.ts"
+} from "../../../../presentations/PollActions.ts"
+import { issuedWith } from "../../../../testing/Pending.ts"
+import { favourite, favouriteId, results } from "../../../../testing/Samples.ts"
+import { ResultsPageMessage, ResultsPageNoDeps } from "./ResultsPage.ts"
 
 const offline = ActionFailure.Refused({ message: "You are offline" })
 const props = { pollId: favouriteId }
@@ -25,38 +25,28 @@ describe("ResultsPage", () => {
       s.loaded("results", Option.some(results()))
     }))
 
-  it.effect("runs each action on its Poll, disabling the buttons until it settles", () =>
+  it.effect("runs each action on its Poll, reporting nothing when it succeeds", () =>
     Effect.gen(function*() {
       const s = yield* Story.make(ResultsPageNoDeps, props)
       s.loaded("results", Option.some(results()))
-      const cases = [
-        [
-          ResultsPageMessage.ClickedActivate(),
-          ActivatePoll.make(props),
-          ResultsPageMessage.SucceededActivatePoll()
-        ],
-        [
-          ResultsPageMessage.ClickedClose(),
-          ClosePoll.make(props),
-          ResultsPageMessage.SucceededClosePoll()
-        ],
-        [
-          ResultsPageMessage.ClickedHide({ text: "fun" }),
-          HideEntry.make({ pollId: favouriteId, text: "fun" }),
-          ResultsPageMessage.SucceededHideEntry()
-        ],
-        [
-          ResultsPageMessage.ClickedReveal(),
-          RevealResults.make(props),
-          ResultsPageMessage.SucceededRevealResults()
-        ]
-      ] as const
-      for (const [clicked, command, succeeded] of cases) {
-        s.send(clicked).expectExact(command)
-        assert.deepStrictEqual(s.model.action, Action.Running())
-        s.resolve(command, succeeded)
-        assert.deepStrictEqual(s.model.action, Action.Idle())
-      }
+
+      s.send(ResultsPageMessage.ClickedActivate())
+        .expectExact(ActivatePoll)
+        .check(issuedWith(props))
+        .resolve(ActivatePoll, { ...favourite, status: "active" })
+        .send(ResultsPageMessage.ClickedClose())
+        .expectExact(ClosePoll)
+        .check(issuedWith(props))
+        .resolve(ClosePoll, { ...favourite, status: "closed" })
+        .send(ResultsPageMessage.ClickedHide({ text: "fun" }))
+        .expectExact(HideEntry)
+        .check(issuedWith({ pollId: favouriteId, text: "fun" }))
+        .resolve(HideEntry, results())
+        .send(ResultsPageMessage.ClickedReveal())
+        .expectExact(RevealResults)
+        .check(issuedWith(props))
+        .resolve(RevealResults, { ...favourite, resultsVisibility: "revealed" })
+      assert.deepStrictEqual(s.model.maybeFailure, Option.none())
     }))
 
   it.effect("shows why an action failed until the next one starts", () =>
@@ -64,42 +54,20 @@ describe("ResultsPage", () => {
       const s = yield* Story.make(ResultsPageNoDeps, props)
       s.loaded("results", Option.some(results()))
       const cases = [
-        [
-          ResultsPageMessage.ClickedActivate(),
-          ActivatePoll,
-          ResultsPageMessage.FailedActivatePoll({ failure: offline })
-        ],
-        [
-          ResultsPageMessage.ClickedClose(),
-          ClosePoll,
-          ResultsPageMessage.FailedClosePoll({ failure: offline })
-        ],
-        [
-          ResultsPageMessage.ClickedHide({ text: "fun" }),
-          HideEntry,
-          ResultsPageMessage.FailedHideEntry({ failure: offline })
-        ],
-        [
-          ResultsPageMessage.ClickedReveal(),
-          RevealResults,
-          ResultsPageMessage.FailedRevealResults({ failure: offline })
-        ]
+        [ResultsPageMessage.ClickedActivate(), ActivatePoll],
+        [ResultsPageMessage.ClickedClose(), ClosePoll],
+        [ResultsPageMessage.ClickedHide({ text: "fun" }), HideEntry],
+        [ResultsPageMessage.ClickedReveal(), RevealResults]
       ] as const
-      for (const [clicked, command, failed] of cases) {
+      for (const [clicked, command] of cases) {
         s.send(clicked)
-        assert.deepStrictEqual(s.model.action, Action.Running())
-        s.resolve(command, failed)
-        assert.deepStrictEqual(
-          s.model.action,
-          Action.Failed({ failure: offline })
-        )
+        assert.deepStrictEqual(s.model.maybeFailure, Option.none())
+        s.fail(command, offline)
+        assert.deepStrictEqual(s.model.maybeFailure, Option.some(offline))
       }
     }))
 
-  it("always settles, whatever order the clicks and results come in", () => {
-    const settles = <A, B>(succeeded: A, failed: B) => ({
-      success: [succeeded, failed]
-    })
+  it("shows a failure only once an action reports one, whatever order the clicks and results come in", () => {
     const { states } = Story.explore(ResultsPageNoDeps, props, {
       messages: [
         ResultsPageMessage.ClickedActivate(),
@@ -107,30 +75,14 @@ describe("ResultsPage", () => {
         ResultsPageMessage.ClickedReveal()
       ],
       commands: [
-        [
-          ActivatePoll,
-          settles(
-            ResultsPageMessage.SucceededActivatePoll(),
-            ResultsPageMessage.FailedActivatePoll({ failure: offline })
-          )
-        ],
-        [
-          ClosePoll,
-          settles(
-            ResultsPageMessage.SucceededClosePoll(),
-            ResultsPageMessage.FailedClosePoll({ failure: offline })
-          )
-        ],
-        [
-          RevealResults,
-          settles(
-            ResultsPageMessage.SucceededRevealResults(),
-            ResultsPageMessage.FailedRevealResults({ failure: offline })
-          )
-        ]
+        [ActivatePoll, { success: [favourite], error: [offline] }],
+        [ClosePoll, { success: [favourite], error: [offline] }],
+        [RevealResults, { success: [favourite], error: [offline] }]
       ],
-      invariant: (story) =>
-        story.pending.length > 0 || !Action.is("Running")(story.model.action),
+      transition: ({ after, before, message }) =>
+        ResultsPageMessage.is("FailedPollAction")(message) ||
+        Option.isNone(after.maybeFailure) ||
+        Option.isSome(before.maybeFailure),
       depth: 5
     })
     assert.isAbove(states, 1)

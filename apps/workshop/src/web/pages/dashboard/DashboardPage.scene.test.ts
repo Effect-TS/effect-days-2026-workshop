@@ -5,7 +5,9 @@ import { Effect, Option } from "effect"
 import { HtmlLocator, HtmlScene } from "effect/ui/html/testing"
 import { Dialog, DialogEvents, Form, FormEvents } from "effect/ui/kit"
 import { Locator } from "effect/ui/testing"
+import { ActivatePoll } from "../../presentations/PollActions.ts"
 import { AppRoute } from "../../routes.ts"
+import { issuedWith } from "../../testing/Pending.ts"
 import {
   favourite,
   favouriteId,
@@ -15,7 +17,6 @@ import {
   words
 } from "../../testing/Samples.ts"
 import {
-  ActivatePoll,
   ChangeJoinCode,
   CreatePresentation,
   DashboardPageMessage,
@@ -145,14 +146,13 @@ describe("DashboardPage", () => {
     Effect.gen(function*() {
       const s = yield* dashboard
       s.click(inInspector(button("Activate")))
-        .expectExact(ActivatePoll.make({ pollId: favouriteId }))
+        .expectExact(ActivatePoll)
+        .check(issuedWith({ pollId: favouriteId }))
         .expect(inInspector(button("Activate"))).toBeDisabled()
         .expect(button("Delete")).toBeDisabled()
-        .resolve(
+        .fail(
           ActivatePoll,
-          DashboardPageMessage.FailedActivatePoll({
-            failure: ActionFailure.Refused({ message: "Poll not found" })
-          })
+          ActionFailure.Refused({ message: "Poll not found" })
         )
         .expect(HtmlLocator.role("alert")).toHaveText("Poll not found")
         .expect(inInspector(button("Activate"))).toBeDisabled(false)

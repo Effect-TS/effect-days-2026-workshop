@@ -35,9 +35,8 @@ export const ResultsCloud = <M>(
             .attr("title", `${entry.text}: ${entry.count}`)
             .children(
               h.span.class("cloud-text").children(entry.text),
-              onHide === undefined
-                ? null
-                : Button(h, { onPress: onHide(entry.text) })
+              onHide !== undefined &&
+                Button(h, { onPress: onHide(entry.text) })
                   .class("cloud-hide")
                   .attr("aria-label", `Hide "${entry.text}"`)
                   .attr("title", `Hide "${entry.text}"`)

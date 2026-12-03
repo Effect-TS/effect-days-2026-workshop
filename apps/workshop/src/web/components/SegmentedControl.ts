@@ -65,9 +65,8 @@ export const SegmentedControl = <M, V extends string>(
                 value: segment.value
               })
               .children(
-                segment.icon === undefined
-                  ? null
-                  : Icon(h, segment.icon).class("size-3.5"),
+                segment.icon !== undefined &&
+                  Icon(h, segment.icon).class("size-3.5"),
                 segment.text
               ))
         )
