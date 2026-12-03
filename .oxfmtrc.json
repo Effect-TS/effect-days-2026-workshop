@@ -3,5 +3,13 @@
   "printWidth": 120,
   "semi": false,
   "trailingComma": "none",
-  "ignorePatterns": [".agents/**", ".scratch/**", "pnpm-lock.yaml", "**/dist/**", "**/build/**", "**/coverage/**"]
+  "ignorePatterns": [
+    ".agents/**",
+    ".repos/**",
+    ".scratch/**",
+    "pnpm-lock.yaml",
+    "**/dist/**",
+    "**/build/**",
+    "**/coverage/**"
+  ]
 }

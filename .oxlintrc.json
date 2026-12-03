@@ -72,5 +72,5 @@
       "rules": { "effecttsgo/strict-effect-provide": "off" }
     }
   ],
-  "ignorePatterns": ["**/dist/**", "**/build/**", "**/coverage/**"]
+  "ignorePatterns": [".repos/**", "**/dist/**", "**/build/**", "**/coverage/**"]
 }
