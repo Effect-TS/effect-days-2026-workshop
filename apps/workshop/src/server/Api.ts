@@ -12,6 +12,7 @@ import {
   Api,
   CurrentFacilitator,
   CurrentParticipant,
+  EMBED_API_PREFIX,
   EmbedKeyAuthorization,
   type Facilitator,
   FacilitatorAuthorization,
@@ -19,7 +20,7 @@ import {
 } from "@workshop/domain"
 import { Effect, Layer, Option, Result } from "effect"
 import { Digest } from "effect/crypto"
-import { HttpServerRequest } from "effect/http"
+import { HttpMiddleware, HttpRouter, HttpServerRequest } from "effect/http"
 import { HttpApiBuilder, HttpApiError } from "effect/http-api"
 import * as Auth from "./Auth.ts"
 import { EmbedKeys } from "./EmbedKeys.ts"
@@ -109,6 +110,7 @@ const EmbedApiLayer = HttpApiBuilder.group(
 
     return handlers.handleAll({
       getJoinInfo: () => Effect.map(room.getJoinCode, (joinCode) => ({ joinCode })),
+      listPresentations: () => room.listPresentations,
       activatePoll: ({ params }) => room.activatePoll(params.pollId),
       closePoll: ({ params }) => room.closePoll(params.pollId)
     })
@@ -187,8 +189,29 @@ const FacilitatorAuthorizationLayer = Layer.effect(
   })
 )
 
+/**
+ * CORS for Embed control only. A Slidev deck on another origin calls it with
+ * the Embed Key as a bearer token; no cookie is involved, so any origin may.
+ * Every other endpoint keeps the browser's same-origin default.
+ */
+const EmbedCorsLayer = HttpRouter.middleware(
+  (httpEffect) => {
+    const withCors = embedCors(httpEffect)
+    return Effect.flatMap(HttpServerRequest.HttpServerRequest, (request) =>
+      request.url.startsWith(`${EMBED_API_PREFIX}/`) ? withCors : httpEffect
+    )
+  },
+  { global: true }
+)
+
+const embedCors = HttpMiddleware.cors({
+  allowedMethods: ["GET", "POST"],
+  allowedHeaders: ["authorization"],
+  maxAge: 600
+})
+
 /** Every HttpApi group's handlers and middleware. */
-export const ApiLayer = HttpApiBuilder.layer(Api).pipe(
+export const ApiLayer = Layer.mergeAll(HttpApiBuilder.layer(Api), EmbedCorsLayer).pipe(
   Layer.provide([FacilitatorApiLayer, ParticipantApiLayer, ResultsApiLayer, EmbedApiLayer, LiveApiLayer]),
   Layer.provide([FacilitatorAuthorizationLayer, ParticipantAuthorizationLayer, EmbedKeyAuthorizationLayer]),
   Layer.provide(Digest.layerWebCrypto)

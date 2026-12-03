@@ -18,6 +18,17 @@ drawings:
 defaults:
   layout: default
 mdc: true
+workshopApp: https://workshop.effect.website
+---
+
+<div class="eyebrow">Before the talk</div>
+
+# Workshop Setup
+
+<WorkshopSetup />
+
+---
+
 class: hero
 ---
 
@@ -166,7 +177,7 @@ class: hero
   </div>
   <div class="panel poll-qr-card">
     <div class="poll-qr-embed">
-      <JoinQr app="https://workshop.effect.website" theme="dark" />
+      <JoinQr theme="dark" />
     </div>
     <div class="poll-url mono">workshop.effect.website</div>
     <span class="tag brand">Live audience polling</span>

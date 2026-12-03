@@ -6,6 +6,7 @@ import { Schema } from "effect"
 import { HttpApi, HttpApiEndpoint, HttpApiError, HttpApiGroup, HttpApiSchema } from "effect/http-api"
 import {
   CreatedEmbedKey,
+  EMBED_API_PREFIX,
   EmbedJoinInfo,
   EmbedKey,
   EmbedKeyAuthorization,
@@ -242,11 +243,21 @@ export class ResultsApi extends HttpApiGroup.make("results")
   )
   .prefix("/api/results") {}
 
-/** Embed control: an Embed activates or closes its Poll, or reads the Join Code, with an Embed Key as a bearer token. */
+/**
+ * Embed control: an Embed activates or closes its Poll, or reads the Join
+ * Code, and a Slidev deck lists the Presentations to bind to, with an Embed
+ * Key as a bearer token. These endpoints answer CORS requests from any
+ * origin: the Embed Key is the only credential, never a cookie.
+ */
 export class EmbedApi extends HttpApiGroup.make("embed")
   .add(
     HttpApiEndpoint.get("getJoinInfo", "/join", {
       success: EmbedJoinInfo
+    })
+  )
+  .add(
+    HttpApiEndpoint.get("listPresentations", "/presentations", {
+      success: Schema.Array(Presentation)
     })
   )
   .add(
@@ -264,7 +275,7 @@ export class EmbedApi extends HttpApiGroup.make("embed")
     })
   )
   .middleware(EmbedKeyAuthorization)
-  .prefix("/api/embed") {}
+  .prefix(EMBED_API_PREFIX) {}
 
 /**
  * Live updates as Server-Sent Events, one stream per role. Each stream starts

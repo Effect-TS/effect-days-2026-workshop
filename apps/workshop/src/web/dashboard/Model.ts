@@ -66,8 +66,6 @@ export const Model = Schema.Struct({
   /** The title being typed while renaming the Presentation. */
   renaming: Schema.NullOr(Schema.Struct({ presentationId: PresentationId, title: Schema.String })),
   dialog: Schema.NullOr(Dialog),
-  /** The Poll whose Slidev snippet was just copied, if any. */
-  copiedSnippet: Schema.NullOr(PollId),
   busy: Schema.Boolean,
   error: Schema.NullOr(Schema.String),
   /** The newest Presenter snapshot of the showing Presentation: its Active Poll, live. */
@@ -111,8 +109,6 @@ export const Message = UiSchema.TaggedEnum({
   ClickedChangeJoinCode: { joinCode: Schema.String },
   ChangedJoinCode: { value: Schema.String },
   ClickedCancel: {},
-  ClickedCopySnippet: { pollId: PollId, text: Schema.String },
-  CompletedCopySnippet: { pollId: PollId, copied: Schema.Boolean },
   ClickedDismissError: {},
   CompletedPollAction: { result: ActionResult },
   CompletedDialog: { result: ActionResult },

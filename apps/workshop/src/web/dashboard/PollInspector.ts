@@ -1,5 +1,5 @@
 import type { Html } from "effect/ui/html"
-import { livePollSnippet, resultsPath, type Poll, type Presentation, type ResultsSnapshot } from "@workshop/domain"
+import { resultsPath, type Poll, type Presentation, type ResultsSnapshot } from "@workshop/domain"
 import { Icon } from "../ui/Icon.ts"
 import { badge, button } from "../ui/Styles.ts"
 import {
@@ -15,8 +15,8 @@ import {
 import { KindBadge, SectionHeading, StatusPill } from "./Parts.ts"
 
 /**
- * The selected Poll in full: live results, Hidden Results, the Slidev
- * snippet, its place in the order and the destructive actions.
+ * The selected Poll in full: live results, Hidden Results, its place in the
+ * order and the destructive actions.
  */
 export const PollInspector = (
   h: Html.H<Message>,
@@ -29,7 +29,6 @@ export const PollInspector = (
   const pollIds = presentation.polls.map((p) => p.id)
   const results = model.inspected !== null && model.inspected.pollId === poll.id ? model.inspected : null
   const optionsLocked = poll.kind === "multipleChoice" && count > 0
-  const snippet = livePollSnippet(location.origin, poll.id)
 
   const move = (to: number, icon: "arrowUp" | "arrowDown", text: string) =>
     h.button
@@ -197,24 +196,6 @@ export const PollInspector = (
             .on("click", () => Message.ClickedRevealResults({ pollId: poll.id }))
             .children(Icon(h, "eye").class("size-3.5"), "Reveal")
         )
-      ),
-      h.section.class("border-b border-border p-4").children(
-        SectionHeading(h, "embed in slidev"),
-        h.div
-          .class(
-            "flex items-center gap-2 rounded-md border border-border bg-background py-2 pr-2 pl-3 font-mono text-[11.5px]"
-          )
-          .children(
-            h.code.class("min-w-0 flex-1 truncate text-brand").attr("title", snippet).children(snippet),
-            h.button
-              .class(button("outline", "sm"), "font-sans")
-              .attr("type", "button")
-              .on("click", () => Message.ClickedCopySnippet({ pollId: poll.id, text: snippet }))
-              .children(Icon(h, "copy").class("size-3.5"), model.copiedSnippet === poll.id ? "Copied" : "Copy")
-          ),
-        h.p
-          .class("mt-2 text-xs text-subtle-foreground")
-          .children("Paste it into a slide. The Embed follows this Poll live.")
       ),
       h.section
         .class("m-4 overflow-hidden rounded-lg border border-destructive/35")

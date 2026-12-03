@@ -168,7 +168,7 @@ export const EmbedKeysPage = Html.component({
                     h.p
                       .class("mt-2 max-w-2xl text-muted-foreground")
                       .children(
-                        "An Embed Key lets the Embeds in your Slidev deck make their Poll active when you reach its slide. Paste it once into the browser you present from. It expires after 24 hours."
+                        "An Embed Key lets the Embeds in your Slidev deck make their Poll active when you reach its slide. Paste it once on the deck's setup slide, in the browser you present from. It expires after 24 hours."
                       )
                   ),
                   model.error === null
