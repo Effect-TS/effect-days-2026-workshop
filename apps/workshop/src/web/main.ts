@@ -1,63 +1,12 @@
-import {
-  DASHBOARD_PATH,
-  EMBED_KEYS_PATH,
-  JOIN_PATH,
-  NEW_PRESENTATION_PARAM,
-  PARTICIPANTS_PATH,
-  PollId,
-  PRESENTATION_PARAM,
-  PresentationId
-} from "@workshop/domain"
 import { Effect, Layer } from "effect"
 import { FetchHttpClient } from "effect/http"
-import { BrowserHost } from "effect/ui/html"
-import { makeApiClient } from "./ApiClient.ts"
-import { DashboardPage } from "./DashboardPage.ts"
-import { EmbedKeysPage } from "./EmbedKeysPage.ts"
-import { ParticipantPage } from "./ParticipantPage.ts"
-import { ParticipantsPage } from "./ParticipantsPage.ts"
-import { PresenterPage } from "./PresenterPage.ts"
-import { ResultsPage } from "./ResultsPage.ts"
-import { withOutcome } from "./Spans.ts"
+import { Router } from "effect/ui"
+import { BrowserHost, BrowserRouter } from "effect/ui/html"
+import { App } from "./App.ts"
+import { AppRoute } from "./routes.ts"
 
 /** The devtools MCP server (`effect-ui-devtools`, port 4774 by default). */
 const DEVTOOLS_SERVER = "http://127.0.0.1:4774"
-
-/** Routes each page path (`@workshop/domain` `PagePaths.ts`) to its page. Any other path goes to the Dashboard. */
-const app = document.getElementById("app")!
-const isDashboardPath = location.pathname === DASHBOARD_PATH || location.pathname.startsWith(`${DASHBOARD_PATH}/`)
-const resultsMatch = /^\/dashboard\/polls\/(\d+)\/results\/?$/.exec(location.pathname)
-const presentMatch = /^\/dashboard\/presentations\/(\d+)\/present\/?$/.exec(location.pathname)
-
-const Main = Layer.unwrap(
-  Effect.gen(function*() {
-    if (location.pathname === JOIN_PATH || location.pathname === `${JOIN_PATH}/`) {
-      const joinFailed = yield* joinWithCodeFromUrl
-      return BrowserHost.mount(ParticipantPage, { joinFailed }, app)
-    }
-    if (location.pathname === PARTICIPANTS_PATH || location.pathname === `${PARTICIPANTS_PATH}/`) {
-      return BrowserHost.mount(ParticipantsPage, {}, app)
-    }
-    if (location.pathname === EMBED_KEYS_PATH || location.pathname === `${EMBED_KEYS_PATH}/`) {
-      return BrowserHost.mount(EmbedKeysPage, {}, app)
-    }
-    if (resultsMatch !== null) {
-      return BrowserHost.mount(ResultsPage, { pollId: PollId.make(Number(resultsMatch[1])) }, app)
-    }
-    if (presentMatch !== null) {
-      return BrowserHost.mount(PresenterPage, { presentationId: PresentationId.make(Number(presentMatch[1])) }, app)
-    }
-    if (!isDashboardPath) {
-      location.replace(DASHBOARD_PATH)
-      return Layer.empty
-    }
-    return BrowserHost.mount(
-      DashboardPage,
-      { presentationId: requestedPresentation(), newPresentation: takeNewPresentationParam() },
-      app
-    )
-  })
-).pipe(Layer.provide(Layer.mergeAll(FetchHttpClient.layer, devToolsLayer(), telemetryLayer())))
 
 /**
  * The Effect UI devtools overlay, which also streams the message log to the
@@ -65,76 +14,36 @@ const Main = Layer.unwrap(
  * with `--mode development`) includes it. Vite replaces `import.meta.env.MODE`
  * at build time, so a production build drops the import and ships no devtools.
  */
-function devToolsLayer(): Layer.Layer<never> {
-  if (import.meta.env.MODE !== "development") {
-    return Layer.empty
-  }
-  return Layer.unwrap(
-    Effect.promise(() => import("@effect/ui-devtools")).pipe(
-      Effect.map(({ DevTools }) => DevTools.layer({ server: DEVTOOLS_SERVER }))
+const devToolsLayer = (): Layer.Layer<never> =>
+  import.meta.env.MODE === "development"
+    ? Layer.unwrap(
+      Effect.promise(() => import("@effect/ui-devtools")).pipe(
+        Effect.map(({ DevTools }) => DevTools.layer({ server: DEVTOOLS_SERVER }))
+      )
     )
-  )
-}
+    : Layer.empty
 
 /**
  * Exports traces, logs and metrics to the local Grafana stack (`Telemetry.ts`).
  * Like the devtools, only the dev build includes it. Build with
  * `VITE_TELEMETRY=off` to leave it out of the dev build too.
  */
-function telemetryLayer(): Layer.Layer<never> {
-  if (import.meta.env.MODE !== "development" || import.meta.env.VITE_TELEMETRY === "off") {
-    return Layer.empty
-  }
-  return Layer.unwrap(
-    Effect.promise(() => import("./Telemetry.ts")).pipe(Effect.map(({ TelemetryLayer }) => TelemetryLayer))
-  )
-}
-
-/** The Presentation the Dashboard URL asks for (`?presentation=<id>`), if it names one. */
-function requestedPresentation(): PresentationId | null {
-  const id = Number(new URLSearchParams(location.search).get(PRESENTATION_PARAM))
-  return Number.isSafeInteger(id) && id > 0 ? PresentationId.make(id) : null
-}
+const telemetryLayer = (): Layer.Layer<never> =>
+  import.meta.env.MODE === "development" && import.meta.env.VITE_TELEMETRY !== "off"
+    ? Layer.unwrap(
+      Effect.promise(() => import("./telemetry/Telemetry.ts")).pipe(
+        Effect.map(({ TelemetryLayer }) => TelemetryLayer)
+      )
+    )
+    : Layer.empty
 
 /**
- * Whether the Dashboard URL asks for the New Presentation dialog (`?new`).
- * Drops the parameter from the address bar, so reloading doesn't reopen it.
+ * Mounts the app at the current URL. Each page provides its own Layers, so
+ * only the platform's are provided here: the Router, the HTTP client, the
+ * devtools and telemetry.
  */
-function takeNewPresentationParam(): boolean {
-  const params = new URLSearchParams(location.search)
-  if (!params.has(NEW_PRESENTATION_PARAM)) {
-    return false
-  }
-  params.delete(NEW_PRESENTATION_PARAM)
-  const search = params.toString()
-  history.replaceState(null, "", `${location.pathname}${search === "" ? "" : `?${search}`}${location.hash}`)
-  return true
-}
+const Main = Layer.suspend(() => BrowserHost.mount(App, Router.props(AppRoute), document.getElementById("app")!)).pipe(
+  Layer.provide([BrowserRouter.layer({ routes: AppRoute }), FetchHttpClient.layer, devToolsLayer(), telemetryLayer()])
+)
 
-/**
- * The join URL is `/join?code=<Join Code>`. With a code, joins (setting the
- * Participant cookie) and drops the code from the address bar, so reloading
- * later reuses the cookie. Returns true when the code was wrong or the request
- * failed. Without a code, the existing cookie decides. The `web.join` span
- * records why joining failed as `workshop.outcome`, never the code.
- */
-const joinWithCodeFromUrl = Effect.gen(function*() {
-  const code = new URLSearchParams(location.search).get("code")
-  if (code === null) {
-    return false
-  }
-  const client = yield* makeApiClient
-  const joined = yield* client.participant.join({ payload: { joinCode: code } }).pipe(
-    withOutcome,
-    Effect.as(true),
-    Effect.orElseSucceed(() => false),
-    Effect.withSpan("web.join")
-  )
-  if (joined) {
-    history.replaceState(null, "", JOIN_PATH)
-  }
-  return !joined
-})
-
-// Last, so everything above is defined before the app starts running.
 Layer.launch(Main).pipe(Effect.runFork)
