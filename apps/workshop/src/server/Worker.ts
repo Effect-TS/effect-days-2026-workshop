@@ -86,8 +86,6 @@ export default class Worker extends Cloudflare.Worker<Worker>()(
         })
     )
 
-    const env = yield* Cloudflare.WorkerConfigProvider()
-
     const WorkerWebSocketsLayer = Layer.succeed(
       WebSockets,
       WebSockets.of({
@@ -122,29 +120,35 @@ export default class Worker extends Cloudflare.Worker<Worker>()(
       })
     )
 
-    const appLayer = Layer.mergeAll(ApiLayer, LiveEndpointsLayer, ChangePublisherLayer).pipe(
-      Layer.provide([
-        WorkshopRoom.WorkshopRoomLayer,
-        ParticipantIdentity.ParticipantIdentityLayer,
-        EmbedKeys.EmbedKeysLayer
-      ]),
-      Layer.provide(WorkerWebSocketsLayer),
-      Layer.provide(SQL.D1Layer(d1)),
-      Layer.provide(FacilitatorIdentity.FacilitatorIdentityLayer.pipe(Layer.provide(ConfigProvider.layer(env)))),
-      Layer.provide(Layer.succeed(WorkshopConfig.WorkshopConfig, config)),
-      Layer.provide(Http.Platform)
-    )
-
-    const workerScope = yield* Scope.make()
-    const handleApi = yield* HttpRouter.toHttpEffect(appLayer).pipe(
-      Scope.provide(workerScope),
-      // HttpApi handlers run with the context they were built in over the
-      // request's. Built here, outside any event, that context carries the
-      // isolate's console logger, which would shadow each event's OTLP
-      // logger; drop it (and any tracer or span) so the event's win.
-      Effect.updateContext((context: Context.Context<never>) =>
-        Context.omit(Logger.CurrentLoggers, Tracer.Tracer, Tracer.ParentSpan)(context)
-      )
+    // Built lazily on the first request (not during deploy/plan) so `WorkerConfigProvider()`
+    // reads the real runtime bindings (e.g. `CLOUDFLARE_ACCESS_TEAM_DOMAIN` bound by
+    // `protectFacilitatorPaths` after `Worker` is declared).
+    const getHandleApi = yield* Effect.cached(
+      Effect.gen(function* () {
+        const env = yield* Cloudflare.WorkerConfigProvider()
+        const appLayer = Layer.mergeAll(ApiLayer, LiveEndpointsLayer, ChangePublisherLayer).pipe(
+          Layer.provide([
+            WorkshopRoom.WorkshopRoomLayer,
+            ParticipantIdentity.ParticipantIdentityLayer,
+            EmbedKeys.EmbedKeysLayer
+          ]),
+          Layer.provide(WorkerWebSocketsLayer),
+          Layer.provide(SQL.D1Layer(d1)),
+          Layer.provide(FacilitatorIdentity.FacilitatorIdentityLayer.pipe(Layer.provide(ConfigProvider.layer(env)))),
+          Layer.provide(Layer.succeed(WorkshopConfig.WorkshopConfig, config)),
+          Layer.provide(Http.Platform)
+        )
+        const workerScope = yield* Scope.make()
+        return yield* HttpRouter.toHttpEffect(appLayer).pipe(
+          Scope.provide(workerScope),
+          // HttpApi handlers run with the context they were built in over the
+          // request's. Drop logger, tracer, and parent span so the first
+          // request's per-event OTLP layer isn't captured onto later requests.
+          Effect.updateContext((context: Context.Context<never>) =>
+            Context.omit(Logger.CurrentLoggers, Tracer.Tracer, Tracer.ParentSpan)(context)
+          )
+        )
+      })
     )
 
     return {
@@ -157,6 +161,7 @@ export default class Worker extends Cloudflare.Worker<Worker>()(
         const sanitized = request.modify({
           headers: Headers.remove(Headers.remove(request.headers, LIVE_TAGS_HEADER), LIVE_FIRST_MESSAGE_HEADER)
         })
+        const handleApi = yield* getHandleApi
         return yield* handleApi.pipe(Effect.provideService(HttpServerRequest.HttpServerRequest, sanitized))
       }).pipe(HttpTracing.tracedFromQuery)
     }
