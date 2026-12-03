@@ -5,7 +5,7 @@
     "**/*.{ts,tsx,js,jsx,mjs,json,md,vue,html,css,yaml,yml}"
   ],
   "indentWidth": 2,
-  "lineWidth": 120,
+  "lineWidth": 80,
   "newLineKind": "lf",
   "exec": {
     "cwd": "${configDir}",
