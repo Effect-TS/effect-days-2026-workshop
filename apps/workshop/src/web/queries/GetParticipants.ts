@@ -19,9 +19,9 @@ export class GetParticipants
       const { queryClient } = yield* ApiClient
 
       return () =>
-        queryClient.facilitator.listParticipants().pipe(
-          Effect.mapError(toLoadError("the Participants"))
-        )
+        queryClient.facilitator
+          .listParticipants()
+          .pipe(Effect.mapError(toLoadError("the Participants")))
     })
   )
 }

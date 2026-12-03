@@ -17,9 +17,9 @@ export class GetPresentations
       const { queryClient } = yield* ApiClient
 
       return () =>
-        queryClient.facilitator.listPresentations().pipe(
-          Effect.mapError(toLoadError("the Presentations"))
-        )
+        queryClient.facilitator
+          .listPresentations()
+          .pipe(Effect.mapError(toLoadError("the Presentations")))
     })
   )
 }

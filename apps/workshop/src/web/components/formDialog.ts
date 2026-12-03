@@ -21,49 +21,55 @@ export const formDialog = <M, C extends View.Children<M>>(
   }
 ) => {
   const view = (dialog: DialogParts) =>
-    h.div.class("contents").children(
-      dialog.portal(h.div)?.children(
-        dialog.backdrop(
-          h.div.class("fixed inset-0 bg-black/55 backdrop-blur-[2px]")
-        ),
-        dialog.viewport(
-          h.div.class("fixed inset-0 grid place-items-center overflow-auto p-4")
-        ).children(
-          dialog
-            .popup(
-              h.div.class(
-                "w-[min(440px,calc(100vw-32px))] rounded-xl border border-border bg-card font-sans text-[13px] text-foreground shadow-2xl"
+    h.div
+      .class("contents")
+      .children(
+        dialog.portal(h.div)?.children(
+          dialog.backdrop(
+            h.div.class("fixed inset-0 bg-black/55 backdrop-blur-[2px]")
+          ),
+          dialog.viewport(
+            h.div.class(
+              "fixed inset-0 grid place-items-center overflow-auto p-4"
+            )
+          ).children(
+            dialog
+              .popup(
+                h.div.class(
+                  "w-[min(440px,calc(100vw-32px))] rounded-xl border border-border bg-card font-sans text-[13px] text-foreground shadow-2xl"
+                )
               )
-            )
-            .children(
-              Form(h, {
-                onEmit: () => options.onSubmit,
-                view: (form) =>
-                  form.root(h.form.class("flex flex-col gap-4 p-5")).children(
-                    dialog.title(
-                      h.h2.class("text-base font-semibold tracking-tight")
-                    ).children(options.title),
-                    options.body(dialog),
-                    h.div.class("mt-1 flex justify-end gap-2").children(
-                      actionButton(h, {
-                        element: dialog.close(h.button),
-                        variant: "ghost"
-                      }).children("Cancel"),
-                      actionButton(h, {
-                        element: options.focusSubmit === true
-                          ? dialog.initialFocus(h.button)
-                          : h.button,
-                        type: "submit",
-                        variant: options.variant,
-                        disabled: options.busy
-                      }).children(options.submit)
+              .children(
+                Form(h, {
+                  onEmit: () => options.onSubmit,
+                  view: (form) =>
+                    form.root(h.form.class("flex flex-col gap-4 p-5")).children(
+                      dialog.title(
+                        h.h2.class("text-base font-semibold tracking-tight")
+                      ).children(options.title),
+                      options.body(dialog),
+                      h.div
+                        .class("mt-1 flex justify-end gap-2")
+                        .children(
+                          actionButton(h, {
+                            element: dialog.close(h.button),
+                            variant: "ghost"
+                          }).children("Cancel"),
+                          actionButton(h, {
+                            element: options.focusSubmit === true
+                              ? dialog.initialFocus(h.button)
+                              : h.button,
+                            type: "submit",
+                            variant: options.variant,
+                            disabled: options.busy
+                          }).children(options.submit)
+                        )
                     )
-                  )
-              })
-            )
+                })
+              )
+          )
         )
       )
-    )
 
   const onEmit = {
     RequestedOpen: () => undefined,

@@ -54,13 +54,15 @@ function followResults(
 ): Stream.Stream<Option.Option<ResultsSnapshot>, LoadError> {
   return Stream.unwrap(
     Effect.gen(function*() {
-      const maybeFirst = yield* queryClient.results.getResults({
-        params: { pollId }
-      }).pipe(
-        Effect.asSome,
-        Effect.catchTag("PollNotFound", () => Effect.succeedNone),
-        Effect.mapError(toLoadError("this Poll's results"))
-      )
+      const maybeFirst = yield* queryClient.results
+        .getResults({
+          params: { pollId }
+        })
+        .pipe(
+          Effect.asSome,
+          Effect.catchTag("PollNotFound", () => Effect.succeedNone),
+          Effect.mapError(toLoadError("this Poll's results"))
+        )
 
       return Option.match(maybeFirst, {
         onNone: () => Stream.make(Option.none<ResultsSnapshot>()),

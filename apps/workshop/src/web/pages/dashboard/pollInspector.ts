@@ -23,9 +23,13 @@ import { kindBadge, statusPill } from "./badges.ts"
 import { DashboardPageDef, DashboardPageMessage } from "./definition.ts"
 
 const sectionHeading = DashboardPageDef.fragment((h, text: string) =>
-  h.div.class("mb-3 flex items-center justify-between gap-2").children(
-    h.h3.class("eyebrow font-normal").children(text)
-  )
+  h.div
+    .class("mb-3 flex items-center justify-between gap-2")
+    .children(
+      h.h3
+        .class("eyebrow font-normal")
+        .children(text)
+    )
 )
 
 const settingSwitch = DashboardPageDef.fragment((h, options: {
@@ -38,35 +42,39 @@ const settingSwitch = DashboardPageDef.fragment((h, options: {
 }) => {
   const labelId = h.id(`${options.name}-label`)
 
-  return h.div.class("flex items-start gap-3").children(
-    h.div
-      .class("flex-1")
-      .children(
-        h.p.class("font-medium").attr("id", labelId).children(options.label),
-        h.p.class("text-xs text-subtle-foreground").children(
-          options.description
-        )
-      ),
-    Switch(h, {
-      props: { checked: options.checked, disabled: options.disabled },
-      onToggle: ({ checked }) => options.onToggle(checked),
-      view: (parts) =>
-        parts
-          .root(
+  return h.div
+    .class("flex items-start gap-3")
+    .children(
+      h.div
+        .class("flex-1")
+        .children(
+          h.p
+            .class("font-medium")
+            .attr("id", labelId)
+            .children(options.label),
+          h.p
+            .class("text-xs text-subtle-foreground")
+            .children(options.description)
+        ),
+      Switch(h, {
+        props: { checked: options.checked, disabled: options.disabled },
+        onToggle: ({ checked }) => options.onToggle(checked),
+        view: (parts) =>
+          parts.root(
             h.button.class(
               "relative mt-0.5 h-[18px] w-8 shrink-0 cursor-pointer rounded-full bg-border-strong transition-colors disabled:opacity-45 data-checked:bg-brand"
             )
           )
-          .attr("aria-labelledby", labelId)
-          .children(
-            parts.thumb(
-              h.span.class(
-                "absolute top-0.5 left-0.5 size-3.5 rounded-full bg-foreground transition-transform data-checked:translate-x-3.5 data-checked:bg-background"
+            .attr("aria-labelledby", labelId)
+            .children(
+              parts.thumb(
+                h.span.class(
+                  "absolute top-0.5 left-0.5 size-3.5 rounded-full bg-foreground transition-transform data-checked:translate-x-3.5 data-checked:bg-background"
+                )
               )
             )
-          )
-    })
-  )
+      })
+    )
 })
 
 const moveButton = DashboardPageDef.fragment((
@@ -135,23 +143,29 @@ const dangerAction = DashboardPageDef.fragment((
     readonly busy: boolean
   }
 ) =>
-  h.div.class(
-    "flex items-center gap-3 px-3 py-2.5 [&+&]:border-t [&+&]:border-border"
-  ).children(
-    h.div
-      .class("flex-1")
-      .children(
-        h.p.class("font-medium").children(title),
-        h.p.class("text-xs text-subtle-foreground").children(detail)
-      ),
-    actionButton(h, {
-      variant: "danger",
-      size: "sm",
-      disabled: busy,
-      onPress: DashboardPageMessage.ClickedDestructive({ confirmation })
-    })
-      .children(text)
-  )
+  h.div
+    .class(
+      "flex items-center gap-3 px-3 py-2.5 [&+&]:border-t [&+&]:border-border"
+    )
+    .children(
+      h.div
+        .class("flex-1")
+        .children(
+          h.p
+            .class("font-medium")
+            .children(title),
+          h.p
+            .class("text-xs text-subtle-foreground")
+            .children(detail)
+        ),
+      actionButton(h, {
+        variant: "danger",
+        size: "sm",
+        disabled: busy,
+        onPress: DashboardPageMessage.ClickedDestructive({ confirmation })
+      })
+        .children(text)
+    )
 )
 
 const wordCloudBody = DashboardPageDef.fragment((
@@ -165,22 +179,26 @@ const wordCloudBody = DashboardPageDef.fragment((
 
   return Array.match(results.entries, {
     onEmpty: () =>
-      h.p.class("text-subtle-foreground").children("No entries yet."),
+      h.p
+        .class("text-subtle-foreground")
+        .children("No entries yet."),
     onNonEmpty: (entries) =>
-      h.ul.class("flex flex-wrap items-baseline gap-x-3 gap-y-1").children(
-        Array.map(entries, (entry, i) =>
-          h.li
-            .key(entry.text)
-            .class(
-              "font-semibold leading-tight",
-              i === 0 ? "text-brand" : "text-foreground"
-            )
-            .style({
-              fontSize: `${(0.85 + (entry.count / most) * 0.9).toFixed(2)}rem`
-            })
-            .attr("title", `${entry.text}: ${entry.count}`)
-            .children(entry.text))
-      )
+      h.ul
+        .class("flex flex-wrap items-baseline gap-x-3 gap-y-1")
+        .children(
+          Array.map(entries, (entry, i) =>
+            h.li
+              .key(entry.text)
+              .class(
+                "font-semibold leading-tight",
+                i === 0 ? "text-brand" : "text-foreground"
+              )
+              .style({
+                fontSize: `${(0.85 + (entry.count / most) * 0.9).toFixed(2)}rem`
+              })
+              .attr("title", `${entry.text}: ${entry.count}`)
+              .children(entry.text))
+        )
   })
 })
 
@@ -193,40 +211,44 @@ const multipleChoiceBody = DashboardPageDef.fragment((
     ...Array.map(results.options, (option) => option.count ?? 0)
   )
 
-  return h.ol.class("flex flex-col gap-3").children(
-    Array.map(results.options, (option) => {
-      const optionCount = option.count ?? 0
-      const leads = leader > 0 && optionCount === leader
+  return h.ol
+    .class("flex flex-col gap-3")
+    .children(
+      Array.map(results.options, (option) => {
+        const optionCount = option.count ?? 0
+        const leads = leader > 0 && optionCount === leader
 
-      return h.li
-        .key(String(option.id))
-        .children(
-          h.div
-            .class("mb-1.5 flex justify-between gap-2 font-medium")
-            .children(
-              h.span.class("min-w-0 truncate").children(option.label),
-              h.span
-                .class("font-mono text-xs")
-                .children(
-                  String(optionCount),
-                  h.span.class("ml-2 text-subtle-foreground").children(
-                    `${percent(optionCount, results.total)}%`
+        return h.li
+          .key(String(option.id))
+          .children(
+            h.div
+              .class("mb-1.5 flex justify-between gap-2 font-medium")
+              .children(
+                h.span
+                  .class("min-w-0 truncate")
+                  .children(option.label),
+                h.span
+                  .class("font-mono text-xs")
+                  .children(
+                    String(optionCount),
+                    h.span
+                      .class("ml-2 text-subtle-foreground")
+                      .children(`${percent(optionCount, results.total)}%`)
                   )
-                )
-            ),
-          h.div
-            .class("h-1.5 overflow-hidden rounded-full bg-muted")
-            .children(
-              h.div
-                .class(
-                  "h-full rounded-full transition-[width] duration-500",
-                  leads ? "bg-brand" : "bg-muted-foreground"
-                )
-                .style({ width: `${percent(optionCount, results.total)}%` })
-            )
-        )
-    })
-  )
+              ),
+            h.div
+              .class("h-1.5 overflow-hidden rounded-full bg-muted")
+              .children(
+                h.div
+                  .class(
+                    "h-full rounded-full transition-[width] duration-500",
+                    leads ? "bg-brand" : "bg-muted-foreground"
+                  )
+                  .style({ width: `${percent(optionCount, results.total)}%` })
+              )
+          )
+      })
+    )
 })
 
 const resultsBody = DashboardPageDef.fragment((
@@ -266,79 +288,82 @@ const inspectorHeader = DashboardPageDef.fragment((
   const pollIds = Array.map(presentation.polls, (each) => each.id)
   const optionsLocked = poll.kind === "multipleChoice" && count > 0
 
-  return h.div.class(
-    "border-b border-border bg-featured p-4 xl:sticky xl:top-0 xl:z-10"
-  ).children(
-    h.div.class(
-      "mb-2.5 flex items-center gap-1.5 font-mono text-[11.5px] text-subtle-foreground"
-    ).children(
-      h.span.class("flex-1").children(
-        `Poll ${index + 1} of ${pollIds.length}`
-      ),
-      moveButton(h, {
-        presentationId: presentation.id,
-        pollIds,
-        from: index,
-        to: index - 1,
-        iconName: "arrowUp",
-        text: "Move up",
-        busy
-      }),
-      moveButton(h, {
-        presentationId: presentation.id,
-        pollIds,
-        from: index,
-        to: index + 1,
-        iconName: "arrowDown",
-        text: "Move down",
-        busy
-      }),
-      actionButton(h, {
-        variant: "ghost",
-        size: "iconSm",
-        disabled: busy,
-        onPress: DashboardPageMessage.ClickedEditPoll({
-          poll: {
-            id: poll.id,
-            presentationId: poll.presentationId,
-            kind: poll.kind,
-            question: poll.question,
-            options: Array.map(poll.options, (option) => option.label)
-              .join("\n"),
-            responseCount: count
-          }
-        })
-      })
-        .attr("title", "Edit Poll")
-        .attr("aria-label", "Edit Poll")
-        .children(icon(h, "pencil").class("size-3.5"))
-    ),
-    h.h2.class("text-base leading-snug font-semibold tracking-tight")
-      .children(poll.question),
-    h.div
-      .class("mt-2.5 flex flex-wrap items-center gap-1.5")
-      .children(
-        statusPill(h, status),
-        kindBadge(h, poll.kind),
-        optionsLocked &&
+  return h.div
+    .class("border-b border-border bg-featured p-4 xl:sticky xl:top-0 xl:z-10")
+    .children(
+      h.div
+        .class(
+          "mb-2.5 flex items-center gap-1.5 font-mono text-[11.5px] text-subtle-foreground"
+        )
+        .children(
           h.span
-            .class(badge)
-            .attr("title", "Clear Responses to change the options")
-            .children(icon(h, "lock").class("size-3.5"), "Options locked")
-      ),
-    h.div
-      .class("mt-3.5 flex gap-2")
-      .children(
-        statusButton(h, { poll, status, busy }),
-        h.a
-          .class(button("outline"), "flex-1")
-          .attr(
-            "href",
-            AppRoute.Results.href({ params: { pollId: poll.id } })
-          )
-          .children(icon(h, "chart").class("size-3.5"), "Results page")
-      )
-  )
+            .class("flex-1")
+            .children(`Poll ${index + 1} of ${pollIds.length}`),
+          moveButton(h, {
+            presentationId: presentation.id,
+            pollIds,
+            from: index,
+            to: index - 1,
+            iconName: "arrowUp",
+            text: "Move up",
+            busy
+          }),
+          moveButton(h, {
+            presentationId: presentation.id,
+            pollIds,
+            from: index,
+            to: index + 1,
+            iconName: "arrowDown",
+            text: "Move down",
+            busy
+          }),
+          actionButton(h, {
+            variant: "ghost",
+            size: "iconSm",
+            disabled: busy,
+            onPress: DashboardPageMessage.ClickedEditPoll({
+              poll: {
+                id: poll.id,
+                presentationId: poll.presentationId,
+                kind: poll.kind,
+                question: poll.question,
+                options: Array.map(poll.options, (option) => option.label)
+                  .join("\n"),
+                responseCount: count
+              }
+            })
+          })
+            .attr("title", "Edit Poll")
+            .attr("aria-label", "Edit Poll")
+            .children(icon(h, "pencil").class("size-3.5"))
+        ),
+      h.h2
+        .class("text-base leading-snug font-semibold tracking-tight")
+        .children(poll.question),
+      h.div
+        .class("mt-2.5 flex flex-wrap items-center gap-1.5")
+        .children(
+          statusPill(h, status),
+          kindBadge(h, poll.kind),
+          optionsLocked &&
+            h.span
+              .class(badge)
+              .attr("title", "Clear Responses to change the options")
+              .children(icon(h, "lock").class("size-3.5"), "Options locked")
+        ),
+      h.div
+        .class("mt-3.5 flex gap-2")
+        .children(
+          statusButton(h, { poll, status, busy }),
+          h.a
+            .class(button("outline"), "flex-1")
+            .attr(
+              "href",
+              AppRoute.Results.href({ params: { pollId: poll.id } })
+            )
+            .children(icon(h, "chart").class("size-3.5"), "Results page")
+        )
+    )
 })
 
 const liveResults = DashboardPageDef.fragment((
@@ -356,11 +381,12 @@ const liveResults = DashboardPageDef.fragment((
       h.div
         .class("mb-3.5 flex items-baseline gap-2")
         .children(
-          h.span.class("font-mono text-[28px] font-medium tracking-tighter")
+          h.span
+            .class("font-mono text-[28px] font-medium tracking-tighter")
             .children(String(count)),
-          h.span.class("text-subtle-foreground").children(
-            count === 1 ? "response" : "responses"
-          ),
+          h.span
+            .class("text-subtle-foreground")
+            .children(count === 1 ? "response" : "responses"),
           status === "active" &&
             h.span
               .class(
@@ -370,7 +396,9 @@ const liveResults = DashboardPageDef.fragment((
         ),
       Option.match(maybeResults, {
         onNone: () =>
-          h.p.class("text-subtle-foreground").children("Loading results…"),
+          h.p
+            .class("text-subtle-foreground")
+            .children("Loading results…"),
         onSome: (results) => resultsBody(h, results)
       })
     )
@@ -380,43 +408,53 @@ const audienceVisibility = DashboardPageDef.fragment((
   h,
   { busy, poll }: { readonly poll: Poll; readonly busy: boolean }
 ) =>
-  h.section.class("border-b border-border p-4").children(
-    sectionHeading(h, "audience visibility"),
-    settingSwitch(h, {
-      name: "hidden-results",
-      label: "Hide results",
-      description:
-        "The audience and your slides see only the total until you reveal them.",
-      checked: poll.resultsVisibility !== "shown",
-      disabled: busy,
-      onToggle: (hiddenResults) =>
-        DashboardPageMessage.ToggledHiddenResultsSwitch({
-          pollId: poll.id,
-          hiddenResults
-        })
-    }),
-    h.div.class("mt-3.5 flex items-start gap-3").children(
-      h.div.class("flex-1").children(
-        h.p.class("font-medium").children("Reveal results"),
-        h.p.class("text-xs text-subtle-foreground").children(
-          {
-            shown: "Results are showing to everyone.",
-            hidden: "Show the results to everyone now.",
-            revealed:
-              "Revealed. Turning Hide results off and on hides them again."
-          }[poll.resultsVisibility]
+  h.section
+    .class("border-b border-border p-4")
+    .children(
+      sectionHeading(h, "audience visibility"),
+      settingSwitch(h, {
+        name: "hidden-results",
+        label: "Hide results",
+        description:
+          "The audience and your slides see only the total until you reveal them.",
+        checked: poll.resultsVisibility !== "shown",
+        disabled: busy,
+        onToggle: (hiddenResults) =>
+          DashboardPageMessage.ToggledHiddenResultsSwitch({
+            pollId: poll.id,
+            hiddenResults
+          })
+      }),
+      h.div
+        .class("mt-3.5 flex items-start gap-3")
+        .children(
+          h.div
+            .class("flex-1")
+            .children(
+              h.p
+                .class("font-medium")
+                .children("Reveal results"),
+              h.p
+                .class("text-xs text-subtle-foreground")
+                .children(
+                  {
+                    shown: "Results are showing to everyone.",
+                    hidden: "Show the results to everyone now.",
+                    revealed:
+                      "Revealed. Turning Hide results off and on hides them again."
+                  }[poll.resultsVisibility]
+                )
+            ),
+          actionButton(h, {
+            variant: "outline",
+            size: "sm",
+            disabled: busy || poll.resultsVisibility !== "hidden",
+            onPress: DashboardPageMessage.ClickedRevealResults({
+              pollId: poll.id
+            })
+          }).children(icon(h, "eye").class("size-3.5"), "Reveal")
         )
-      ),
-      actionButton(h, {
-        variant: "outline",
-        size: "sm",
-        disabled: busy || poll.resultsVisibility !== "hidden",
-        onPress: DashboardPageMessage.ClickedRevealResults({
-          pollId: poll.id
-        })
-      }).children(icon(h, "eye").class("size-3.5"), "Reveal")
     )
-  )
 )
 
 const dangerZone = DashboardPageDef.fragment((

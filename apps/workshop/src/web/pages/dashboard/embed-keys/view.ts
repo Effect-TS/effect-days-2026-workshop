@@ -57,24 +57,28 @@ const keyRow = EmbedKeysPageDef.fragment((h, key: EmbedKey, { busy, now }: {
             )
             .children(h.span.class("size-1.5 rounded-full bg-current"), status)
         ),
-      h.td.class("py-3 pr-3 font-mono text-xs text-muted-foreground").children(
-        `#${key.id}`
-      ),
-      h.td.class("py-3 pr-3 text-muted-foreground").children(
-        formatTime(key.createdAt)
-      ),
-      h.td.class("py-3 pr-3 text-muted-foreground").children(
-        formatTime(key.expiresAt)
-      ),
-      h.td.class("w-px py-3 pr-3 text-right whitespace-nowrap").children(
-        status === "Active" &&
-          actionButton(h, {
-            variant: "danger",
-            size: "sm",
-            disabled: busy,
-            onPress: EmbedKeysPageMessage.ClickedRevoke({ embedKeyId: key.id })
-          }).children("Revoke")
-      )
+      h.td
+        .class("py-3 pr-3 font-mono text-xs text-muted-foreground")
+        .children(`#${key.id}`),
+      h.td
+        .class("py-3 pr-3 text-muted-foreground")
+        .children(formatTime(key.createdAt)),
+      h.td
+        .class("py-3 pr-3 text-muted-foreground")
+        .children(formatTime(key.expiresAt)),
+      h.td
+        .class("w-px py-3 pr-3 text-right whitespace-nowrap")
+        .children(
+          status === "Active" &&
+            actionButton(h, {
+              variant: "danger",
+              size: "sm",
+              disabled: busy,
+              onPress: EmbedKeysPageMessage.ClickedRevoke({
+                embedKeyId: key.id
+              })
+            }).children("Revoke")
+        )
     )
 })
 
@@ -102,22 +106,26 @@ const keysTable = EmbedKeysPageDef.fragment((
                   .class("py-2.5 pr-3 pl-4 text-left font-normal")
                   .attr("scope", "col")
                   .children("Status"),
-                h.th.class("py-2.5 pr-3 text-left font-normal").attr(
-                  "scope",
-                  "col"
-                ).children("Key"),
-                h.th.class("py-2.5 pr-3 text-left font-normal").attr(
-                  "scope",
-                  "col"
-                ).children("Created"),
-                h.th.class("py-2.5 pr-3 text-left font-normal").attr(
-                  "scope",
-                  "col"
-                ).children("Expires"),
+                h.th
+                  .class("py-2.5 pr-3 text-left font-normal")
+                  .attr("scope", "col")
+                  .children("Key"),
+                h.th
+                  .class("py-2.5 pr-3 text-left font-normal")
+                  .attr("scope", "col")
+                  .children("Created"),
+                h.th
+                  .class("py-2.5 pr-3 text-left font-normal")
+                  .attr("scope", "col")
+                  .children("Expires"),
                 h.th
                   .class("py-2.5 pr-3")
                   .attr("scope", "col")
-                  .children(h.span.class("sr-only").children("Actions"))
+                  .children(
+                    h.span
+                      .class("sr-only")
+                      .children("Actions")
+                  )
               )
           ),
           h.tbody.children(Array.map(keys, (key) => keyRow(h, key, context)))
@@ -127,10 +135,12 @@ const keysTable = EmbedKeysPageDef.fragment((
 
 const intro = EmbedKeysPageDef.fragment((h) =>
   h.div.children(
-    h.p.class("eyebrow mb-2").children("slidev"),
-    h.h1.class(
-      "text-[26px] leading-tight font-semibold tracking-tight"
-    ).children("Embed Keys"),
+    h.p
+      .class("eyebrow mb-2")
+      .children("slidev"),
+    h.h1
+      .class("text-[26px] leading-tight font-semibold tracking-tight")
+      .children("Embed Keys"),
     h.p
       .class("mt-2 max-w-2xl text-muted-foreground")
       .children(
@@ -157,9 +167,9 @@ const newSecret = EmbedKeysPageDef.fragment((h, secret: string) =>
       "flex flex-col gap-2 rounded-lg border border-brand/40 bg-brand/10 p-4"
     )
     .children(
-      h.p.class("font-medium").children(
-        "Copy this key now. It won't be shown again."
-      ),
+      h.p
+        .class("font-medium")
+        .children("Copy this key now. It won't be shown again."),
       textField(h, {
         key: "newSecret",
         label: "New Embed Key",
@@ -174,9 +184,15 @@ export const view = EmbedKeysPageDef.view((h, model) => {
   const busy = h.isRunning(CreateEmbedKey) || h.isRunning(RevokeEmbedKey)
 
   const keys = matchLoadable(h.queries.embedKeys, {
-    onLoading: () => h.p.class("text-subtle-foreground").children("Loading…"),
+    onLoading: () =>
+      h.p
+        .class("text-subtle-foreground")
+        .children("Loading…"),
     onFailure: (message) =>
-      h.p.class("text-destructive").attr("role", "alert").children(message),
+      h.p
+        .class("text-destructive")
+        .attr("role", "alert")
+        .children(message),
     onValue: (value) =>
       Array.match(value, {
         onEmpty: () =>
@@ -188,7 +204,9 @@ export const view = EmbedKeysPageDef.view((h, model) => {
         onNonEmpty: (keys) =>
           Option.match(model.maybeNow, {
             onNone: () =>
-              h.p.class("text-subtle-foreground").children("Loading…"),
+              h.p
+                .class("text-subtle-foreground")
+                .children("Loading…"),
             onSome: (now) => keysTable(h, keys, { now, busy })
           })
       })
@@ -225,7 +243,8 @@ export const view = EmbedKeysPageDef.view((h, model) => {
               h.section
                 .class("flex flex-col gap-3")
                 .children(
-                  h.h2.class("text-[15px] font-semibold tracking-tight")
+                  h.h2
+                    .class("text-[15px] font-semibold tracking-tight")
                     .children("Keys"),
                   keys
                 )

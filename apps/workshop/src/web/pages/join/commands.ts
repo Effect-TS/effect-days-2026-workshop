@@ -27,14 +27,16 @@ export class JoinWithCode
       const { client } = yield* ApiClient
 
       return ({ joinCode }) =>
-        client.participant.join({ payload: { joinCode } }).pipe(
-          withOutcome,
-          Effect.match({
-            onSuccess: () => ParticipantPageMessage.SucceededJoinWithCode(),
-            onFailure: () => ParticipantPageMessage.FailedJoinWithCode()
-          }),
-          Effect.withSpan("web.join")
-        )
+        client.participant
+          .join({ payload: { joinCode } })
+          .pipe(
+            withOutcome,
+            Effect.match({
+              onSuccess: () => ParticipantPageMessage.SucceededJoinWithCode(),
+              onFailure: () => ParticipantPageMessage.FailedJoinWithCode()
+            }),
+            Effect.withSpan("web.join")
+          )
     })
   )
 }
@@ -67,7 +69,8 @@ export class Respond extends Command.Service<Respond>()("join/Respond", {
       const results = yield* ResultsWrites
 
       return ({ pollId, response }) =>
-        client.participant.respond({ params: { pollId }, payload: response })
+        client.participant
+          .respond({ params: { pollId }, payload: response })
           .pipe(
             results.track(pollId, {
               maybeFrom: writes.serverResponse(),

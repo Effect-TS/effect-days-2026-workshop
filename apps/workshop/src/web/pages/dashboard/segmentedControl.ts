@@ -38,13 +38,12 @@ export const segmentedControl = DashboardPageDef.fragment((h, options: {
         Option.getOrUndefined
       ),
     view: (group) =>
-      group
-        .root(
-          h.div.class(
-            "inline-flex rounded-md border border-border p-0.5",
-            options.className
-          )
+      group.root(
+        h.div.class(
+          "inline-flex rounded-md border border-border p-0.5",
+          options.className
         )
+      )
         .attr("aria-label", options.label)
         .children(
           Array.map(options.segments, (segment) =>

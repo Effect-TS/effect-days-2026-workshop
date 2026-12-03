@@ -44,8 +44,11 @@ const stat = ParticipantsPageDef.fragment((
   h.div
     .class("px-4 py-3.5 [&+&]:border-l [&+&]:border-border")
     .children(
-      h.div.class("text-xs font-medium text-muted-foreground").children(label),
-      h.div.class("mt-1.5 font-mono text-2xl font-medium tracking-tight")
+      h.div
+        .class("text-xs font-medium text-muted-foreground")
+        .children(label),
+      h.div
+        .class("mt-1.5 font-mono text-2xl font-medium tracking-tight")
         .children(value)
     )
 )
@@ -75,31 +78,37 @@ const participantRow = ParticipantsPageDef.fragment((
                   "grid size-7 shrink-0 place-items-center rounded-full border border-border-strong font-mono text-[10px] text-muted-foreground"
                 )
                 .attr("aria-hidden", "true")
-                .children(participant.id.slice(0, 2).toUpperCase()),
+                .children(
+                  participant.id
+                    .slice(0, 2)
+                    .toUpperCase()
+                ),
               h.span
                 .class("font-mono text-[12.5px]")
                 .attr("title", participant.id)
                 .children(shortId(participant.id))
             )
         ),
-      h.td.class("py-3 pr-3 text-right font-mono text-[12.5px]").children(
-        String(participant.responseCount)
-      ),
+      h.td
+        .class("py-3 pr-3 text-right font-mono text-[12.5px]")
+        .children(String(participant.responseCount)),
       h.td
         .class("py-3 pr-3 text-muted-foreground")
         .attr("title", new Date(participant.lastActiveAt).toLocaleString())
         .children(relativeTime(participant.lastActiveAt, { now })),
-      h.td.class("w-px py-3 pr-3 text-right whitespace-nowrap").children(
-        actionButton(h, {
-          variant: "danger",
-          size: "sm",
-          disabled: busy,
-          onPress: ParticipantsPageMessage.ClickedRemove({
-            participantId: participant.id,
-            responseCount: participant.responseCount
-          })
-        }).children(icon(h, "userMinus").class("size-3.5"), "Remove")
-      )
+      h.td
+        .class("w-px py-3 pr-3 text-right whitespace-nowrap")
+        .children(
+          actionButton(h, {
+            variant: "danger",
+            size: "sm",
+            disabled: busy,
+            onPress: ParticipantsPageMessage.ClickedRemove({
+              participantId: participant.id,
+              responseCount: participant.responseCount
+            })
+          }).children(icon(h, "userMinus").class("size-3.5"), "Remove")
+        )
     )
 )
 
@@ -155,7 +164,11 @@ const participantsTable = ParticipantsPageDef.fragment((
                     h.th
                       .class("py-2.5 pr-3")
                       .attr("scope", "col")
-                      .children(h.span.class("sr-only").children("Actions"))
+                      .children(
+                        h.span
+                          .class("sr-only")
+                          .children("Actions")
+                      )
                   )
               ),
               h.tbody.children(
@@ -209,9 +222,9 @@ const failureAlert = ParticipantsPageDef.fragment((
     .attr("role", "alert")
     .children(
       icon(h, "alert").class("mt-0.5 text-destructive"),
-      h.p.class("flex-1 text-muted-foreground").children(
-        actionFailureText(failure)
-      ),
+      h.p
+        .class("flex-1 text-muted-foreground")
+        .children(actionFailureText(failure)),
       actionButton(h, {
         variant: "ghost",
         size: "iconSm",
@@ -224,10 +237,12 @@ const failureAlert = ParticipantsPageDef.fragment((
 
 const intro = ParticipantsPageDef.fragment((h) =>
   h.div.children(
-    h.p.class("eyebrow mb-2").children("audience"),
-    h.h1.class(
-      "text-[26px] leading-tight font-semibold tracking-tight"
-    ).children("Participants"),
+    h.p
+      .class("eyebrow mb-2")
+      .children("audience"),
+    h.h1
+      .class("text-[26px] leading-tight font-semibold tracking-tight")
+      .children("Participants"),
     h.p
       .class("mt-2 max-w-2xl text-muted-foreground")
       .children(
@@ -240,9 +255,15 @@ export const view = ParticipantsPageDef.view((h, model) => {
   const busy = h.isRunning(RemoveParticipant)
 
   const list = matchLoadable(h.queries.participants, {
-    onLoading: () => h.p.class("text-subtle-foreground").children("Loading…"),
+    onLoading: () =>
+      h.p
+        .class("text-subtle-foreground")
+        .children("Loading…"),
     onFailure: (message) =>
-      h.p.class("text-destructive").attr("role", "alert").children(message),
+      h.p
+        .class("text-destructive")
+        .attr("role", "alert")
+        .children(message),
     onValue: Array.match({
       onEmpty: () =>
         h.div
@@ -255,7 +276,9 @@ export const view = ParticipantsPageDef.view((h, model) => {
       onNonEmpty: (participants) =>
         Option.match(model.maybeNow, {
           onNone: () =>
-            h.p.class("text-subtle-foreground").children("Loading…"),
+            h.p
+              .class("text-subtle-foreground")
+              .children("Loading…"),
           onSome: (now) => participantsTable(h, participants, { now, busy })
         })
     })
@@ -270,15 +293,18 @@ export const view = ParticipantsPageDef.view((h, model) => {
       onToggleTheme: ParticipantsPageMessage.ClickedToggleTheme(),
       children: [
         staleBanner(h, refreshFailure(h.queries.participants)),
-        h.main.class("hero-glow min-h-0 flex-1 overflow-auto px-7 pt-6 pb-10")
+        h.main
+          .class("hero-glow min-h-0 flex-1 overflow-auto px-7 pt-6 pb-10")
           .children(
-            h.div.class("flex max-w-4xl flex-col gap-6").children(
-              intro(h),
-              Option.isSome(model.maybeFailure) &&
-                failureAlert(h, model.maybeFailure.value),
-              h.hr.class("hairline"),
-              list
-            )
+            h.div
+              .class("flex max-w-4xl flex-col gap-6")
+              .children(
+                intro(h),
+                Option.isSome(model.maybeFailure) &&
+                  failureAlert(h, model.maybeFailure.value),
+                h.hr.class("hairline"),
+                list
+              )
           )
       ]
     }),

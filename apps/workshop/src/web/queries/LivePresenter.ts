@@ -20,15 +20,20 @@ export class LivePresenter
       return ({ presentationId }) =>
         Stream.unwrap(
           Effect.gen(function*() {
-            const maybeFirst = yield* queryClient.facilitator.getPresenter({
-              params: { presentationId }
-            }).pipe(
-              Effect.asSome,
-              Effect.catchTag("PresentationNotFound", () => Effect.succeedNone),
-              Effect.mapError(
-                toLoadError("this Presentation's Join Code and Active Poll")
+            const maybeFirst = yield* queryClient.facilitator
+              .getPresenter({
+                params: { presentationId }
+              })
+              .pipe(
+                Effect.asSome,
+                Effect.catchTag(
+                  "PresentationNotFound",
+                  () => Effect.succeedNone
+                ),
+                Effect.mapError(
+                  toLoadError("this Presentation's Join Code and Active Poll")
+                )
               )
-            )
 
             return Option.match(maybeFirst, {
               onNone: () => Stream.make(Option.none<PresenterSnapshot>()),

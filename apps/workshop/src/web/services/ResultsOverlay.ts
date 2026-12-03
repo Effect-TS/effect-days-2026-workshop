@@ -16,7 +16,10 @@ export const expectedResponse = (
     ? {
       pollId,
       optionId: null,
-      text: response.text.trim().replace(/\s+/g, " ").toLowerCase()
+      text: response.text
+        .trim()
+        .replace(/\s+/g, " ")
+        .toLowerCase()
     }
     : { pollId, optionId: response.optionId, text: null }
 

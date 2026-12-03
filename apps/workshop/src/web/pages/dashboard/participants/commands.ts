@@ -18,7 +18,8 @@ export class RemoveParticipant extends Command.Service<RemoveParticipant>()(
       const { client } = yield* ApiClient
 
       return ({ participantId }) =>
-        client.facilitator.removeParticipant({ params: { participantId } })
+        client.facilitator
+          .removeParticipant({ params: { participantId } })
           .pipe(
             failingWithActionFailure,
             Effect.match({

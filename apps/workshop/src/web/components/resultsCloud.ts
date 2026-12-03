@@ -17,29 +17,39 @@ export const resultsCloud = <M>(
     ...Array.map(results.entries, (entry) => entry.count)
   )
 
-  return h.div.class("results-cloud").children(
-    Array.isReadonlyArrayEmpty(results.entries)
-      ? h.p.class("cloud-empty").children("No entries yet.")
-      : h.ul.class("cloud").children(
-        Array.map(centreOut(results.entries), (entry) =>
-          h.li
-            .class("cloud-entry")
-            .attr("style", `font-size: ${size(entry.count, most)}em`)
-            .attr("title", `${entry.text}: ${entry.count}`)
-            .children(
-              h.span.class("cloud-text").children(entry.text),
-              onHide !== undefined &&
-                Button(h, { onPress: onHide(entry.text) })
-                  .class("cloud-hide")
-                  .attr("aria-label", `Hide "${entry.text}"`)
-                  .attr("title", `Hide "${entry.text}"`)
-                  .children("×")
-            ))
-      ),
-    h.p.class("results-total").children(
-      `${results.total} ${results.total === 1 ? "Response" : "Responses"}`
+  return h.div
+    .class("results-cloud")
+    .children(
+      Array.isReadonlyArrayEmpty(results.entries)
+        ? h.p
+          .class("cloud-empty")
+          .children("No entries yet.")
+        : h.ul
+          .class("cloud")
+          .children(
+            Array.map(centreOut(results.entries), (entry) =>
+              h.li
+                .class("cloud-entry")
+                .attr("style", `font-size: ${size(entry.count, most)}em`)
+                .attr("title", `${entry.text}: ${entry.count}`)
+                .children(
+                  h.span
+                    .class("cloud-text")
+                    .children(entry.text),
+                  onHide !== undefined &&
+                    Button(h, { onPress: onHide(entry.text) })
+                      .class("cloud-hide")
+                      .attr("aria-label", `Hide "${entry.text}"`)
+                      .attr("title", `Hide "${entry.text}"`)
+                      .children("×")
+                ))
+          ),
+      h.p
+        .class("results-total")
+        .children(
+          `${results.total} ${results.total === 1 ? "Response" : "Responses"}`
+        )
     )
-  )
 }
 
 function size(count: number, most: number): number {
