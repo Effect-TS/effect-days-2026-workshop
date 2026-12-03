@@ -47,6 +47,18 @@ export class EmbedKeyAuthorization extends HttpApiMiddleware.Service<EmbedKeyAut
 export const livePollSnippet = (appUrl: string, pollId: PollId) => `<LivePoll app="${appUrl}" :poll="${pollId}" />`
 
 /**
+ * The `<JoinQr>` Slidev component (`apps/workshop/slidev/JoinQr.vue`) for the
+ * Workshop's join QR code, ready to paste into a slide. `appUrl` is the app's origin.
+ */
+export const joinQrSnippet = (appUrl: string) => `<JoinQr app="${appUrl}" />`
+
+/** The Workshop's current Join Code, returned to an Embed carrying a valid Embed Key. */
+export const EmbedJoinInfo = Schema.Struct({
+  joinCode: Schema.String
+})
+export type EmbedJoinInfo = typeof EmbedJoinInfo.Type
+
+/**
  * Messages a parent window (the Slidev `<LivePoll>` component) posts to the
  * Embed iframe. The Embed answers each with an `EmbedControlResult`.
  */
@@ -64,3 +76,22 @@ export const EmbedControlResult = Schema.Struct({
   error: Schema.optional(Schema.String)
 })
 export type EmbedControlResult = typeof EmbedControlResult.Type
+
+/**
+ * Message a parent window (the Slidev `<JoinQr>` component) posts to the Join
+ * Embed iframe to authorize loading the current Join Code.
+ */
+export const EmbedJoinMessage = Schema.Struct({
+  type: Schema.Literal("workshop:join-info"),
+  embedKey: Schema.String
+})
+export type EmbedJoinMessage = typeof EmbedJoinMessage.Type
+
+/** What the Join Embed posts back to its parent after an `EmbedJoinMessage`. */
+export const EmbedJoinResult = Schema.Struct({
+  type: Schema.Literal("workshop:result"),
+  request: Schema.Literal("workshop:join-info"),
+  ok: Schema.Boolean,
+  error: Schema.optional(Schema.String)
+})
+export type EmbedJoinResult = typeof EmbedJoinResult.Type

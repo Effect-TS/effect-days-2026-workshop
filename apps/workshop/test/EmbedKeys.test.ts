@@ -136,4 +136,23 @@ describe("Embed Keys", () => {
       assert.strictEqual(revokeFromEmbed._tag, "Unauthorized")
     })
   )
+
+  it.effect("a Join Embed reads the current Join Code with a valid Embed Key and reflects updates", () =>
+    Effect.gen(function* () {
+      const { makeClient, makeEmbedClient, makeFacilitatorClient } = yield* TestApp.makeApp
+      const { facilitator } = yield* makeFacilitatorClient()
+      const created = yield* facilitator.createEmbedKey()
+      const { embed } = yield* makeEmbedClient(created.secret)
+      const { embed: anonymous } = yield* makeClient
+
+      const initial = yield* embed.getJoinInfo()
+      yield* facilitator.changeJoinCode({ payload: { joinCode: "livorno-afternoon" } })
+      const updated = yield* embed.getJoinInfo()
+      const missing = yield* anonymous.getJoinInfo().pipe(Effect.flip)
+
+      assert.strictEqual(initial.joinCode, TestApp.TEST_JOIN_CODE)
+      assert.strictEqual(updated.joinCode, "livorno-afternoon")
+      assert.strictEqual(missing._tag, "Unauthorized")
+    })
+  )
 })

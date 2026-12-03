@@ -1,6 +1,7 @@
 import { BrowserHost } from "effect/ui/html"
 import {
   DASHBOARD_PATH,
+  EMBED_JOIN_PATH,
   EMBED_KEYS_PATH,
   JOIN_PATH,
   NEW_PRESENTATION_PARAM,
@@ -15,6 +16,7 @@ import { makeApiClient } from "./ApiClient.ts"
 import { DashboardPage } from "./DashboardPage.ts"
 import { EmbedKeysPage } from "./EmbedKeysPage.ts"
 import { EmbedPage } from "./EmbedPage.ts"
+import { JoinEmbedPage } from "./JoinEmbedPage.ts"
 import { ParticipantPage } from "./ParticipantPage.ts"
 import { ParticipantsPage } from "./ParticipantsPage.ts"
 import { PresenterPage } from "./PresenterPage.ts"
@@ -36,6 +38,13 @@ const Main = Layer.unwrap(
     if (location.pathname === JOIN_PATH || location.pathname === `${JOIN_PATH}/`) {
       const joinFailed = yield* joinWithCodeFromUrl
       return BrowserHost.mount(ParticipantPage, { joinFailed }, app)
+    }
+    if (location.pathname === EMBED_JOIN_PATH || location.pathname === `${EMBED_JOIN_PATH}/`) {
+      document.body.classList.add("embed-body")
+      if (new URLSearchParams(location.search).get("theme") === "dark") {
+        document.body.classList.add("embed-dark")
+      }
+      return BrowserHost.mount(JoinEmbedPage, {}, app)
     }
     if (embedMatch !== null) {
       document.body.classList.add("embed-body")

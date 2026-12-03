@@ -1,11 +1,17 @@
-# `<LivePoll>` for Slidev
+# `<LivePoll>` and `<JoinQr>` for Slidev
 
 `LivePoll.vue` shows a Poll's live results (its Embed) in a Slidev slide. When you reach the slide in the play or presenter view, it makes the Poll the Active Poll. Previews, the overview, and printing or exporting the deck never activate it. See ADR 0005.
 
+`JoinQr.vue` shows the Workshop's live join QR code (`/embed/join`) in a Slidev slide, reusing the exact same Embed Key in `localStorage`. Without a key (or in overview/print mode), the Join Code is never loaded.
+
 ## Set up a deck
 
-1. Copy `LivePoll.vue` and `livePollActivation.ts` into the deck's `components/` folder. Slidev registers `<LivePoll>` from there; no import is needed.
-2. On the Dashboard, copy the Poll's **Slidev snippet** and paste it into a slide:
+1. Copy `LivePoll.vue`, `JoinQr.vue` and `livePollActivation.ts` into the deck's `components/` folder. Slidev registers `<LivePoll>` and `<JoinQr>` from there; no import is needed.
+2. On the Dashboard, copy the Poll's **Slidev snippet** and paste it into a slide, or add `<JoinQr>` to your join slide:
+
+   ```md
+   <JoinQr app="https://polls.example.com" theme="dark" />
+   ```
 
    ```md
    ---

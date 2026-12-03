@@ -44,3 +44,6 @@ export const EMBED_PAGE_PREFIX = "/embed/"
 
 /** The public Embed page for a Poll. It may be framed by any site. */
 export const embedPath = (pollId: PollId) => `${EMBED_PAGE_PREFIX}polls/${pollId}`
+
+/** The Embed page that renders the Workshop's join QR code when given an Embed Key. */
+export const EMBED_JOIN_PATH = `${EMBED_PAGE_PREFIX}join`

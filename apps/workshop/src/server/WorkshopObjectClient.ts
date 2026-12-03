@@ -43,6 +43,7 @@ export const layer = (object: () => Stub) => {
   const listPresentations = forward((stub) => stub.listPresentations)
   const getParticipantSnapshots = forward((stub) => stub.getParticipantSnapshots)
   const listParticipants = forward((stub) => stub.listParticipants)
+  const getJoinCode = forward((stub) => stub.getJoinCode)
   const createEmbedKey = forward((stub) => stub.createEmbedKey)
   const listEmbedKeys = forward((stub) => stub.listEmbedKeys)
   const verifyEmbedKey = forward((stub) => stub.verifyEmbedKey)
@@ -75,6 +76,7 @@ export const layer = (object: () => Stub) => {
         getParticipantSnapshots: Effect.fnUntraced(function* (participantIds) {
           return yield* getParticipantSnapshots(Array.from(participantIds))
         }),
+        getJoinCode: Effect.suspend(getJoinCode),
         verifyJoinCode: forward((stub) => stub.verifyJoinCode),
         changeJoinCode: forward((stub) => stub.changeJoinCode),
         getPresenterSnapshot: forward((stub) => stub.getPresenterSnapshot),

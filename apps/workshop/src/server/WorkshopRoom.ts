@@ -160,6 +160,8 @@ export class WorkshopRoom extends Context.Service<
     readonly getParticipantSnapshots: (
       participantIds: Iterable<ParticipantId>
     ) => Effect.Effect<ReadonlyMap<ParticipantId, ParticipantSnapshot>>
+    /** The Workshop's current Join Code. */
+    readonly getJoinCode: Effect.Effect<string>
     /**
      * Checks a Join Code a device sent, in constant time, and returns its
      * version for the device's Participant cookie.
@@ -1007,6 +1009,7 @@ export const make = Effect.gen(function* () {
     removeParticipant,
     getParticipantSnapshot,
     getParticipantSnapshots,
+    getJoinCode: Effect.map(currentJoinCode, ({ code }) => code),
     verifyJoinCode,
     changeJoinCode,
     getPresenterSnapshot,

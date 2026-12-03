@@ -95,6 +95,8 @@ export interface WorkshopObjectShape {
   readonly getParticipantSnapshots: (
     participantIds: ReadonlyArray<ParticipantId>
   ) => Effect.Effect<ReadonlyMap<ParticipantId, ParticipantSnapshot>>
+  // @effect-diagnostics-next-line lazyEffect:off
+  readonly getJoinCode: () => Room["getJoinCode"]
   readonly verifyJoinCode: Room["verifyJoinCode"]
   readonly changeJoinCode: Room["changeJoinCode"]
   readonly getPresenterSnapshot: Room["getPresenterSnapshot"]
@@ -184,6 +186,7 @@ export const WorkshopObjectLive = WorkshopObject.make(
         removeParticipant: room.removeParticipant,
         getParticipantSnapshot: room.getParticipantSnapshot,
         getParticipantSnapshots: room.getParticipantSnapshots,
+        getJoinCode: () => room.getJoinCode,
         verifyJoinCode: room.verifyJoinCode,
         changeJoinCode: room.changeJoinCode,
         getPresenterSnapshot: room.getPresenterSnapshot,
