@@ -1,5 +1,5 @@
 <!--
-  <LivePoll :poll="2" />
+  <LivePoll :poll="2" theme="dark" />
 
   Shows the 2nd Poll of the deck's Presentation (chosen on the setup slide,
   `<WorkshopSetup>`) and makes it the Active Poll when the slide is reached in
@@ -15,6 +15,8 @@ import { appOrigin, embedKey, loadError, loadPresentations, presentationId, pres
 const props = defineProps<{
   /** The Poll's position in the Presentation, counting from 1, as ordered on the Dashboard. */
   poll: number | string
+  /** Optional theme passed to the embed ("dark" keeps the iframe background transparent). */
+  theme?: "light" | "dark"
 }>()
 
 const RETRY_MS = 1500
@@ -31,7 +33,9 @@ const lookup = computed(() =>
     : pollAtPosition(presentations.value, presentationId.value, Number(props.poll))
 )
 const src = computed(() =>
-  appOrigin !== null && lookup.value?._tag === "Found" ? `${appOrigin}/embed/polls/${lookup.value.pollId}` : null
+  appOrigin !== null && lookup.value?._tag === "Found"
+    ? `${appOrigin}/embed/polls/${lookup.value.pollId}${props.theme === "dark" ? "?theme=dark" : ""}`
+    : null
 )
 const notice = computed(() => {
   if (appOrigin === null) return "Set workshopApp in the deck's headmatter."

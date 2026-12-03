@@ -269,6 +269,13 @@
   gap: 12px;
   margin-top: 32px;
 }
+/* Opaque badges so the hero grid lines don't run through them */
+.welcome-meta .tag {
+  background: var(--bg);
+}
+.welcome-meta .tag.brand {
+  background: color-mix(in srgb, var(--brand) 8%, var(--bg));
+}
 
 /* Logomark layers (LogoStack.vue) */
 .logo-stack path {
@@ -535,6 +542,17 @@
 }
 
 /* Environment & setup check */
+/* Environment setup (class: setup): centre the body below the title */
+.frame.setup .frame-body {
+  display: flex;
+  flex-direction: column;
+}
+.setup-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
 .setup-grid {
   display: grid;
   grid-template-columns: 1fr 1.65fr;
@@ -684,48 +702,144 @@
   color: var(--muted);
 }
 
-/* How the exercises work */
-.ex-flow {
+/* Anatomy of an exercise */
+.anat-timeline {
+  margin-top: 64px;
+}
+.anat-bracket,
+.anat-bar,
+.anat-ticks,
+.anat-cols {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 16px;
-  margin-top: 28px;
+  grid-template-columns: 3fr 15fr 5fr;
+  gap: 6px;
 }
-.ex-step {
+.anat-bracket {
+  margin-bottom: 10px;
+}
+.anat-bracket-line {
+  grid-column: 2 / span 2;
+  position: relative;
+  height: 12px;
+  border: 1px solid var(--border-strong);
+  border-bottom: 0;
+  border-radius: 6px 6px 0 0;
+}
+.anat-bracket-line > span {
+  position: absolute;
+  left: 50%;
+  top: -11px;
+  transform: translateX(-50%);
+  padding: 0 10px;
+  background: var(--bg);
+  font-family: "JetBrains Mono", monospace;
+  font-size: 13px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--fg-2);
+}
+.anat-bracket-line b {
+  font-weight: 600;
+  color: var(--brand);
+}
+.anat-bar {
+  height: 64px;
+}
+.anat-seg {
   display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 20px 20px 22px;
+  align-items: center;
+  padding: 0 16px;
+  border-radius: 8px;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 14px;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
 }
-.ex-step.block-2 {
-  border-color: color-mix(in srgb, var(--brand) 30%, var(--border));
+.anat-seg.lecture {
+  border: 1px dashed var(--border-strong);
+  color: var(--subtle);
 }
-.ex-step-title {
-  font-size: 20px;
+.anat-seg.build {
+  background: var(--brand);
+  color: #022c22;
+  font-weight: 600;
+}
+.anat-seg.debrief {
+  background: var(--border-strong);
+  color: var(--fg);
+}
+.anat-ticks {
+  margin-top: 10px;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 12px;
+  color: var(--subtle);
+}
+.anat-ticks > span:last-child {
+  text-align: right;
+}
+.anat-cols {
+  gap: 28px;
+  margin-top: 44px;
+}
+.anat-build {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 28px;
+}
+.anat-step {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--brand);
+}
+.anat-title {
+  margin: 6px 0;
+  font-size: 22px;
   font-weight: 600;
   letter-spacing: -0.015em;
-  color: var(--fg);
   line-height: 1.25;
+  color: var(--fg);
 }
-.ex-step p {
+.frame .anat-col p {
   font-size: 15px;
   line-height: 1.4;
-  color: var(--muted);
 }
-.rules-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
-  margin-top: 18px;
-}
-.rule-card {
+
+/* Live poll slides (class: live-poll-slide): the embed fills the space below the title */
+.frame.live-poll-slide .frame-body {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 16px 20px;
 }
-.rule-card p {
-  font-size: 15px;
-  line-height: 1.4;
-  color: var(--muted);
+.live-poll-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.live-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 10px;
+  border: 1px solid color-mix(in srgb, var(--brand) 35%, transparent);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--brand) 8%, transparent);
+  font-family: "JetBrains Mono", monospace;
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--brand);
+}
+.live-pill > i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--brand);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--brand) 25%, transparent);
+}
+.live-poll-frame {
+  flex: 1;
+  min-height: 0;
+  margin-top: 16px;
 }
