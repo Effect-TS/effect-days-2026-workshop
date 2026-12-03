@@ -33,6 +33,14 @@ const resultsMatch = /^\/dashboard\/polls\/(\d+)\/results\/?$/.exec(location.pat
 const embedMatch = /^\/embed\/polls\/(\d+)\/?$/.exec(location.pathname)
 const presentMatch = /^\/dashboard\/presentations\/(\d+)\/present\/?$/.exec(location.pathname)
 
+/** Styles the page as an Embed; `?theme=dark` gives it a transparent background for dark slides. */
+const useEmbedBody = () => {
+  document.body.classList.add("embed-body")
+  if (new URLSearchParams(location.search).get("theme") === "dark") {
+    document.body.classList.add("embed-dark")
+  }
+}
+
 const Main = Layer.unwrap(
   Effect.gen(function* () {
     if (location.pathname === JOIN_PATH || location.pathname === `${JOIN_PATH}/`) {
@@ -40,14 +48,11 @@ const Main = Layer.unwrap(
       return BrowserHost.mount(ParticipantPage, { joinFailed }, app)
     }
     if (location.pathname === EMBED_JOIN_PATH || location.pathname === `${EMBED_JOIN_PATH}/`) {
-      document.body.classList.add("embed-body")
-      if (new URLSearchParams(location.search).get("theme") === "dark") {
-        document.body.classList.add("embed-dark")
-      }
+      useEmbedBody()
       return BrowserHost.mount(JoinEmbedPage, {}, app)
     }
     if (embedMatch !== null) {
-      document.body.classList.add("embed-body")
+      useEmbedBody()
       return BrowserHost.mount(EmbedPage, { pollId: PollId.make(Number(embedMatch[1])) }, app)
     }
     if (location.pathname === PARTICIPANTS_PATH || location.pathname === `${PARTICIPANTS_PATH}/`) {

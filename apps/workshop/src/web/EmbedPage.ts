@@ -63,7 +63,10 @@ export const EmbedPage = Html.component({
       const renderResults = (results: ResultsSnapshot) =>
         h.section
           .class("embed-results")
-          .children(h.h2.class("embed-question").children(results.question), resultsView(h, results))
+          .children(
+            h.h2.class("embed-question").children(results.question),
+            resultsView(h, results, { layout: "rows" })
+          )
 
       const refreshFailed = refreshFailure(h.queries.results)
       const body = matchLoadable(h.queries.results, {

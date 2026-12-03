@@ -29,8 +29,79 @@ workshopApp: https://workshop.effect.website
 
 ---
 
-class: hero
+```yaml
+class: setup
+```
+
+<div class="eyebrow">Pre-Flight Check</div>
+
+# Environment Setup
+
+<div class="setup-body">
+<div class="setup-grid">
+  <div class="setup-checklist">
+    <div class="setup-checklist-head mono">Before we start, check all four</div>
+    <ul class="setup-checks">
+      <li><span class="setup-check">✓</span><span>Repo cloned</span></li>
+      <li><span class="setup-check">✓</span><span>Node 24+ and pnpm, or <code>nix develop</code></span></li>
+      <li><span class="setup-check">✓</span><span><code>pnpm check</code> and <code>pnpm test</code> pass</span></li>
+      <li><span class="setup-check">✓</span><span>Coding agent open in the repo root</span></li>
+    </ul>
+  </div>
+  <div class="terminal">
+    <div class="terminal-bar">
+      <div class="terminal-dots"><i></i><i></i><i></i></div>
+      <div class="terminal-title">effect-days-2026-workshop</div>
+    </div>
+    <div class="terminal-body">
+      <div class="terminal-line">
+        <div class="terminal-cmd"><span>$</span>git clone https://github.com/Effect-TS/effect-days-2026-workshop</div>
+      </div>
+      <div class="terminal-line">
+        <div class="terminal-cmd"><span>$</span>cd effect-days-2026-workshop</div>
+      </div>
+      <div class="terminal-line">
+        <div class="terminal-cmd"><span>$</span>nix develop</div>
+        <div class="terminal-comment"># optional: Node + pnpm</div>
+      </div>
+      <div class="terminal-line">
+        <div class="terminal-cmd"><span>$</span>pnpm install</div>
+        <div class="terminal-comment"># workspace deps</div>
+      </div>
+      <div class="terminal-line">
+        <div class="terminal-cmd"><span>$</span>pnpm check</div>
+        <div class="terminal-comment"># fmt + lint + typecheck</div>
+      </div>
+      <div class="terminal-line">
+        <div class="terminal-cmd"><span>$</span>pnpm test</div>
+        <div class="terminal-comment"># in-process SQLite suite</div>
+      </div>
+      <div class="terminal-line">
+        <div class="terminal-cmd"><span>$</span>pnpm dev</div>
+        <div class="terminal-comment"># local Worker + Grafana</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="setup-note">
+  <svg class="setup-note-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <circle cx="12" cy="12" r="10" />
+    <line x1="12" y1="16" x2="12" y2="12" />
+    <line x1="12" y1="8" x2="12.01" y2="8" />
+  </svg>
+  <div class="setup-note-text">
+    <p>The local Grafana stack runs in Docker (or OrbStack / Podman)</p>
+    <p class="setup-note-alt">No Docker? The README has a Docker-free option using <code>motel</code> by Kit Langton</p>
+  </div>
+</div>
+</div>
+
 ---
+
+```yaml
+class: hero
+```
 
 <LogoStack state="still" class="welcome-mark" />
 <div class="eyebrow">Effect Days 2026 · Livorno · Afternoon Workshop</div>
@@ -172,7 +243,7 @@ class: hero
     </div>
     <div class="panel poll-step">
       <div class="panel-head"><span>03</span> Read the code</div>
-      <p>This app is the full-stack Effect codebase we'll work in this afternoon.</p>
+      <p>The app you're voting in is the repo you just cloned: the full-stack Effect codebase we'll work in this afternoon.</p>
     </div>
   </div>
   <div class="panel poll-qr-card">
@@ -185,108 +256,56 @@ class: hero
 
 ---
 
-<div class="eyebrow">Pre-Flight Check</div>
+<div class="eyebrow">Workshop Format</div>
 
-# Environment Setup
+# Anatomy of an Exercise
 
-<div class="setup-grid">
-  <div class="setup-checklist">
-    <div class="setup-checklist-head mono">Before we start, check all four</div>
-    <ul class="setup-checks">
-      <li><span class="setup-check">✓</span><span>Repo cloned</span></li>
-      <li><span class="setup-check">✓</span><span>Node 24+ and pnpm, or <code>nix develop</code></span></li>
-      <li><span class="setup-check">✓</span><span><code>pnpm check</code> and <code>pnpm test</code> pass</span></li>
-      <li><span class="setup-check">✓</span><span>Coding agent open in the repo root</span></li>
-    </ul>
+<div class="anat-timeline">
+  <div class="anat-bracket"><div class="anat-bracket-line"><span><b>20 min</b> exercise</span></div></div>
+  <div class="anat-bar">
+    <div class="anat-seg lecture">lecture</div>
+    <div class="anat-seg build">build · 15m</div>
+    <div class="anat-seg debrief">debrief · 5m</div>
   </div>
-  <div class="terminal">
-    <div class="terminal-bar">
-      <div class="terminal-dots"><i></i><i></i><i></i></div>
-      <div class="terminal-title">effect-days-2026-workshop</div>
-    </div>
-    <div class="terminal-body">
-      <div class="terminal-line">
-        <div class="terminal-cmd"><span>$</span>git clone https://github.com/Effect-TS/effect-days-2026-workshop</div>
-      </div>
-      <div class="terminal-line">
-        <div class="terminal-cmd"><span>$</span>cd effect-days-2026-workshop</div>
-      </div>
-      <div class="terminal-line">
-        <div class="terminal-cmd"><span>$</span>nix develop</div>
-        <div class="terminal-comment"># optional: Node + pnpm</div>
-      </div>
-      <div class="terminal-line">
-        <div class="terminal-cmd"><span>$</span>pnpm install</div>
-        <div class="terminal-comment"># workspace deps</div>
-      </div>
-      <div class="terminal-line">
-        <div class="terminal-cmd"><span>$</span>pnpm check</div>
-        <div class="terminal-comment"># fmt + lint + typecheck</div>
-      </div>
-      <div class="terminal-line">
-        <div class="terminal-cmd"><span>$</span>pnpm test</div>
-        <div class="terminal-comment"># in-process SQLite suite</div>
-      </div>
-      <div class="terminal-line">
-        <div class="terminal-cmd"><span>$</span>pnpm dev</div>
-        <div class="terminal-comment"># local Worker + Grafana</div>
-      </div>
-    </div>
-  </div>
+  <div class="anat-ticks"><span></span><span>0′</span><span>15′ → 20′</span></div>
 </div>
 
-<div class="setup-note">
-  <svg class="setup-note-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-    <circle cx="12" cy="12" r="10" />
-    <line x1="12" y1="16" x2="12" y2="12" />
-    <line x1="12" y1="8" x2="12.01" y2="8" />
-  </svg>
-  <div class="setup-note-text">
-    <p>The local Grafana stack runs in Docker (or OrbStack / Podman)</p>
-    <p class="setup-note-alt">No Docker? The README has a Docker-free option using <code>motel</code> by Kit Langton</p>
+<div class="anat-cols">
+  <div class="anat-col">
+    <div class="anat-step">before</div>
+    <div class="anat-title">See the idea</div>
+    <p>A short talk on the one concept you'll use.</p>
+  </div>
+  <div class="anat-build">
+    <div class="anat-col">
+      <div class="anat-step">build · with your agent</div>
+      <div class="anat-title">Steer, don't type</div>
+      <p>Prompt, read the diff, push back until <code>pnpm check</code> and <code>pnpm test</code> pass.</p>
+    </div>
+    <div class="anat-col">
+      <div class="anat-step">build · with each other</div>
+      <div class="anat-title">Talk it out</div>
+      <p>Compare prompts with your neighbours. Wave over the Effect core team when you're stuck.</p>
+    </div>
+  </div>
+  <div class="anat-col">
+    <div class="anat-step">debrief</div>
+    <div class="anat-title">Share back</div>
+    <p>What worked, what didn't, and which check caught it.</p>
   </div>
 </div>
 
 ---
 
-<div class="eyebrow">Workshop Format</div>
+```yaml
+class: live-poll-slide
+```
 
-# How the Exercises Work
-
-<div class="ex-flow">
-  <div class="panel ex-step">
-    <div class="panel-head"><span>Ex 01</span> 20m</div>
-    <div class="ex-step-title">Build &amp; test</div>
-    <p>Wire a multi-step service behind clean interfaces with fast in-process tests.</p>
-  </div>
-  <div class="panel ex-step">
-    <div class="panel-head"><span>Ex 02</span> 20m</div>
-    <div class="ex-step-title">Observe</div>
-    <p>Add telemetry so the agent diagnoses a runtime bug and surfaces a durability flaw.</p>
-  </div>
-  <div class="panel ex-step block-2">
-    <div class="panel-head"><span>Ex 03</span> 20m</div>
-    <div class="ex-step-title">Workflow</div>
-    <p>Migrate that same service into a typed <code>@effect/workflow</code> with in-process verification.</p>
-  </div>
-  <div class="panel ex-step block-2">
-    <div class="panel-head"><span>Ex 04</span> 20m</div>
-    <div class="ex-step-title">Cluster</div>
-    <p>Swap the in-memory engine for an <code>@effect/cluster</code> runtime layer with zero logic changes.</p>
-  </div>
+<div class="live-poll-head">
+  <div class="eyebrow">Live Poll</div>
+  <span class="live-pill"><i></i>Live</span>
 </div>
 
-<div class="rules-grid">
-  <div class="panel rule-card">
-    <div class="panel-head"><span>//</span> Short sprints</div>
-    <p>Each exercise is 15 to 20 minutes with a quick debrief before moving on.</p>
-  </div>
-  <div class="panel rule-card">
-    <div class="panel-head"><span>//</span> One evolving service</div>
-    <p>Every exercise builds directly on the previous one. No throwaway toy scripts.</p>
-  </div>
-  <div class="panel rule-card">
-    <div class="panel-head"><span>//</span> Checkpoint branches</div>
-    <p>Stuck or behind? Jump straight to the next checkpoint branch at any time.</p>
-  </div>
+<div class="live-poll-frame">
+  <LivePoll :poll="1" theme="dark" />
 </div>

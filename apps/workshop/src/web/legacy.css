@@ -362,6 +362,74 @@ body.embed-body {
 body.embed-dark {
   background: transparent;
   color: #fafafa;
+  /* Match the dark slide around the iframe; a different color-scheme makes the
+     browser paint an opaque backdrop behind the transparent page. */
+  color-scheme: dark;
+}
+
+/* Poll results in a dark Embed (`/embed/polls/:id?theme=dark`), matching the
+   workshop deck: zinc surfaces and an emerald fill. */
+.embed-dark {
+  font-family: "Inter", sans-serif;
+}
+.embed-dark .embed {
+  padding: 0;
+}
+.embed-dark .embed-question {
+  margin: 0 0 1rem;
+  max-width: 1050px;
+  font-size: clamp(1.5rem, 8.5vh, 2.9rem);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+}
+.embed-dark .row {
+  border-color: #27272a;
+  background: rgb(24 24 27 / 0.6);
+  color: #fafafa;
+}
+.embed-dark .row-fill {
+  background: rgb(113 113 122 / 0.18);
+  border-right-color: #52525b;
+}
+.embed-dark .row-key,
+.embed-dark .row-count {
+  color: #71717a;
+}
+.embed-dark .row.leading {
+  border-color: color-mix(in srgb, oklch(0.765 0.177 163.223) 45%, #27272a);
+}
+.embed-dark .row.leading .row-fill {
+  background: color-mix(in srgb, oklch(0.765 0.177 163.223) 20%, transparent);
+  border-right-color: oklch(0.765 0.177 163.223);
+}
+.embed-dark .row.leading .row-key {
+  color: oklch(0.765 0.177 163.223);
+}
+.embed-dark .notice,
+.embed-dark .cloud-empty {
+  color: #a1a1aa;
+}
+.embed-dark .results-total {
+  color: #d4d4d8;
+}
+.embed-dark .result-bar {
+  background: #27272a;
+}
+.embed-dark .result-fill {
+  background: oklch(0.765 0.177 163.223);
+}
+.embed-dark .embed-error {
+  color: #f87171;
+}
+.embed-dark .cloud-entry {
+  color: #fafafa;
+}
+.embed-dark .cloud-entry:nth-child(3n + 2) {
+  color: #d4d4d8;
+}
+.embed-dark .cloud-entry:nth-child(3n) {
+  color: #a1a1aa;
 }
 
 .embed-join {
@@ -407,7 +475,118 @@ body.embed-dark {
 }
 
 .embed {
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
   padding: 1rem 1.25rem;
+}
+
+.embed-results {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Multiple Choice as filled rows (resultsRows): each option is a card that
+   fills from the left by its share. Rows shrink to fit the iframe. */
+.results-rows {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+
+.rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(6px, 1.8vh, 12px);
+}
+
+.row {
+  position: relative;
+  flex: 0 1 74px;
+  min-height: 2.25rem;
+  display: flex;
+  align-items: center;
+  gap: 0.75em;
+  padding: 0 1.1em;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #fafafa;
+  font-size: clamp(14px, 4.4vh, 23px);
+}
+
+.row > :not(.row-fill) {
+  position: relative;
+}
+
+.row-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: rgb(17 24 39 / 0.07);
+  border-right: 2px solid #9ca3af;
+  transition: width 0.4s ease;
+}
+
+.row-key {
+  width: 1.4em;
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 0.62em;
+  color: #9ca3af;
+}
+
+.row-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+}
+
+.row-percent {
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 1.3em;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.row-count {
+  width: 3.2em;
+  text-align: right;
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 0.62em;
+  color: #9ca3af;
+  font-variant-numeric: tabular-nums;
+}
+
+.row.leading {
+  border-color: #111827;
+}
+
+.row.leading .row-fill {
+  background: rgb(17 24 39 / 0.14);
+  border-right-color: #111827;
+}
+
+.row.leading .row-key {
+  color: #111827;
+}
+
+.results-rows .results-total {
+  margin-top: clamp(8px, 2.5vh, 18px);
+  text-align: right;
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 15px;
+  font-weight: 500;
 }
 
 .embed-question {

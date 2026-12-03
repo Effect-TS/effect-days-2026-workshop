@@ -35,6 +35,33 @@ export const resultsBars = <M>(h: Html.H<M>, results: ResultsSnapshot) =>
       total(h, results)
     )
 
+/**
+ * Multiple Choice results as filled rows, for the Embed on a slide: each
+ * option is a lettered card that fills from the left by its share, with the
+ * percentage large and the count small. The most-chosen options (every one,
+ * when tied) are marked as leading. Rows shrink to fit the iframe.
+ */
+export const resultsRows = <M>(h: Html.H<M>, results: ResultsSnapshot) => {
+  const top = Math.max(0, ...results.options.map(({ count = 0 }) => count))
+  return h.div.class("results-rows").children(
+    h.ol.class("rows").children(
+      ...results.options.map(({ label, count = 0 }, index) => {
+        const share = percent(count, results.total)
+        return h.li
+          .class("row", top > 0 && count === top && "leading")
+          .children(
+            h.div.class("row-fill").attr("style", `width: ${share}%`),
+            h.span.class("row-key").children(String.fromCharCode(65 + index)),
+            h.span.class("row-label").children(label),
+            h.span.class("row-percent").children(`${share}%`),
+            h.span.class("row-count").children(String(count))
+          )
+      })
+    ),
+    total(h, results)
+  )
+}
+
 // -----------------------------------------------------------------------------
 // Helpers
 // -----------------------------------------------------------------------------

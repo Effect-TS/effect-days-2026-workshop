@@ -39,6 +39,8 @@
 
    Both fill their parent. Give them a full-size layout, or wrap them in a sized element.
 
+   On a dark slide, pass `theme="dark"` to either one (`<LivePoll :poll="2" theme="dark" />`). The Embed then has a transparent background and light text.
+
 ## Before the talk
 
 1. On the Dashboard, open **Embed Keys** and create a key. Copy it; it is shown once.
