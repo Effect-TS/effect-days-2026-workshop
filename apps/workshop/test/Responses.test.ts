@@ -1,5 +1,8 @@
+import { expectedResponse, ResultsOverlay } from "#services"
 import { assert, describe, it } from "@effect/vitest"
-import { Effect } from "effect"
+import type { PollId } from "@workshop/domain"
+import { Effect, Option } from "effect"
+import { WorkshopChange } from "../src/server/WorkshopRoom.ts"
 import * as TestApp from "./TestApp.ts"
 
 describe("Responses to a Multiple Choice Poll", () => {
@@ -238,5 +241,87 @@ describe("Responses to a Multiple Choice Poll", () => {
         pollId: first.id,
         optionId: first.options[0]!.id
       })
+    }))
+
+  it.effect("a vote is not counted twice when another Poll is edited before that vote's snapshot is read", () =>
+    Effect.gen(function*() {
+      const bump: {
+        pollId: PollId | undefined
+        options: ReadonlyArray<string>
+      } = { pollId: undefined, options: [] }
+      const { makeClient, makeFacilitatorClient } = yield* TestApp.makeAppWith({
+        room: (room) => ({
+          ...room,
+          onChange: (listener) =>
+            room.onChange((change) =>
+              Effect.gen(function*() {
+                const pollId = bump.pollId
+                if (
+                  pollId !== undefined &&
+                  WorkshopChange.$is("ResponseChanged")(change) &&
+                  change.poll.pollId !== pollId
+                ) {
+                  bump.pollId = undefined
+                  yield* room.editPoll({
+                    pollId,
+                    question: "Edited while a vote commits?",
+                    options: bump.options
+                  }).pipe(Effect.orDie)
+                }
+
+                yield* listener(change)
+              })
+            )
+        })
+      })
+      const { facilitator } = yield* makeFacilitatorClient()
+      const ada = yield* TestApp.makeParticipant(makeClient)
+      const poll = yield* TestApp.addPoll(facilitator, "Tabs or spaces?", [
+        "Tabs",
+        "Spaces"
+      ])
+      const other = yield* TestApp.addPoll(facilitator, "Light or dark?", [
+        "Light",
+        "Dark"
+      ])
+      yield* facilitator.activatePoll({ params: { pollId: poll.id } })
+      const before = yield* ada.results.getResults({
+        params: { pollId: poll.id }
+      })
+      const overlay = new ResultsOverlay()
+      overlay.received(before)
+      const vote = expectedResponse(poll.id, { optionId: poll.options[0]!.id })
+      const write = overlay.issue(poll.id, {
+        maybeFrom: Option.none(),
+        to: vote
+      })
+      bump.pollId = other.id
+      bump.options = other.options.map((option) => option.label)
+
+      const snapshot = yield* ada.participant.respond({
+        params: { pollId: poll.id },
+        payload: { optionId: poll.options[0]!.id }
+      })
+      const results = yield* ada.results.getResults({
+        params: { pollId: poll.id }
+      })
+      overlay.received(results)
+      overlay.confirm(write, snapshot.revision)
+      const view = overlay.view(poll.id)
+
+      assert.deepStrictEqual(
+        {
+          resultsTotal: results.total,
+          shownTotal: Option.isSome(view) ? view.value.total : null,
+          snapshotRevision: snapshot.revision,
+          resultsRevision: results.revision
+        },
+        {
+          resultsTotal: 1,
+          shownTotal: 1,
+          snapshotRevision: results.revision,
+          resultsRevision: results.revision
+        }
+      )
     }))
 })
