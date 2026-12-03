@@ -1,5 +1,6 @@
+import { ActionButton } from "#components/ActionButton"
 import { Icon, type IconName } from "#components/Icon"
-import { button } from "#components/Styles"
+import { type Segment, SegmentedControl } from "#components/SegmentedControl"
 import { kindLabel, liveCount, type LiveSnapshots, liveStatus, type PollFilter } from "#domain/Presentations"
 import type { Poll, PollId, PollKind, PollStatus, Presentation } from "@workshop/domain"
 import { Array, Option } from "effect"
@@ -13,11 +14,11 @@ const statusActions: Record<PollStatus, { readonly icon: IconName; readonly text
   draft: { icon: "play", text: "Activate" }
 }
 
-const FILTERS: ReadonlyArray<readonly [PollFilter, string]> = [
-  ["all", "All"],
-  ["draft", "Draft"],
-  ["active", "Active"],
-  ["closed", "Closed"]
+const FILTERS: ReadonlyArray<Segment<PollFilter>> = [
+  { value: "all", text: "All" },
+  { value: "draft", text: "Draft" },
+  { value: "active", text: "Active" },
+  { value: "closed", text: "Closed" }
 ]
 
 /**
@@ -50,15 +51,16 @@ export const PollTable = <M>(
   const statusAction = (poll: Poll, status: PollStatus) => {
     const { icon, text } = statusActions[status]
 
-    return h.button
+    return ActionButton(h, {
+      variant: "outline",
+      size: "sm",
+      disabled: busy,
+      onPress: status === "active" ? options.onClosePoll(poll.id) : options.onActivatePoll(poll.id)
+    })
       .class(
-        button("outline", "sm"),
         "opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100",
         isSelected(poll) && "opacity-100"
       )
-      .attr("type", "button")
-      .disabled(busy)
-      .on("click", () => (status === "active" ? options.onClosePoll(poll.id) : options.onActivatePoll(poll.id)))
       .children(Icon(h, icon).class("size-3.5"), text)
   }
 
@@ -136,32 +138,19 @@ export const PollTable = <M>(
     h.div.class("flex flex-wrap items-center gap-2.5").children(
       h.h2.class("text-[15px] font-semibold tracking-tight").children("Polls"),
       h.span.class("font-mono text-xs text-subtle-foreground").children(String(presentation.polls.length)),
-      h.div
-        .class("ml-2 inline-flex rounded-md border border-border p-0.5")
-        .attr("role", "group")
-        .attr("aria-label", "Show Polls")
-        .children(
-          Array.map(FILTERS, ([each, text]) =>
-            h.button
-              .class(
-                "cursor-pointer rounded-sm px-2.5 py-0.5 text-xs font-medium transition-colors",
-                filter === each ? "bg-muted text-foreground" : "text-muted-foreground hover:text-foreground"
-              )
-              .attr("type", "button")
-              .attr("aria-pressed", `${filter === each}`)
-              .on("click", () => options.onFilter(each))
-              .children(text))
-        ),
+      SegmentedControl(h, {
+        key: "filter",
+        label: "Show Polls",
+        segments: FILTERS,
+        value: filter,
+        onPick: options.onFilter,
+        size: "sm",
+        className: "ml-2"
+      }),
       h.div.class("flex-1"),
-      h.button
-        .class(button("outline", "sm"))
-        .attr("type", "button")
-        .on("click", () => options.onAddPoll("multipleChoice"))
+      ActionButton(h, { variant: "outline", size: "sm", onPress: options.onAddPoll("multipleChoice") })
         .children(Icon(h, "list").class("size-3.5"), "Multiple Choice"),
-      h.button
-        .class(button("outline", "sm"))
-        .attr("type", "button")
-        .on("click", () => options.onAddPoll("wordCloud"))
+      ActionButton(h, { variant: "outline", size: "sm", onPress: options.onAddPoll("wordCloud") })
         .children(Icon(h, "cloud").class("size-3.5"), "Word Cloud")
     ),
     Array.isReadonlyArrayEmpty(presentation.polls)

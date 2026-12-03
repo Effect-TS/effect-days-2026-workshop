@@ -1,4 +1,6 @@
+import { ActionButton } from "#components/ActionButton"
 import { Icon } from "#components/Icon"
+import { SettingSwitch } from "#components/SettingSwitch"
 import { badge, button } from "#components/Styles"
 import {
   Confirmation,
@@ -49,27 +51,22 @@ export const PollInspector = <M>(
     readonly icon: "arrowUp" | "arrowDown"
     readonly text: string
   }) =>
-    h.button
-      .class(button("ghost", "iconSm"))
-      .attr("type", "button")
+    ActionButton(h, {
+      variant: "ghost",
+      size: "iconSm",
+      disabled: busy || to < 0 || to >= pollIds.length,
+      onPress: options.onMovePolls(swapped(pollIds, { from: index, to }))
+    })
       .attr("title", text)
       .attr("aria-label", text)
-      .disabled(busy || to < 0 || to >= pollIds.length)
-      .on("click", () => options.onMovePolls(swapped(pollIds, { from: index, to })))
       .children(Icon(h, icon).class("size-3.5"))
 
   const statusButton = status === "active"
-    ? h.button
-      .class(button("outline"), "flex-1")
-      .attr("type", "button")
-      .disabled(busy)
-      .on("click", () => options.onClosePoll)
+    ? ActionButton(h, { variant: "outline", disabled: busy, onPress: options.onClosePoll })
+      .class("flex-1")
       .children(Icon(h, "square").class("size-3.5"), "Close Poll")
-    : h.button
-      .class(button("primary"), "flex-1")
-      .attr("type", "button")
-      .disabled(busy)
-      .on("click", () => options.onActivatePoll)
+    : ActionButton(h, { variant: "primary", disabled: busy, onPress: options.onActivatePoll })
+      .class("flex-1")
       .children(
         Icon(h, status === "closed" ? "rotate" : "play").class("size-3.5"),
         status === "closed" ? "Reopen" : "Activate"
@@ -88,11 +85,7 @@ export const PollInspector = <M>(
           h.p.class("font-medium").children(title),
           h.p.class("text-xs text-subtle-foreground").children(detail)
         ),
-      h.button
-        .class(button("danger", "sm"))
-        .attr("type", "button")
-        .disabled(busy)
-        .on("click", () => options.onConfirm(confirmation))
+      ActionButton(h, { variant: "danger", size: "sm", disabled: busy, onPress: options.onConfirm(confirmation) })
         .children(text)
     )
 
@@ -105,13 +98,9 @@ export const PollInspector = <M>(
           h.span.class("flex-1").children(`Poll ${index + 1} of ${pollIds.length}`),
           move({ to: index - 1, icon: "arrowUp", text: "Move up" }),
           move({ to: index + 1, icon: "arrowDown", text: "Move down" }),
-          h.button
-            .class(button("ghost", "iconSm"))
-            .attr("type", "button")
+          ActionButton(h, { variant: "ghost", size: "iconSm", disabled: busy, onPress: options.onEditPoll(count) })
             .attr("title", "Edit Poll")
             .attr("aria-label", "Edit Poll")
-            .disabled(busy)
-            .on("click", () => options.onEditPoll(count))
             .children(Icon(h, "pencil").class("size-3.5"))
         ),
         h.h2.class("text-base leading-snug font-semibold tracking-tight").children(poll.question),
@@ -159,33 +148,14 @@ export const PollInspector = <M>(
         ),
       h.section.class("border-b border-border p-4").children(
         SectionHeading(h, "audience visibility"),
-        h.div.class("flex items-start gap-3").children(
-          h.div
-            .class("flex-1")
-            .children(
-              h.p.class("font-medium").attr("id", "hidden-results-label").children("Hide results"),
-              h.p
-                .class("text-xs text-subtle-foreground")
-                .children("The audience and your slides see only the total until you reveal them.")
-            ),
-          h.button
-            .class(
-              "relative mt-0.5 h-[18px] w-8 shrink-0 cursor-pointer rounded-full transition-colors disabled:opacity-45",
-              poll.resultsVisibility !== "shown" ? "bg-brand" : "bg-border-strong"
-            )
-            .attr("type", "button")
-            .attr("role", "switch")
-            .attr("aria-checked", `${poll.resultsVisibility !== "shown"}`)
-            .attr("aria-labelledby", "hidden-results-label")
-            .disabled(busy)
-            .on("click", () => options.onHiddenResults(poll.resultsVisibility === "shown"))
-            .children(
-              h.span.class(
-                "absolute top-0.5 left-0.5 size-3.5 rounded-full transition-transform",
-                poll.resultsVisibility !== "shown" ? "translate-x-3.5 bg-background" : "bg-foreground"
-              )
-            )
-        ),
+        SettingSwitch(h, {
+          name: "hidden-results",
+          label: "Hide results",
+          description: "The audience and your slides see only the total until you reveal them.",
+          checked: poll.resultsVisibility !== "shown",
+          disabled: busy,
+          onToggle: options.onHiddenResults
+        }),
         h.div.class("mt-3.5 flex items-start gap-3").children(
           h.div.class("flex-1").children(
             h.p.class("font-medium").children("Reveal results"),
@@ -197,12 +167,12 @@ export const PollInspector = <M>(
               }[poll.resultsVisibility]
             )
           ),
-          h.button
-            .class(button("outline", "sm"))
-            .attr("type", "button")
-            .disabled(busy || poll.resultsVisibility !== "hidden")
-            .on("click", () => options.onRevealResults)
-            .children(Icon(h, "eye").class("size-3.5"), "Reveal")
+          ActionButton(h, {
+            variant: "outline",
+            size: "sm",
+            disabled: busy || poll.resultsVisibility !== "hidden",
+            onPress: options.onRevealResults
+          }).children(Icon(h, "eye").class("size-3.5"), "Reveal")
         )
       ),
       h.section

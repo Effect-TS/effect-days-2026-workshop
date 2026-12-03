@@ -1,3 +1,4 @@
+import { CardButton } from "#components/CardButton"
 import { matchLoadable, refreshFailure, staleText } from "#components/Loadable"
 import { ResultsView } from "#components/ResultsView"
 import { Action, ActionFailure, actionFailureText, isRunning } from "#domain/Action"
@@ -133,39 +134,25 @@ const failed = (failure: ActionFailure) =>
 const resultsCard = ResultsPageDef.fragment((h, { busy, results }: {
   readonly results: ResultsSnapshot
   readonly busy: boolean
-}) => {
-  const disabledAttr = busy ? "" : undefined
-
-  return h.section.class("card").children(
+}) =>
+  h.section.class("card").children(
     h.div
       .class("poll-heading")
       .children(h.h2(results.question), h.span.class(`status status-${results.status}`).children(results.status)),
     ResultsView(h, results, { onHide: (text) => ResultsPageMessage.ClickedHide({ text }) }),
     h.div.class("actions").children(
       results.hidden
-        ? h.button
-          .class("button")
-          .attr("type", "button")
-          .attr("disabled", disabledAttr)
-          .on("click", () => ResultsPageMessage.ClickedReveal())
+        ? CardButton(h, { variant: "primary", disabled: busy, onPress: ResultsPageMessage.ClickedReveal() })
           .children("Reveal results")
         : null,
       results.status === "active"
-        ? h.button
-          .class("button secondary")
-          .attr("type", "button")
-          .attr("disabled", disabledAttr)
-          .on("click", () => ResultsPageMessage.ClickedClose())
+        ? CardButton(h, { variant: "secondary", disabled: busy, onPress: ResultsPageMessage.ClickedClose() })
           .children("Close")
-        : h.button
-          .class("button")
-          .attr("type", "button")
-          .attr("disabled", disabledAttr)
-          .on("click", () => ResultsPageMessage.ClickedActivate())
+        : CardButton(h, { variant: "primary", disabled: busy, onPress: ResultsPageMessage.ClickedActivate() })
           .children("Activate")
     )
   )
-})
+)
 
 /**
  * The Dashboard's results page for one Poll, updating live: counts per option

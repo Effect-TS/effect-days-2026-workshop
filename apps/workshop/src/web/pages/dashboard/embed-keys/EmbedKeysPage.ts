@@ -1,7 +1,8 @@
+import { ActionButton } from "#components/ActionButton"
 import { AppShell } from "#components/AppShell"
 import { Icon } from "#components/Icon"
 import { matchLoadable, refreshFailure, StaleBanner } from "#components/Loadable"
-import { button, input } from "#components/Styles"
+import { TextField } from "#components/TextField"
 import { Action, ActionFailure, actionFailureText, isRunning } from "#domain/Action"
 import { GetEmbedKeys } from "#queries/GetEmbedKeys"
 import { GetPresentations } from "#queries/GetPresentations"
@@ -125,12 +126,12 @@ const keyRow = EmbedKeysPageDef.fragment((h, key: EmbedKey, { busy, now }: {
       h.td.class("py-3 pr-3 text-muted-foreground").children(formatTime(key.expiresAt)),
       h.td.class("w-px py-3 pr-3 text-right whitespace-nowrap").children(
         status === "Active"
-          ? h.button
-            .class(button("danger", "sm"))
-            .attr("type", "button")
-            .disabled(busy)
-            .on("click", () => EmbedKeysPageMessage.ClickedRevoke({ embedKeyId: key.id }))
-            .children("Revoke")
+          ? ActionButton(h, {
+            variant: "danger",
+            size: "sm",
+            disabled: busy,
+            onPress: EmbedKeysPageMessage.ClickedRevoke({ embedKeyId: key.id })
+          }).children("Revoke")
           : null
       )
     )
@@ -232,11 +233,7 @@ export const EmbedKeysPageNoDeps = EmbedKeysPageDef.make({
       crumbs: ["Embed Keys"],
       onToggleTheme: EmbedKeysPageMessage.ClickedToggleTheme(),
       actions: [
-        h.button
-          .class(button("primary"))
-          .attr("type", "button")
-          .disabled(busy)
-          .on("click", () => EmbedKeysPageMessage.ClickedCreate())
+        ActionButton(h, { variant: "primary", disabled: busy, onPress: EmbedKeysPageMessage.ClickedCreate() })
           .children(Icon(h, "plus").class("size-3.5"), "Create Embed Key")
       ],
       children: [
@@ -274,12 +271,13 @@ export const EmbedKeysPageNoDeps = EmbedKeysPageDef.make({
                       .class("flex flex-col gap-2 rounded-lg border border-brand/40 bg-brand/10 p-4")
                       .children(
                         h.p.class("font-medium").children("Copy this key now. It won't be shown again."),
-                        h.input
-                          .class(input, "font-mono")
-                          .attr("type", "text")
-                          .attr("readonly", "")
-                          .attr("aria-label", "New Embed Key")
-                          .value(secret)
+                        TextField(h, {
+                          key: "newSecret",
+                          label: "New Embed Key",
+                          hiddenLabel: true,
+                          value: secret,
+                          element: h.input.class("font-mono")
+                        })
                       )
                 }),
                 h.hr.class("hairline"),

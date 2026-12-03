@@ -95,11 +95,6 @@ body:has([data-app-shell]) {
   [data-theme="dark"] [data-app-shell] {
     color-scheme: dark;
   }
-
-  dialog::backdrop {
-    background: oklch(0% 0 0 / 0.55);
-    backdrop-filter: blur(2px);
-  }
 }
 
 @utility hairline {

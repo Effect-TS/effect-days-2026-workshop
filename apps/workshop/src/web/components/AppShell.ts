@@ -3,6 +3,7 @@ import { Array, Option } from "effect"
 import type { View } from "effect/ui"
 import type { Html } from "effect/ui/html"
 import { AppRoute } from "../routes.ts"
+import { ActionButton } from "./ActionButton.ts"
 import { Icon } from "./Icon.ts"
 import { button } from "./Styles.ts"
 
@@ -72,12 +73,9 @@ export const AppShell = <M, C extends View.Children<M>, A extends View.Children<
       .attr("title", "New Presentation")
       .attr("aria-label", "New Presentation")
       .children(Icon(h, "plus").class("size-3.5"))
-    : h.button
-      .class(button("ghost", "iconSm"))
-      .attr("type", "button")
+    : ActionButton(h, { variant: "ghost", size: "iconSm", onPress: options.onNewPresentation })
       .attr("title", "New Presentation")
       .attr("aria-label", "New Presentation")
-      .on("click", () => options.onNewPresentation)
       .children(Icon(h, "plus").class("size-3.5"))
 
   const crumb = (text: string, index: number) => {
@@ -156,12 +154,9 @@ export const AppShell = <M, C extends View.Children<M>, A extends View.Children<
             ),
           h.div.class("flex items-center justify-between border-t border-border px-4 py-3").children(
             h.span.class("font-mono text-[11px] text-subtle-foreground").children("facilitator"),
-            h.button
-              .class(button("outline", "icon"))
-              .attr("type", "button")
+            ActionButton(h, { variant: "outline", size: "icon", onPress: options.onToggleTheme })
               .attr("title", "Switch light or dark")
               .attr("aria-label", "Switch light or dark")
-              .on("click", () => options.onToggleTheme)
               .children(Icon(h, "moon").class("dark:hidden"), Icon(h, "sun").class("hidden dark:block"))
           )
         ),

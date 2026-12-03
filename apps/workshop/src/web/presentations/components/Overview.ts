@@ -1,11 +1,13 @@
+import { ActionButton } from "#components/ActionButton"
 import { Icon, type IconName } from "#components/Icon"
-import { button, input } from "#components/Styles"
+import { TextField } from "#components/TextField"
 import { type ActionFailure, actionFailureText } from "#domain/Action"
 import { Confirmation, liveCount, type LiveSnapshots, liveStatus } from "#domain/Presentations"
 import type { Presentation } from "@workshop/domain"
 import { Array, Option } from "effect"
-import type { View } from "effect/ui"
+import { Mount, type View } from "effect/ui"
 import type { Html } from "effect/ui/html"
+import { Dismissal, Form } from "effect/ui/kit"
 import { AppRoute } from "../../routes.ts"
 
 /** The Presentation's title (renamed in place), its actions and its numbers at a glance. */
@@ -39,35 +41,38 @@ export const Overview = <M>(
     onNone: () =>
       h.h1.class("group flex items-center gap-1.5 text-[26px] leading-tight font-semibold tracking-tight").children(
         h.span.class("min-w-0 truncate").children(presentation.title),
-        h.button
-          .class(button("ghost", "icon"), "opacity-0 group-hover:opacity-100 focus-visible:opacity-100")
-          .attr("type", "button")
+        ActionButton(h, { variant: "ghost", size: "icon", onPress: options.onRename })
+          .class("opacity-0 group-hover:opacity-100 focus-visible:opacity-100")
           .attr("title", "Rename")
           .attr("aria-label", "Rename Presentation")
-          .on("click", () => options.onRename)
           .children(Icon(h, "pencil").class("size-3.5"))
       ),
+    // Escape anywhere asks to stop renaming, as Cancel does.
     onSome: (renameTitle) =>
-      h.form
-        .class("flex max-w-xl items-center gap-2")
-        .on("submit", () => options.onSubmitRename)
-        .children(
-          h.label.class("sr-only").attr("for", "rename-title").children("Title"),
-          h.input
-            .class(input, "h-9 text-lg font-semibold")
-            .attr("id", "rename-title")
-            .attr("type", "text")
-            .attr("autofocus", "")
-            .value(renameTitle)
-            .on("input", ({ value }) => options.onRenameTitle(value))
-            .on("keydown", ({ key }) => (key === "Escape" ? options.onCancelRename : undefined)),
-          h.button.class(button("primary")).attr("type", "submit").disabled(busy).children("Save"),
-          h.button
-            .class(button("ghost"))
-            .attr("type", "button")
-            .on("click", () => options.onCancelRename)
-            .children("Cancel")
-        )
+      Form(h, {
+        onEmit: () => options.onSubmitRename,
+        view: (form) =>
+          form
+            .root(
+              h.form
+                .class("flex max-w-xl items-center gap-2")
+                .onMount(
+                  Dismissal.TrackDismissal({ reasons: ["escape-key"] }).pipe(Mount.map(() => options.onCancelRename))
+                )
+            )
+            .children(
+              TextField(h, {
+                key: "renameTitle",
+                label: "Title",
+                hiddenLabel: true,
+                value: renameTitle,
+                onUpdate: options.onRenameTitle,
+                element: h.input.class("h-9 text-lg font-semibold").attr("autofocus", "")
+              }),
+              ActionButton(h, { variant: "primary", type: "submit", disabled: busy }).children("Save"),
+              ActionButton(h, { variant: "ghost", onPress: options.onCancelRename }).children("Cancel")
+            )
+      })
   })
 
   const stat = ({ highlight = false, icon, label, sub, value }: {
@@ -96,11 +101,8 @@ export const Overview = <M>(
       .children(
         Icon(h, "alert").class("mt-0.5 text-destructive"),
         h.p.class("flex-1 text-muted-foreground").children(actionFailureText(failure)),
-        h.button
-          .class(button("ghost", "iconSm"))
-          .attr("type", "button")
+        ActionButton(h, { variant: "ghost", size: "iconSm", onPress: options.onDismissFailure })
           .attr("aria-label", "Dismiss")
-          .on("click", () => options.onDismissFailure)
           .children(Icon(h, "x").class("size-3.5"))
       )
 
@@ -112,16 +114,15 @@ export const Overview = <M>(
           .class("min-w-0 truncate font-mono text-lg leading-8 font-medium tracking-[0.04em] text-brand")
           .attr("title", presenter.joinCode)
           .children(presenter.joinCode),
-        h.button
-          .class(
-            button("ghost", "iconSm"),
-            "shrink-0 opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
-          )
-          .attr("type", "button")
+        ActionButton(h, {
+          variant: "ghost",
+          size: "iconSm",
+          disabled: busy,
+          onPress: options.onChangeJoinCode(presenter.joinCode)
+        })
+          .class("shrink-0 opacity-0 group-hover:opacity-100 focus-visible:opacity-100")
           .attr("title", "Change the Join Code")
           .attr("aria-label", "Change the Join Code")
-          .disabled(busy)
-          .on("click", () => options.onChangeJoinCode(presenter.joinCode))
           .children(Icon(h, "pencil").class("size-3.5"))
       )
   })
@@ -145,15 +146,13 @@ export const Overview = <M>(
           title
         ),
       h.div.class("flex items-center gap-2").children(
-        h.button
-          .class(button("danger"))
-          .attr("type", "button")
-          .disabled(busy)
-          .on("click", () =>
-            options.onConfirm(
-              Confirmation.DeletePresentation({ presentationId: presentation.id, title: presentation.title })
-            ))
-          .children(Icon(h, "trash").class("size-3.5"), "Delete")
+        ActionButton(h, {
+          variant: "danger",
+          disabled: busy,
+          onPress: options.onConfirm(
+            Confirmation.DeletePresentation({ presentationId: presentation.id, title: presentation.title })
+          )
+        }).children(Icon(h, "trash").class("size-3.5"), "Delete")
       )
     ),
     h.hr.class("hairline"),

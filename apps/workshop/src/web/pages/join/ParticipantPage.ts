@@ -1,3 +1,6 @@
+import { CardButton } from "#components/CardButton"
+import { CardTextField } from "#components/CardTextField"
+import { ChoiceToggle } from "#components/ChoiceToggle"
 import { matchLoadable, refreshFailure, staleText } from "#components/Loadable"
 import { ResultsView } from "#components/ResultsView"
 import { ActionFailure, actionFailureText } from "#domain/Action"
@@ -17,6 +20,7 @@ import { Array, Effect, Layer, Option, Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { Command, Component, Router, UiSchema, UiStruct } from "effect/ui"
 import { Html } from "effect/ui/html"
+import { Form } from "effect/ui/kit"
 import { ApiClient, failingWithActionFailure } from "../../api/services/ApiClient.ts"
 import { LiveStream } from "../../live/services/LiveStream.ts"
 import { ParticipantWrites } from "../../participants/services/ParticipantWrites.ts"
@@ -57,7 +61,7 @@ export type ParticipantPageModel = typeof ParticipantPageModel.Type
 export const ParticipantPageMessage = UiSchema.TaggedEnum({
   SucceededJoinWithCode: {},
   FailedJoinWithCode: {},
-  ClickedOption: { pollId: PollId, optionId: PollOptionId },
+  ToggledOption: { pollId: PollId, optionId: PollOptionId },
   UpdatedEntry: { pollId: PollId, text: Schema.String },
   SubmittedEntryForm: { pollId: PollId, text: Schema.String },
   ClickedChangeAnswer: { pollId: PollId },
@@ -210,16 +214,11 @@ const optionsForm = ParticipantPageDef.fragment((h, { poll, snapshot }: {
   return h.div.class("card").children(
     h.h2(poll.question),
     h.div.class("answer-options").children(
-      Array.map(poll.options, (option) => {
-        const chosen = Option.contains(maybeChosen, option.id)
-
-        return h.button
-          .class(chosen ? "answer-option chosen" : "answer-option")
-          .attr("type", "button")
-          .attr("aria-pressed", chosen ? "true" : "false")
-          .on("click", () => ParticipantPageMessage.ClickedOption({ pollId: poll.id, optionId: option.id }))
-          .children(option.label)
-      })
+      Array.map(poll.options, (option) =>
+        ChoiceToggle(h, {
+          pressed: Option.contains(maybeChosen, option.id),
+          onPress: ParticipantPageMessage.ToggledOption({ pollId: poll.id, optionId: option.id })
+        }).children(option.label))
     ),
     Option.match(maybeChosenLabel, {
       onNone: () => h.p.class("notice").children("Tap an option to answer."),
@@ -245,24 +244,23 @@ const entryForm = ParticipantPageDef.fragment((h, { model, poll, snapshot }: {
 
   return h.div.class("card").children(
     h.h2(poll.question),
-    h.form
-      .class("entry-form")
-      .on("submit", () => ParticipantPageMessage.SubmittedEntryForm({ pollId: poll.id, text }))
-      .children(
-        h.label.class("visually-hidden").attr("for", "entry").children("Your answer"),
-        h.input
-          .attr("id", "entry")
-          .attr("type", "text")
-          .attr("maxlength", String(MAX_ENTRY_LENGTH))
-          .attr("autocomplete", "off")
-          .attr("placeholder", "Type a short answer")
-          .value(text)
-          .on("input", ({ value }) => ParticipantPageMessage.UpdatedEntry({ pollId: poll.id, text: value })),
-        h.button
-          .class("button")
-          .attr("type", "submit")
-          .children(Option.isNone(maybeSaved) ? "Send" : "Update")
-      ),
+    Form(h, {
+      onEmit: () => ParticipantPageMessage.SubmittedEntryForm({ pollId: poll.id, text }),
+      view: (form) =>
+        form.root(h.form.class("entry-form")).children(
+          CardTextField(h, {
+            key: "entry",
+            label: "Your answer",
+            value: text,
+            onUpdate: (value) => ParticipantPageMessage.UpdatedEntry({ pollId: poll.id, text: value }),
+            element: h.input
+              .attr("maxlength", String(MAX_ENTRY_LENGTH))
+              .attr("autocomplete", "off")
+              .attr("placeholder", "Type a short answer")
+          }),
+          CardButton(h, { variant: "primary", type: "submit" }).children(Option.isNone(maybeSaved) ? "Send" : "Update")
+        )
+    }),
     Option.match(maybeSaved, {
       onNone: () => h.p.class("notice").children(`Up to ${MAX_ENTRY_LENGTH} characters.`),
       onSome: (saved) => h.p.class("notice").children(`Your answer: ${saved}.`)
@@ -305,11 +303,10 @@ const resultsCard = ParticipantPageDef.fragment((h, { poll, snapshot }: {
       onSome: (message) => h.p.class("notice").attr("role", "status").children(staleText(message))
     }),
     h.div.class("actions").children(
-      h.button
-        .class("button secondary")
-        .attr("type", "button")
-        .on("click", () => ParticipantPageMessage.ClickedChangeAnswer({ pollId: poll.id }))
-        .children("Change answer")
+      CardButton(h, {
+        variant: "secondary",
+        onPress: ParticipantPageMessage.ClickedChangeAnswer({ pollId: poll.id })
+      }).children("Change answer")
     )
   )
 })
@@ -372,7 +369,7 @@ export const ParticipantPageNoDeps = ParticipantPageDef.make({
 
     FailedJoinWithCode: ($) => $.evolve({ join: JoinAttempt.Refused() }),
 
-    ClickedOption: ($, { optionId, pollId }) =>
+    ToggledOption: ($, { optionId, pollId }) =>
       $.evolve({ maybeEditing: Option.none(), maybeFailure: Option.none() }).run(
         respond({ pollId, response: { optionId } })
       ),

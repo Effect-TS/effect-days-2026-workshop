@@ -1,7 +1,8 @@
+import { ActionButton } from "#components/ActionButton"
 import { AppShell } from "#components/AppShell"
+import { FormDialog } from "#components/FormDialog"
 import { Icon } from "#components/Icon"
 import { matchLoadable, refreshFailure, StaleBanner } from "#components/Loadable"
-import { button } from "#components/Styles"
 import { Action, ActionFailure, actionFailureText, isRunning } from "#domain/Action"
 import { GetParticipants } from "#queries/GetParticipants"
 import { GetPresentations } from "#queries/GetPresentations"
@@ -29,7 +30,7 @@ export type ParticipantsPageModel = typeof ParticipantsPageModel.Type
 export const ParticipantsPageMessage = UiSchema.TaggedEnum({
   ClickedRemove: { participantId: ParticipantId, responseCount: Schema.Int },
   SubmittedRemoveForm: {},
-  RequestedCancel: {},
+  RequestedCloseRemoveDialog: {},
   ClickedDismissError: {},
   ClickedToggleTheme: {},
   TickedClock: { now: Schema.Int },
@@ -117,16 +118,15 @@ const participantRow = ParticipantsPageDef.fragment((h, participant: Participant
         .attr("title", new Date(participant.lastActiveAt).toLocaleString())
         .children(relativeTime(participant.lastActiveAt, now)),
       h.td.class("w-px py-3 pr-3 text-right whitespace-nowrap").children(
-        h.button
-          .class(button("danger", "sm"))
-          .attr("type", "button")
-          .disabled(busy)
-          .on("click", () =>
-            ParticipantsPageMessage.ClickedRemove({
-              participantId: participant.id,
-              responseCount: participant.responseCount
-            }))
-          .children(Icon(h, "userMinus").class("size-3.5"), "Remove")
+        ActionButton(h, {
+          variant: "danger",
+          size: "sm",
+          disabled: busy,
+          onPress: ParticipantsPageMessage.ClickedRemove({
+            participantId: participant.id,
+            responseCount: participant.responseCount
+          })
+        }).children(Icon(h, "userMinus").class("size-3.5"), "Remove")
       )
     )
 )
@@ -186,44 +186,26 @@ const removeDialog = ParticipantsPageDef.fragment((h, { busy, confirming }: {
   readonly confirming: { readonly participantId: ParticipantId; readonly responseCount: number }
   readonly busy: boolean
 }) =>
-  h.dialog
-    .modal(true)
-    .attr("aria-labelledby", "remove-title")
-    .class(
-      "m-auto w-[min(440px,calc(100vw-32px))] rounded-xl border border-border bg-card p-0 font-sans text-[13px] text-foreground shadow-2xl"
-    )
-    .on("cancel", () => ParticipantsPageMessage.RequestedCancel())
-    .children(
-      h.form
-        .class("flex flex-col gap-4 p-5")
-        .on("submit", () => ParticipantsPageMessage.SubmittedRemoveForm())
+  FormDialog(h, {
+    key: "remove",
+    role: "alert",
+    title: `Remove Participant ${shortId(confirming.participantId)}?`,
+    submit: "Remove Participant",
+    variant: "danger",
+    focusSubmit: true,
+    busy,
+    onSubmit: ParticipantsPageMessage.SubmittedRemoveForm(),
+    onClose: ParticipantsPageMessage.RequestedCloseRemoveDialog(),
+    body: (dialog) => [
+      dialog
+        .description(h.p.class("text-muted-foreground"))
         .children(
-          h.h2
-            .attr("id", "remove-title")
-            .class("text-base font-semibold tracking-tight")
-            .children(`Remove Participant ${shortId(confirming.participantId)}?`),
-          h.p
-            .class("text-muted-foreground")
-            .children(
-              `Their ${
-                confirming.responseCount === 1 ? "Response" : `${confirming.responseCount} Responses`
-              } will be deleted and the results updated. That device can't respond again in this Workshop. This can't be undone.`
-            ),
-          h.div.class("mt-1 flex justify-end gap-2").children(
-            h.button
-              .class(button("ghost"))
-              .attr("type", "button")
-              .on("click", () => ParticipantsPageMessage.RequestedCancel())
-              .children("Cancel"),
-            h.button
-              .class(button("danger"))
-              .attr("type", "submit")
-              .attr("autofocus", "")
-              .disabled(busy)
-              .children("Remove Participant")
-          )
+          `Their ${
+            confirming.responseCount === 1 ? "Response" : `${confirming.responseCount} Responses`
+          } will be deleted and the results updated. That device can't respond again in this Workshop. This can't be undone.`
         )
-    )
+    ]
+  })
 )
 
 /** The last failure, dismissed. An action that's running keeps running. */
@@ -247,7 +229,7 @@ export const ParticipantsPageNoDeps = ParticipantsPageDef.make({
           $.evolve({ action: Action.Running() }).run(RemoveParticipant.make({ participantId }))
       }),
 
-    RequestedCancel: ($) => $.evolve({ maybeConfirming: Option.none() }),
+    RequestedCloseRemoveDialog: ($) => $.evolve({ maybeConfirming: Option.none() }),
 
     ClickedDismissError: ($) => $.evolve({ action: dismissedFailure }),
 
@@ -318,11 +300,12 @@ export const ParticipantsPageNoDeps = ParticipantsPageDef.make({
                   .children(
                     Icon(h, "alert").class("mt-0.5 text-destructive"),
                     h.p.class("flex-1 text-muted-foreground").children(actionFailureText(model.action.failure)),
-                    h.button
-                      .class(button("ghost", "iconSm"))
-                      .attr("type", "button")
+                    ActionButton(h, {
+                      variant: "ghost",
+                      size: "iconSm",
+                      onPress: ParticipantsPageMessage.ClickedDismissError()
+                    })
                       .attr("aria-label", "Dismiss")
-                      .on("click", () => ParticipantsPageMessage.ClickedDismissError())
                       .children(Icon(h, "x").class("size-3.5"))
                   )
                 : null,

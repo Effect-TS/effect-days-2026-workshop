@@ -1,3 +1,4 @@
+import { ActionButton } from "#components/ActionButton"
 import { AppShell } from "#components/AppShell"
 import { Icon } from "#components/Icon"
 import { failureMessage, matchLoadable, refreshFailure, StaleBanner } from "#components/Loadable"
@@ -81,7 +82,7 @@ export type DashboardPageModel = typeof DashboardPageModel.Type
 
 export const DashboardPageMessage = UiSchema.TaggedEnum({
   ClickedPoll: { pollId: PollId },
-  ClickedFilter: { filter: PollFilter },
+  PickedPollFilter: { filter: PollFilter },
   ClickedToggleTheme: {},
   ClickedNewPresentation: {},
   UpdatedNewTitle: { title: Schema.String },
@@ -99,19 +100,20 @@ export const DashboardPageMessage = UiSchema.TaggedEnum({
       responseCount: Schema.Int
     })
   },
-  ClickedPollKind: { kind: PollKind },
+  PickedPollKind: { kind: PollKind },
   UpdatedPollQuestion: { question: Schema.String },
   UpdatedPollOptions: { options: Schema.String },
   SubmittedDialogForm: {},
   ClickedActivatePoll: { pollId: PollId },
   ClickedClosePoll: { pollId: PollId },
-  ClickedHiddenResults: { pollId: PollId, hiddenResults: Schema.Boolean },
+  ToggledHiddenResultsSwitch: { pollId: PollId, hiddenResults: Schema.Boolean },
   ClickedRevealResults: { pollId: PollId },
   ClickedMovePoll: { presentationId: PresentationId, pollIds: Schema.Array(PollId) },
   ClickedDestructive: { confirmation: Confirmation },
   ClickedChangeJoinCode: { joinCode: Schema.String },
   UpdatedJoinCode: { joinCode: Schema.String },
-  RequestedCancel: {},
+  RequestedCloseDialog: {},
+  RequestedCloseRename: {},
   ClickedDismissError: {},
   SucceededCreatePresentation: {},
   FailedCreatePresentation: { failure: ActionFailure },
@@ -527,10 +529,8 @@ const emptyState = DashboardPageDef.fragment((h) =>
       h.p
         .class("text-muted-foreground")
         .children("A Presentation holds the Polls you run during one talk or workshop."),
-      h.button
-        .class(button("primary"), "mt-2")
-        .attr("type", "button")
-        .on("click", () => DashboardPageMessage.ClickedNewPresentation())
+      ActionButton(h, { variant: "primary", onPress: DashboardPageMessage.ClickedNewPresentation() })
+        .class("mt-2")
         .children(Icon(h, "plus").class("size-3.5"), "New Presentation")
     )
   )
@@ -543,7 +543,7 @@ const dialogView = DashboardPageDef.fragment((h, { busy, dialog }: {
   const frame = {
     busy,
     onSubmit: DashboardPageMessage.SubmittedDialogForm(),
-    onCancel: DashboardPageMessage.RequestedCancel()
+    onClose: DashboardPageMessage.RequestedCloseDialog()
   }
 
   return DashboardDialog.match(dialog, {
@@ -561,7 +561,7 @@ const dialogView = DashboardPageDef.fragment((h, { busy, dialog }: {
         question: form.question,
         options: form.options,
         optionsLocked: form.optionsLocked,
-        onKind: (kind) => DashboardPageMessage.ClickedPollKind({ kind }),
+        onKind: (kind) => DashboardPageMessage.PickedPollKind({ kind }),
         onQuestion: (question) => DashboardPageMessage.UpdatedPollQuestion({ question }),
         onOptions: (options) => DashboardPageMessage.UpdatedPollOptions({ options })
       }),
@@ -618,7 +618,7 @@ const dashboardView = DashboardPageDef.view((h, model) => {
               }),
               onRenameTitle: (title) => DashboardPageMessage.UpdatedRenameTitle({ title }),
               onSubmitRename: DashboardPageMessage.SubmittedRenameForm(),
-              onCancelRename: DashboardPageMessage.RequestedCancel(),
+              onCancelRename: DashboardPageMessage.RequestedCloseRename(),
               onDismissFailure: DashboardPageMessage.ClickedDismissError(),
               onConfirm: (confirmation) => DashboardPageMessage.ClickedDestructive({ confirmation }),
               onChangeJoinCode: (joinCode) => DashboardPageMessage.ClickedChangeJoinCode({ joinCode })
@@ -630,7 +630,7 @@ const dashboardView = DashboardPageDef.view((h, model) => {
               maybeSelectedPollId: Option.map(maybePoll, (poll) => poll.id),
               busy,
               onSelectPoll: (pollId) => DashboardPageMessage.ClickedPoll({ pollId }),
-              onFilter: (filter) => DashboardPageMessage.ClickedFilter({ filter }),
+              onFilter: (filter) => DashboardPageMessage.PickedPollFilter({ filter }),
               onActivatePoll: (pollId) => DashboardPageMessage.ClickedActivatePoll({ pollId }),
               onClosePoll: (pollId) => DashboardPageMessage.ClickedClosePoll({ pollId }),
               onAddPoll: (kind) => DashboardPageMessage.ClickedAddPoll({ presentationId: presentation.id, kind })
@@ -660,7 +660,7 @@ const dashboardView = DashboardPageDef.view((h, model) => {
               onActivatePoll: DashboardPageMessage.ClickedActivatePoll({ pollId: poll.id }),
               onClosePoll: DashboardPageMessage.ClickedClosePoll({ pollId: poll.id }),
               onHiddenResults: (hiddenResults) =>
-                DashboardPageMessage.ClickedHiddenResults({ pollId: poll.id, hiddenResults }),
+                DashboardPageMessage.ToggledHiddenResultsSwitch({ pollId: poll.id, hiddenResults }),
               onRevealResults: DashboardPageMessage.ClickedRevealResults({ pollId: poll.id }),
               onConfirm: (confirmation) => DashboardPageMessage.ClickedDestructive({ confirmation })
             })
@@ -728,7 +728,7 @@ export const DashboardPageNoDeps = DashboardPageDef.make({
   update: {
     ClickedPoll: ($, { pollId }) => $.evolve({ maybeSelectedPollId: Option.some(pollId) }),
 
-    ClickedFilter: ($, { filter }) => $.evolve({ filter }),
+    PickedPollFilter: ($, { filter }) => $.evolve({ filter }),
 
     ClickedToggleTheme: ($) => $.run(ToggleTheme.make({})),
 
@@ -776,7 +776,7 @@ export const DashboardPageNoDeps = DashboardPageDef.make({
         optionsLocked: poll.kind === "multipleChoice" && poll.responseCount > 0
       }))),
 
-    ClickedPollKind: ($, { kind }) => $.evolve(evolvedPollForm({ kind })),
+    PickedPollKind: ($, { kind }) => $.evolve(evolvedPollForm({ kind })),
 
     UpdatedPollQuestion: ($, { question }) => $.evolve(evolvedPollForm({ question })),
 
@@ -797,7 +797,7 @@ export const DashboardPageNoDeps = DashboardPageDef.make({
 
     ClickedClosePoll: ($, { pollId }) => $.evolve(running).run(ClosePoll.make({ pollId })),
 
-    ClickedHiddenResults: ($, { hiddenResults, pollId }) =>
+    ToggledHiddenResultsSwitch: ($, { hiddenResults, pollId }) =>
       $.evolve(running).run(SetHiddenResults.make({ pollId, hiddenResults })),
 
     ClickedRevealResults: ($, { pollId }) => $.evolve(running).run(RevealResults.make({ pollId })),
@@ -816,8 +816,9 @@ export const DashboardPageNoDeps = DashboardPageDef.make({
         )
       }),
 
-    RequestedCancel: ($) =>
-      $.evolve({ action: dismissedFailure, maybeRenaming: Option.none(), maybeDialog: Option.none() }),
+    RequestedCloseDialog: ($) => $.evolve({ action: dismissedFailure, maybeDialog: Option.none() }),
+
+    RequestedCloseRename: ($) => $.evolve({ action: dismissedFailure, maybeRenaming: Option.none() }),
 
     ClickedDismissError: ($) => $.evolve({ action: dismissedFailure }),
 

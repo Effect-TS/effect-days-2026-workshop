@@ -1,6 +1,7 @@
 import type { EntryResult, ResultsSnapshot } from "@workshop/domain"
 import { Array, Result } from "effect"
 import type { Html } from "effect/ui/html"
+import { Button } from "effect/ui/kit"
 
 /** Font sizes (in `em`) of the least and most given entries. */
 const MIN_SIZE = 1
@@ -33,12 +34,10 @@ export const ResultsCloud = <M>(
               h.span.class("cloud-text").children(entry.text),
               onHide === undefined
                 ? null
-                : h.button
+                : Button(h, { onPress: onHide(entry.text) })
                   .class("cloud-hide")
-                  .attr("type", "button")
                   .attr("aria-label", `Hide "${entry.text}"`)
                   .attr("title", `Hide "${entry.text}"`)
-                  .on("click", () => onHide(entry.text))
                   .children("×")
             ))
       ),
