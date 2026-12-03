@@ -1,14 +1,15 @@
 import { Command } from "effect/ui"
-import { EmbedKeyId, ParticipantId, PollId, PresentationId, ResponseInput } from "@workshop/domain"
-import { Effect, Schema } from "effect"
+import { EmbedKeyId, ParticipantId, ParticipantSnapshot, PollId, PresentationId, ResponseInput } from "@workshop/domain"
+import { Effect, Layer, Schema } from "effect"
 import { makeApiClient } from "./ApiClient.ts"
 import {
   GetEmbedKeys,
   GetParticipants,
-  GetParticipantSnapshot,
   GetPresentations,
   GetPresenter,
-  GetResults
+  GetResults,
+  LiveParticipant,
+  ParticipantWrites
 } from "./Queries.ts"
 import { annotated, Attr, withOutcome } from "./Spans.ts"
 
@@ -285,29 +286,60 @@ export class ChangeJoinCode extends Command.Service<ChangeJoinCode>()("workshop/
   )
 }
 
-/** Sets the Participant's Response to the Active Poll. Refetches the snapshot either way, so a closed Poll disappears. */
+/**
+ * Sets the Participant's Response to the Active Poll, fails with the error's
+ * message. The new Response shows at once: an optimistic patch of
+ * {@link LiveParticipant}, dropped if the server refuses it. Runs queue, so
+ * quick changes of mind reach the server in the order they were made, and
+ * the last one shows. Nothing is invalidated: the live stream brings the
+ * server's snapshot, and `ParticipantWrites` covers it until then.
+ */
 export class Respond extends Command.Service<Respond>()("workshop/Respond", {
   args: { pollId: PollId, response: ResponseInput },
-  success: ActionResult,
-  invalidates: () => [GetParticipantSnapshot]
+  success: ParticipantSnapshot,
+  error: Schema.String,
+  mode: "queue",
+  optimistic: ({ pollId, response }) => [
+    LiveParticipant.patch({}, (view) =>
+      view._tag === "Joined" && view.snapshot.activePoll?.id === pollId
+        ? {
+            ...view,
+            snapshot: {
+              ...view.snapshot,
+              response:
+                "text" in response
+                  ? // As the server normalises a Word Cloud entry.
+                    { pollId, optionId: null, text: response.text.trim().replace(/\s+/g, " ").toLowerCase() }
+                  : { pollId, optionId: response.optionId, text: null }
+            }
+          }
+        : view
+    )
+  ]
 }) {
   static readonly layer = this.toLayer(
     Effect.gen(function* () {
       const client = yield* makeApiClient
+      const writes = yield* ParticipantWrites
       return ({ pollId, response }) =>
-        client.participant
-          .respond({ params: { pollId }, payload: response })
-          .pipe(
-            toActionResult,
-            annotated(
-              "text" in response
-                ? { [Attr.pollId]: pollId, [Attr.pollKind]: "wordCloud", [TEXT_LENGTH]: response.text.length }
-                : { [Attr.pollId]: pollId, [Attr.pollKind]: "multipleChoice" }
-            )
+        client.participant.respond({ params: { pollId }, payload: response }).pipe(
+          withOutcome,
+          Effect.tap((snapshot) => Effect.sync(() => writes.record(snapshot))),
+          Effect.mapError(errorMessage),
+          annotated(
+            "text" in response
+              ? { [Attr.pollId]: pollId, [Attr.pollKind]: "wordCloud", [TEXT_LENGTH]: response.text.length }
+              : { [Attr.pollId]: pollId, [Attr.pollKind]: "multipleChoice" }
           )
+        )
     })
   )
 }
+
+/** {@link LiveParticipant} and {@link Respond}, sharing one {@link ParticipantWrites}. */
+export const ParticipantLayer = Layer.mergeAll(LiveParticipant.layer, Respond.layer).pipe(
+  Layer.provide(ParticipantWrites.layer)
+)
 
 /** The plain secret of a new Embed Key, which the server returns only once, or the error. */
 export const CreatedEmbedKeyResult = Schema.Union([
