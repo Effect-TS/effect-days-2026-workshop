@@ -1,0 +1,2271 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Live Polls · Facilitator</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --bg: #f6f7fb;
+        --surface: #fff;
+        --surface-2: #f9fafc;
+        --sunken: #f1f3f8;
+        --border: #e4e7ef;
+        --border-strong: #d3d8e4;
+        --text: #121624;
+        --text-2: #4a5168;
+        --text-3: #7c839b;
+        --rail: #14162b;
+        --rail-2: #22254180;
+        --rail-text: #9aa0c3;
+        --accent: #5b4cf0;
+        --accent-2: #7a5cff;
+        --accent-soft: #eeebff;
+        --accent-softer: #f6f4ff;
+        --accent-text: #4635d6;
+        --green: #14a06b;
+        --green-soft: #e3f6ee;
+        --amber: #c9800a;
+        --amber-soft: #fdf3df;
+        --red: #d93b4a;
+        --red-soft: #fdecee;
+        --gray-soft: #eef0f5;
+        --r-sm: 6px;
+        --r: 8px;
+        --r-lg: 12px;
+        --shadow-sm: 0 1px 2px rgba(18, 22, 36, 0.06);
+        --shadow: 0 1px 2px rgba(18, 22, 36, 0.06), 0 6px 20px -6px rgba(18, 22, 36, 0.12);
+        --shadow-lg: 0 12px 40px -8px rgba(18, 22, 36, 0.25), 0 2px 6px rgba(18, 22, 36, 0.08);
+        --font: "Inter", system-ui, -apple-system, sans-serif;
+        --mono: "JetBrains Mono", ui-monospace, monospace;
+      }
+      * {
+        box-sizing: border-box;
+        margin: 0;
+      }
+      html,
+      body {
+        height: 100%;
+      }
+      body {
+        font-family: var(--font);
+        font-size: 13px;
+        line-height: 1.45;
+        color: var(--text);
+        background: var(--bg);
+        -webkit-font-smoothing: antialiased;
+        overflow: hidden;
+      }
+      button {
+        font: inherit;
+        color: inherit;
+        background: none;
+        border: 0;
+        cursor: pointer;
+      }
+      input {
+        font: inherit;
+        color: inherit;
+      }
+      svg.i {
+        width: 16px;
+        height: 16px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.75;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        flex: none;
+      }
+      svg.i.sm {
+        width: 14px;
+        height: 14px;
+      }
+      svg.i.lg {
+        width: 18px;
+        height: 18px;
+      }
+      .app {
+        display: grid;
+        grid-template-columns: 56px 260px 340px minmax(0, 1fr);
+        height: 100vh;
+      }
+
+      /* rail */
+      .rail {
+        background: var(--rail);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        padding: 12px 0;
+        gap: 4px;
+      }
+      .logo {
+        width: 32px;
+        height: 32px;
+        border-radius: 9px;
+        background: linear-gradient(135deg, var(--accent-2), #3d7bff);
+        display: grid;
+        place-items: center;
+        color: #fff;
+        margin-bottom: 14px;
+        box-shadow: 0 4px 14px -2px rgba(122, 92, 255, 0.6);
+      }
+      .rail-btn {
+        width: 38px;
+        height: 38px;
+        border-radius: 10px;
+        display: grid;
+        place-items: center;
+        color: var(--rail-text);
+        position: relative;
+        transition: 0.15s;
+      }
+      .rail-btn:hover {
+        background: #ffffff12;
+        color: #fff;
+      }
+      .rail-btn.on {
+        background: #ffffff1a;
+        color: #fff;
+      }
+      .rail-btn.on::before {
+        content: "";
+        position: absolute;
+        left: -9px;
+        top: 9px;
+        bottom: 9px;
+        width: 3px;
+        border-radius: 0 3px 3px 0;
+        background: var(--accent-2);
+      }
+      .rail-btn .tip {
+        position: absolute;
+        left: 48px;
+        background: #0b0c18;
+        color: #fff;
+        font-size: 12px;
+        padding: 4px 8px;
+        border-radius: 6px;
+        white-space: nowrap;
+        opacity: 0;
+        pointer-events: none;
+        transition: 0.12s;
+        z-index: 5;
+      }
+      .rail-btn:hover .tip {
+        opacity: 1;
+      }
+      .rail-spacer {
+        flex: 1;
+      }
+      .avatar {
+        width: 30px;
+        height: 30px;
+        border-radius: 50%;
+        background: linear-gradient(135deg, #f6a35c, #e2577a);
+        color: #fff;
+        font-weight: 600;
+        font-size: 12px;
+        display: grid;
+        place-items: center;
+        border: 2px solid #ffffff22;
+      }
+
+      /* columns */
+      .col {
+        background: var(--surface);
+        border-right: 1px solid var(--border);
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+        min-height: 0;
+      }
+      .col.pres {
+        background: var(--surface-2);
+      }
+      .col-head {
+        padding: 14px 14px 10px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .col-title {
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: var(--text-3);
+        flex: 1;
+      }
+      .scroll {
+        overflow: auto;
+        flex: 1;
+        min-height: 0;
+      }
+      .search {
+        margin: 0 14px 10px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        height: 32px;
+        padding: 0 10px;
+        border: 1px solid var(--border);
+        border-radius: var(--r);
+        background: var(--surface);
+        color: var(--text-3);
+      }
+      .search input {
+        border: 0;
+        outline: 0;
+        background: none;
+        flex: 1;
+        min-width: 0;
+        font-size: 13px;
+      }
+      kbd {
+        font-family: var(--mono);
+        font-size: 10.5px;
+        color: var(--text-3);
+        border: 1px solid var(--border);
+        border-bottom-width: 2px;
+        border-radius: 4px;
+        padding: 0 4px;
+        background: var(--surface);
+      }
+
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        height: 32px;
+        padding: 0 12px;
+        border-radius: var(--r);
+        font-weight: 500;
+        font-size: 13px;
+        white-space: nowrap;
+        transition:
+          background 0.12s,
+          border-color 0.12s,
+          box-shadow 0.12s;
+      }
+      .btn.sm {
+        height: 28px;
+        padding: 0 9px;
+        font-size: 12.5px;
+      }
+      .btn.primary {
+        background: var(--accent);
+        color: #fff;
+        box-shadow:
+          var(--shadow-sm),
+          inset 0 1px 0 #ffffff26;
+      }
+      .btn.primary:hover {
+        background: #4c3de0;
+      }
+      .btn.secondary {
+        background: var(--surface);
+        border: 1px solid var(--border-strong);
+        box-shadow: var(--shadow-sm);
+      }
+      .btn.secondary:hover {
+        background: var(--sunken);
+      }
+      .btn.ghost {
+        color: var(--text-2);
+      }
+      .btn.ghost:hover {
+        background: var(--sunken);
+        color: var(--text);
+      }
+      .btn.danger {
+        background: var(--red);
+        color: #fff;
+      }
+      .btn.danger:hover {
+        background: #c32f3e;
+      }
+      .btn.danger-outline {
+        border: 1px solid #f3c2c8;
+        color: var(--red);
+        background: var(--surface);
+      }
+      .btn.danger-outline:hover {
+        background: var(--red-soft);
+      }
+      .icon-btn {
+        width: 28px;
+        height: 28px;
+        border-radius: var(--r-sm);
+        display: grid;
+        place-items: center;
+        color: var(--text-3);
+        transition: 0.12s;
+      }
+      .icon-btn:hover {
+        background: var(--sunken);
+        color: var(--text);
+      }
+      .icon-btn.bordered {
+        width: 32px;
+        height: 32px;
+        border: 1px solid var(--border-strong);
+        background: var(--surface);
+        box-shadow: var(--shadow-sm);
+      }
+
+      /* presentations list */
+      .pres-item {
+        display: block;
+        width: calc(100% - 16px);
+        margin: 0 8px 2px;
+        text-align: left;
+        padding: 9px 10px;
+        border-radius: var(--r);
+        transition: 0.12s;
+        position: relative;
+      }
+      .pres-item:hover {
+        background: var(--sunken);
+      }
+      .pres-item.on {
+        background: var(--surface);
+        box-shadow:
+          var(--shadow-sm),
+          0 0 0 1px var(--border);
+      }
+      .pres-item .t {
+        font-weight: 600;
+        font-size: 13px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        padding-right: 4px;
+      }
+      .pres-item .m {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        color: var(--text-3);
+        font-size: 12px;
+        margin-top: 3px;
+      }
+      .live {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        color: var(--green);
+        font-weight: 600;
+        font-size: 11.5px;
+      }
+      .live i {
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: var(--green);
+        box-shadow: 0 0 0 3px #14a06b2e;
+        animation: pulse 1.8s infinite;
+      }
+      @keyframes pulse {
+        50% {
+          box-shadow: 0 0 0 5px #14a06b10;
+        }
+      }
+      .group-label {
+        font-size: 11px;
+        color: var(--text-3);
+        padding: 12px 18px 6px;
+        font-weight: 500;
+      }
+      .col-foot {
+        border-top: 1px solid var(--border);
+        padding: 10px 14px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        color: var(--text-3);
+        font-size: 12px;
+      }
+
+      /* polls column */
+      .pc-head {
+        padding: 14px 14px 12px;
+        border-bottom: 1px solid var(--border);
+      }
+      .crumb {
+        font-size: 11.5px;
+        color: var(--text-3);
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .pc-title {
+        display: flex;
+        align-items: flex-start;
+        gap: 6px;
+        margin-top: 4px;
+      }
+      .pc-title h2 {
+        font-size: 15px;
+        font-weight: 650;
+        letter-spacing: -0.01em;
+        flex: 1;
+        line-height: 1.3;
+      }
+      .pc-bar {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-top: 12px;
+      }
+      .join {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        height: 28px;
+        padding: 0 8px;
+        border-radius: var(--r-sm);
+        background: var(--sunken);
+        font-family: var(--mono);
+        font-size: 12px;
+        font-weight: 500;
+        color: var(--text-2);
+      }
+      .pc-stats {
+        display: flex;
+        gap: 12px;
+        margin-top: 10px;
+        font-size: 12px;
+        color: var(--text-3);
+      }
+      .pc-stats b {
+        color: var(--text);
+        font-weight: 600;
+      }
+      .poll {
+        display: grid;
+        grid-template-columns: 14px 18px minmax(0, 1fr) auto;
+        gap: 8px;
+        align-items: start;
+        padding: 10px 12px 10px 6px;
+        border-bottom: 1px solid var(--border);
+        cursor: pointer;
+        position: relative;
+        transition: background 0.1s;
+      }
+      .poll:hover {
+        background: var(--surface-2);
+      }
+      .poll.on {
+        background: var(--accent-softer);
+      }
+      .poll.on::before {
+        content: "";
+        position: absolute;
+        left: 0;
+        top: 0;
+        bottom: 0;
+        width: 2px;
+        background: var(--accent);
+      }
+      .grip {
+        color: var(--text-3);
+        opacity: 0;
+        padding-top: 2px;
+        cursor: grab;
+      }
+      .poll:hover .grip {
+        opacity: 0.7;
+      }
+      .num {
+        font-family: var(--mono);
+        font-size: 11.5px;
+        color: var(--text-3);
+        padding-top: 1px;
+      }
+      .poll .q {
+        font-weight: 500;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .poll.on .q {
+        color: var(--accent-text);
+        font-weight: 600;
+      }
+      .poll .meta {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-top: 4px;
+        font-size: 11.5px;
+        color: var(--text-3);
+      }
+      .poll .meta span {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+      }
+      .status {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        font-weight: 500;
+      }
+      .status::before {
+        content: "";
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: currentColor;
+      }
+      .s-active {
+        color: var(--green);
+      }
+      .s-closed {
+        color: var(--text-3);
+      }
+      .s-draft {
+        color: var(--amber);
+      }
+      .s-draft::before {
+        background: none;
+        border: 1.5px solid currentColor;
+        width: 5px;
+        height: 5px;
+      }
+      .s-closed::before {
+        background: #a8aec2;
+      }
+      .count {
+        font-family: var(--mono);
+        font-size: 12px;
+        color: var(--text-2);
+        text-align: right;
+        padding-top: 1px;
+      }
+      .count.zero {
+        color: var(--text-3);
+      }
+      .row-acts {
+        position: absolute;
+        right: 8px;
+        top: 8px;
+        display: none;
+        gap: 2px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: var(--r-sm);
+        box-shadow: var(--shadow-sm);
+        padding: 2px;
+      }
+      .row-acts .icon-btn {
+        width: 22px;
+        height: 22px;
+      }
+      .poll:hover .row-acts {
+        display: flex;
+      }
+      .spark {
+        display: flex;
+        height: 4px;
+        border-radius: 2px;
+        overflow: hidden;
+        margin-top: 7px;
+        gap: 1px;
+        max-width: 180px;
+      }
+      .spark b {
+        display: block;
+        background: var(--accent);
+        opacity: 0.85;
+      }
+      .add {
+        padding: 12px;
+        border-top: 1px solid var(--border);
+        background: var(--surface-2);
+      }
+      .add-lbl {
+        font-size: 11.5px;
+        color: var(--text-3);
+        font-weight: 500;
+        margin-bottom: 8px;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .add-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+      }
+      .add-card {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 9px 10px;
+        border: 1px dashed var(--border-strong);
+        border-radius: var(--r);
+        background: var(--surface);
+        text-align: left;
+        transition: 0.12s;
+      }
+      .add-card:hover {
+        border-style: solid;
+        border-color: var(--accent);
+        background: var(--accent-softer);
+        color: var(--accent-text);
+      }
+      .add-card .ic {
+        width: 26px;
+        height: 26px;
+        border-radius: 7px;
+        background: var(--accent-soft);
+        color: var(--accent);
+        display: grid;
+        place-items: center;
+      }
+      .add-card b {
+        font-weight: 600;
+        font-size: 12.5px;
+        display: block;
+      }
+      .add-card small {
+        font-size: 11px;
+        color: var(--text-3);
+      }
+
+      /* detail */
+      .detail {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+        min-height: 0;
+        background: var(--bg);
+      }
+      .d-head {
+        background: var(--surface);
+        border-bottom: 1px solid var(--border);
+        padding: 16px 24px 0;
+      }
+      .d-top {
+        display: flex;
+        align-items: flex-start;
+        gap: 16px;
+      }
+      .d-top .grow {
+        flex: 1;
+        min-width: 0;
+      }
+      .d-kicker {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 12px;
+        color: var(--text-3);
+      }
+      .d-title {
+        font-size: 20px;
+        font-weight: 650;
+        letter-spacing: -0.02em;
+        margin-top: 6px;
+        line-height: 1.25;
+      }
+      .pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        height: 22px;
+        padding: 0 9px;
+        border-radius: 999px;
+        font-size: 11.5px;
+        font-weight: 600;
+      }
+      .pill.active {
+        background: var(--green-soft);
+        color: var(--green);
+      }
+      .pill.active i {
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: var(--green);
+        animation: pulse 1.8s infinite;
+      }
+      .tag {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        height: 22px;
+        padding: 0 8px;
+        border-radius: 6px;
+        background: var(--sunken);
+        color: var(--text-2);
+        font-size: 11.5px;
+        font-weight: 500;
+      }
+      .d-actions {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding-top: 18px;
+      }
+      .tabs {
+        display: flex;
+        gap: 2px;
+        margin-top: 14px;
+      }
+      .tab {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        height: 38px;
+        padding: 0 12px;
+        color: var(--text-3);
+        font-weight: 500;
+        border-bottom: 2px solid transparent;
+        margin-bottom: -1px;
+      }
+      .tab:hover {
+        color: var(--text);
+      }
+      .tab.on {
+        color: var(--accent-text);
+        border-color: var(--accent);
+      }
+      .tab .n {
+        font-family: var(--mono);
+        font-size: 11px;
+        background: var(--sunken);
+        color: var(--text-2);
+        border-radius: 4px;
+        padding: 0 5px;
+      }
+      .d-body {
+        flex: 1;
+        overflow: auto;
+        padding: 20px 24px 32px;
+      }
+      .panel {
+        display: none;
+        max-width: 860px;
+      }
+      .panel.on {
+        display: block;
+      }
+      .card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: var(--r-lg);
+        box-shadow: var(--shadow-sm);
+      }
+      .card-h {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 14px 16px;
+        border-bottom: 1px solid var(--border);
+      }
+      .card-h h3 {
+        font-size: 13.5px;
+        font-weight: 600;
+        flex: 1;
+      }
+      .card-b {
+        padding: 16px;
+      }
+      .kpis {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 12px;
+        margin-bottom: 16px;
+      }
+      .kpi {
+        padding: 14px 16px;
+      }
+      .kpi .l {
+        font-size: 12px;
+        color: var(--text-3);
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .kpi .v {
+        font-size: 24px;
+        font-weight: 650;
+        letter-spacing: -0.02em;
+        margin-top: 4px;
+        font-variant-numeric: tabular-nums;
+      }
+      .kpi .v small {
+        font-size: 13px;
+        color: var(--text-3);
+        font-weight: 500;
+        margin-left: 4px;
+      }
+      .kpi .d {
+        font-size: 11.5px;
+        color: var(--green);
+        margin-top: 2px;
+        font-weight: 500;
+      }
+      .meter {
+        height: 4px;
+        border-radius: 2px;
+        background: var(--sunken);
+        margin-top: 8px;
+        overflow: hidden;
+      }
+      .meter b {
+        display: block;
+        height: 100%;
+        background: var(--accent);
+        border-radius: 2px;
+      }
+      .bars {
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+      }
+      .bar-row {
+        display: grid;
+        grid-template-columns: 110px minmax(0, 1fr) 92px;
+        gap: 14px;
+        align-items: center;
+      }
+      .bar-row .lbl {
+        font-weight: 500;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .bar-row .lbl .lead {
+        font-size: 10px;
+        font-weight: 600;
+        color: var(--accent-text);
+        background: var(--accent-soft);
+        padding: 1px 5px;
+        border-radius: 4px;
+      }
+      .track {
+        height: 28px;
+        background: var(--sunken);
+        border-radius: 6px;
+        overflow: hidden;
+        position: relative;
+      }
+      .fill {
+        height: 100%;
+        border-radius: 6px;
+        background: linear-gradient(90deg, #8f83ff, #b3a9ff);
+        transition: width 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
+      }
+      .bar-row.top .fill {
+        background: linear-gradient(90deg, var(--accent), var(--accent-2));
+      }
+      .bar-row .val {
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+      }
+      .bar-row .val b {
+        font-weight: 600;
+        font-size: 14px;
+      }
+      .bar-row .val span {
+        color: var(--text-3);
+        font-size: 12px;
+        margin-left: 6px;
+        display: inline-block;
+        width: 38px;
+      }
+      .chart-foot {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-top: 18px;
+        padding-top: 14px;
+        border-top: 1px solid var(--border);
+        font-size: 12px;
+        color: var(--text-3);
+      }
+      .chart-foot .grow {
+        flex: 1;
+      }
+      .hidden-card {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        padding: 14px 16px;
+        margin-bottom: 16px;
+      }
+      .hidden-card .ic {
+        width: 34px;
+        height: 34px;
+        border-radius: 9px;
+        background: var(--sunken);
+        display: grid;
+        place-items: center;
+        color: var(--text-2);
+      }
+      .hidden-card .grow {
+        flex: 1;
+      }
+      .hidden-card b {
+        font-weight: 600;
+        display: block;
+      }
+      .hidden-card small {
+        color: var(--text-3);
+        font-size: 12px;
+      }
+      .switch {
+        width: 34px;
+        height: 20px;
+        border-radius: 999px;
+        background: var(--border-strong);
+        position: relative;
+        transition: 0.15s;
+        flex: none;
+      }
+      .switch::after {
+        content: "";
+        position: absolute;
+        top: 2px;
+        left: 2px;
+        width: 16px;
+        height: 16px;
+        border-radius: 50%;
+        background: #fff;
+        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+        transition: 0.15s;
+      }
+      .switch.on {
+        background: var(--accent);
+      }
+      .switch.on::after {
+        left: 16px;
+      }
+      .veil {
+        display: none;
+        text-align: center;
+        padding: 36px 16px;
+      }
+      .veil .big {
+        font-size: 44px;
+        font-weight: 700;
+        letter-spacing: -0.03em;
+      }
+      .veil p {
+        color: var(--text-3);
+        margin: 4px 0 16px;
+      }
+      .is-hidden .bars,
+      .is-hidden .chart-foot {
+        display: none;
+      }
+      .is-hidden .veil {
+        display: block;
+      }
+      .field {
+        margin-bottom: 16px;
+      }
+      .field label {
+        display: block;
+        font-weight: 600;
+        font-size: 12.5px;
+        margin-bottom: 6px;
+      }
+      .input {
+        width: 100%;
+        height: 34px;
+        border: 1px solid var(--border-strong);
+        border-radius: var(--r);
+        padding: 0 10px;
+        background: var(--surface);
+        outline: 0;
+      }
+      .input:focus {
+        border-color: var(--accent);
+        box-shadow: 0 0 0 3px var(--accent-soft);
+      }
+      .input[disabled] {
+        background: var(--sunken);
+        color: var(--text-2);
+      }
+      .opt {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 6px;
+      }
+      .opt .letter {
+        width: 22px;
+        height: 22px;
+        border-radius: 6px;
+        background: var(--sunken);
+        display: grid;
+        place-items: center;
+        font-size: 11px;
+        font-weight: 600;
+        color: var(--text-2);
+      }
+      .note {
+        display: flex;
+        gap: 8px;
+        padding: 10px 12px;
+        border-radius: var(--r);
+        background: var(--amber-soft);
+        color: #8a5a06;
+        font-size: 12px;
+        margin-bottom: 12px;
+      }
+      .danger-zone {
+        border-color: #f3c2c8;
+      }
+      .dz-row {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        padding: 14px 16px;
+      }
+      .dz-row + .dz-row {
+        border-top: 1px solid var(--border);
+      }
+      .dz-row .grow {
+        flex: 1;
+      }
+      .dz-row b {
+        display: block;
+        font-weight: 600;
+      }
+      .dz-row small {
+        color: var(--text-3);
+        font-size: 12px;
+      }
+      .code {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        background: #15172b;
+        color: #e6e7f5;
+        border-radius: var(--r);
+        padding: 12px 12px 12px 14px;
+        font-family: var(--mono);
+        font-size: 12.5px;
+      }
+      .code code {
+        flex: 1;
+        white-space: nowrap;
+        overflow: auto;
+      }
+      .code .tk {
+        color: #a594ff;
+      }
+      .code .at {
+        color: #7dd3fc;
+      }
+      .code .st {
+        color: #9ae6b4;
+      }
+      .code .btn {
+        background: #ffffff14;
+        color: #fff;
+        height: 28px;
+      }
+      .code .btn:hover {
+        background: #ffffff24;
+      }
+      .muted {
+        color: var(--text-3);
+        font-size: 12px;
+      }
+      .grid2 {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 16px;
+        margin-top: 16px;
+      }
+
+      /* menus, toast, modals */
+      .menu-wrap {
+        position: relative;
+      }
+      .menu {
+        position: absolute;
+        right: 0;
+        top: calc(100% + 6px);
+        min-width: 210px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: var(--r-lg);
+        box-shadow: var(--shadow-lg);
+        padding: 5px;
+        display: none;
+        z-index: 20;
+      }
+      .menu.open {
+        display: block;
+      }
+      .menu button {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        width: 100%;
+        padding: 7px 9px;
+        border-radius: var(--r-sm);
+        text-align: left;
+        color: var(--text-2);
+      }
+      .menu button:hover {
+        background: var(--sunken);
+        color: var(--text);
+      }
+      .menu button.red {
+        color: var(--red);
+      }
+      .menu button.red:hover {
+        background: var(--red-soft);
+      }
+      .menu hr {
+        border: 0;
+        border-top: 1px solid var(--border);
+        margin: 5px 2px;
+      }
+      .menu .k {
+        margin-left: auto;
+        font-size: 11px;
+        color: var(--text-3);
+        font-family: var(--mono);
+      }
+      .toast {
+        position: fixed;
+        right: 20px;
+        bottom: 20px;
+        display: flex;
+        align-items: flex-start;
+        gap: 10px;
+        width: 360px;
+        padding: 12px 14px;
+        background: var(--surface);
+        border: 1px solid #f3c2c8;
+        border-left: 3px solid var(--red);
+        border-radius: var(--r-lg);
+        box-shadow: var(--shadow-lg);
+        z-index: 30;
+      }
+      .toast .ic {
+        color: var(--red);
+        margin-top: 1px;
+      }
+      .toast .grow {
+        flex: 1;
+      }
+      .toast b {
+        font-weight: 600;
+        display: block;
+      }
+      .toast small {
+        color: var(--text-2);
+        font-size: 12px;
+      }
+      .toast .acts {
+        display: flex;
+        gap: 6px;
+        margin-top: 8px;
+      }
+      .overlay {
+        position: fixed;
+        inset: 0;
+        background: rgba(14, 16, 32, 0.45);
+        backdrop-filter: blur(2px);
+        display: none;
+        place-items: center;
+        z-index: 40;
+      }
+      .overlay.open {
+        display: grid;
+      }
+      .modal {
+        width: 420px;
+        background: var(--surface);
+        border-radius: 14px;
+        box-shadow: var(--shadow-lg);
+        overflow: hidden;
+      }
+      .modal .mb {
+        padding: 20px 20px 4px;
+        display: flex;
+        gap: 14px;
+      }
+      .modal .mb .ic {
+        width: 36px;
+        height: 36px;
+        border-radius: 50%;
+        background: var(--red-soft);
+        color: var(--red);
+        display: grid;
+        place-items: center;
+        flex: none;
+      }
+      .modal h4 {
+        font-size: 15px;
+        font-weight: 650;
+      }
+      .modal p {
+        color: var(--text-2);
+        margin-top: 4px;
+      }
+      .modal .mf {
+        display: flex;
+        justify-content: flex-end;
+        gap: 8px;
+        padding: 16px 20px;
+        background: var(--surface-2);
+        border-top: 1px solid var(--border);
+        margin-top: 16px;
+      }
+      .presenter {
+        position: fixed;
+        inset: 0;
+        background: radial-gradient(1200px 600px at 20% 0%, #2b2370, #0e0f1f 60%);
+        color: #fff;
+        display: none;
+        z-index: 50;
+        padding: 40px 56px;
+        flex-direction: column;
+      }
+      .presenter.open {
+        display: flex;
+      }
+      .presenter .top {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        color: #b9bce0;
+      }
+      .presenter .stage {
+        flex: 1;
+        display: grid;
+        grid-template-columns: 1fr auto;
+        gap: 64px;
+        align-items: center;
+      }
+      .presenter h1 {
+        font-size: 52px;
+        letter-spacing: -0.03em;
+        line-height: 1.08;
+        font-weight: 700;
+      }
+      .presenter .code-big {
+        font-family: var(--mono);
+        font-size: 64px;
+        font-weight: 500;
+        letter-spacing: 0.04em;
+        background: linear-gradient(90deg, #c7bfff, #8fb5ff);
+        -webkit-background-clip: text;
+        background-clip: text;
+        color: transparent;
+      }
+      .qr {
+        background: #fff;
+        padding: 18px;
+        border-radius: 20px;
+      }
+
+      /* embed keys view */
+      .keys-view {
+        display: none;
+        grid-column: 2 / -1;
+        background: var(--bg);
+        overflow: auto;
+        padding: 28px 32px;
+      }
+      .app.keys .col,
+      .app.keys .detail {
+        display: none;
+      }
+      .app.keys .keys-view {
+        display: block;
+      }
+      .page-head {
+        display: flex;
+        align-items: flex-end;
+        gap: 16px;
+        margin-bottom: 20px;
+      }
+      .page-head h1 {
+        font-size: 22px;
+        font-weight: 650;
+        letter-spacing: -0.02em;
+      }
+      .page-head .grow {
+        flex: 1;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+      }
+      th {
+        text-align: left;
+        font-size: 11.5px;
+        font-weight: 600;
+        color: var(--text-3);
+        padding: 10px 16px;
+        background: var(--surface-2);
+        border-bottom: 1px solid var(--border);
+      }
+      td {
+        padding: 12px 16px;
+        border-bottom: 1px solid var(--border);
+      }
+      tr:last-child td {
+        border-bottom: 0;
+      }
+      tbody tr:hover {
+        background: var(--surface-2);
+      }
+      .mono {
+        font-family: var(--mono);
+        font-size: 12px;
+      }
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        font-size: 11.5px;
+        font-weight: 600;
+        padding: 2px 8px;
+        border-radius: 999px;
+      }
+      .badge.ok {
+        background: var(--green-soft);
+        color: var(--green);
+      }
+      .badge.rev {
+        background: var(--gray-soft);
+        color: var(--text-3);
+      }
+      .badge.exp {
+        background: var(--amber-soft);
+        color: var(--amber);
+      }
+
+      @media (max-width: 1240px) {
+        .app {
+          grid-template-columns: 56px 220px 300px minmax(0, 1fr);
+        }
+        .bar-row {
+          grid-template-columns: 84px minmax(0, 1fr) 84px;
+        }
+        .d-top {
+          flex-wrap: wrap;
+        }
+        .d-actions {
+          padding-top: 0;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <symbol id="i-pres" viewBox="0 0 24 24">
+        <path d="M2 3h20" />
+        <path d="M21 3v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V3" />
+        <path d="m7 21 5-5 5 5" />
+      </symbol>
+      <symbol id="i-key" viewBox="0 0 24 24">
+        <circle cx="7.5" cy="15.5" r="5.5" />
+        <path d="m21 2-9.6 9.6" />
+        <path d="m15.5 7.5 3 3L22 7l-3-3" />
+      </symbol>
+      <symbol id="i-sliders" viewBox="0 0 24 24">
+        <path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6" />
+      </symbol>
+      <symbol id="i-search" viewBox="0 0 24 24">
+        <circle cx="11" cy="11" r="8" />
+        <path d="m21 21-4.3-4.3" />
+      </symbol>
+      <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14" /></symbol>
+      <symbol id="i-more" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="1" />
+        <circle cx="19" cy="12" r="1" />
+        <circle cx="5" cy="12" r="1" />
+      </symbol>
+      <symbol id="i-play" viewBox="0 0 24 24"><polygon points="6 3 20 12 6 21 6 3" /></symbol>
+      <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" /></symbol>
+      <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z" /></symbol>
+      <symbol id="i-users" viewBox="0 0 24 24">
+        <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+        <circle cx="9" cy="7" r="4" />
+        <path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" />
+      </symbol>
+      <symbol id="i-eyeoff" viewBox="0 0 24 24">
+        <path
+          d="M9.88 9.88a3 3 0 1 0 4.24 4.24M10.73 5.08A10.4 10.4 0 0 1 12 5c7 0 10 7 10 7a13 13 0 0 1-1.67 2.68M6.61 6.61A13.5 13.5 0 0 0 2 12s3 7 10 7a9.7 9.7 0 0 0 5.39-1.61M2 2l20 20"
+        />
+      </symbol>
+      <symbol id="i-eye" viewBox="0 0 24 24">
+        <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" />
+        <circle cx="12" cy="12" r="3" />
+      </symbol>
+      <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" /></symbol>
+      <symbol id="i-stop" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2" /></symbol>
+      <symbol id="i-trash" viewBox="0 0 24 24">
+        <path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+      </symbol>
+      <symbol id="i-eraser" viewBox="0 0 24 24">
+        <path
+          d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21M22 21H7M5 11l9 9"
+        />
+      </symbol>
+      <symbol id="i-copy" viewBox="0 0 24 24">
+        <rect x="8" y="8" width="14" height="14" rx="2" />
+        <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+      </symbol>
+      <symbol id="i-ext" viewBox="0 0 24 24">
+        <path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+      </symbol>
+      <symbol id="i-grip" viewBox="0 0 24 24">
+        <circle cx="9" cy="5" r="1" />
+        <circle cx="9" cy="12" r="1" />
+        <circle cx="9" cy="19" r="1" />
+        <circle cx="15" cy="5" r="1" />
+        <circle cx="15" cy="12" r="1" />
+        <circle cx="15" cy="19" r="1" />
+      </symbol>
+      <symbol id="i-up" viewBox="0 0 24 24"><path d="m18 15-6-6-6 6" /></symbol>
+      <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" /></symbol>
+      <symbol id="i-alert" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="10" />
+        <path d="M12 8v4M12 16h.01" />
+      </symbol>
+      <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12" /></symbol>
+      <symbol id="i-lock" viewBox="0 0 24 24">
+        <rect x="3" y="11" width="18" height="11" rx="2" />
+        <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+      </symbol>
+      <symbol id="i-chart" viewBox="0 0 24 24"><path d="M3 3v18h18M18 17V9M13 17V5M8 17v-3" /></symbol>
+      <symbol id="i-code" viewBox="0 0 24 24"><path d="m16 18 6-6-6-6M8 6l-6 6 6 6" /></symbol>
+      <symbol id="i-radio" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="2" />
+        <path
+          d="M16.24 7.76a6 6 0 0 1 0 8.49m-8.48-.01a6 6 0 0 1 0-8.49m11.31-2.82a10 10 0 0 1 0 14.14m-14.14 0a10 10 0 0 1 0-14.14"
+        />
+      </symbol>
+      <symbol id="i-rotate" viewBox="0 0 24 24">
+        <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+        <path d="M3 3v5h5" />
+      </symbol>
+      <symbol id="i-chev" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6" /></symbol>
+    </svg>
+
+    <div class="app" id="app">
+      <!-- ICON RAIL -->
+      <nav class="rail">
+        <div class="logo">
+          <svg class="i lg"><use href="#i-radio" /></svg>
+        </div>
+        <button class="rail-btn on" data-view="polls">
+          <svg class="i lg"><use href="#i-pres" /></svg><span class="tip">Presentations</span>
+        </button>
+        <button class="rail-btn" data-view="keys">
+          <svg class="i lg"><use href="#i-key" /></svg><span class="tip">Embed keys</span>
+        </button>
+        <button class="rail-btn">
+          <svg class="i lg"><use href="#i-sliders" /></svg><span class="tip">Settings</span>
+        </button>
+        <div class="rail-spacer"></div>
+        <div class="avatar" title="Signed in as facilitator">MB</div>
+      </nav>
+
+      <!-- PRESENTATIONS -->
+      <aside class="col pres">
+        <div class="col-head">
+          <span class="col-title">Presentations</span>
+          <button class="btn primary sm">
+            <svg class="i sm"><use href="#i-plus" /></svg>New
+          </button>
+        </div>
+        <label class="search"
+          ><svg class="i sm"><use href="#i-search" /></svg><input placeholder="Search" /><kbd>/</kbd></label
+        >
+        <div class="scroll">
+          <div class="group-label">Live now</div>
+          <button class="pres-item on">
+            <div class="t">Effect Days 2026 — Workshop</div>
+            <div class="m">
+              <span class="live"><i></i>Live · 83</span><span>6 polls</span>
+            </div>
+          </button>
+          <div class="group-label">All</div>
+          <button class="pres-item">
+            <div class="t">Effect Days 2026 — Keynote</div>
+            <div class="m"><span>3 polls</span><span>· Edited 2d ago</span></div>
+          </button>
+          <button class="pres-item">
+            <div class="t">Internal dry run</div>
+            <div class="m"><span>2 polls</span><span>· Edited Nov 24</span></div>
+          </button>
+        </div>
+        <div class="col-foot">
+          <svg class="i sm"><use href="#i-users" /></svg>83 participants connected
+        </div>
+      </aside>
+
+      <!-- POLLS -->
+      <section class="col">
+        <div class="pc-head">
+          <div class="crumb">
+            Presentation <svg class="i sm"><use href="#i-chev" /></svg> 6 polls
+          </div>
+          <div class="pc-title">
+            <h2>Effect Days 2026 — Workshop</h2>
+            <div class="menu-wrap">
+              <button class="icon-btn" data-menu="m-pres" aria-label="Presentation actions">
+                <svg class="i"><use href="#i-more" /></svg>
+              </button>
+              <div class="menu" id="m-pres">
+                <button>
+                  <svg class="i sm"><use href="#i-pencil" /></svg>Rename<span class="k">F2</span>
+                </button>
+                <button>
+                  <svg class="i sm"><use href="#i-copy" /></svg>Copy join link
+                </button>
+                <hr />
+                <button class="red" data-confirm="pres">
+                  <svg class="i sm"><use href="#i-trash" /></svg>Delete presentation
+                </button>
+              </div>
+            </div>
+          </div>
+          <div class="pc-bar">
+            <span class="join" title="Audience join code"
+              ><svg class="i sm"><use href="#i-key" /></svg>EFX-4821</span
+            >
+            <span style="flex: 1"></span>
+            <button class="btn primary sm" id="present">
+              <svg class="i sm"><use href="#i-play" /></svg>Present
+            </button>
+          </div>
+        </div>
+        <div class="scroll" id="polls">
+          <div class="poll">
+            <span class="grip"
+              ><svg class="i sm"><use href="#i-grip" /></svg></span
+            ><span class="num">01</span>
+            <div>
+              <div class="q">How long have you been using Effect?</div>
+              <div class="meta">
+                <span
+                  ><svg class="i sm"><use href="#i-list" /></svg>MC</span
+                ><span class="status s-closed">Closed</span>
+              </div>
+              <div class="spark">
+                <b style="width: 18.4%"></b><b style="width: 40.8%; opacity: 0.65"></b
+                ><b style="width: 28.9%; opacity: 0.45"></b><b style="width: 11.9%; opacity: 0.3"></b>
+              </div>
+            </div>
+            <span class="count">76</span>
+            <div class="row-acts">
+              <button class="icon-btn" title="Move up">
+                <svg class="i sm"><use href="#i-up" /></svg></button
+              ><button class="icon-btn" title="Move down">
+                <svg class="i sm"><use href="#i-down" /></svg></button
+              ><button class="icon-btn" title="Reopen">
+                <svg class="i sm"><use href="#i-rotate" /></svg>
+              </button>
+            </div>
+          </div>
+          <div class="poll on">
+            <span class="grip"
+              ><svg class="i sm"><use href="#i-grip" /></svg></span
+            ><span class="num">02</span>
+            <div>
+              <div class="q">Which Effect module do you reach for most?</div>
+              <div class="meta">
+                <span
+                  ><svg class="i sm"><use href="#i-list" /></svg>MC</span
+                ><span class="status s-active">Active</span>
+              </div>
+              <div class="spark">
+                <b style="width: 35.9%"></b><b style="width: 14.1%; opacity: 0.7"></b
+                ><b style="width: 24.4%; opacity: 0.55"></b><b style="width: 21.8%; opacity: 0.4"></b
+                ><b style="width: 3.8%; opacity: 0.25"></b>
+              </div>
+            </div>
+            <span class="count">78</span>
+            <div class="row-acts">
+              <button class="icon-btn" title="Move up">
+                <svg class="i sm"><use href="#i-up" /></svg></button
+              ><button class="icon-btn" title="Move down">
+                <svg class="i sm"><use href="#i-down" /></svg></button
+              ><button class="icon-btn" title="Close">
+                <svg class="i sm"><use href="#i-stop" /></svg>
+              </button>
+            </div>
+          </div>
+          <div class="poll">
+            <span class="grip"
+              ><svg class="i sm"><use href="#i-grip" /></svg></span
+            ><span class="num">03</span>
+            <div>
+              <div class="q">One word that describes your first week with Effect</div>
+              <div class="meta">
+                <span
+                  ><svg class="i sm"><use href="#i-cloud" /></svg>Word cloud</span
+                ><span class="status s-draft">Draft</span
+                ><span title="Hidden results"
+                  ><svg class="i sm"><use href="#i-eyeoff" /></svg>Hidden</span
+                >
+              </div>
+            </div>
+            <span class="count zero">0</span>
+            <div class="row-acts">
+              <button class="icon-btn" title="Move up">
+                <svg class="i sm"><use href="#i-up" /></svg></button
+              ><button class="icon-btn" title="Move down">
+                <svg class="i sm"><use href="#i-down" /></svg></button
+              ><button class="icon-btn" title="Activate">
+                <svg class="i sm"><use href="#i-play" /></svg>
+              </button>
+            </div>
+          </div>
+          <div class="poll">
+            <span class="grip"
+              ><svg class="i sm"><use href="#i-grip" /></svg></span
+            ><span class="num">04</span>
+            <div>
+              <div class="q">Should errors live in the type signature?</div>
+              <div class="meta">
+                <span
+                  ><svg class="i sm"><use href="#i-list" /></svg>MC · 4</span
+                ><span class="status s-draft">Draft</span>
+              </div>
+            </div>
+            <span class="count zero">0</span>
+            <div class="row-acts">
+              <button class="icon-btn" title="Move up">
+                <svg class="i sm"><use href="#i-up" /></svg></button
+              ><button class="icon-btn" title="Move down">
+                <svg class="i sm"><use href="#i-down" /></svg></button
+              ><button class="icon-btn" title="Activate">
+                <svg class="i sm"><use href="#i-play" /></svg>
+              </button>
+            </div>
+          </div>
+          <div class="poll">
+            <span class="grip"
+              ><svg class="i sm"><use href="#i-grip" /></svg></span
+            ><span class="num">05</span>
+            <div>
+              <div class="q">What will you build after today?</div>
+              <div class="meta">
+                <span
+                  ><svg class="i sm"><use href="#i-cloud" /></svg>Word cloud</span
+                ><span class="status s-draft">Draft</span>
+              </div>
+            </div>
+            <span class="count zero">0</span>
+            <div class="row-acts">
+              <button class="icon-btn" title="Move up">
+                <svg class="i sm"><use href="#i-up" /></svg></button
+              ><button class="icon-btn" title="Move down">
+                <svg class="i sm"><use href="#i-down" /></svg></button
+              ><button class="icon-btn" title="Activate">
+                <svg class="i sm"><use href="#i-play" /></svg>
+              </button>
+            </div>
+          </div>
+          <div class="poll">
+            <span class="grip"
+              ><svg class="i sm"><use href="#i-grip" /></svg></span
+            ><span class="num">06</span>
+            <div>
+              <div class="q">Rate this workshop</div>
+              <div class="meta">
+                <span
+                  ><svg class="i sm"><use href="#i-list" /></svg>MC · 5</span
+                ><span class="status s-draft">Draft</span>
+              </div>
+            </div>
+            <span class="count zero">0</span>
+            <div class="row-acts">
+              <button class="icon-btn" title="Move up">
+                <svg class="i sm"><use href="#i-up" /></svg></button
+              ><button class="icon-btn" title="Move down">
+                <svg class="i sm"><use href="#i-down" /></svg></button
+              ><button class="icon-btn" title="Activate">
+                <svg class="i sm"><use href="#i-play" /></svg>
+              </button>
+            </div>
+          </div>
+        </div>
+        <div class="add">
+          <div class="add-lbl">
+            <svg class="i sm"><use href="#i-plus" /></svg>Add poll
+          </div>
+          <div class="add-grid">
+            <button class="add-card">
+              <span class="ic"
+                ><svg class="i sm"><use href="#i-list" /></svg></span
+              ><span><b>Multiple choice</b><small>2–10 options</small></span>
+            </button>
+            <button class="add-card">
+              <span class="ic"
+                ><svg class="i sm"><use href="#i-cloud" /></svg></span
+              ><span><b>Word cloud</b><small>Free text</small></span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- DETAIL -->
+      <main class="detail">
+        <header class="d-head">
+          <div class="d-top">
+            <div class="grow">
+              <div class="d-kicker">
+                <span class="pill active"><i></i>Active · audience sees this</span>
+                <span class="tag"
+                  ><svg class="i sm"><use href="#i-list" /></svg>Multiple choice</span
+                >
+                <span>Poll 2 of 6</span>
+              </div>
+              <h1 class="d-title">Which Effect module do you reach for most?</h1>
+            </div>
+            <div class="d-actions">
+              <button class="btn secondary">
+                <svg class="i sm"><use href="#i-pencil" /></svg>Edit
+              </button>
+              <button class="btn primary">
+                <svg class="i sm"><use href="#i-stop" /></svg>Close poll
+              </button>
+              <div class="menu-wrap">
+                <button class="icon-btn bordered" data-menu="m-poll" aria-label="Poll actions">
+                  <svg class="i"><use href="#i-more" /></svg>
+                </button>
+                <div class="menu" id="m-poll">
+                  <button>
+                    <svg class="i sm"><use href="#i-ext" /></svg>View results page
+                  </button>
+                  <button>
+                    <svg class="i sm"><use href="#i-code" /></svg>Copy Slidev snippet
+                  </button>
+                  <button>
+                    <svg class="i sm"><use href="#i-up" /></svg>Move up
+                  </button>
+                  <button>
+                    <svg class="i sm"><use href="#i-down" /></svg>Move down
+                  </button>
+                  <hr />
+                  <button class="red" data-confirm="clear">
+                    <svg class="i sm"><use href="#i-eraser" /></svg>Clear responses…
+                  </button>
+                  <button class="red" data-confirm="poll">
+                    <svg class="i sm"><use href="#i-trash" /></svg>Delete poll…
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+          <nav class="tabs">
+            <button class="tab on" data-tab="results">
+              <svg class="i sm"><use href="#i-chart" /></svg>Results<span class="n">78</span>
+            </button>
+            <button class="tab" data-tab="settings">
+              <svg class="i sm"><use href="#i-sliders" /></svg>Settings
+            </button>
+            <button class="tab" data-tab="embed">
+              <svg class="i sm"><use href="#i-code" /></svg>Embed
+            </button>
+          </nav>
+        </header>
+
+        <div class="d-body">
+          <!-- RESULTS -->
+          <section class="panel on" id="p-results">
+            <div class="kpis">
+              <div class="card kpi">
+                <div class="l">
+                  <svg class="i sm"><use href="#i-chart" /></svg>Responses
+                </div>
+                <div class="v">78</div>
+                <div class="d">+6 in the last minute</div>
+              </div>
+              <div class="card kpi">
+                <div class="l">
+                  <svg class="i sm"><use href="#i-users" /></svg>Participation
+                </div>
+                <div class="v">94%<small>78 of 83</small></div>
+                <div class="meter"><b style="width: 94%"></b></div>
+              </div>
+              <div class="card kpi">
+                <div class="l">
+                  <svg class="i sm"><use href="#i-radio" /></svg>Leading
+                </div>
+                <div class="v">Schema<small>35.9%</small></div>
+                <div class="d" style="color: var(--text-3)">9 ahead of Layer</div>
+              </div>
+            </div>
+
+            <div class="card hidden-card">
+              <span class="ic"
+                ><svg class="i"><use href="#i-eyeoff" /></svg
+              ></span>
+              <div class="grow">
+                <b>Hidden results</b><small>Audience and embeds show only the total until you reveal.</small>
+              </div>
+              <button class="btn secondary sm" id="reveal" style="display: none">
+                <svg class="i sm"><use href="#i-eye" /></svg>Reveal results
+              </button>
+              <button class="switch" id="hideSwitch" aria-label="Toggle hidden results"></button>
+            </div>
+
+            <div class="card" id="resultsCard">
+              <div class="card-h">
+                <h3>Live results</h3>
+                <span class="live"><i></i>Updating</span>
+                <a class="btn ghost sm" href="#"
+                  ><svg class="i sm"><use href="#i-ext" /></svg>Results page</a
+                >
+              </div>
+              <div class="card-b">
+                <div class="bars">
+                  <div class="bar-row top">
+                    <div class="lbl">Schema <span class="lead">TOP</span></div>
+                    <div class="track"><div class="fill" style="width: 100%"></div></div>
+                    <div class="val"><b>28</b><span>35.9%</span></div>
+                  </div>
+                  <div class="bar-row">
+                    <div class="lbl">Stream</div>
+                    <div class="track"><div class="fill" style="width: 39.3%"></div></div>
+                    <div class="val"><b>11</b><span>14.1%</span></div>
+                  </div>
+                  <div class="bar-row">
+                    <div class="lbl">Layer</div>
+                    <div class="track"><div class="fill" style="width: 67.9%"></div></div>
+                    <div class="val"><b>19</b><span>24.4%</span></div>
+                  </div>
+                  <div class="bar-row">
+                    <div class="lbl">HttpApi</div>
+                    <div class="track"><div class="fill" style="width: 60.7%"></div></div>
+                    <div class="val"><b>17</b><span>21.8%</span></div>
+                  </div>
+                  <div class="bar-row">
+                    <div class="lbl">STM</div>
+                    <div class="track"><div class="fill" style="width: 10.7%"></div></div>
+                    <div class="val"><b>3</b><span>3.8%</span></div>
+                  </div>
+                </div>
+                <div class="veil">
+                  <div class="big">78</div>
+                  <p>responses so far. The audience sees the same count only.</p>
+                  <button class="btn primary" id="reveal2">
+                    <svg class="i sm"><use href="#i-eye" /></svg>Reveal results
+                  </button>
+                </div>
+                <div class="chart-foot">
+                  <svg class="i sm"><use href="#i-users" /></svg><span class="grow">78 total responses · 5 options</span
+                  ><span>Opened 14:32 · running 6m 12s</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="grid2">
+              <div class="card">
+                <div class="card-h">
+                  <h3>Slidev embed</h3>
+                  <button class="btn ghost sm" data-tab="embed">Details</button>
+                </div>
+                <div class="card-b">
+                  <div class="code">
+                    <code
+                      ><span class="tk">&lt;LivePoll</span> <span class="at">src</span>=<span class="st"
+                        >"…/embed/polls/12"</span
+                      >
+                      <span class="tk">/&gt;</span></code
+                    ><button class="btn sm copy">
+                      <svg class="i sm"><use href="#i-copy" /></svg>Copy
+                    </button>
+                  </div>
+                </div>
+              </div>
+              <div class="card">
+                <div class="card-h">
+                  <h3>Up next</h3>
+                  <span class="muted">Poll 3</span>
+                </div>
+                <div class="card-b" style="display: flex; align-items: center; gap: 12px">
+                  <svg class="i lg" style="color: var(--accent)"><use href="#i-cloud" /></svg>
+                  <div style="flex: 1; min-width: 0">
+                    <div style="font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">
+                      One word that describes your first week…
+                    </div>
+                    <div class="muted">Word cloud · Hidden results on</div>
+                  </div>
+                  <button class="btn secondary sm">
+                    <svg class="i sm"><use href="#i-play" /></svg>Activate
+                  </button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- SETTINGS -->
+          <section class="panel" id="p-settings">
+            <div class="card">
+              <div class="card-h">
+                <h3>Question &amp; options</h3>
+                <button class="btn primary sm">Save changes</button>
+              </div>
+              <div class="card-b">
+                <div class="field">
+                  <label>Question</label><input class="input" value="Which Effect module do you reach for most?" />
+                </div>
+                <div class="note">
+                  <svg class="i sm"><use href="#i-lock" /></svg>Options are locked because this poll has 78 responses.
+                  Clear responses to edit them.
+                </div>
+                <div class="field">
+                  <label>Options <span class="muted" style="font-weight: 400">· 5 of 10</span></label>
+                  <div class="opt"><span class="letter">A</span><input class="input" value="Schema" disabled /></div>
+                  <div class="opt"><span class="letter">B</span><input class="input" value="Stream" disabled /></div>
+                  <div class="opt"><span class="letter">C</span><input class="input" value="Layer" disabled /></div>
+                  <div class="opt"><span class="letter">D</span><input class="input" value="HttpApi" disabled /></div>
+                  <div class="opt"><span class="letter">E</span><input class="input" value="STM" disabled /></div>
+                </div>
+              </div>
+            </div>
+            <div class="card" style="margin-top: 16px">
+              <div class="dz-row">
+                <div class="grow">
+                  <b>Hidden results</b><small>Show only the total response count until revealed.</small>
+                </div>
+                <button class="switch" aria-label="Hidden results"></button>
+              </div>
+              <div class="dz-row">
+                <div class="grow">
+                  <b>Status</b><small>Active. Only one poll per presentation can be active at a time.</small>
+                </div>
+                <button class="btn secondary sm">
+                  <svg class="i sm"><use href="#i-stop" /></svg>Close poll
+                </button>
+              </div>
+            </div>
+            <div class="card danger-zone" style="margin-top: 16px">
+              <div class="card-h"><h3 style="color: var(--red)">Danger zone</h3></div>
+              <div class="dz-row">
+                <div class="grow">
+                  <b>Clear responses</b><small>Removes all 78 responses and unlocks options. Can't be undone.</small>
+                </div>
+                <button class="btn danger-outline sm" data-confirm="clear">
+                  <svg class="i sm"><use href="#i-eraser" /></svg>Clear responses
+                </button>
+              </div>
+              <div class="dz-row">
+                <div class="grow">
+                  <b>Delete poll</b><small>Removes the poll, its responses and any embeds pointing at it.</small>
+                </div>
+                <button class="btn danger-outline sm" data-confirm="poll">
+                  <svg class="i sm"><use href="#i-trash" /></svg>Delete poll
+                </button>
+              </div>
+            </div>
+          </section>
+
+          <!-- EMBED -->
+          <section class="panel" id="p-embed">
+            <div class="card">
+              <div class="card-h">
+                <h3>Slidev snippet</h3>
+                <span class="muted">Paste into any slide</span>
+              </div>
+              <div class="card-b">
+                <div class="code">
+                  <code
+                    ><span class="tk">&lt;LivePoll</span> <span class="at">src</span>=<span class="st"
+                      >"https://workshop.example.dev/embed/polls/12"</span
+                    >
+                    <span class="tk">/&gt;</span></code
+                  ><button class="btn sm copy">
+                    <svg class="i sm"><use href="#i-copy" /></svg>Copy
+                  </button>
+                </div>
+                <p class="muted" style="margin-top: 10px">
+                  Embeds follow the Hidden results setting and update live. They need an active embed key.
+                </p>
+              </div>
+            </div>
+            <div class="card" style="margin-top: 16px">
+              <div class="dz-row">
+                <div class="grow">
+                  <b>Embed URL</b><small class="mono">https://workshop.example.dev/embed/polls/12</small>
+                </div>
+                <button class="btn secondary sm">
+                  <svg class="i sm"><use href="#i-ext" /></svg>Open
+                </button>
+              </div>
+              <div class="dz-row">
+                <div class="grow"><b>Embed keys</b><small>2 active keys · 1 revoked</small></div>
+                <button class="btn secondary sm" data-view="keys">
+                  <svg class="i sm"><use href="#i-key" /></svg>Manage keys
+                </button>
+              </div>
+            </div>
+          </section>
+        </div>
+      </main>
+
+      <!-- EMBED KEYS VIEW -->
+      <section class="keys-view">
+        <div class="page-head">
+          <div class="grow">
+            <div class="muted">Settings</div>
+            <h1>Embed keys</h1>
+            <p class="muted" style="margin-top: 4px">
+              Keys let Slidev decks load live polls. Revoke a key to stop every embed that uses it.
+            </p>
+          </div>
+          <button class="btn primary">
+            <svg class="i sm"><use href="#i-plus" /></svg>Create key
+          </button>
+        </div>
+        <div class="card" style="overflow: hidden">
+          <table>
+            <thead>
+              <tr>
+                <th>Key</th>
+                <th>Created</th>
+                <th>Expires</th>
+                <th>Status</th>
+                <th style="width: 60px"></th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>
+                  <span class="mono">ek_live_7f3a…c91d</span>
+                  <div class="muted">Workshop deck</div>
+                </td>
+                <td>Nov 28, 2026</td>
+                <td>Dec 31, 2026</td>
+                <td><span class="badge ok">Active</span></td>
+                <td><button class="btn danger-outline sm">Revoke</button></td>
+              </tr>
+              <tr>
+                <td>
+                  <span class="mono">ek_live_2b08…4e7a</span>
+                  <div class="muted">Keynote deck</div>
+                </td>
+                <td>Nov 30, 2026</td>
+                <td>Never</td>
+                <td><span class="badge ok">Active</span></td>
+                <td><button class="btn danger-outline sm">Revoke</button></td>
+              </tr>
+              <tr>
+                <td>
+                  <span class="mono">ek_live_91cc…0b12</span>
+                  <div class="muted">Dry run</div>
+                </td>
+                <td>Oct 14, 2026</td>
+                <td>Nov 14, 2026</td>
+                <td><span class="badge exp">Expired</span></td>
+                <td></td>
+              </tr>
+              <tr>
+                <td>
+                  <span class="mono">ek_live_55de…a3f0</span>
+                  <div class="muted">Leaked in screenshot</div>
+                </td>
+                <td>Oct 02, 2026</td>
+                <td>Dec 02, 2026</td>
+                <td><span class="badge rev">Revoked Oct 3</span></td>
+                <td></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <!-- ERROR TOAST -->
+    <div class="toast" id="toast">
+      <svg class="i ic"><use href="#i-alert" /></svg>
+      <div class="grow">
+        <b>Couldn't reorder polls</b><small>The connection to the room dropped. Your order wasn't saved.</small>
+        <div class="acts">
+          <button class="btn secondary sm">Retry</button><button class="btn ghost sm">View details</button>
+        </div>
+      </div>
+      <button class="icon-btn" onclick="this.parentNode.remove()" aria-label="Dismiss">
+        <svg class="i sm"><use href="#i-x" /></svg>
+      </button>
+    </div>
+
+    <!-- CONFIRM MODAL -->
+    <div class="overlay" id="confirm">
+      <div class="modal">
+        <div class="mb">
+          <span class="ic"
+            ><svg class="i"><use href="#i-trash" /></svg
+          ></span>
+          <div>
+            <h4 id="c-title">Delete poll?</h4>
+            <p id="c-text">This removes the poll and all of its responses.</p>
+          </div>
+        </div>
+        <div class="mf">
+          <button class="btn secondary" data-close>Cancel</button
+          ><button class="btn danger" data-close id="c-btn">Delete</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- PRESENTER -->
+    <div class="presenter" id="presenter">
+      <div class="top">
+        <svg class="i lg"><use href="#i-radio" /></svg><span>Effect Days 2026 — Workshop</span
+        ><span style="flex: 1"></span><span class="live" style="color: #6ee7b7"><i></i>83 connected</span
+        ><button class="icon-btn" style="color: #fff" id="exitPresent" aria-label="Exit">
+          <svg class="i lg"><use href="#i-x" /></svg>
+        </button>
+      </div>
+      <div class="stage">
+        <div>
+          <p style="color: #b9bce0; font-size: 20px; margin-bottom: 12px">
+            Join at <b style="color: #fff">workshop.example.dev</b> and enter
+          </p>
+          <div class="code-big">EFX-4821</div>
+          <h1 style="margin-top: 36px">Which Effect module do you reach for most?</h1>
+        </div>
+        <div class="qr">
+          <svg id="qr" width="260" height="260" viewBox="0 0 29 29" shape-rendering="crispEdges"></svg>
+        </div>
+      </div>
+      <p style="color: #8e92bb">Press Esc to exit presenter view</p>
+    </div>
+
+    <script>
+      const $ = (s, r = document) => r.querySelector(s),
+        $$ = (s, r = document) => [...r.querySelectorAll(s)]
+      // tabs
+      $$("[data-tab]").forEach((b) =>
+        b.addEventListener("click", () => {
+          $$(".tab").forEach((t) => t.classList.toggle("on", t.dataset.tab === b.dataset.tab))
+          $$(".panel").forEach((p) => p.classList.toggle("on", p.id === "p-" + b.dataset.tab))
+        })
+      )
+      // menus
+      $$("[data-menu]").forEach((b) =>
+        b.addEventListener("click", (e) => {
+          e.stopPropagation()
+          const m = $("#" + b.dataset.menu),
+            open = m.classList.contains("open")
+          $$(".menu").forEach((x) => x.classList.remove("open"))
+          if (!open) m.classList.add("open")
+        })
+      )
+      document.addEventListener("click", () => $$(".menu").forEach((x) => x.classList.remove("open")))
+      // views
+      $$("[data-view]").forEach((b) =>
+        b.addEventListener("click", () => {
+          $("#app").classList.toggle("keys", b.dataset.view === "keys")
+          $$(".rail-btn[data-view]").forEach((r) => r.classList.toggle("on", r.dataset.view === b.dataset.view))
+        })
+      )
+      // poll selection
+      $$(".poll").forEach((p) =>
+        p.addEventListener("click", () => {
+          $$(".poll").forEach((x) => x.classList.remove("on"))
+          p.classList.add("on")
+        })
+      )
+      // hidden results
+      const sw = $("#hideSwitch"),
+        card = $("#resultsCard"),
+        rev = $("#reveal")
+      const setHidden = (h) => {
+        sw.classList.toggle("on", h)
+        card.classList.toggle("is-hidden", h)
+        rev.style.display = h ? "" : "none"
+      }
+      sw.addEventListener("click", () => setHidden(!sw.classList.contains("on")))
+      rev.addEventListener("click", () => setHidden(false))
+      $("#reveal2").addEventListener("click", () => setHidden(false))
+      $$(".switch:not(#hideSwitch)").forEach((s) => s.addEventListener("click", () => s.classList.toggle("on")))
+      // copy
+      $$(".copy").forEach((b) =>
+        b.addEventListener("click", () => {
+          const h = b.innerHTML
+          b.textContent = "Copied"
+          setTimeout(() => (b.innerHTML = h), 1200)
+        })
+      )
+      // confirm
+      const C = {
+        poll: [
+          "Delete poll?",
+          "“Which Effect module do you reach for most?” and its 78 responses will be removed. Embeds will stop working.",
+          "Delete poll"
+        ],
+        clear: [
+          "Clear 78 responses?",
+          "Results reset to zero and the options unlock for editing. This can't be undone.",
+          "Clear responses"
+        ],
+        pres: [
+          "Delete presentation?",
+          "“Effect Days 2026 — Workshop”, its 6 polls and all responses will be removed. 83 participants will be disconnected.",
+          "Delete presentation"
+        ]
+      }
+      $$("[data-confirm]").forEach((b) =>
+        b.addEventListener("click", () => {
+          const [t, x, l] = C[b.dataset.confirm]
+          $("#c-title").textContent = t
+          $("#c-text").textContent = x
+          $("#c-btn").textContent = l
+          $("#confirm").classList.add("open")
+        })
+      )
+      $$("[data-close]").forEach((b) => b.addEventListener("click", () => $("#confirm").classList.remove("open")))
+      // presenter + fake QR
+      $("#present").addEventListener("click", () => $("#presenter").classList.add("open"))
+      $("#exitPresent").addEventListener("click", () => $("#presenter").classList.remove("open"))
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") {
+          $("#presenter").classList.remove("open")
+          $("#confirm").classList.remove("open")
+        }
+      })
+      ;(() => {
+        const N = 29,
+          q = $("#qr")
+        let s = 4821,
+          out = ""
+        const rnd = () => (s = (s * 1103515245 + 12345) % 2147483648) / 2147483648
+        const finder = (x, y) => (x < 8 && y < 8) || (x > N - 9 && y < 8) || (x < 8 && y > N - 9)
+        for (let y = 0; y < N; y++)
+          for (let x = 0; x < N; x++)
+            if (!finder(x, y) && rnd() > 0.52) out += `<rect x="${x}" y="${y}" width="1" height="1"/>`
+        ;[
+          [0, 0],
+          [N - 7, 0],
+          [0, N - 7]
+        ].forEach(
+          ([x, y]) =>
+            (out += `<rect x="${x}" y="${y}" width="7" height="7"/><rect x="${x + 1}" y="${y + 1}" width="5" height="5" fill="#fff"/><rect x="${x + 2}" y="${y + 2}" width="3" height="3"/>`)
+        )
+        q.innerHTML = `<g fill="#14162b">${out}</g>`
+      })()
+    </script>
+  </body>
+</html>

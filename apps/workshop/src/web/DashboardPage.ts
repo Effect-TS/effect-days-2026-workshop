@@ -1,20 +1,10 @@
-import { Command, Component, UiSchema } from "effect/ui"
+import { Command, Component, Subscription } from "effect/ui"
 import { Html } from "effect/ui/html"
-import {
-  EMBED_KEYS_PATH,
-  livePollSnippet,
-  PollId,
-  PollKind,
-  presentPath,
-  PresentationId,
-  resultsPath,
-  type Poll,
-  type Presentation
-} from "@workshop/domain"
-import { Schema } from "effect"
+import { PollId, presentPath, PresentationId, type Presentation } from "@workshop/domain"
+import { Stream } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import {
-  ActionResult,
+  type ActionResult,
   ActivatePoll,
   AddMultipleChoicePoll,
   AddWordCloudPoll,
@@ -30,141 +20,140 @@ import {
   RevealResults,
   SetHiddenResults
 } from "./Commands.ts"
-import { GetPresentations } from "./Queries.ts"
+import { DashboardDialog } from "./dashboard/Dialogs.ts"
+import {
+  currentPresentation,
+  type Dialog,
+  Message,
+  Model,
+  parseOptions,
+  type PendingConfirmation,
+  Props,
+  selectedPoll
+} from "./dashboard/Model.ts"
+import { Overview } from "./dashboard/Overview.ts"
+import { PollInspector } from "./dashboard/PollInspector.ts"
+import { PollTable } from "./dashboard/PollTable.ts"
+import * as LiveStream from "./LiveStream.ts"
+import { GetPresentations, GetPresenter } from "./Queries.ts"
+import { ToggleTheme } from "./Theme.ts"
+import { AppShell } from "./ui/AppShell.ts"
+import { Icon } from "./ui/Icon.ts"
+import { button } from "./ui/Styles.ts"
 
-const PollDraft = Schema.Struct({
-  question: Schema.String,
-  /** One option label per line. */
-  options: Schema.String
-})
-type PollDraft = typeof PollDraft.Type
-
-/** A destructive action waiting for the Facilitator to confirm it. */
-const PendingConfirmation = Schema.Union([
-  Schema.Struct({ action: Schema.Literal("deletePresentation"), presentationId: PresentationId }),
-  Schema.Struct({ action: Schema.Literals(["deletePoll", "clearResponses"]), pollId: PollId })
-])
-type PendingConfirmation = typeof PendingConfirmation.Type
-
-const Model = Schema.Struct({
-  newTitle: Schema.String,
-  /** Unsent Poll forms, keyed by Presentation id. */
-  pollDrafts: Schema.Record(Schema.String, PollDraft),
-  /** Unsent Word Cloud questions, keyed by Presentation id. */
-  wordCloudDrafts: Schema.Record(Schema.String, Schema.String),
-  /** The Presentation being renamed, if any. */
-  renaming: Schema.NullOr(Schema.Struct({ presentationId: PresentationId, title: Schema.String })),
-  /** The Poll being edited, if any. */
-  editing: Schema.NullOr(Schema.Struct({ pollId: PollId, kind: PollKind, draft: PollDraft })),
-  confirming: Schema.NullOr(PendingConfirmation),
-  /** The Poll whose Slidev snippet was just copied, if any. */
-  copiedSnippet: Schema.NullOr(PollId),
-  busy: Schema.Boolean,
-  error: Schema.NullOr(Schema.String)
-})
-type Model = typeof Model.Type
-
-const Message = UiSchema.TaggedEnum({
-  ChangedNewTitle: { value: Schema.String },
-  SubmittedNewPresentation: {},
-  ChangedPollQuestion: { presentationId: PresentationId, value: Schema.String },
-  ChangedPollOptions: { presentationId: PresentationId, value: Schema.String },
-  SubmittedPoll: { presentationId: PresentationId },
-  ChangedWordCloudQuestion: { presentationId: PresentationId, value: Schema.String },
-  SubmittedWordCloudPoll: { presentationId: PresentationId },
-  ClickedActivatePoll: { pollId: PollId },
-  ClickedClosePoll: { pollId: PollId },
-  ClickedHiddenResults: { pollId: PollId, hiddenResults: Schema.Boolean },
-  ClickedRevealResults: { pollId: PollId },
-  ClickedRename: { presentationId: PresentationId, title: Schema.String },
-  ChangedRenameTitle: { value: Schema.String },
-  SubmittedRename: {},
-  ClickedEditPoll: { pollId: PollId, kind: PollKind, draft: PollDraft },
-  ChangedEditQuestion: { value: Schema.String },
-  ChangedEditOptions: { value: Schema.String },
-  SubmittedEditPoll: {},
-  ClickedMovePoll: { presentationId: PresentationId, pollIds: Schema.Array(PollId) },
-  ClickedDestructive: { pending: PendingConfirmation },
-  ConfirmedDestructive: {},
-  ClickedCancel: {},
-  ClickedCopySnippet: { pollId: PollId, text: Schema.String },
-  CompletedCopySnippet: { pollId: PollId, copied: Schema.Boolean },
-  CompletedPollAction: { result: ActionResult },
-  CompletedCreatePresentation: { result: ActionResult },
-  CompletedAddPoll: { presentationId: PresentationId, result: ActionResult },
-  CompletedAddWordCloudPoll: { presentationId: PresentationId, result: ActionResult },
-  CompletedEdit: { result: ActionResult }
-})
-
-const EMPTY_DRAFT: PollDraft = { question: "", options: "" }
-
-/** The Facilitators' Dashboard: Presentations and their Polls. */
+/**
+ * The Facilitators' Dashboard: every Presentation in the sidebar, the
+ * showing one's numbers and Polls in the middle, and the selected Poll's
+ * live results and controls on the right.
+ */
 export const DashboardPage = Html.component({
   name: "DashboardPage",
+  props: Props,
   model: Model,
   message: Message,
   queries: {
-    presentations: { query: GetPresentations, args: () => ({}) }
+    presentations: { query: GetPresentations, args: () => ({}) },
+    presenter: {
+      query: GetPresenter,
+      args: ({ props, queries }) => {
+        const presentation = showing(queries.presentations, props.presentationId)
+        return presentation === null ? undefined : { presentationId: presentation.id }
+      }
+    }
   }
 })
   .make({
     init: (): Model => ({
-      newTitle: "",
-      pollDrafts: {},
-      wordCloudDrafts: {},
+      selectedPollId: null,
+      filter: "all",
       renaming: null,
-      editing: null,
-      confirming: null,
+      dialog: null,
       copiedSnippet: null,
       busy: false,
-      error: null
+      error: null,
+      presenter: null,
+      inspected: null
     }),
     update: ($, message) => {
-      const busy = { ...$.model, busy: true, error: null }
+      const busy: Model = { ...$.model, busy: true, error: null }
       const toPollAction = (result: ActionResult) => Message.CompletedPollAction({ result })
-      const toEdit = (result: ActionResult) => Message.CompletedEdit({ result })
+      const toDialog = (result: ActionResult) => Message.CompletedDialog({ result })
+      const withDialog = (dialog: Dialog): Model => ({ ...$.model, error: null, renaming: null, dialog })
+      const updateForm = (change: Partial<Extract<Dialog, { _tag: "PollForm" }>>): Model =>
+        $.model.dialog?._tag === "PollForm" ? { ...$.model, dialog: { ...$.model.dialog, ...change } } : $.model
+
       switch (message._tag) {
+        case "ClickedSelectPoll":
+          return message.pollId === $.model.selectedPollId
+            ? $.model
+            : { ...$.model, selectedPollId: message.pollId, copiedSnippet: null }
+        case "ClickedFilter":
+          return { ...$.model, filter: message.filter }
+        case "ClickedToggleTheme":
+          return $.run(Command.map(ToggleTheme.make({}), (theme) => Message.CompletedToggleTheme({ theme })))
+        case "CompletedToggleTheme":
+          return $.model
+        case "ClickedNewPresentation":
+          return withDialog({ _tag: "NewPresentation", title: "" })
         case "ChangedNewTitle":
-          return { ...$.model, newTitle: message.value, error: null }
-        case "SubmittedNewPresentation":
-          return $.set(busy).run(
-            Command.map(CreatePresentation.make({ title: $.model.newTitle }), (result) =>
-              Message.CompletedCreatePresentation({ result })
-            )
-          )
-        case "ChangedPollQuestion":
-          return updateDraft($.model, message.presentationId, { question: message.value })
-        case "ChangedPollOptions":
-          return updateDraft($.model, message.presentationId, { options: message.value })
-        case "SubmittedPoll": {
-          const draft = draftFor($.model, message.presentationId)
-          return $.set(busy).run(
-            Command.map(
-              AddMultipleChoicePoll.make({
-                presentationId: message.presentationId,
-                question: draft.question,
-                options: parseOptions(draft.options)
-              }),
-              (result) => Message.CompletedAddPoll({ presentationId: message.presentationId, result })
-            )
-          )
-        }
-        case "ChangedWordCloudQuestion":
+          return $.model.dialog?._tag === "NewPresentation"
+            ? { ...$.model, dialog: { ...$.model.dialog, title: message.value } }
+            : $.model
+        case "ClickedRename":
           return {
             ...$.model,
             error: null,
-            wordCloudDrafts: { ...$.model.wordCloudDrafts, [String(message.presentationId)]: message.value }
+            dialog: null,
+            renaming: { presentationId: message.presentationId, title: message.title }
           }
-        case "SubmittedWordCloudPoll":
-          return $.set(busy).run(
-            Command.map(
-              AddWordCloudPoll.make({
-                presentationId: message.presentationId,
-                question: $.model.wordCloudDrafts[String(message.presentationId)] ?? ""
-              }),
-              (result) => Message.CompletedAddWordCloudPoll({ presentationId: message.presentationId, result })
-            )
-          )
+        case "ChangedRenameTitle":
+          return $.model.renaming === null
+            ? $.model
+            : { ...$.model, renaming: { ...$.model.renaming, title: message.value } }
+        case "SubmittedRename":
+          return $.model.renaming === null
+            ? $.model
+            : $.set(busy).run(
+                Command.map(RenamePresentation.make($.model.renaming), (result) => Message.CompletedRename({ result }))
+              )
+        case "ClickedAddPoll":
+          return withDialog({
+            _tag: "PollForm",
+            presentationId: message.presentationId,
+            pollId: null,
+            kind: message.kind,
+            question: "",
+            options: "",
+            optionsLocked: false
+          })
+        case "ClickedEditPoll":
+          return withDialog({
+            _tag: "PollForm",
+            presentationId: message.poll.presentationId,
+            pollId: message.poll.id,
+            kind: message.poll.kind,
+            question: message.poll.question,
+            options: message.poll.options,
+            optionsLocked: message.poll.kind === "multipleChoice" && message.poll.responseCount > 0
+          })
+        case "ChangedPollKind":
+          return updateForm({ kind: message.kind })
+        case "ChangedPollQuestion":
+          return updateForm({ question: message.value })
+        case "ChangedPollOptions":
+          return updateForm({ options: message.value })
+        case "SubmittedDialog": {
+          const dialog = $.model.dialog
+          if (dialog === null) return $.model
+          switch (dialog._tag) {
+            case "NewPresentation":
+              return $.set(busy).run(Command.map(CreatePresentation.make({ title: dialog.title }), toDialog))
+            case "PollForm":
+              return $.set(busy).run(Command.map(pollFormCommand(dialog), toDialog))
+            case "Confirm":
+              return $.set(busy).run(Command.map(destructiveCommand(dialog.pending), toDialog))
+          }
+        }
         case "ClickedActivatePoll":
           return $.set(busy).run(Command.map(ActivatePoll.make({ pollId: message.pollId }), toPollAction))
         case "ClickedClosePoll":
@@ -178,59 +167,6 @@ export const DashboardPage = Html.component({
           )
         case "ClickedRevealResults":
           return $.set(busy).run(Command.map(RevealResults.make({ pollId: message.pollId }), toPollAction))
-        case "ClickedRename":
-          return {
-            ...$.model,
-            editing: null,
-            confirming: null,
-            error: null,
-            renaming: { presentationId: message.presentationId, title: message.title }
-          }
-        case "ChangedRenameTitle":
-          return $.model.renaming === null
-            ? $.model
-            : { ...$.model, renaming: { ...$.model.renaming, title: message.value } }
-        case "SubmittedRename":
-          return $.model.renaming === null
-            ? $.model
-            : $.set(busy).run(Command.map(RenamePresentation.make($.model.renaming), toEdit))
-        case "ClickedEditPoll":
-          return {
-            ...$.model,
-            renaming: null,
-            confirming: null,
-            error: null,
-            editing: { pollId: message.pollId, kind: message.kind, draft: message.draft }
-          }
-        case "ChangedEditQuestion":
-          return $.model.editing === null
-            ? $.model
-            : {
-                ...$.model,
-                editing: { ...$.model.editing, draft: { ...$.model.editing.draft, question: message.value } }
-              }
-        case "ChangedEditOptions":
-          return $.model.editing === null
-            ? $.model
-            : {
-                ...$.model,
-                editing: { ...$.model.editing, draft: { ...$.model.editing.draft, options: message.value } }
-              }
-        case "SubmittedEditPoll": {
-          const editing = $.model.editing
-          return editing === null
-            ? $.model
-            : $.set(busy).run(
-                Command.map(
-                  EditPoll.make({
-                    pollId: editing.pollId,
-                    question: editing.draft.question,
-                    options: parseOptions(editing.draft.options)
-                  }),
-                  toEdit
-                )
-              )
-        }
         case "ClickedMovePoll":
           return $.set(busy).run(
             Command.map(
@@ -239,15 +175,9 @@ export const DashboardPage = Html.component({
             )
           )
         case "ClickedDestructive":
-          return { ...$.model, renaming: null, editing: null, error: null, confirming: message.pending }
-        case "ConfirmedDestructive":
-          return $.model.confirming === null
-            ? $.model
-            : $.set({ ...busy, confirming: null }).run(
-                Command.map(destructiveCommand($.model.confirming), toPollAction)
-              )
+          return withDialog({ _tag: "Confirm", pending: message.pending })
         case "ClickedCancel":
-          return { ...$.model, renaming: null, editing: null, confirming: null, error: null }
+          return { ...$.model, renaming: null, dialog: null, error: null }
         case "ClickedCopySnippet":
           return $.run(
             Command.map(CopyToClipboard.make({ text: message.text }), (copied) =>
@@ -258,334 +188,103 @@ export const DashboardPage = Html.component({
           return message.copied
             ? { ...$.model, error: null, copiedSnippet: message.pollId }
             : { ...$.model, error: "Couldn't copy. Select the snippet and copy it by hand." }
+        case "ClickedDismissError":
+          return { ...$.model, error: null }
         case "CompletedPollAction":
           return { ...$.model, busy: false, error: message.result.ok ? null : message.result.error }
-        case "CompletedEdit":
+        case "CompletedDialog":
           return message.result.ok
-            ? { ...$.model, busy: false, renaming: null, editing: null }
+            ? { ...$.model, busy: false, dialog: null }
             : { ...$.model, busy: false, error: message.result.error }
-        case "CompletedCreatePresentation":
+        case "CompletedRename":
           return message.result.ok
-            ? { ...$.model, busy: false, newTitle: "" }
+            ? { ...$.model, busy: false, renaming: null }
             : { ...$.model, busy: false, error: message.result.error }
-        case "CompletedAddPoll": {
-          if (!message.result.ok) {
-            return { ...$.model, busy: false, error: message.result.error }
-          }
-          const { [String(message.presentationId)]: _sent, ...pollDrafts } = $.model.pollDrafts
-          return { ...$.model, busy: false, pollDrafts }
-        }
-        case "CompletedAddWordCloudPoll": {
-          if (!message.result.ok) {
-            return { ...$.model, busy: false, error: message.result.error }
-          }
-          const { [String(message.presentationId)]: _sent, ...wordCloudDrafts } = $.model.wordCloudDrafts
-          return { ...$.model, busy: false, wordCloudDrafts }
-        }
+        case "ReceivedPresenter":
+          return LiveStream.isNewer(message.snapshot, sameKey($.model.presenter, message.snapshot.presentationId))
+            ? { ...$.model, presenter: message.snapshot }
+            : $.model
+        case "ReceivedPollResults":
+          return $.model.inspected === null ||
+            $.model.inspected.pollId !== message.snapshot.pollId ||
+            LiveStream.isNewer(message.snapshot, $.model.inspected)
+            ? { ...$.model, inspected: message.snapshot }
+            : $.model
       }
     },
+    subscriptions: ({ props, model, queries }) => {
+      const presentation = showing(queries.presentations, props.presentationId)
+      const poll = presentation === null ? null : selectedPoll(presentation, model)
+      return [
+        presentation !== null &&
+          Subscription.make("presentation", presentation.id, (presentationId) =>
+            LiveStream.presenterSnapshots(PresentationId.make(presentationId)).pipe(
+              Stream.map((snapshot) => Message.ReceivedPresenter({ snapshot }))
+            )
+          ),
+        poll !== null &&
+          Subscription.make("poll", poll.id, (pollId) =>
+            LiveStream.pollSnapshots(PollId.make(pollId)).pipe(
+              Stream.map((snapshot) => Message.ReceivedPollResults({ snapshot }))
+            )
+          )
+      ]
+    },
     view: (h, model) => {
-      const disabledAttr = model.busy ? "" : undefined
+      const presentations = AsyncResult.isSuccess(h.queries.presentations) ? h.queries.presentations.value : null
+      const presentation = presentations === null ? null : currentPresentation(presentations, h.props.presentationId)
+      const presenter =
+        AsyncResult.isSuccess(h.queries.presenter) && h.queries.presenter.value !== null
+          ? h.queries.presenter.value
+          : null
+      const poll = presentation === null ? null : selectedPoll(presentation, model)
 
-      const button = (label: string, message: Message, variant?: "secondary" | "danger") =>
-        h.button
-          .class(variant === undefined ? "button" : `button ${variant}`)
-          .attr("type", "button")
-          .attr("disabled", disabledAttr)
-          .on("click", () => message)
-          .children(label)
-
-      const confirmation = (question: string) =>
-        h.div
-          .class("confirm")
-          .children(
-            h.span(question),
-            button("Confirm", Message.ConfirmedDestructive(), "danger"),
-            button("Cancel", Message.ClickedCancel(), "secondary")
-          )
-
-      const isConfirming = (pending: PendingConfirmation) =>
-        model.confirming !== null &&
-        model.confirming.action === pending.action &&
-        ("pollId" in pending
-          ? "pollId" in model.confirming && model.confirming.pollId === pending.pollId
-          : "presentationId" in model.confirming && model.confirming.presentationId === pending.presentationId)
-
-      const pollForm = (options: {
-        readonly id: string
-        readonly title: string
-        readonly draft: PollDraft
-        readonly submitLabel: string
-        readonly onSubmit: Message
-        readonly onQuestion: (value: string) => Message
-        /** Absent for a Word Cloud Poll, which has no options. */
-        readonly onOptions?: ((value: string) => Message) | undefined
-        readonly onCancel?: Message
-      }) =>
-        h.form
-          .class(options.onCancel === undefined ? "add-poll" : "edit-poll")
-          .on("submit", () => options.onSubmit)
-          .children(
-            h.h3(options.title),
-            h.div.class("field").children(
-              h.label.attr("for", `question-${options.id}`).children("Question"),
-              h.input
-                .attr("id", `question-${options.id}`)
-                .attr("type", "text")
-                .value(options.draft.question)
-                .on("input", ({ value }) => options.onQuestion(value))
-            ),
-            options.onOptions === undefined
-              ? null
-              : h.div.class("field").children(
-                  h.label.attr("for", `options-${options.id}`).children("Options (2 to 10, one per line)"),
-                  h.textarea
-                    .attr("id", `options-${options.id}`)
-                    .attr("rows", "4")
-                    .value(options.draft.options)
-                    .on("input", ({ value }) => options.onOptions!(value))
-                ),
-            h.div
-              .class("actions")
-              .children(
-                h.button
-                  .class("button")
-                  .attr("type", "submit")
-                  .attr("disabled", disabledAttr)
-                  .children(options.submitLabel),
-                options.onCancel === undefined ? null : button("Cancel", options.onCancel, "secondary")
-              )
-          )
-
-      const renderPoll = (presentation: Presentation, poll: Poll, index: number) => {
-        const pollIds = presentation.polls.map((p) => p.id)
-        const deletePoll: PendingConfirmation = { action: "deletePoll", pollId: poll.id }
-        const clearResponses: PendingConfirmation = { action: "clearResponses", pollId: poll.id }
-        const snippet = livePollSnippet(location.origin, poll.id)
-
-        if (model.editing !== null && model.editing.pollId === poll.id) {
-          return h.li.class("poll").children(
-            pollForm({
-              id: `poll-${poll.id}`,
-              title: "Edit Poll",
-              draft: model.editing.draft,
-              submitLabel: "Save",
-              onSubmit: Message.SubmittedEditPoll(),
-              onQuestion: (value) => Message.ChangedEditQuestion({ value }),
-              onOptions:
-                model.editing.kind === "wordCloud" ? undefined : (value) => Message.ChangedEditOptions({ value }),
-              onCancel: Message.ClickedCancel()
-            }),
-            poll.responseCount > 0 && poll.kind === "multipleChoice"
-              ? h.p
-                  .class("notice")
-                  .children("This Poll has Responses, so only its question can change until you Clear Responses.")
-              : null
-          )
-        }
-
-        return h.li.class("poll").children(
-          h.div
-            .class("poll-heading")
-            .children(
-              h.div.class("poll-question").children(poll.question),
-              poll.kind === "wordCloud" ? h.span.class("poll-kind").children("Word Cloud") : null,
-              h.span.class(`status status-${poll.status}`).children(statusLabel(poll.status))
-            ),
-          h.ol.class("poll-options").children(...poll.options.map((option) => h.li(option.label))),
-          h.p.class("response-count").children(responseCountLabel(poll.responseCount)),
-          h.div
-            .class("hidden-results")
-            .children(
-              h.span.children(`Hidden Results: ${hiddenResultsLabel(poll)}`),
-              button(
-                poll.hiddenResults ? "Turn off" : "Turn on",
-                Message.ClickedHiddenResults({ pollId: poll.id, hiddenResults: !poll.hiddenResults }),
-                "secondary"
-              ),
-              poll.hiddenResults && !poll.resultsRevealed
-                ? button("Reveal results", Message.ClickedRevealResults({ pollId: poll.id }))
-                : null
-            ),
-          h.div
-            .class("actions")
-            .children(
-              poll.status === "active"
-                ? button("Close", Message.ClickedClosePoll({ pollId: poll.id }), "secondary")
-                : button(
-                    poll.status === "closed" ? "Reopen" : "Activate",
-                    Message.ClickedActivatePoll({ pollId: poll.id })
-                  ),
-              h.a.attr("href", resultsPath(poll.id)).children("Results")
-            ),
-          h.div.class("live-poll-snippet").children(
-            h.label.attr("for", `snippet-${poll.id}`).children("Slidev snippet"),
-            h.input
-              .class("snippet")
-              .attr("id", `snippet-${poll.id}`)
-              .attr("type", "text")
-              .attr("readonly", "")
-              .value(snippet),
-            h.button
-              .class("button secondary")
-              .attr("type", "button")
-              .on("click", () => Message.ClickedCopySnippet({ pollId: poll.id, text: snippet }))
-              .children(model.copiedSnippet === poll.id ? "Copied" : "Copy")
-          ),
-          h.div.class("actions").children(
-            button(
-              "Edit",
-              Message.ClickedEditPoll({
-                pollId: poll.id,
-                kind: poll.kind,
-                draft: { question: poll.question, options: poll.options.map((option) => option.label).join("\n") }
-              }),
-              "secondary"
-            ),
-            index > 0
-              ? button(
-                  "Move up",
-                  Message.ClickedMovePoll({
-                    presentationId: presentation.id,
-                    pollIds: swap(pollIds, index, index - 1)
-                  }),
-                  "secondary"
-                )
-              : null,
-            index < pollIds.length - 1
-              ? button(
-                  "Move down",
-                  Message.ClickedMovePoll({
-                    presentationId: presentation.id,
-                    pollIds: swap(pollIds, index, index + 1)
-                  }),
-                  "secondary"
-                )
-              : null,
-            poll.responseCount > 0
-              ? button("Clear Responses", Message.ClickedDestructive({ pending: clearResponses }), "secondary")
-              : null,
-            button("Delete", Message.ClickedDestructive({ pending: deletePoll }), "danger")
-          ),
-          isConfirming(clearResponses)
-            ? confirmation(`Clear ${responseCountLabel(poll.responseCount)}? This can't be undone.`)
-            : null,
-          isConfirming(deletePoll) ? confirmation("Delete this Poll and its Responses?") : null
-        )
-      }
-
-      const renderPresentation = (presentation: Presentation) => {
-        const draft = draftFor(model, presentation.id)
-        const deletePresentation: PendingConfirmation = {
-          action: "deletePresentation",
-          presentationId: presentation.id
-        }
-        const heading =
-          model.renaming !== null && model.renaming.presentationId === presentation.id
-            ? h.form
-                .class("rename")
-                .on("submit", () => Message.SubmittedRename())
-                .children(
-                  h.div.class("field").children(
-                    h.label.attr("for", `title-${presentation.id}`).children("Title"),
-                    h.input
-                      .attr("id", `title-${presentation.id}`)
-                      .attr("type", "text")
-                      .value(model.renaming.title)
-                      .on("input", ({ value }) => Message.ChangedRenameTitle({ value }))
-                  ),
-                  h.div
-                    .class("actions")
-                    .children(
-                      h.button.class("button").attr("type", "submit").attr("disabled", disabledAttr).children("Save"),
-                      button("Cancel", Message.ClickedCancel(), "secondary")
-                    )
-                )
+      const main = AsyncResult.match(h.queries.presentations, {
+        onInitial: () => h.p.class("p-7 text-subtle-foreground").children("Loading…"),
+        onFailure: () => h.p.class("p-7 text-destructive").children("The API is unavailable."),
+        onSuccess: () =>
+          presentation === null
+            ? emptyState(h)
             : h.div
-                .class("presentation-heading")
+                .class("min-h-0 flex-1 overflow-auto xl:grid xl:grid-cols-[minmax(0,1fr)_380px] xl:overflow-hidden")
                 .children(
-                  h.h2(presentation.title),
-                  h.div
-                    .class("actions")
+                  h.main
+                    .class("hero-glow min-w-0 px-7 pt-6 pb-10 xl:overflow-auto")
                     .children(
-                      button(
-                        "Rename",
-                        Message.ClickedRename({ presentationId: presentation.id, title: presentation.title }),
-                        "secondary"
-                      ),
-                      h.a.class("button").attr("href", presentPath(presentation.id)).children("Present"),
-                      button("Delete", Message.ClickedDestructive({ pending: deletePresentation }), "danger")
-                    )
+                      Overview(h, { presentation, model, presenter }),
+                      PollTable(h, { presentation, model, selected: poll })
+                    ),
+                  poll === null ? null : PollInspector(h, { presentation, poll, model })
                 )
-
-        return h.section.class("card presentation").children(
-          heading,
-          isConfirming(deletePresentation)
-            ? confirmation("Delete this Presentation with all its Polls and their Responses?")
-            : null,
-          presentation.polls.length === 0
-            ? h.p.class("notice").children("No Polls yet.")
-            : h.ol
-                .class("polls")
-                .children(...presentation.polls.map((poll, index) => renderPoll(presentation, poll, index))),
-          pollForm({
-            id: String(presentation.id),
-            title: "Add a Multiple Choice Poll",
-            draft,
-            submitLabel: "Add Poll",
-            onSubmit: Message.SubmittedPoll({ presentationId: presentation.id }),
-            onQuestion: (value) => Message.ChangedPollQuestion({ presentationId: presentation.id, value }),
-            onOptions: (value) => Message.ChangedPollOptions({ presentationId: presentation.id, value })
-          }),
-          pollForm({
-            id: `word-cloud-${presentation.id}`,
-            title: "Add a Word Cloud Poll",
-            draft: { question: model.wordCloudDrafts[String(presentation.id)] ?? "", options: "" },
-            submitLabel: "Add Word Cloud Poll",
-            onSubmit: Message.SubmittedWordCloudPoll({ presentationId: presentation.id }),
-            onQuestion: (value) => Message.ChangedWordCloudQuestion({ presentationId: presentation.id, value })
-          })
-        )
-      }
-
-      const presentations = AsyncResult.match(h.queries.presentations, {
-        onInitial: () => h.div.class("card").children("Loading..."),
-        onFailure: () => h.div.class("card").children("The API is unavailable."),
-        onSuccess: ({ value }) =>
-          value.length === 0
-            ? h.div.class("card").children(h.p.class("notice").children("No Presentations yet."))
-            : h.div(...value.map(renderPresentation))
       })
 
-      return h.div.class("container").children(
-        h.header.class("header").children(h.h1("Dashboard"), h.a.attr("href", EMBED_KEYS_PATH).children("Embed Keys")),
-        model.error !== null ? h.div.class("error").children(model.error) : null,
-        h.form
-          .class("card")
-          .on("submit", () => Message.SubmittedNewPresentation())
-          .children(
-            h.h2("New Presentation"),
-            h.div.class("field").children(
-              h.label.attr("for", "new-title").children("Title"),
-              h.input
-                .attr("id", "new-title")
-                .attr("type", "text")
-                .value(model.newTitle)
-                .on("input", ({ value }) => Message.ChangedNewTitle({ value }))
-            ),
-            h.button
-              .class("button")
-              .attr("type", "submit")
-              .attr("disabled", disabledAttr)
-              .children("Create Presentation")
-          ),
-        presentations
+      return h.div.children(
+        AppShell(h, {
+          section: "presentations",
+          presentations,
+          currentPresentationId: presentation?.id ?? null,
+          crumbs: presentation === null ? ["Presentations"] : ["Presentations", presentation.title],
+          onToggleTheme: Message.ClickedToggleTheme(),
+          onNewPresentation: Message.ClickedNewPresentation(),
+          actions:
+            presentation === null
+              ? []
+              : [
+                  h.a
+                    .class(button("primary"))
+                    .attr("href", presentPath(presentation.id))
+                    .children(Icon(h, "play").class("size-3.5 fill-current stroke-0"), "Present")
+                ],
+          children: [main]
+        }),
+        DashboardDialog(h, model)
       )
     }
   })
   .pipe(
     Component.provide([
       GetPresentations.layer,
+      GetPresenter.layer,
       CreatePresentation.layer,
       RenamePresentation.layer,
       DeletePresentation.layer,
@@ -599,7 +298,9 @@ export const DashboardPage = Html.component({
       ClosePoll.layer,
       SetHiddenResults.layer,
       RevealResults.layer,
-      CopyToClipboard.layer
+      CopyToClipboard.layer,
+      ToggleTheme.layer,
+      LiveStream.LiveStreamLayer
     ])
   )
 
@@ -607,24 +308,50 @@ export const DashboardPage = Html.component({
 // Helpers
 // -----------------------------------------------------------------------------
 
-type Message = typeof Message.Type
-
-function draftFor(model: Model, presentationId: PresentationId): PollDraft {
-  return model.pollDrafts[String(presentationId)] ?? EMPTY_DRAFT
+/** The Presentation showing, once the list has loaded. */
+function showing(
+  presentations: AsyncResult.AsyncResult<ReadonlyArray<Presentation>, unknown>,
+  requested: PresentationId | null
+): Presentation | null {
+  return AsyncResult.isSuccess(presentations) ? currentPresentation(presentations.value, requested) : null
 }
 
-function updateDraft(model: Model, presentationId: PresentationId, change: Partial<PollDraft>): Model {
-  const key = String(presentationId)
-  return {
-    ...model,
-    error: null,
-    pollDrafts: { ...model.pollDrafts, [key]: { ...draftFor(model, presentationId), ...change } }
+/** The current snapshot when it belongs to `presentationId`, so another Presentation's revision doesn't win. */
+function sameKey<A extends { readonly presentationId: PresentationId }>(
+  current: A | null,
+  presentationId: PresentationId
+) {
+  return current !== null && current.presentationId === presentationId ? current : null
+}
+
+function emptyState(h: Html.H<Message>) {
+  return h.main.class("hero-glow flex flex-1 items-center justify-center p-7").children(
+    h.div.class("flex max-w-sm flex-col items-center gap-3 text-center").children(
+      h.p.class("eyebrow").children("getting started"),
+      h.h1.class("text-xl font-semibold tracking-tight").children("No Presentations yet"),
+      h.p
+        .class("text-muted-foreground")
+        .children("A Presentation holds the Polls you run during one talk or workshop."),
+      h.button
+        .class(button("primary"), "mt-2")
+        .attr("type", "button")
+        .on("click", () => Message.ClickedNewPresentation())
+        .children(Icon(h, "plus").class("size-3.5"), "New Presentation")
+    )
+  )
+}
+
+function pollFormCommand(form: Extract<Dialog, { _tag: "PollForm" }>) {
+  if (form.pollId !== null) {
+    return EditPoll.make({ pollId: form.pollId, question: form.question, options: parseOptions(form.options) })
   }
-}
-
-/** One label per non-blank line. The server trims and validates them. */
-function parseOptions(text: string): ReadonlyArray<string> {
-  return text.split("\n").filter((line) => line.trim().length > 0)
+  return form.kind === "wordCloud"
+    ? AddWordCloudPoll.make({ presentationId: form.presentationId, question: form.question })
+    : AddMultipleChoicePoll.make({
+        presentationId: form.presentationId,
+        question: form.question,
+        options: parseOptions(form.options)
+      })
 }
 
 function destructiveCommand(pending: PendingConfirmation) {
@@ -636,30 +363,4 @@ function destructiveCommand(pending: PendingConfirmation) {
     case "clearResponses":
       return ClearResponses.make({ pollId: pending.pollId })
   }
-}
-
-function swap<A>(items: ReadonlyArray<A>, i: number, j: number): ReadonlyArray<A> {
-  const copy = [...items]
-  ;[copy[i], copy[j]] = [copy[j]!, copy[i]!]
-  return copy
-}
-
-function statusLabel(status: Poll["status"]): string {
-  switch (status) {
-    case "draft":
-      return "Draft"
-    case "active":
-      return "Active"
-    case "closed":
-      return "Closed"
-  }
-}
-
-function hiddenResultsLabel(poll: Poll): string {
-  if (!poll.hiddenResults) return "off"
-  return poll.resultsRevealed ? "on, revealed" : "on, not revealed yet"
-}
-
-function responseCountLabel(count: number): string {
-  return count === 1 ? "1 Response" : `${count} Responses`
 }

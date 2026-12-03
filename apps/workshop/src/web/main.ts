@@ -1,5 +1,12 @@
 import { BrowserHost } from "effect/ui/html"
-import { DASHBOARD_PATH, EMBED_KEYS_PATH, JOIN_PATH, PollId, PresentationId } from "@workshop/domain"
+import {
+  DASHBOARD_PATH,
+  EMBED_KEYS_PATH,
+  JOIN_PATH,
+  PollId,
+  PRESENTATION_PARAM,
+  PresentationId
+} from "@workshop/domain"
 import { Effect, Layer } from "effect"
 import { FetchHttpClient } from "effect/http"
 import { makeApiClient } from "./ApiClient.ts"
@@ -44,7 +51,7 @@ const Main = Layer.unwrap(
       location.replace(DASHBOARD_PATH)
       return Layer.empty
     }
-    return BrowserHost.mount(DashboardPage, {}, app)
+    return BrowserHost.mount(DashboardPage, { presentationId: requestedPresentation() }, app)
   })
 ).pipe(Layer.provide(Layer.mergeAll(FetchHttpClient.layer, devToolsLayer(), telemetryLayer())))
 
@@ -77,6 +84,12 @@ function telemetryLayer(): Layer.Layer<never> {
   return Layer.unwrap(
     Effect.promise(() => import("./Telemetry.ts")).pipe(Effect.map(({ TelemetryLayer }) => TelemetryLayer))
   )
+}
+
+/** The Presentation the Dashboard URL asks for (`?presentation=<id>`), if it names one. */
+function requestedPresentation(): PresentationId | null {
+  const id = Number(new URLSearchParams(location.search).get(PRESENTATION_PARAM))
+  return Number.isSafeInteger(id) && id > 0 ? PresentationId.make(id) : null
 }
 
 /**

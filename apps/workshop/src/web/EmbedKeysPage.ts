@@ -1,10 +1,14 @@
 import { Command, Component, UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
-import { DASHBOARD_PATH, type EmbedKey, EmbedKeyId } from "@workshop/domain"
+import { type EmbedKey, EmbedKeyId } from "@workshop/domain"
 import { Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { ActionResult, CreateEmbedKey, CreatedEmbedKeyResult, RevokeEmbedKey } from "./Commands.ts"
-import { GetEmbedKeys } from "./Queries.ts"
+import { GetEmbedKeys, GetPresentations } from "./Queries.ts"
+import { Theme, ToggleTheme } from "./Theme.ts"
+import { AppShell } from "./ui/AppShell.ts"
+import { Icon } from "./ui/Icon.ts"
+import { button, input } from "./ui/Styles.ts"
 
 const Model = Schema.Struct({
   /** The plain secret of the key just created. It is shown once and gone after leaving the page. */
@@ -17,6 +21,8 @@ type Model = typeof Model.Type
 const Message = UiSchema.TaggedEnum({
   ClickedCreate: {},
   ClickedRevoke: { embedKeyId: EmbedKeyId },
+  ClickedToggleTheme: {},
+  CompletedToggleTheme: { theme: Theme },
   CompletedCreate: { result: CreatedEmbedKeyResult },
   CompletedRevoke: { result: ActionResult }
 })
@@ -31,7 +37,8 @@ export const EmbedKeysPage = Html.component({
   model: Model,
   message: Message,
   queries: {
-    embedKeys: { query: GetEmbedKeys, args: () => ({}) }
+    embedKeys: { query: GetEmbedKeys, args: () => ({}) },
+    presentations: { query: GetPresentations, args: () => ({}) }
   }
 })
   .make({
@@ -48,6 +55,10 @@ export const EmbedKeysPage = Html.component({
               Message.CompletedRevoke({ result })
             )
           )
+        case "ClickedToggleTheme":
+          return $.run(Command.map(ToggleTheme.make({}), (theme) => Message.CompletedToggleTheme({ theme })))
+        case "CompletedToggleTheme":
+          return $.model
         case "CompletedCreate":
           return message.result.ok
             ? { ...$.model, busy: false, newSecret: message.result.secret }
@@ -57,65 +68,146 @@ export const EmbedKeysPage = Html.component({
       }
     },
     view: (h, model) => {
-      const disabledAttr = model.busy ? "" : undefined
-
-      const newKey =
-        model.newSecret === null
-          ? null
-          : h.div
-              .class("embed-key-secret")
-              .children(
-                h.p("Copy this key now. It won't be shown again."),
-                h.input.class("secret").attr("type", "text").attr("readonly", "").value(model.newSecret)
-              )
-
       const row = (key: EmbedKey) => {
         const status = embedKeyStatus(key, Date.now())
-        return h.li.class("embed-key").children(
-          h.span.class(`status status-${status.toLowerCase()}`).children(status),
-          h.span(`Created ${formatTime(key.createdAt)}, expires ${formatTime(key.expiresAt)}`),
-          status === "Active"
-            ? h.button
-                .class("button danger")
-                .attr("type", "button")
-                .attr("disabled", disabledAttr)
-                .on("click", () => Message.ClickedRevoke({ embedKeyId: key.id }))
-                .children("Revoke")
-            : null
-        )
+        return h.tr
+          .key(String(key.id))
+          .class("border-b border-border last:border-b-0")
+          .children(
+            h.td
+              .class("py-3 pr-3 pl-4")
+              .children(
+                h.span
+                  .class(
+                    "inline-flex h-[22px] items-center gap-1.5 rounded-sm px-2 font-mono text-[11px]",
+                    status === "Active" ? "bg-brand/15 text-brand" : "bg-muted text-subtle-foreground"
+                  )
+                  .children(h.span.class("size-1.5 rounded-full bg-current"), status)
+              ),
+            h.td.class("py-3 pr-3 font-mono text-xs text-muted-foreground").children(`#${key.id}`),
+            h.td.class("py-3 pr-3 text-muted-foreground").children(formatTime(key.createdAt)),
+            h.td.class("py-3 pr-3 text-muted-foreground").children(formatTime(key.expiresAt)),
+            h.td.class("w-px py-3 pr-3 text-right whitespace-nowrap").children(
+              status === "Active"
+                ? h.button
+                    .class(button("danger", "sm"))
+                    .attr("type", "button")
+                    .disabled(model.busy)
+                    .on("click", () => Message.ClickedRevoke({ embedKeyId: key.id }))
+                    .children("Revoke")
+                : null
+            )
+          )
       }
 
-      const list = AsyncResult.match(h.queries.embedKeys, {
-        onInitial: () => h.p("Loading..."),
-        onFailure: () => h.p("The API is unavailable."),
+      const keys = AsyncResult.match(h.queries.embedKeys, {
+        onInitial: () => h.p.class("text-subtle-foreground").children("Loading…"),
+        onFailure: () => h.p.class("text-destructive").children("The API is unavailable."),
         onSuccess: ({ value }) =>
           value.length === 0
-            ? h.p.class("notice").children("No Embed Keys yet.")
-            : h.ul.class("embed-keys").children(...value.map(row))
+            ? h.div
+                .class(
+                  "rounded-lg border border-dashed border-border-strong px-6 py-10 text-center text-muted-foreground"
+                )
+                .children("No Embed Keys yet.")
+            : h.div
+                .class("overflow-hidden rounded-lg border border-border bg-card/30")
+                .children(
+                  h.table
+                    .class("w-full border-collapse")
+                    .children(
+                      h.thead.children(
+                        h.tr
+                          .class("border-b border-border font-mono text-[11px] text-subtle-foreground")
+                          .children(
+                            h.th
+                              .class("py-2.5 pr-3 pl-4 text-left font-normal")
+                              .attr("scope", "col")
+                              .children("Status"),
+                            h.th.class("py-2.5 pr-3 text-left font-normal").attr("scope", "col").children("Key"),
+                            h.th.class("py-2.5 pr-3 text-left font-normal").attr("scope", "col").children("Created"),
+                            h.th.class("py-2.5 pr-3 text-left font-normal").attr("scope", "col").children("Expires"),
+                            h.th
+                              .class("py-2.5 pr-3")
+                              .attr("scope", "col")
+                              .children(h.span.class("sr-only").children("Actions"))
+                          )
+                      ),
+                      h.tbody.children(...value.map(row))
+                    )
+                )
       })
 
-      return h.div.class("container").children(
-        h.header
-          .class("header")
-          .children(h.h1("Embed Keys"), h.a.attr("href", DASHBOARD_PATH).children("Back to the Dashboard")),
-        model.error !== null ? h.div.class("error").children(model.error) : null,
-        h.section.class("card").children(
-          h.p(
-            "An Embed Key lets the Embeds in your Slidev deck make their Poll active when you reach its slide. Paste it once into the browser you present from. It expires after 24 hours."
-          ),
+      return AppShell(h, {
+        section: "embedKeys",
+        presentations: AsyncResult.isSuccess(h.queries.presentations) ? h.queries.presentations.value : null,
+        currentPresentationId: null,
+        crumbs: ["Embed Keys"],
+        onToggleTheme: Message.ClickedToggleTheme(),
+        actions: [
           h.button
-            .class("button")
+            .class(button("primary"))
             .attr("type", "button")
-            .attr("disabled", disabledAttr)
+            .disabled(model.busy)
             .on("click", () => Message.ClickedCreate())
-            .children("Create Embed Key"),
-          newKey
-        ),
-        h.section.class("card").children(h.h2("Keys"), list)
-      )
+            .children(Icon(h, "plus").class("size-3.5"), "Create Embed Key")
+        ],
+        children: [
+          h.main
+            .class("hero-glow min-h-0 flex-1 overflow-auto px-7 pt-6 pb-10")
+            .children(
+              h.div
+                .class("flex max-w-4xl flex-col gap-6")
+                .children(
+                  h.div.children(
+                    h.p.class("eyebrow mb-2").children("slidev"),
+                    h.h1.class("text-[26px] leading-tight font-semibold tracking-tight").children("Embed Keys"),
+                    h.p
+                      .class("mt-2 max-w-2xl text-muted-foreground")
+                      .children(
+                        "An Embed Key lets the Embeds in your Slidev deck make their Poll active when you reach its slide. Paste it once into the browser you present from. It expires after 24 hours."
+                      )
+                  ),
+                  model.error === null
+                    ? null
+                    : h.div
+                        .class(
+                          "flex items-start gap-2.5 rounded-md border border-destructive/35 bg-destructive/10 px-3 py-2.5 text-muted-foreground"
+                        )
+                        .attr("role", "alert")
+                        .children(Icon(h, "alert").class("mt-0.5 text-destructive"), model.error),
+                  model.newSecret === null
+                    ? null
+                    : h.div
+                        .class("flex flex-col gap-2 rounded-lg border border-brand/40 bg-brand/10 p-4")
+                        .children(
+                          h.p.class("font-medium").children("Copy this key now. It won't be shown again."),
+                          h.input
+                            .class(input, "font-mono")
+                            .attr("type", "text")
+                            .attr("readonly", "")
+                            .attr("aria-label", "New Embed Key")
+                            .value(model.newSecret)
+                        ),
+                  h.hr.class("hairline"),
+                  h.section
+                    .class("flex flex-col gap-3")
+                    .children(h.h2.class("text-[15px] font-semibold tracking-tight").children("Keys"), keys)
+                )
+            )
+        ]
+      })
     }
   })
-  .pipe(Component.provide([GetEmbedKeys.layer, CreateEmbedKey.layer, RevokeEmbedKey.layer]))
+  .pipe(
+    Component.provide([
+      GetEmbedKeys.layer,
+      GetPresentations.layer,
+      CreateEmbedKey.layer,
+      RevokeEmbedKey.layer,
+      ToggleTheme.layer
+    ])
+  )
 
 // -----------------------------------------------------------------------------
 // Helpers

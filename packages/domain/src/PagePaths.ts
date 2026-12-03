@@ -7,6 +7,13 @@ import type { PollId, PresentationId } from "./Polling.ts"
 
 export const DASHBOARD_PATH = "/dashboard"
 
+/** The search parameter that picks the Dashboard's Presentation. */
+export const PRESENTATION_PARAM = "presentation"
+
+/** The Dashboard showing one Presentation and its Polls. */
+export const presentationPath = (presentationId: PresentationId) =>
+  `${DASHBOARD_PATH}?${PRESENTATION_PARAM}=${presentationId}`
+
 /** The Dashboard page for Embed Keys. */
 export const EMBED_KEYS_PATH = `${DASHBOARD_PATH}/embed-keys`
 
