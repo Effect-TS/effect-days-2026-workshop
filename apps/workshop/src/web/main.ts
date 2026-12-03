@@ -46,11 +46,13 @@ const Main = Layer.unwrap(
       if (new URLSearchParams(location.search).get("theme") === "dark") {
         document.body.classList.add("embed-dark")
       }
+
       return BrowserHost.mount(JoinEmbedPage, {}, app)
     }
 
     if (embedMatch !== null) {
       document.body.classList.add("embed-body")
+
       return BrowserHost.mount(EmbedPage, { pollId: PollId.make(Number(embedMatch[1])) }, app)
     }
 
@@ -96,6 +98,7 @@ function devToolsLayer(): Layer.Layer<never> {
   if (import.meta.env.MODE !== "development") {
     return Layer.empty
   }
+
   return Layer.unwrap(
     Effect.promise(() => import("@effect/ui-devtools")).pipe(
       Effect.map(({ DevTools }) => DevTools.layer({ server: DEVTOOLS_SERVER }))
@@ -112,6 +115,7 @@ function telemetryLayer(): Layer.Layer<never> {
   if (import.meta.env.MODE !== "development" || import.meta.env.VITE_TELEMETRY === "off") {
     return Layer.empty
   }
+
   return Layer.unwrap(
     Effect.promise(() => import("./Telemetry.ts")).pipe(Effect.map(({ TelemetryLayer }) => TelemetryLayer))
   )
@@ -130,9 +134,11 @@ function requestedPresentation(): Option.Option<PresentationId> {
  */
 function takeNewPresentationParam(): boolean {
   const params = new URLSearchParams(location.search)
+
   if (!params.has(NEW_PRESENTATION_PARAM)) {
     return false
   }
+
   params.delete(NEW_PRESENTATION_PARAM)
   const search = params.toString()
   history.replaceState(null, "", `${location.pathname}${search === "" ? "" : `?${search}`}${location.hash}`)
