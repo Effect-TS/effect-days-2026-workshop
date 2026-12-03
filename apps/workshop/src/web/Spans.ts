@@ -16,7 +16,8 @@ export const Attr = {
   pollKind: "workshop.poll.kind",
   revision: "workshop.revision",
   outcome: "workshop.outcome",
-  liveRole: "workshop.live.role"
+  liveRole: "workshop.live.role",
+  participantId: "workshop.participant.id"
 } as const
 
 /**

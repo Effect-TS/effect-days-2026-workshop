@@ -1,8 +1,15 @@
 import { Command } from "effect/ui"
-import { EmbedKeyId, PollId, PresentationId, ResponseInput } from "@workshop/domain"
+import { EmbedKeyId, ParticipantId, PollId, PresentationId, ResponseInput } from "@workshop/domain"
 import { Effect, Schema } from "effect"
 import { makeApiClient } from "./ApiClient.ts"
-import { GetEmbedKeys, GetParticipantSnapshot, GetPresentations, GetPresenter, GetResults } from "./Queries.ts"
+import {
+  GetEmbedKeys,
+  GetParticipants,
+  GetParticipantSnapshot,
+  GetPresentations,
+  GetPresenter,
+  GetResults
+} from "./Queries.ts"
 import { annotated, Attr, withOutcome } from "./Spans.ts"
 
 export const ActionResult = Schema.Union([
@@ -322,6 +329,23 @@ export class RevokeEmbedKey extends Command.Service<RevokeEmbedKey>()("workshop/
         client.facilitator
           .revokeEmbedKey({ params: { embedKeyId } })
           .pipe(toActionResult, annotated({ "workshop.embed_key.id": embedKeyId }))
+    })
+  )
+}
+
+/** Deletes a Participant's Responses and refuses any more from them. Results views update over their live streams. */
+export class RemoveParticipant extends Command.Service<RemoveParticipant>()("workshop/RemoveParticipant", {
+  args: { participantId: ParticipantId },
+  success: ActionResult,
+  invalidates: () => [GetParticipants, GetPresentations, GetResults, GetPresenter]
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const client = yield* makeApiClient
+      return ({ participantId }) =>
+        client.facilitator
+          .removeParticipant({ params: { participantId } })
+          .pipe(toActionResult, annotated({ [Attr.participantId]: participantId }))
     })
   )
 }

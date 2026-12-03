@@ -59,6 +59,25 @@ export const ParticipantSnapshot = Schema.Struct({
 })
 export type ParticipantSnapshot = typeof ParticipantSnapshot.Type
 
+/**
+ * A Participant as the Dashboard lists them: their anonymous id and what
+ * their Responses show. Only Participants who have responded are known.
+ * Times are epoch milliseconds.
+ */
+export const ParticipantSummary = Schema.Struct({
+  id: ParticipantId,
+  responseCount: Schema.Int,
+  lastActiveAt: Schema.Int
+})
+export type ParticipantSummary = typeof ParticipantSummary.Type
+
+/** A Facilitator removed this Participant, so their Responses are no longer accepted. */
+export class ParticipantRemoved extends Schema.TaggedError<ParticipantRemoved, { readonly brand: unique symbol }>()(
+  "ParticipantRemoved",
+  { message: Schema.String },
+  { httpApiStatus: 403 }
+) {}
+
 export class InvalidJoinCode extends Schema.TaggedError<InvalidJoinCode, { readonly brand: unique symbol }>()(
   "InvalidJoinCode",
   { message: Schema.String },

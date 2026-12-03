@@ -25,6 +25,7 @@ import {
   InvalidResponse,
   type ParticipantId,
   type ParticipantLiveMessage,
+  ParticipantRemoved,
   type ParticipantSnapshot,
   PollHasResponses,
   type PollId,
@@ -83,6 +84,9 @@ export interface WorkshopObjectShape {
   readonly revealResults: Room["revealResults"]
   readonly getResults: Room["getResults"]
   readonly respond: Room["respond"]
+  // @effect-diagnostics-next-line lazyEffect:off
+  readonly listParticipants: () => Room["listParticipants"]
+  readonly removeParticipant: Room["removeParticipant"]
   readonly getParticipantSnapshot: Room["getParticipantSnapshot"]
   readonly getParticipantSnapshots: (
     participantIds: ReadonlyArray<ParticipantId>
@@ -110,6 +114,7 @@ export class WorkshopObject extends Cloudflare.DurableObject<WorkshopObject, Wor
     PollHasResponses,
     InvalidResponse,
     PollNotActive,
+    ParticipantRemoved,
     EmbedKeyNotFound
   ]
 }) {}
@@ -162,6 +167,8 @@ export const WorkshopObjectLive = WorkshopObject.make(
         revealResults: room.revealResults,
         getResults: room.getResults,
         respond: room.respond,
+        listParticipants: () => room.listParticipants,
+        removeParticipant: room.removeParticipant,
         getParticipantSnapshot: room.getParticipantSnapshot,
         getParticipantSnapshots: room.getParticipantSnapshots,
         getPresenterSnapshot: room.getPresenterSnapshot,

@@ -10,10 +10,12 @@ import {
   InvalidPoll,
   type InvalidPresentation,
   type InvalidResponse,
-  type ParticipantId,
+  ParticipantId,
   ParticipantPoll,
+  ParticipantRemoved,
   ParticipantResponse,
   ParticipantSnapshot,
+  ParticipantSummary,
   type ResponseInput,
   OptionResult,
   Poll,
@@ -124,7 +126,15 @@ export class WorkshopRoom extends Context.Service<
       readonly participantId: ParticipantId
       readonly pollId: PollId
       readonly response: ResponseInput
-    }) => Effect.Effect<ParticipantSnapshot, PollNotFound | PollNotActive | InvalidResponse>
+    }) => Effect.Effect<ParticipantSnapshot, PollNotFound | PollNotActive | InvalidResponse | ParticipantRemoved>
+    /** Every Participant who has a Response, most recently active first. */
+    readonly listParticipants: Effect.Effect<ReadonlyArray<ParticipantSummary>>
+    /**
+     * Deletes every Response from this Participant and refuses their Responses
+     * from now on, even while their cookie is still valid. Removing a
+     * Participant twice, or one who never responded, is harmless.
+     */
+    readonly removeParticipant: (participantId: ParticipantId) => Effect.Effect<void>
     /** The Active Poll (no results), if any, and this Participant's own Response to it. */
     readonly getParticipantSnapshot: (participantId: ParticipantId) => Effect.Effect<ParticipantSnapshot>
     /**
@@ -774,6 +784,12 @@ export const make = Effect.gen(function* () {
       ...("text" in input.response ? { [Telemetry.Attr.entryLength]: input.response.text.length } : {})
     })
     const { answered, replaced } = yield* Effect.gen(function* () {
+      const removed = yield* findRemoved(input.participantId).pipe(Effect.orDie)
+      if (Option.isSome(removed)) {
+        return yield* new ParticipantRemoved({
+          message: "A Facilitator removed you from this Workshop, so your Response wasn't counted."
+        })
+      }
       const poll = yield* loadPoll(input.pollId)
       if (poll.status !== "active") {
         return yield* new PollNotActive({ message: "This Poll has closed, so your Response wasn't counted." })
@@ -813,6 +829,65 @@ export const make = Effect.gen(function* () {
     return yield* getParticipantSnapshot(input.participantId)
   })
 
+  const findRemoved = SqlSchema.findOneOption({
+    Request: Schema.String,
+    Result: Schema.Struct({ participant_id: Schema.String }),
+    execute: (participantId) =>
+      sql`SELECT participant_id FROM removed_participants WHERE participant_id = ${participantId}`
+  })
+
+  const findParticipants = SqlSchema.findAll({
+    Request: Schema.Void,
+    Result: Schema.Struct({ participant_id: Schema.String, response_count: Schema.Int, last_active_at: Schema.Int }),
+    execute: () => sql`
+      SELECT participant_id, COUNT(*) AS response_count, MAX(updated_at) AS last_active_at
+      FROM responses
+      GROUP BY participant_id
+      ORDER BY last_active_at DESC, participant_id
+    `
+  })
+
+  const listParticipants = findParticipants(undefined).pipe(
+    Effect.orDie,
+    Effect.map((rows) =>
+      rows.map((row) =>
+        ParticipantSummary.make({
+          id: ParticipantId.make(row.participant_id),
+          responseCount: row.response_count,
+          lastActiveAt: row.last_active_at
+        })
+      )
+    ),
+    Effect.withSpan("WorkshopRoom.listParticipants")
+  )
+
+  const removeParticipant = Effect.fn("WorkshopRoom.removeParticipant")(function* (participantId: ParticipantId) {
+    yield* Effect.annotateCurrentSpan(Telemetry.Attr.participantId, participantId)
+    const changed = yield* Effect.gen(function* () {
+      const now = yield* Clock.currentTimeMillis
+      yield* sql`
+        INSERT INTO removed_participants (participant_id, removed_at) VALUES (${participantId}, ${now})
+        ON CONFLICT DO NOTHING
+      `
+      const deleted = yield* sql<{ readonly poll_id: number }>`
+        DELETE FROM responses WHERE participant_id = ${participantId} RETURNING poll_id
+      `
+      if (deleted.length === 0) {
+        return []
+      }
+      const revision = yield* nextRevision
+      return yield* Effect.forEach(deleted, (row) =>
+        Effect.gen(function* () {
+          yield* sql`UPDATE polls SET revision = ${revision} WHERE id = ${row.poll_id}`
+          return yield* loadPoll(PollId.make(row.poll_id)).pipe(Effect.orDie)
+        })
+      )
+    }).pipe(transaction)
+    yield* Effect.annotateCurrentSpan("workshop.participant.removed_responses", changed.length)
+    // The Active Poll's change also reaches the removed Participant, whose Response is gone.
+    yield* Effect.forEach(changed, publishPollChanged, { discard: true })
+  })
+
   const getPresenterSnapshot = Effect.fn("WorkshopRoom.getPresenterSnapshot")(function* (
     presentationId: PresentationId
   ) {
@@ -847,6 +922,8 @@ export const make = Effect.gen(function* () {
     revealResults,
     getResults,
     respond,
+    listParticipants,
+    removeParticipant,
     getParticipantSnapshot,
     getParticipantSnapshots,
     getPresenterSnapshot,

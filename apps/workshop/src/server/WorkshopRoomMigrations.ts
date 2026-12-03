@@ -81,5 +81,16 @@ export const migrations = {
         PRIMARY KEY (poll_id, text)
       )
     `
+  }),
+  "0006_removed_participants": Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient
+    // Participants a Facilitator removed. Their cookies stay valid until they
+    // expire, so Responses are checked against this table instead.
+    yield* sql`
+      CREATE TABLE removed_participants (
+        participant_id TEXT PRIMARY KEY,
+        removed_at INTEGER NOT NULL
+      )
+    `
   })
 }

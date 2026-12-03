@@ -12,11 +12,13 @@ catalog:
   "@effect/tsgo": 0.74.1
   "@effect/ui-devtools": 4.2.0
   "@effect/vitest": 4.2.0
+  "@tailwindcss/vite": 4.3.5
   "@types/node": 24.19.4
   alchemy: 2.0.0-beta.87
   effect: 4.2.0
   oxfmt: 0.79.0
   oxlint: 1.93.0
+  tailwindcss: 4.3.5
   tsrs: 7.1.0-beta.tsrs5
   typescript: 7.0.2
   uqr: 0.1.3

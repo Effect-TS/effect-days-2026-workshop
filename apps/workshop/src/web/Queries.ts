@@ -2,6 +2,7 @@ import { Query } from "effect/ui"
 import {
   EmbedKey,
   ParticipantSnapshot,
+  ParticipantSummary,
   PollId,
   Presentation,
   PresentationId,
@@ -92,6 +93,21 @@ export class GetEmbedKeys extends Query.Service<GetEmbedKeys>()("workshop/GetEmb
     Effect.gen(function* () {
       const client = yield* makeApiClient
       return () => client.facilitator.listEmbedKeys().pipe(Effect.orDie)
+    })
+  )
+}
+
+/** Every Participant who has responded, most recently active first. Polled while shown, since joining and responding aren't streamed to the Dashboard. */
+export class GetParticipants extends Query.Service<GetParticipants>()("workshop/GetParticipants", {
+  args: {},
+  success: Schema.Array(ParticipantSummary),
+  staleTime: "0 seconds",
+  refetchInterval: "5 seconds"
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const client = yield* makeApiClient
+      return () => client.facilitator.listParticipants().pipe(Effect.orDie)
     })
   )
 }
