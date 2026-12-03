@@ -5,6 +5,7 @@ coverage/
 *.tsbuildinfo
 .DS_Store
 .env*
+!.envrc
 !.env.example
 .direnv/
 .alchemy/

@@ -83,6 +83,7 @@ const fromParent = (): Stream.Stream<typeof Message.Type, never, HttpClient.Http
 /**
  * The Join Embed (`/embed/join`): renders the Workshop's live join QR code in
  * a Slidev iframe once the parent posts a valid Embed Key (`EmbedJoinMessage`).
+ * The join URL is printed under the QR code for anyone joining from a laptop.
  * Without a key, shows only the app origin so the Join Code is never exposed
  * in unauthenticated or published decks.
  */
@@ -126,7 +127,8 @@ export const JoinEmbedPage = Html.component({
         .children(
           h.rect.attrs({ width: String(qr.size), height: String(qr.size), fill: "#ffffff" }),
           h.path.attrs({ d: qr.cells.map(({ x, y }) => `M${x} ${y}h1v1h-1z`).join(""), fill: "#000000" })
-        )
+        ),
+      h.p.class("embed-join-url").children(url.replace(/^https?:\/\//, ""))
     )
   }
 })

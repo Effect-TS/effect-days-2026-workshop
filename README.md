@@ -16,7 +16,7 @@ The Workshop room service only depends on Effect's `SqlClient`, so the same code
 
 ## Requirements
 
-Node 24.11 or later, and pnpm. With Nix, `nix develop` gives you both.
+Node 24.11 or later, and pnpm. With Nix, `nix develop` gives you both; with [direnv](https://direnv.net), run `direnv allow` once and the repo's `.envrc` loads the shell for you.
 
 ```sh
 pnpm install
@@ -78,6 +78,12 @@ change that removes resources. After the workshop, run
 
 ## Telemetry
 
+`pnpm dev` exports the app's traces, logs and metrics over OTLP/HTTP. With Docker, it starts a local Grafana stack for
+you. Without Docker, the app still runs; you can point it at [motel](https://github.com/kitlangton/motel) instead, or
+skip telemetry.
+
+### With Docker: local Grafana stack
+
 Under `pnpm dev`, `alchemy dev` also starts a local Grafana stack: one `grafana/otel-lgtm` container named
 `workshop-telemetry` (`apps/workshop/src/server/LocalTelemetry.ts`), declared with `@alchemy.run/docker`. It needs a
 container runtime (Docker Desktop, OrbStack or Podman with a `docker` command). The first run pulls about 900 MB; the app
@@ -105,6 +111,8 @@ docker rm -f workshop-telemetry && docker volume rm workshop-telemetry-data
 another process. To use Grafana Cloud or a stack you run yourself instead, set `OTEL_EXPORTER_OTLP_ENDPOINT` (and
 `OTEL_EXPORTER_OTLP_HEADERS`) in `apps/workshop/.env`; the container is then not started.
 
+#### Querying with gcx
+
 [gcx](https://github.com/grafana/gcx) queries the stack from the terminal. `nix develop` includes it; otherwise
 `brew install gcx` or a release binary. Run it from the repository root, where `.gcx.yaml` configures the `lgtm-local`
 context:
@@ -116,6 +124,40 @@ gcx traces query '{ span.workshop.auth.result = "rejected" }' --since 30m
 ```
 
 `docs/agents/telemetry.md` has more queries.
+
+### Without Docker: motel
+
+[motel](https://github.com/kitlangton/motel), by Kit Langton, is a local OpenTelemetry viewer for traces and logs, with a
+terminal UI and no container. It runs on [Bun](https://bun.sh) (1.3 or later), so Bun must be on your `PATH` even when
+you start it with pnpm:
+
+1. Start motel and leave it running. Its OTLP/HTTP endpoint is http://127.0.0.1:27686.
+
+   ```sh
+   pnpx @kitlangton/motel
+   ```
+
+2. Point the app at it in `apps/workshop/.env`. With this set, `pnpm dev` doesn't start the Grafana container.
+
+   ```sh
+   OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:27686
+   ```
+
+3. Run `pnpm dev`. Traces and logs show up in motel. motel doesn't take metrics, so the dev log shows a 404 for
+   `/v1/metrics` about once a minute; the app is unaffected.
+
+#### Letting your coding agent query motel
+
+motel ships a `motel-debug` skill that teaches coding agents (Claude Code, Codex, Cursor, OpenCode and others) to query
+motel's local store over its HTTP API. Install it from the repository root:
+
+```sh
+# Project-local
+pnpx skills add kitlangton/motel --skill motel-debug
+
+# Or globally, for every project
+pnpx skills add kitlangton/motel --skill motel-debug -g
+```
 
 ## Test
 
