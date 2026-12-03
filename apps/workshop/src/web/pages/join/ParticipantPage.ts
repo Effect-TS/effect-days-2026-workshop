@@ -74,7 +74,7 @@ export type ParticipantPageMessage = typeof ParticipantPageMessage.Type
  * Joins with `joinCode`, setting the Participant cookie. The `web.join` span
  * records why joining failed as `workshop.outcome`, never the code.
  */
-class JoinWithCode extends Command.Service<JoinWithCode>()("join/JoinWithCode", {
+export class JoinWithCode extends Command.Service<JoinWithCode>()("join/JoinWithCode", {
   args: { joinCode: Schema.String },
   success: ParticipantPageMessage
 }) {
@@ -105,7 +105,7 @@ class JoinWithCode extends Command.Service<JoinWithCode>()("join/JoinWithCode", 
  * Poll's results count the new Response at once too: `ResultsWrites` lays it
  * over {@link LiveResults} until the server's results count it.
  */
-class Respond extends Command.Service<Respond>()("join/Respond", {
+export class Respond extends Command.Service<Respond>()("join/Respond", {
   args: { pollId: PollId, response: ResponseInput },
   success: ParticipantSnapshot,
   error: ActionFailure,

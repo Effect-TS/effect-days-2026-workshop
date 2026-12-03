@@ -49,12 +49,10 @@ export class ApiClient extends Context.Service<
   static readonly layer = Layer.effect(
     ApiClient,
     Effect.gen(function*() {
-      const client = yield* HttpApiClient.make(Api, {
-        baseUrl: location.origin,
-        transformClient: withFacilitatorHeader
-      })
+      // No base URL: each request's path is relative, so it goes to the page's
+      // own origin, and a test's HTTP client can give it one.
+      const client = yield* HttpApiClient.make(Api, { transformClient: withFacilitatorHeader })
       const queryClient = yield* HttpApiClient.make(Api, {
-        baseUrl: location.origin,
         transformClient: flow(
           withFacilitatorHeader,
           HttpClient.timeout(QUERY_ATTEMPT_TIMEOUT),

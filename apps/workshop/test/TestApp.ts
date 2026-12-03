@@ -18,7 +18,7 @@ import {
 } from "@workshop/domain"
 import { Clock, Context, Deferred, Effect, Fiber, Layer, Redacted, Stream, Tracer } from "effect"
 import { Digest } from "effect/crypto"
-import { FetchHttpClient, HttpClient, HttpMiddleware, HttpRouter, HttpServer } from "effect/http"
+import { FetchHttpClient, HttpClient, HttpClientRequest, HttpMiddleware, HttpRouter, HttpServer } from "effect/http"
 import { HttpApiClient } from "effect/http-api"
 import { TestClock } from "effect/testing"
 import { ApiLayer } from "../src/server/Api.ts"
@@ -94,7 +94,8 @@ export const makeAppWith = Effect.fnUntraced(function*(appOptions?: AppOptions) 
   const fetchRaw = (path: string, init?: RequestInit) =>
     Effect.promise(() => handle(new Request(new URL(path, "http://localhost"), init)))
 
-  const makeClient = Effect.fnUntraced(function*(options?: ClientOptions) {
+  /** An `HttpClient` to the app with its own cookie jar: one device. Relative URLs go to `http://localhost`. */
+  const makeHttpClient = Effect.fnUntraced(function*(options?: ClientOptions) {
     const cookies = new Map<string, string>()
 
     const fetchFromApp: typeof fetch = async (input, init) => {
@@ -122,11 +123,16 @@ export const makeAppWith = Effect.fnUntraced(function*(appOptions?: AppOptions) 
       return response
     }
 
-    const httpClient = (yield* HttpClient.HttpClient.pipe(Effect.provide(FetchHttpClient.layer))).pipe(
-      HttpClient.transformResponse(Effect.provideService(FetchHttpClient.Fetch, fetchFromApp))
+    return (yield* HttpClient.HttpClient.pipe(Effect.provide(FetchHttpClient.layer))).pipe(
+      HttpClient.transformResponse(Effect.provideService(FetchHttpClient.Fetch, fetchFromApp)),
+      HttpClient.mapRequestInput(HttpClientRequest.prependUrl("http://localhost"))
     )
+  })
 
-    return yield* HttpApiClient.makeWith(Api, { httpClient, baseUrl: "http://localhost" })
+  const makeClient = Effect.fnUntraced(function*(options?: ClientOptions) {
+    const httpClient = yield* makeHttpClient(options)
+
+    return yield* HttpApiClient.makeWith(Api, { httpClient })
   })
 
   return {
@@ -138,7 +144,9 @@ export const makeAppWith = Effect.fnUntraced(function*(appOptions?: AppOptions) 
     /** A client whose requests carry `jwt`, as if they came through Cloudflare Access. */
     makeAccessClient: (jwt: string) => makeClient({ accessJwt: jwt }),
     /** A client that sends `embedKey` as a bearer token, like an Embed controlling its Poll. */
-    makeEmbedClient: (embedKey: string) => makeClient({ embedKey })
+    makeEmbedClient: (embedKey: string) => makeClient({ embedKey }),
+    /** The `HttpClient` of a browser showing the web app: the app's `ApiClient` sends its own headers. */
+    makeBrowserHttpClient: makeHttpClient()
   }
 })
 

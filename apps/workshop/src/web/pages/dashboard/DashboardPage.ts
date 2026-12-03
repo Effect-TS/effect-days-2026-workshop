@@ -146,7 +146,7 @@ export const DashboardPageMessage = UiSchema.TaggedEnum({
 })
 export type DashboardPageMessage = typeof DashboardPageMessage.Type
 
-class CreatePresentation extends Command.Service<CreatePresentation>()("dashboard/CreatePresentation", {
+export class CreatePresentation extends Command.Service<CreatePresentation>()("dashboard/CreatePresentation", {
   args: { title: Schema.String },
   success: DashboardPageMessage,
   invalidates: () => [GetPresentations]
@@ -167,7 +167,7 @@ class CreatePresentation extends Command.Service<CreatePresentation>()("dashboar
   )
 }
 
-class RenamePresentation extends Command.Service<RenamePresentation>()("dashboard/RenamePresentation", {
+export class RenamePresentation extends Command.Service<RenamePresentation>()("dashboard/RenamePresentation", {
   args: { presentationId: PresentationId, title: Schema.String },
   success: DashboardPageMessage,
   invalidates: () => [GetPresentations]
@@ -189,7 +189,7 @@ class RenamePresentation extends Command.Service<RenamePresentation>()("dashboar
   )
 }
 
-class DeletePresentation extends Command.Service<DeletePresentation>()("dashboard/DeletePresentation", {
+export class DeletePresentation extends Command.Service<DeletePresentation>()("dashboard/DeletePresentation", {
   args: { presentationId: PresentationId },
   success: DashboardPageMessage,
   invalidates: () => [GetPresentations]
@@ -211,7 +211,7 @@ class DeletePresentation extends Command.Service<DeletePresentation>()("dashboar
   )
 }
 
-class AddMultipleChoicePoll extends Command.Service<AddMultipleChoicePoll>()("dashboard/AddMultipleChoicePoll", {
+export class AddMultipleChoicePoll extends Command.Service<AddMultipleChoicePoll>()("dashboard/AddMultipleChoicePoll", {
   args: { presentationId: PresentationId, question: Schema.String, options: Schema.Array(Schema.String) },
   success: DashboardPageMessage,
   invalidates: () => [GetPresentations]
@@ -233,7 +233,7 @@ class AddMultipleChoicePoll extends Command.Service<AddMultipleChoicePoll>()("da
   )
 }
 
-class AddWordCloudPoll extends Command.Service<AddWordCloudPoll>()("dashboard/AddWordCloudPoll", {
+export class AddWordCloudPoll extends Command.Service<AddWordCloudPoll>()("dashboard/AddWordCloudPoll", {
   args: { presentationId: PresentationId, question: Schema.String },
   success: DashboardPageMessage,
   invalidates: () => [GetPresentations]
@@ -255,7 +255,7 @@ class AddWordCloudPoll extends Command.Service<AddWordCloudPoll>()("dashboard/Ad
   )
 }
 
-class EditPoll extends Command.Service<EditPoll>()("dashboard/EditPoll", {
+export class EditPoll extends Command.Service<EditPoll>()("dashboard/EditPoll", {
   args: { pollId: PollId, question: Schema.String, options: Schema.Array(Schema.String) },
   success: DashboardPageMessage,
   invalidates: () => [GetPresentations]
@@ -277,7 +277,7 @@ class EditPoll extends Command.Service<EditPoll>()("dashboard/EditPoll", {
   )
 }
 
-class DeletePoll extends Command.Service<DeletePoll>()("dashboard/DeletePoll", {
+export class DeletePoll extends Command.Service<DeletePoll>()("dashboard/DeletePoll", {
   args: { pollId: PollId },
   success: DashboardPageMessage,
   invalidates: () => [GetPresentations]
@@ -299,7 +299,7 @@ class DeletePoll extends Command.Service<DeletePoll>()("dashboard/DeletePoll", {
   )
 }
 
-class ReorderPolls extends Command.Service<ReorderPolls>()("dashboard/ReorderPolls", {
+export class ReorderPolls extends Command.Service<ReorderPolls>()("dashboard/ReorderPolls", {
   args: { presentationId: PresentationId, pollIds: Schema.Array(PollId) },
   success: DashboardPageMessage,
   invalidates: () => [GetPresentations]
@@ -321,7 +321,7 @@ class ReorderPolls extends Command.Service<ReorderPolls>()("dashboard/ReorderPol
   )
 }
 
-class ClearResponses extends Command.Service<ClearResponses>()("dashboard/ClearResponses", {
+export class ClearResponses extends Command.Service<ClearResponses>()("dashboard/ClearResponses", {
   args: { pollId: PollId },
   success: DashboardPageMessage,
   invalidates: () => [GetPresentations]
@@ -343,7 +343,7 @@ class ClearResponses extends Command.Service<ClearResponses>()("dashboard/ClearR
   )
 }
 
-class SetHiddenResults extends Command.Service<SetHiddenResults>()("dashboard/SetHiddenResults", {
+export class SetHiddenResults extends Command.Service<SetHiddenResults>()("dashboard/SetHiddenResults", {
   args: { pollId: PollId, hiddenResults: Schema.Boolean },
   success: DashboardPageMessage,
   invalidates: () => [GetPresentations]
@@ -370,7 +370,7 @@ class SetHiddenResults extends Command.Service<SetHiddenResults>()("dashboard/Se
  * again with the new one. Presenter Views get the new code over their live
  * streams.
  */
-class ChangeJoinCode extends Command.Service<ChangeJoinCode>()("dashboard/ChangeJoinCode", {
+export class ChangeJoinCode extends Command.Service<ChangeJoinCode>()("dashboard/ChangeJoinCode", {
   args: { joinCode: Schema.String },
   success: DashboardPageMessage
 }) {
@@ -391,7 +391,7 @@ class ChangeJoinCode extends Command.Service<ChangeJoinCode>()("dashboard/Change
   )
 }
 
-class ActivatePoll extends Command.Service<ActivatePoll>()("dashboard/ActivatePoll", {
+export class ActivatePoll extends Command.Service<ActivatePoll>()("dashboard/ActivatePoll", {
   args: { pollId: PollId },
   success: DashboardPageMessage,
   invalidates: () => [GetPresentations]
@@ -411,7 +411,7 @@ class ActivatePoll extends Command.Service<ActivatePoll>()("dashboard/ActivatePo
   )
 }
 
-class ClosePoll extends Command.Service<ClosePoll>()("dashboard/ClosePoll", {
+export class ClosePoll extends Command.Service<ClosePoll>()("dashboard/ClosePoll", {
   args: { pollId: PollId },
   success: DashboardPageMessage,
   invalidates: () => [GetPresentations]
@@ -431,7 +431,7 @@ class ClosePoll extends Command.Service<ClosePoll>()("dashboard/ClosePoll", {
   )
 }
 
-class RevealResults extends Command.Service<RevealResults>()("dashboard/RevealResults", {
+export class RevealResults extends Command.Service<RevealResults>()("dashboard/RevealResults", {
   args: { pollId: PollId },
   success: DashboardPageMessage,
   invalidates: () => [GetPresentations]
@@ -452,7 +452,7 @@ class RevealResults extends Command.Service<RevealResults>()("dashboard/RevealRe
 }
 
 /** Switches between light and dark. Nothing on the page depends on which is showing. */
-class ToggleTheme extends Command.Service<ToggleTheme>()("dashboard/ToggleTheme", { args: {} }) {
+export class ToggleTheme extends Command.Service<ToggleTheme>()("dashboard/ToggleTheme", { args: {} }) {
   static readonly layer = this.toLayer(ThemeStorage.useSync((storage) => () => storage.toggle))
 }
 

@@ -34,7 +34,7 @@ export const ResultsPageMessage = UiSchema.TaggedEnum({
 })
 export type ResultsPageMessage = typeof ResultsPageMessage.Type
 
-class ActivatePoll extends Command.Service<ActivatePoll>()("results/ActivatePoll", {
+export class ActivatePoll extends Command.Service<ActivatePoll>()("results/ActivatePoll", {
   args: { pollId: PollId },
   success: ResultsPageMessage,
   invalidates: () => [GetPresentations]
@@ -54,7 +54,7 @@ class ActivatePoll extends Command.Service<ActivatePoll>()("results/ActivatePoll
   )
 }
 
-class ClosePoll extends Command.Service<ClosePoll>()("results/ClosePoll", {
+export class ClosePoll extends Command.Service<ClosePoll>()("results/ClosePoll", {
   args: { pollId: PollId },
   success: ResultsPageMessage,
   invalidates: () => [GetPresentations]
@@ -75,7 +75,7 @@ class ClosePoll extends Command.Service<ClosePoll>()("results/ClosePoll", {
 }
 
 /** Leaves a Word Cloud entry out of the results. The page updates over its live stream. */
-class HideEntry extends Command.Service<HideEntry>()("results/HideEntry", {
+export class HideEntry extends Command.Service<HideEntry>()("results/HideEntry", {
   args: { pollId: PollId, text: Schema.String },
   success: ResultsPageMessage
 }) {
@@ -94,7 +94,7 @@ class HideEntry extends Command.Service<HideEntry>()("results/HideEntry", {
   )
 }
 
-class RevealResults extends Command.Service<RevealResults>()("results/RevealResults", {
+export class RevealResults extends Command.Service<RevealResults>()("results/RevealResults", {
   args: { pollId: PollId },
   success: ResultsPageMessage,
   invalidates: () => [GetPresentations]

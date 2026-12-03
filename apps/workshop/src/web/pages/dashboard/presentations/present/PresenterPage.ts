@@ -50,7 +50,7 @@ export type PresenterPageMessage = typeof PresenterPageMessage.Type
  * on screen or last shown, or none when none has been), traced as
  * `web.PresenterPage.navigate`.
  */
-class StepPoll extends Command.Service<StepPoll>()("presenter/StepPoll", {
+export class StepPoll extends Command.Service<StepPoll>()("presenter/StepPoll", {
   args: { direction: Schema.Literals(["next", "previous"]), maybeFrom: Schema.Option(PollId), to: PollId },
   success: PresenterPageMessage,
   invalidates: () => [GetPresentations]
@@ -83,7 +83,7 @@ class StepPoll extends Command.Service<StepPoll>()("presenter/StepPoll", {
   )
 }
 
-class ClosePoll extends Command.Service<ClosePoll>()("presenter/ClosePoll", {
+export class ClosePoll extends Command.Service<ClosePoll>()("presenter/ClosePoll", {
   args: { pollId: PollId },
   success: PresenterPageMessage,
   invalidates: () => [GetPresentations]
@@ -104,7 +104,7 @@ class ClosePoll extends Command.Service<ClosePoll>()("presenter/ClosePoll", {
 }
 
 /** Leaves a Word Cloud entry out of the results. The page updates over its live stream. */
-class HideEntry extends Command.Service<HideEntry>()("presenter/HideEntry", {
+export class HideEntry extends Command.Service<HideEntry>()("presenter/HideEntry", {
   args: { pollId: PollId, text: Schema.String },
   success: PresenterPageMessage
 }) {
@@ -123,7 +123,7 @@ class HideEntry extends Command.Service<HideEntry>()("presenter/HideEntry", {
   )
 }
 
-class RevealResults extends Command.Service<RevealResults>()("presenter/RevealResults", {
+export class RevealResults extends Command.Service<RevealResults>()("presenter/RevealResults", {
   args: { pollId: PollId },
   success: PresenterPageMessage,
   invalidates: () => [GetPresentations]
@@ -144,7 +144,7 @@ class RevealResults extends Command.Service<RevealResults>()("presenter/RevealRe
 }
 
 /** Puts the whole page in full screen, for projecting. Needs a key press or click just before. */
-const EnterFullScreen = Command.make(
+export const EnterFullScreen = Command.make(
   "workshop/EnterFullScreen",
   { args: {} },
   () =>

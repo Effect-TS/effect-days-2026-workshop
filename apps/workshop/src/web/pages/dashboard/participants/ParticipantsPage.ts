@@ -40,7 +40,7 @@ export const ParticipantsPageMessage = UiSchema.TaggedEnum({
 export type ParticipantsPageMessage = typeof ParticipantsPageMessage.Type
 
 /** Deletes a Participant's Responses and refuses any more from them. Results views update over their live streams. */
-class RemoveParticipant extends Command.Service<RemoveParticipant>()("participants/RemoveParticipant", {
+export class RemoveParticipant extends Command.Service<RemoveParticipant>()("participants/RemoveParticipant", {
   args: { participantId: ParticipantId },
   success: ParticipantsPageMessage,
   invalidates: () => [GetParticipants, GetPresentations]
@@ -63,7 +63,7 @@ class RemoveParticipant extends Command.Service<RemoveParticipant>()("participan
 }
 
 /** Switches between light and dark. Nothing on the page depends on which is showing. */
-class ToggleTheme extends Command.Service<ToggleTheme>()("participants/ToggleTheme", { args: {} }) {
+export class ToggleTheme extends Command.Service<ToggleTheme>()("participants/ToggleTheme", { args: {} }) {
   static readonly layer = this.toLayer(ThemeStorage.useSync((storage) => () => storage.toggle))
 }
 

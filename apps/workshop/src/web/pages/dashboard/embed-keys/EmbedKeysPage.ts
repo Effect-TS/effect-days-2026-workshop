@@ -40,7 +40,7 @@ export const EmbedKeysPageMessage = UiSchema.TaggedEnum({
 export type EmbedKeysPageMessage = typeof EmbedKeysPageMessage.Type
 
 /** Creates an Embed Key. The server returns its plain secret only this once. */
-class CreateEmbedKey extends Command.Service<CreateEmbedKey>()("embed-keys/CreateEmbedKey", {
+export class CreateEmbedKey extends Command.Service<CreateEmbedKey>()("embed-keys/CreateEmbedKey", {
   args: {},
   success: EmbedKeysPageMessage,
   invalidates: () => [GetEmbedKeys]
@@ -61,7 +61,7 @@ class CreateEmbedKey extends Command.Service<CreateEmbedKey>()("embed-keys/Creat
   )
 }
 
-class RevokeEmbedKey extends Command.Service<RevokeEmbedKey>()("embed-keys/RevokeEmbedKey", {
+export class RevokeEmbedKey extends Command.Service<RevokeEmbedKey>()("embed-keys/RevokeEmbedKey", {
   args: { embedKeyId: EmbedKeyId },
   success: EmbedKeysPageMessage,
   invalidates: () => [GetEmbedKeys]
@@ -84,7 +84,7 @@ class RevokeEmbedKey extends Command.Service<RevokeEmbedKey>()("embed-keys/Revok
 }
 
 /** Switches between light and dark. Nothing on the page depends on which is showing. */
-class ToggleTheme extends Command.Service<ToggleTheme>()("embed-keys/ToggleTheme", { args: {} }) {
+export class ToggleTheme extends Command.Service<ToggleTheme>()("embed-keys/ToggleTheme", { args: {} }) {
   static readonly layer = this.toLayer(ThemeStorage.useSync((storage) => () => storage.toggle))
 }
 

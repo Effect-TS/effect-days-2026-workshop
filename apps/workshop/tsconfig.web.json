@@ -7,5 +7,7 @@
     "tsBuildInfoFile": "node_modules/.tsbuildinfo/web.tsbuildinfo"
   },
   "references": [{ "path": "../../packages/domain" }],
-  "include": ["src/web"]
+  "include": ["src/web"],
+  // Type-checked by `tsconfig.web-test.json`.
+  "exclude": ["src/web/**/*.test.ts"]
 }
