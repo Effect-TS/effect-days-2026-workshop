@@ -12,7 +12,11 @@ import { Config, Context, Redacted } from "effect"
 export class WorkshopConfig extends Context.Service<
   WorkshopConfig,
   {
-    /** The secret every device needs to join as a Participant. */
+    /**
+     * The starting Join Code. The Workshop room service stores it the first
+     * time it starts; after that Facilitators change it from the Dashboard,
+     * and this value is no longer read.
+     */
     readonly joinCode: Redacted.Redacted
     /** The HMAC key that signs Participant cookies. */
     readonly participantCookieKey: Redacted.Redacted

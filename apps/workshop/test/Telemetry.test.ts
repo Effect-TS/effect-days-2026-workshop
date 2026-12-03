@@ -99,20 +99,34 @@ describe("Telemetry", () => {
   it.effect("the Participant gate records why a cookie was refused", () =>
     Effect.gen(function* () {
       const spans: Array<Tracer.NativeSpan> = []
-      const { fetchRaw, makeClient } = yield* TestApp.makeAppWith({ spans })
+      const { fetchRaw, makeClient, makeFacilitatorClient } = yield* TestApp.makeAppWith({ spans })
+      const { facilitator } = yield* makeFacilitatorClient()
       const ada = yield* TestApp.makeParticipant(makeClient)
+      const grace = yield* TestApp.makeParticipant(makeClient)
 
       yield* fetchRaw("/api/participant/snapshot")
       yield* fetchRaw("/api/participant/snapshot", { headers: { cookie: `${PARTICIPANT_COOKIE}=not-a-cookie` } })
       yield* fetchRaw("/api/participant/snapshot", {
-        headers: { cookie: `${PARTICIPANT_COOKIE}=someone.99999999999999.AAAA` }
+        headers: { cookie: `${PARTICIPANT_COOKIE}=someone.99999999999999.1.AAAA` }
       })
+      yield* facilitator.changeJoinCode({ payload: { joinCode: "new-code" } })
+      const signedOut = yield* grace.participant.getSnapshot().pipe(Effect.flip)
       yield* TestClock.adjust(Duration.hours(25))
       const expired = yield* ada.participant.getSnapshot().pipe(Effect.flip)
 
+      assert.strictEqual(signedOut._tag, "Unauthorized")
       assert.strictEqual(expired._tag, "Unauthorized")
       // Joining reads an existing cookie without the gate, so the first span is the missing cookie.
-      assert.deepStrictEqual(authReasons(spans, "Auth.participant"), ["missing", "malformed", "invalid", "expired"])
+      // A cookie for an earlier Join Code passes the gate (`ok`); the room service refuses it after,
+      // and the request records that reason.
+      assert.deepStrictEqual(authReasons(spans, "Auth.participant"), [
+        "missing",
+        "malformed",
+        "invalid",
+        "ok",
+        "expired"
+      ])
+      assert.isTrue(spans.some((span) => span.attributes.get(Attr.authReason) === "joinCodeChanged"))
     })
   )
 

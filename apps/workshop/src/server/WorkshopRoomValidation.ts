@@ -4,6 +4,7 @@
  * service calls these before writing.
  */
 import {
+  InvalidJoinCode,
   InvalidPoll,
   InvalidPresentation,
   InvalidResponse,
@@ -19,6 +20,18 @@ import { Effect } from "effect"
 export const MAX_TITLE_LENGTH = 100
 export const MAX_QUESTION_LENGTH = 200
 export const MAX_OPTION_LABEL_LENGTH = 60
+export const MAX_JOIN_CODE_LENGTH = 64
+
+/** A new Join Code: 1 to {@link MAX_JOIN_CODE_LENGTH} characters with no spaces, since it goes in the join URL. */
+export function validateJoinCode(input: string): Effect.Effect<string, InvalidJoinCode> {
+  const joinCode = input.trim()
+  if (joinCode.length === 0 || joinCode.length > MAX_JOIN_CODE_LENGTH || /\s/.test(joinCode)) {
+    return Effect.fail(
+      new InvalidJoinCode({ message: `A Join Code must be 1 to ${MAX_JOIN_CODE_LENGTH} characters, with no spaces.` })
+    )
+  }
+  return Effect.succeed(joinCode)
+}
 
 export function validateTitle(input: string): Effect.Effect<string, InvalidPresentation> {
   const title = input.trim()

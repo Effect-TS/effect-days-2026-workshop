@@ -253,7 +253,7 @@ describe("Word Cloud Polls", () => {
       const afterHide = yield* facilitator.hideEntry({ params: { pollId: poll.id }, payload: { text: "rude" } })
 
       const hidden = yield* ada.results.getResults({ params: { pollId: poll.id } })
-      const { snapshot } = yield* facilitator.getPresenter({ params: { presentationId: poll.presentationId } })
+      const snapshot = yield* facilitator.getPresenter({ params: { presentationId: poll.presentationId } })
       yield* facilitator.revealResults({ params: { pollId: poll.id } })
       const revealed = yield* ada.results.getResults({ params: { pollId: poll.id } })
 

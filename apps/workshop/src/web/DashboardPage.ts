@@ -7,6 +7,7 @@ import {
   type ActionResult,
   ActivatePoll,
   AddMultipleChoicePoll,
+  ChangeJoinCode,
   AddWordCloudPoll,
   ClearResponses,
   ClosePoll,
@@ -152,6 +153,8 @@ export const DashboardPage = Html.component({
               return $.set(busy).run(Command.map(pollFormCommand(dialog), toDialog))
             case "Confirm":
               return $.set(busy).run(Command.map(destructiveCommand(dialog.pending), toDialog))
+            case "JoinCode":
+              return $.set(busy).run(Command.map(ChangeJoinCode.make({ joinCode: dialog.joinCode }), toDialog))
           }
         }
         case "ClickedActivatePoll":
@@ -176,6 +179,12 @@ export const DashboardPage = Html.component({
           )
         case "ClickedDestructive":
           return withDialog({ _tag: "Confirm", pending: message.pending })
+        case "ClickedChangeJoinCode":
+          return withDialog({ _tag: "JoinCode", joinCode: message.joinCode })
+        case "ChangedJoinCode":
+          return $.model.dialog?._tag === "JoinCode"
+            ? { ...$.model, dialog: { ...$.model.dialog, joinCode: message.value } }
+            : $.model
         case "ClickedCancel":
           return { ...$.model, renaming: null, dialog: null, error: null }
         case "ClickedCopySnippet":
@@ -233,10 +242,14 @@ export const DashboardPage = Html.component({
     view: (h, model) => {
       const presentations = AsyncResult.isSuccess(h.queries.presentations) ? h.queries.presentations.value : null
       const presentation = presentations === null ? null : currentPresentation(presentations, h.props.presentationId)
+      // The newest Presenter snapshot of the showing Presentation, so a changed Join Code shows at once.
       const presenter =
-        AsyncResult.isSuccess(h.queries.presenter) && h.queries.presenter.value !== null
-          ? h.queries.presenter.value
-          : null
+        presentation === null
+          ? null
+          : LiveStream.newest(
+              AsyncResult.isSuccess(h.queries.presenter) ? h.queries.presenter.value : null,
+              sameKey(model.presenter, presentation.id)
+            )
       const poll = presentation === null ? null : selectedPoll(presentation, model)
 
       const main = AsyncResult.match(h.queries.presentations, {
@@ -296,6 +309,7 @@ export const DashboardPage = Html.component({
       ClearResponses.layer,
       ActivatePoll.layer,
       ClosePoll.layer,
+      ChangeJoinCode.layer,
       SetHiddenResults.layer,
       RevealResults.layer,
       CopyToClipboard.layer,

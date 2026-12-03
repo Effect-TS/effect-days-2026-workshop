@@ -118,6 +118,28 @@ function body(h: Html.H<Message>, dialog: Dialog, model: Model) {
         h.p.class("text-muted-foreground").children(confirmDetail(dialog.pending)),
         footer(confirmAction(dialog.pending), "danger")
       ]
+    case "JoinCode":
+      return [
+        heading("Change the Join Code"),
+        h.div.class("flex flex-col gap-1.5").children(
+          h.label.class(label).attr("for", "join-code").children("New Join Code"),
+          h.input
+            .class(input, "font-mono")
+            .attr("id", "join-code")
+            .attr("type", "text")
+            .attr("autofocus", "")
+            .attr("autocomplete", "off")
+            .attr("spellcheck", "false")
+            .value(dialog.joinCode)
+            .on("input", ({ value }) => Message.ChangedJoinCode({ value }))
+        ),
+        h.p
+          .class("text-muted-foreground")
+          .children(
+            "Everyone who has joined is signed out and must scan the new QR code. Their Responses stay. Saving the same code signs everyone out too."
+          ),
+        footer("Change Join Code", "danger")
+      ]
   }
 }
 

@@ -7,20 +7,18 @@ import { Schema } from "effect"
 import { ParticipantSnapshot } from "./Participant.ts"
 import { PresentationId, ResultsSnapshot } from "./Polling.ts"
 
-/** What a Presentation's Presenter View shows: the Active Poll's results, if the Active Poll is in this Presentation. */
+/**
+ * What a Presentation's Presenter View shows: the Join Code for its join
+ * screen, and the Active Poll's results if the Active Poll is in this
+ * Presentation. Only Facilitators see it.
+ */
 export const PresenterSnapshot = Schema.Struct({
   presentationId: PresentationId,
+  joinCode: Schema.String,
   activePoll: Schema.NullOr(ResultsSnapshot),
   revision: Schema.Int
 })
 export type PresenterSnapshot = typeof PresenterSnapshot.Type
-
-/** What the Presenter View loads: the Join Code for its join screen and the current Presenter snapshot. */
-export const PresenterView = Schema.Struct({
-  joinCode: Schema.String,
-  snapshot: PresenterSnapshot
-})
-export type PresenterView = typeof PresenterView.Type
 
 /**
  * Every message may carry the W3C `traceparent` of the server span that sent

@@ -35,6 +35,8 @@ export const Attr = {
   authResult: "workshop.auth.result",
   authReason: "workshop.auth.reason",
   joinReturning: "workshop.join.returning",
+  /** The Join Code's version (never the code): goes up each time a Facilitator changes it. */
+  joinCodeVersion: "workshop.join_code.version",
   liveRole: "workshop.live.role",
   liveBatchChanges: "workshop.live.batch.changes",
   liveBatchAllParticipants: "workshop.live.batch.all_participants",

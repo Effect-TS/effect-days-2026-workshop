@@ -6,7 +6,7 @@ import {
   PollId,
   Presentation,
   PresentationId,
-  PresenterView,
+  PresenterSnapshot,
   ResultsSnapshot
 } from "@workshop/domain"
 import { Effect, Schema } from "effect"
@@ -65,10 +65,10 @@ export class GetResults extends Query.Service<GetResults>()("workshop/GetResults
   )
 }
 
-/** A Presentation's Presenter View (Join Code and current snapshot), or `null` when the Presentation doesn't exist. */
+/** A Presentation's Presenter snapshot (Join Code and Active Poll), or `null` when the Presentation doesn't exist. */
 export class GetPresenter extends Query.Service<GetPresenter>()("workshop/GetPresenter", {
   args: { presentationId: PresentationId },
-  success: Schema.NullOr(PresenterView),
+  success: Schema.NullOr(PresenterSnapshot),
   staleTime: "0 seconds"
 }) {
   static readonly layer = this.toLayer(

@@ -17,6 +17,7 @@ import {
   STAND_IN_FACILITATOR_HEADER
 } from "@workshop/domain"
 import { Clock, Context, Deferred, Effect, Fiber, Layer, Redacted, Stream, Tracer } from "effect"
+import { Digest } from "effect/crypto"
 import { FetchHttpClient, HttpClient, HttpMiddleware, HttpRouter, HttpServer } from "effect/http"
 import { HttpApiClient } from "effect/http-api"
 import { TestClock } from "effect/testing"
@@ -62,7 +63,9 @@ export const makeAppWith = Effect.fnUntraced(function* (appOptions?: AppOptions)
   const roomLayer =
     appOptions?.room === undefined
       ? WorkshopRoom.WorkshopRoomLayer
-      : Layer.effect(WorkshopRoom.WorkshopRoom, Effect.map(WorkshopRoom.make, appOptions.room))
+      : Layer.effect(WorkshopRoom.WorkshopRoom, Effect.map(WorkshopRoom.make, appOptions.room)).pipe(
+          Layer.provide(Digest.layerWebCrypto)
+        )
   const tracer = appOptions?.spans === undefined ? undefined : recordingTracer(appOptions.spans)
   const app = HttpRouter.toWebHandler(
     ApiLayer.pipe(

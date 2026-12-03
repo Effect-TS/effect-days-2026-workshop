@@ -20,9 +20,12 @@ import {
   type EmbedKey,
   type EmbedKeyId,
   EmbedKeyNotFound,
+  InvalidJoinCode,
   InvalidPoll,
   InvalidPresentation,
   InvalidResponse,
+  JoinCodeChanged,
+  type Participant,
   type ParticipantId,
   type ParticipantLiveMessage,
   ParticipantRemoved,
@@ -42,6 +45,7 @@ import type * as Auth from "./Auth.ts"
 import { EmbedKeys, EmbedKeysLayer } from "./EmbedKeys.ts"
 import * as HttpTracing from "./HttpTracing.ts"
 import * as LiveStreams from "./LiveStreams.ts"
+import * as WorkshopConfig from "./WorkshopConfig.ts"
 import { WorkshopRoom, WorkshopRoomLayer } from "./WorkshopRoom.ts"
 
 /** There is exactly one Workshop, so there is exactly one object, always addressed by this name. */
@@ -91,6 +95,8 @@ export interface WorkshopObjectShape {
   readonly getParticipantSnapshots: (
     participantIds: ReadonlyArray<ParticipantId>
   ) => Effect.Effect<ReadonlyMap<ParticipantId, ParticipantSnapshot>>
+  readonly verifyJoinCode: Room["verifyJoinCode"]
+  readonly changeJoinCode: Room["changeJoinCode"]
   readonly getPresenterSnapshot: Room["getPresenterSnapshot"]
   // @effect-diagnostics-next-line lazyEffect:off
   readonly createEmbedKey: () => Effect.Effect<CreatedEmbedKey>
@@ -98,7 +104,9 @@ export interface WorkshopObjectShape {
   readonly listEmbedKeys: () => Effect.Effect<ReadonlyArray<EmbedKey>>
   readonly revokeEmbedKey: (id: EmbedKeyId) => Effect.Effect<EmbedKey, EmbedKeyNotFound>
   readonly verifyEmbedKey: (secret: string) => Effect.Effect<EmbedKeyVerification>
-  readonly subscribeParticipant: (participantId: ParticipantId) => Effect.Effect<Stream.Stream<ParticipantLiveMessage>>
+  readonly subscribeParticipant: (
+    participant: Participant
+  ) => Effect.Effect<Stream.Stream<ParticipantLiveMessage>, JoinCodeChanged>
   readonly subscribePoll: (pollId: PollId) => Effect.Effect<Stream.Stream<ResultsLiveMessage>, PollNotFound>
   readonly subscribePresentation: (
     presentationId: PresentationId
@@ -115,6 +123,8 @@ export class WorkshopObject extends Cloudflare.DurableObject<WorkshopObject, Wor
     InvalidResponse,
     PollNotActive,
     ParticipantRemoved,
+    InvalidJoinCode,
+    JoinCodeChanged,
     EmbedKeyNotFound
   ]
 }) {}
@@ -123,6 +133,8 @@ export class WorkshopObject extends Cloudflare.DurableObject<WorkshopObject, Wor
 export const WorkshopObjectLive = WorkshopObject.make(
   Effect.gen(function* () {
     const state = yield* Cloudflare.DurableObjectState
+    // Read in the Init phase, so Alchemy binds `JOIN_CODE` (the starting Join Code) at deploy time.
+    const config = yield* WorkshopConfig.config.pipe(Effect.orDie)
 
     // The Init phase returns the per-activation Effect, so returning it unyielded is intended.
     // @effect-diagnostics-next-line returnEffectInGen:off
@@ -134,7 +146,8 @@ export const WorkshopObjectLive = WorkshopObject.make(
       const services = yield* Layer.buildWithScope(
         Layer.mergeAll(WorkshopRoomLayer, EmbedKeysLayer).pipe(
           // `storage` (not just `storage.sql`) gives the client real transactions.
-          Layer.provide(SqliteClient.layer({ storage: state.raw.storage }))
+          Layer.provide(SqliteClient.layer({ storage: state.raw.storage })),
+          Layer.provide(Layer.succeed(WorkshopConfig.WorkshopConfig, config))
         ),
         instanceScope
       )
@@ -171,6 +184,8 @@ export const WorkshopObjectLive = WorkshopObject.make(
         removeParticipant: room.removeParticipant,
         getParticipantSnapshot: room.getParticipantSnapshot,
         getParticipantSnapshots: room.getParticipantSnapshots,
+        verifyJoinCode: room.verifyJoinCode,
+        changeJoinCode: room.changeJoinCode,
         getPresenterSnapshot: room.getPresenterSnapshot,
         createEmbedKey: () => embedKeys.create,
         listEmbedKeys: () => embedKeys.list,

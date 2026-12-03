@@ -10,12 +10,27 @@ import { PollId, PollKind, PollOption, PollOptionId } from "./Polling.ts"
 export const ParticipantId = Schema.String.pipe(Schema.brand("ParticipantId"))
 export type ParticipantId = typeof ParticipantId.Type
 
+/**
+ * Which Join Code a Participant joined with. It goes up each time a
+ * Facilitator changes the Join Code, which signs every Participant out.
+ */
+export const JoinCodeVersion = Schema.Int.pipe(Schema.brand("JoinCodeVersion"))
+export type JoinCodeVersion = typeof JoinCodeVersion.Type
+
+/** A Participant as their signed cookie names them: their id and the Join Code they joined with. */
+export const Participant = Schema.Struct({ id: ParticipantId, joinCodeVersion: JoinCodeVersion })
+export type Participant = typeof Participant.Type
+
 /** The Participant making the current request, provided by `ParticipantAuthorization`. */
-export class CurrentParticipant extends Context.Service<CurrentParticipant, ParticipantId>()(
+export class CurrentParticipant extends Context.Service<CurrentParticipant, Participant>()(
   "workshop/CurrentParticipant"
 ) {}
 
-/** Fails with `Unauthorized` unless the request carries a valid, unexpired Participant cookie. */
+/**
+ * Fails with `Unauthorized` unless the request carries a valid, unexpired
+ * Participant cookie. Whether that cookie's Join Code is still the current
+ * one is checked where the Workshop's state is (see {@link JoinCodeChanged}).
+ */
 export class ParticipantAuthorization extends HttpApiMiddleware.Service<
   ParticipantAuthorization,
   { provides: CurrentParticipant }
@@ -94,4 +109,15 @@ export class InvalidResponse extends Schema.TaggedError<InvalidResponse, { reado
   "InvalidResponse",
   { message: Schema.String },
   { httpApiStatus: 400 }
+) {}
+
+/**
+ * The Participant joined with a Join Code a Facilitator has since changed, so
+ * they must join again. The API answers it as `Unauthorized`, like an expired
+ * cookie; it is declared so it can cross Durable Object RPC.
+ */
+export class JoinCodeChanged extends Schema.TaggedError<JoinCodeChanged, { readonly brand: unique symbol }>()(
+  "JoinCodeChanged",
+  { message: Schema.String },
+  { httpApiStatus: 401 }
 ) {}

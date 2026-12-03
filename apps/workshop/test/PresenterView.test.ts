@@ -13,8 +13,8 @@ describe("Presenter View", () => {
       const presenter = yield* facilitator.getPresenter({ params: { presentationId: poll.presentationId } })
 
       assert.strictEqual(presenter.joinCode, TestApp.TEST_JOIN_CODE)
-      assert.strictEqual(presenter.snapshot.presentationId, poll.presentationId)
-      assert.isNull(presenter.snapshot.activePoll)
+      assert.strictEqual(presenter.presentationId, poll.presentationId)
+      assert.isNull(presenter.activePoll)
     })
   )
 
@@ -30,7 +30,7 @@ describe("Presenter View", () => {
         yield* participant.participant.respond({ params: { pollId: poll.id }, payload: { optionId } })
       }
 
-      const { snapshot } = yield* facilitator.getPresenter({ params: { presentationId: poll.presentationId } })
+      const snapshot = yield* facilitator.getPresenter({ params: { presentationId: poll.presentationId } })
 
       assert.strictEqual(snapshot.activePoll?.pollId, poll.id)
       assert.deepStrictEqual(
@@ -52,7 +52,7 @@ describe("Presenter View", () => {
       const elsewhere = yield* TestApp.addPoll(facilitator, "Vim or Emacs?", ["Vim", "Emacs"])
       yield* facilitator.activatePoll({ params: { pollId: elsewhere.id } })
 
-      const { snapshot } = yield* facilitator.getPresenter({ params: { presentationId: shown.presentationId } })
+      const snapshot = yield* facilitator.getPresenter({ params: { presentationId: shown.presentationId } })
 
       assert.isNull(snapshot.activePoll)
     })
@@ -66,7 +66,7 @@ describe("Presenter View", () => {
       yield* facilitator.activatePoll({ params: { pollId: poll.id } })
 
       yield* facilitator.closePoll({ params: { pollId: poll.id } })
-      const { snapshot } = yield* facilitator.getPresenter({ params: { presentationId: poll.presentationId } })
+      const snapshot = yield* facilitator.getPresenter({ params: { presentationId: poll.presentationId } })
 
       assert.isNull(snapshot.activePoll)
     })

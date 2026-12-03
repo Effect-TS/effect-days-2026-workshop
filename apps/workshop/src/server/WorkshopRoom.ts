@@ -1,15 +1,21 @@
 /**
  * The Workshop room service: all Workshop logic and state (ADR 0003).
  *
- * It depends only on `SqlClient` (and the Effect clock), so the Durable
- * Object hosts it on its own SQLite storage and tests host it on in-memory
- * `@effect/sql-sqlite-node`. Building the layer migrates the schema.
+ * It depends only on `SqlClient`, the Effect clock and `WorkshopConfig` (for
+ * the starting Join Code), so the Durable Object hosts it on its own SQLite
+ * storage and tests host it on in-memory `@effect/sql-sqlite-node`. Building
+ * the layer migrates the schema and stores the starting Join Code if there is
+ * none yet.
  */
 import {
   EntryResult,
+  InvalidJoinCode,
   InvalidPoll,
   type InvalidPresentation,
   type InvalidResponse,
+  JoinCodeChanged,
+  JoinCodeVersion,
+  type Participant,
   ParticipantId,
   ParticipantPoll,
   ParticipantRemoved,
@@ -33,12 +39,15 @@ import {
   PresenterSnapshot,
   ResultsSnapshot
 } from "@workshop/domain"
-import { Clock, Context, Data, Effect, Layer, Option, Schema, type Scope } from "effect"
+import { Clock, Context, Data, Effect, Layer, Option, Redacted, Schema, type Scope } from "effect"
+import { Digest, Mac } from "effect/crypto"
 import { Migrator, SqlClient, SqlSchema } from "effect/sql"
 import * as Telemetry from "./Telemetry.ts"
+import { WorkshopConfig } from "./WorkshopConfig.ts"
 import { migrations } from "./WorkshopRoomMigrations.ts"
 import {
   normaliseEntry,
+  validateJoinCode,
   validatePoll,
   validateQuestion,
   validateResponse,
@@ -123,10 +132,13 @@ export class WorkshopRoom extends Context.Service<
      * Returns the Participant snapshot after it.
      */
     readonly respond: (input: {
-      readonly participantId: ParticipantId
+      readonly participant: Participant
       readonly pollId: PollId
       readonly response: ResponseInput
-    }) => Effect.Effect<ParticipantSnapshot, PollNotFound | PollNotActive | InvalidResponse | ParticipantRemoved>
+    }) => Effect.Effect<
+      ParticipantSnapshot,
+      PollNotFound | PollNotActive | InvalidResponse | ParticipantRemoved | JoinCodeChanged
+    >
     /** Every Participant who has a Response, most recently active first. */
     readonly listParticipants: Effect.Effect<ReadonlyArray<ParticipantSummary>>
     /**
@@ -135,16 +147,31 @@ export class WorkshopRoom extends Context.Service<
      * Participant twice, or one who never responded, is harmless.
      */
     readonly removeParticipant: (participantId: ParticipantId) => Effect.Effect<void>
-    /** The Active Poll (no results), if any, and this Participant's own Response to it. */
-    readonly getParticipantSnapshot: (participantId: ParticipantId) => Effect.Effect<ParticipantSnapshot>
+    /**
+     * The Active Poll (no results), if any, and this Participant's own
+     * Response to it. Fails if the Join Code changed since they joined.
+     */
+    readonly getParticipantSnapshot: (participant: Participant) => Effect.Effect<ParticipantSnapshot, JoinCodeChanged>
     /**
      * {@link getParticipantSnapshot} for many Participants at once, reading
-     * the Active Poll once rather than per Participant.
+     * the Active Poll once rather than per Participant. It doesn't check the
+     * Join Code: live streams are ended when it changes.
      */
     readonly getParticipantSnapshots: (
       participantIds: Iterable<ParticipantId>
     ) => Effect.Effect<ReadonlyMap<ParticipantId, ParticipantSnapshot>>
-    /** The Active Poll's results, if the Active Poll belongs to this Presentation. */
+    /**
+     * Checks a Join Code a device sent, in constant time, and returns its
+     * version for the device's Participant cookie.
+     */
+    readonly verifyJoinCode: (joinCode: string) => Effect.Effect<JoinCodeVersion, InvalidJoinCode>
+    /**
+     * Replaces the Join Code and bumps its version, which signs every
+     * Participant out: they must join again with the new code. Their
+     * Responses stay. Setting the same code again still signs them out.
+     */
+    readonly changeJoinCode: (joinCode: string) => Effect.Effect<void, InvalidJoinCode>
+    /** The Join Code, and the Active Poll's results if the Active Poll belongs to this Presentation. */
     readonly getPresenterSnapshot: (
       presentationId: PresentationId
     ) => Effect.Effect<PresenterSnapshot, PresentationNotFound>
@@ -178,11 +205,15 @@ export type WorkshopChange = Data.TaggedEnum<{
    * `wasActive` means Participants see the change too.
    */
   PollChanged: { readonly poll: PollRef; readonly wasActive: boolean }
+  /** A Facilitator changed the Join Code: every Participant is signed out, and every Presenter View shows the new one. */
+  JoinCodeChanged: {}
 }>
 export const WorkshopChange = Data.taggedEnum<WorkshopChange>()
 
 export const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient
+  const config = yield* WorkshopConfig
+  const digest = yield* Digest.Digest
   const listeners = new Set<(change: WorkshopChange) => Effect.Effect<void>>()
   const publish = (change: WorkshopChange) =>
     Effect.forEach(
@@ -235,6 +266,52 @@ export const make = Effect.gen(function* () {
   )
 
   yield* Migrator.make({})({ loader: Migrator.fromRecord(migrations) }).pipe(Effect.orDie)
+
+  const startingJoinCode = yield* validateJoinCode(Redacted.value(config.joinCode)).pipe(Effect.orDie)
+  yield* sql`
+    INSERT INTO join_code (id, code, version) VALUES (1, ${startingJoinCode}, 1) ON CONFLICT DO NOTHING
+  `.pipe(Effect.orDie)
+
+  const currentJoinCode = sql<{ readonly code: string; readonly version: number }>`
+    SELECT code, version FROM join_code WHERE id = 1
+  `.pipe(
+    Effect.map(([row]) => ({ code: row!.code, version: JoinCodeVersion.make(row!.version) })),
+    Effect.orDie
+  )
+
+  /** Fails unless `participant` joined with the current Join Code. */
+  const checkJoinCode = Effect.fnUntraced(function* (participant: Participant) {
+    const { version } = yield* currentJoinCode
+    if (participant.joinCodeVersion !== version) {
+      return yield* new JoinCodeChanged({ message: "The Join Code has changed. Scan the QR code on the screen again." })
+    }
+  })
+
+  const verifyJoinCode = Effect.fn("WorkshopRoom.verifyJoinCode")(function* (joinCode: string) {
+    const current = yield* currentJoinCode
+    // Hashing first gives both sides the same length for the timing-safe compare.
+    const [given, expected] = yield* Effect.all([
+      digest.digest(Digest.sha256, encoder.encode(joinCode.trim())),
+      digest.digest(Digest.sha256, encoder.encode(current.code))
+    ])
+    if (joinCode.trim().length === 0 || !Mac.timingSafeEqual(given, expected)) {
+      return yield* new InvalidJoinCode({ message: "This link isn't valid. Scan the QR code on the screen again." })
+    }
+    return current.version
+  })
+
+  const changeJoinCode = Effect.fn("WorkshopRoom.changeJoinCode")(function* (input: string) {
+    const joinCode = yield* validateJoinCode(input)
+    const version = yield* Effect.gen(function* () {
+      yield* nextRevision
+      const [row] = yield* sql<{ readonly version: number }>`
+        UPDATE join_code SET code = ${joinCode}, version = version + 1 WHERE id = 1 RETURNING version
+      `
+      return row!.version
+    }).pipe(transaction)
+    yield* Effect.annotateCurrentSpan(Telemetry.Attr.joinCodeVersion, version)
+    yield* publish(WorkshopChange.JoinCodeChanged())
+  })
 
   const findPresentations = SqlSchema.findAll({
     Request: Schema.Void,
@@ -460,9 +537,7 @@ export const make = Effect.gen(function* () {
     return { revision, poll: toPoll(active.value, yield* findPollOptions(active.value.id)) }
   })
 
-  const getParticipantSnapshot = Effect.fn("WorkshopRoom.getParticipantSnapshot")(function* (
-    participantId: ParticipantId
-  ) {
+  const readParticipantSnapshot = Effect.fnUntraced(function* (participantId: ParticipantId) {
     const { revision, poll } = yield* loadParticipantView
     if (poll === undefined) {
       return toParticipantSnapshot(revision, undefined, Option.none())
@@ -470,6 +545,11 @@ export const make = Effect.gen(function* () {
     const response = yield* findOwnResponse({ pollId: poll.id, participantId })
     return toParticipantSnapshot(revision, poll, response)
   }, Effect.orDie)
+
+  const getParticipantSnapshot = Effect.fn("WorkshopRoom.getParticipantSnapshot")(function* (participant: Participant) {
+    yield* checkJoinCode(participant)
+    return yield* readParticipantSnapshot(participant.id)
+  })
 
   const findResponses = SqlSchema.findAll({
     Request: Schema.Int,
@@ -775,16 +855,18 @@ export const make = Effect.gen(function* () {
   })
 
   const respond = Effect.fn("WorkshopRoom.respond")(function* (input: {
-    readonly participantId: ParticipantId
+    readonly participant: Participant
     readonly pollId: PollId
     readonly response: ResponseInput
   }) {
+    const participantId = input.participant.id
     yield* Effect.annotateCurrentSpan({
       [Telemetry.Attr.responseKind]: "optionId" in input.response ? "option" : "entry",
       ...("text" in input.response ? { [Telemetry.Attr.entryLength]: input.response.text.length } : {})
     })
     const { answered, replaced } = yield* Effect.gen(function* () {
-      const removed = yield* findRemoved(input.participantId).pipe(Effect.orDie)
+      yield* checkJoinCode(input.participant)
+      const removed = yield* findRemoved(participantId).pipe(Effect.orDie)
       if (Option.isSome(removed)) {
         return yield* new ParticipantRemoved({
           message: "A Facilitator removed you from this Workshop, so your Response wasn't counted."
@@ -796,12 +878,10 @@ export const make = Effect.gen(function* () {
       }
       const { optionId, text } = yield* validateResponse(poll, input.response)
       const now = yield* Clock.currentTimeMillis
-      const existing = yield* findOwnResponse({ pollId: input.pollId, participantId: input.participantId }).pipe(
-        Effect.orDie
-      )
+      const existing = yield* findOwnResponse({ pollId: input.pollId, participantId }).pipe(Effect.orDie)
       yield* sql`
         INSERT INTO responses (poll_id, participant_id, option_id, text, updated_at)
-        VALUES (${input.pollId}, ${input.participantId}, ${optionId}, ${text}, ${now})
+        VALUES (${input.pollId}, ${participantId}, ${optionId}, ${text}, ${now})
         ON CONFLICT (poll_id, participant_id) DO UPDATE SET
           option_id = excluded.option_id, text = excluded.text, updated_at = excluded.updated_at
       `.pipe(Effect.orDie)
@@ -823,10 +903,10 @@ export const make = Effect.gen(function* () {
     yield* publish(
       WorkshopChange.ResponseChanged({
         poll: { pollId: answered.id, presentationId: answered.presentationId },
-        participantId: input.participantId
+        participantId
       })
     )
-    return yield* getParticipantSnapshot(input.participantId)
+    return yield* readParticipantSnapshot(participantId)
   })
 
   const findRemoved = SqlSchema.findOneOption({
@@ -896,12 +976,13 @@ export const make = Effect.gen(function* () {
       return yield* new PresentationNotFound({ message: "That Presentation doesn't exist." })
     }
     const revision = yield* currentRevision
+    const joinCode = yield* currentJoinCode
     const active = yield* findActivePoll(undefined).pipe(Effect.orDie)
     const activePoll =
       Option.isSome(active) && active.value.presentation_id === presentationId
         ? yield* getResults(PollId.make(active.value.id)).pipe(Effect.orDie)
         : null
-    return PresenterSnapshot.make({ presentationId, activePoll, revision })
+    return PresenterSnapshot.make({ presentationId, joinCode: joinCode.code, activePoll, revision })
   })
 
   return WorkshopRoom.of({
@@ -926,12 +1007,14 @@ export const make = Effect.gen(function* () {
     removeParticipant,
     getParticipantSnapshot,
     getParticipantSnapshots,
+    verifyJoinCode,
+    changeJoinCode,
     getPresenterSnapshot,
     onChange
   })
 })
 
-export const WorkshopRoomLayer = Layer.effect(WorkshopRoom, make)
+export const WorkshopRoomLayer = Layer.effect(WorkshopRoom, make).pipe(Layer.provide(Digest.layerWebCrypto))
 
 // -----------------------------------------------------------------------------
 // Helpers
@@ -1000,6 +1083,8 @@ function toParticipantSnapshot(
     revision
   })
 }
+
+const encoder = new TextEncoder()
 
 function groupBy<A, K>(items: ReadonlyArray<A>, key: (item: A) => K): Map<K, Array<A>> {
   const groups = new Map<K, Array<A>>()

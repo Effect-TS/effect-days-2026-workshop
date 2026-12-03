@@ -43,7 +43,9 @@ export const Dialog = Schema.Union([
     /** A Multiple Choice Poll with Responses keeps its options until they're cleared. */
     optionsLocked: Schema.Boolean
   }),
-  Schema.TaggedStruct("Confirm", { pending: PendingConfirmation })
+  Schema.TaggedStruct("Confirm", { pending: PendingConfirmation }),
+  /** A new Join Code being typed. Saving it signs every Participant out. */
+  Schema.TaggedStruct("JoinCode", { joinCode: Schema.String })
 ])
 export type Dialog = typeof Dialog.Type
 
@@ -104,6 +106,8 @@ export const Message = UiSchema.TaggedEnum({
   ClickedRevealResults: { pollId: PollId },
   ClickedMovePoll: { presentationId: PresentationId, pollIds: Schema.Array(PollId) },
   ClickedDestructive: { pending: PendingConfirmation },
+  ClickedChangeJoinCode: { joinCode: Schema.String },
+  ChangedJoinCode: { value: Schema.String },
   ClickedCancel: {},
   ClickedCopySnippet: { pollId: PollId, text: Schema.String },
   CompletedCopySnippet: { pollId: PollId, copied: Schema.Boolean },

@@ -75,6 +75,8 @@ export const layer = (object: () => Stub) => {
         getParticipantSnapshots: Effect.fnUntraced(function* (participantIds) {
           return yield* getParticipantSnapshots(Array.from(participantIds))
         }),
+        verifyJoinCode: forward((stub) => stub.verifyJoinCode),
+        changeJoinCode: forward((stub) => stub.changeJoinCode),
         getPresenterSnapshot: forward((stub) => stub.getPresenterSnapshot),
         // Changes happen, and are fanned out, inside the object.
         onChange: Effect.fnUntraced(function* () {

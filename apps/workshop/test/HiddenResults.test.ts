@@ -35,7 +35,7 @@ describe("Hidden Results", () => {
 
       yield* facilitator.revealResults({ params: { pollId: poll.id } })
       const results = yield* (yield* makeClient).results.getResults({ params: { pollId: poll.id } })
-      const { snapshot } = yield* facilitator.getPresenter({ params: { presentationId: poll.presentationId } })
+      const snapshot = yield* facilitator.getPresenter({ params: { presentationId: poll.presentationId } })
 
       for (const shown of [results, snapshot.activePoll!]) {
         assert.isFalse(shown.hidden)
@@ -55,7 +55,7 @@ describe("Hidden Results", () => {
       const poll = yield* answeredPoll(facilitator, makeClient)
       yield* facilitator.setHiddenResults({ params: { pollId: poll.id }, payload: { hiddenResults: true } })
 
-      const { snapshot } = yield* facilitator.getPresenter({ params: { presentationId: poll.presentationId } })
+      const snapshot = yield* facilitator.getPresenter({ params: { presentationId: poll.presentationId } })
 
       assert.isTrue(snapshot.activePoll?.hidden)
       assert.deepStrictEqual(counts(snapshot.activePoll), [
@@ -78,7 +78,7 @@ describe("Hidden Results", () => {
       yield* facilitator.setHiddenResults({ params: { pollId: poll.id }, payload: { hiddenResults: true } })
       const results = yield* facilitator.getPresenter({ params: { presentationId: poll.presentationId } })
 
-      assert.isTrue(results.snapshot.activePoll?.hidden)
+      assert.isTrue(results.activePoll?.hidden)
     })
   )
 
