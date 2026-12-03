@@ -2,11 +2,11 @@ import { Command, Component, Subscription, UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { DASHBOARD_PATH, PollId, ResultsSnapshot } from "@workshop/domain"
 import { Schema, Stream } from "effect"
-import { AsyncResult } from "effect/reactivity"
 import { ActionResult, ActivatePoll, ClosePoll, HideEntry, RevealResults } from "./Commands.ts"
 import * as LiveStream from "./LiveStream.ts"
 import { GetResults } from "./Queries.ts"
 import { resultsView } from "./ResultsView.ts"
+import { matchLoadable, refreshFailure, staleText } from "./ui/Loadable.ts"
 
 const Props = Schema.Struct({ pollId: PollId })
 
@@ -109,10 +109,11 @@ export const ResultsPage = Html.component({
           )
         )
 
-      const body = AsyncResult.match(h.queries.results, {
-        onInitial: () => h.div.class("card").children("Loading..."),
-        onFailure: () => h.div.class("card").children("The API is unavailable."),
-        onSuccess: ({ value }) =>
+      const refreshFailed = refreshFailure(h.queries.results)
+      const body = matchLoadable(h.queries.results, {
+        onLoading: () => h.div.class("card").children("Loading..."),
+        onFailure: (message) => h.div.class("card").attr("role", "alert").children(message),
+        onValue: (value) =>
           value === null
             ? h.div.class("card").children("That Poll doesn't exist.")
             : renderResults(LiveStream.newest(value, model.live)!)
@@ -125,6 +126,9 @@ export const ResultsPage = Html.component({
             .class("header")
             .children(h.h1("Results"), h.a.attr("href", DASHBOARD_PATH).children("Back to the Dashboard")),
           model.error !== null ? h.div.class("error").children(model.error) : null,
+          refreshFailed !== null
+            ? h.div.class("error").attr("role", "status").children(staleText(refreshFailed))
+            : null,
           body
         )
     }

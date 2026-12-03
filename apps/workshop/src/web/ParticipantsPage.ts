@@ -2,12 +2,12 @@ import { Command, Component, UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { ParticipantId, type ParticipantSummary } from "@workshop/domain"
 import { Schema } from "effect"
-import { AsyncResult } from "effect/reactivity"
 import { ActionResult, RemoveParticipant } from "./Commands.ts"
 import { GetParticipants, GetPresentations } from "./Queries.ts"
 import { Theme, ToggleTheme } from "./Theme.ts"
 import { AppShell } from "./ui/AppShell.ts"
 import { Icon } from "./ui/Icon.ts"
+import { latestValue, matchLoadable, StaleBanner, refreshFailure } from "./ui/Loadable.ts"
 import { button } from "./ui/Styles.ts"
 
 const Model = Schema.Struct({
@@ -118,10 +118,12 @@ export const ParticipantsPage = Html.component({
             )
           )
 
-      const list = AsyncResult.match(h.queries.participants, {
-        onInitial: () => h.p.class("text-subtle-foreground").children("Loading…"),
-        onFailure: () => h.p.class("text-destructive").children("The API is unavailable."),
-        onSuccess: ({ value }) =>
+      const refreshFailed = refreshFailure(h.queries.participants)
+
+      const list = matchLoadable(h.queries.participants, {
+        onLoading: () => h.p.class("text-subtle-foreground").children("Loading…"),
+        onFailure: (message) => h.p.class("text-destructive").attr("role", "alert").children(message),
+        onValue: (value) =>
           value.length === 0
             ? h.div
                 .class(
@@ -219,11 +221,12 @@ export const ParticipantsPage = Html.component({
       return h.div.children(
         AppShell(h, {
           section: "participants",
-          presentations: AsyncResult.isSuccess(h.queries.presentations) ? h.queries.presentations.value : null,
+          presentations: latestValue(h.queries.presentations),
           currentPresentationId: null,
           crumbs: ["Participants"],
           onToggleTheme: Message.ClickedToggleTheme(),
           children: [
+            refreshFailed === null ? null : StaleBanner(h, refreshFailed),
             h.main.class("hero-glow min-h-0 flex-1 overflow-auto px-7 pt-6 pb-10").children(
               h.div.class("flex max-w-4xl flex-col gap-6").children(
                 h.div.children(

@@ -2,12 +2,12 @@ import { Command, Component, UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { type EmbedKey, EmbedKeyId } from "@workshop/domain"
 import { Schema } from "effect"
-import { AsyncResult } from "effect/reactivity"
 import { ActionResult, CreateEmbedKey, CreatedEmbedKeyResult, RevokeEmbedKey } from "./Commands.ts"
 import { GetEmbedKeys, GetPresentations } from "./Queries.ts"
 import { Theme, ToggleTheme } from "./Theme.ts"
 import { AppShell } from "./ui/AppShell.ts"
 import { Icon } from "./ui/Icon.ts"
+import { latestValue, matchLoadable, StaleBanner, refreshFailure } from "./ui/Loadable.ts"
 import { button, input } from "./ui/Styles.ts"
 
 const Model = Schema.Struct({
@@ -100,10 +100,12 @@ export const EmbedKeysPage = Html.component({
           )
       }
 
-      const keys = AsyncResult.match(h.queries.embedKeys, {
-        onInitial: () => h.p.class("text-subtle-foreground").children("Loading…"),
-        onFailure: () => h.p.class("text-destructive").children("The API is unavailable."),
-        onSuccess: ({ value }) =>
+      const refreshFailed = refreshFailure(h.queries.embedKeys)
+
+      const keys = matchLoadable(h.queries.embedKeys, {
+        onLoading: () => h.p.class("text-subtle-foreground").children("Loading…"),
+        onFailure: (message) => h.p.class("text-destructive").attr("role", "alert").children(message),
+        onValue: (value) =>
           value.length === 0
             ? h.div
                 .class(
@@ -140,7 +142,7 @@ export const EmbedKeysPage = Html.component({
 
       return AppShell(h, {
         section: "embedKeys",
-        presentations: AsyncResult.isSuccess(h.queries.presentations) ? h.queries.presentations.value : null,
+        presentations: latestValue(h.queries.presentations),
         currentPresentationId: null,
         crumbs: ["Embed Keys"],
         onToggleTheme: Message.ClickedToggleTheme(),
@@ -153,6 +155,7 @@ export const EmbedKeysPage = Html.component({
             .children(Icon(h, "plus").class("size-3.5"), "Create Embed Key")
         ],
         children: [
+          refreshFailed === null ? null : StaleBanner(h, refreshFailed),
           h.main
             .class("hero-glow min-h-0 flex-1 overflow-auto px-7 pt-6 pb-10")
             .children(
