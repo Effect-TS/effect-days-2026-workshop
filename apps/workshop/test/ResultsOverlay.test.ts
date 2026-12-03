@@ -1,7 +1,11 @@
 import { assert, describe, it } from "@effect/vitest"
 import { PollId, PollOptionId, type ResultsSnapshot } from "@workshop/domain"
 import { Option } from "effect"
-import { expectedResponse, ResultsOverlay, withResponseChanged } from "../src/web/results/services/ResultsOverlay.ts"
+import {
+  expectedResponse,
+  ResultsOverlay,
+  withResponseChanged
+} from "../src/web/results/services/ResultsOverlay.ts"
 
 const pollId = PollId.make(1)
 const a = PollOptionId.make(10)
@@ -28,7 +32,9 @@ const choice = (
 const counts = (maybeResults: Option.Option<ResultsSnapshot>) =>
   Option.match(maybeResults, {
     onNone: () => null,
-    onSome: (results) => [results.options.map((option) => option.count), results.total]
+    onSome: (
+      results
+    ) => [results.options.map((option) => option.count), results.total]
   })
 
 const answerA = expectedResponse(pollId, { optionId: a })
@@ -38,7 +44,10 @@ describe("Optimistic poll results", () => {
   it("counts a first answer at once, and drops the overlay once the server counts it", () => {
     const overlay = new ResultsOverlay()
     overlay.received(choice(5, { countA: 2, countB: 1 }))
-    const write = overlay.issue(pollId, { maybeFrom: Option.none(), to: answerA })
+    const write = overlay.issue(pollId, {
+      maybeFrom: Option.none(),
+      to: answerA
+    })
     assert.deepStrictEqual(counts(overlay.view(pollId)), [[3, 1], 4])
 
     overlay.confirm(write, 7)
@@ -60,7 +69,10 @@ describe("Optimistic poll results", () => {
   it("holds back snapshots that arrive while a write is in flight", () => {
     const overlay = new ResultsOverlay()
     overlay.received(choice(5, { countA: 2, countB: 1 }))
-    const write = overlay.issue(pollId, { maybeFrom: Option.none(), to: answerA })
+    const write = overlay.issue(pollId, {
+      maybeFrom: Option.none(),
+      to: answerA
+    })
     // This one already counts the write: showing it with the overlay would count it twice.
     overlay.received(choice(6, { countA: 3, countB: 1 }))
     assert.deepStrictEqual(counts(overlay.view(pollId)), [[3, 1], 4])
@@ -72,7 +84,10 @@ describe("Optimistic poll results", () => {
   it("goes back to the server's results when a write fails", () => {
     const overlay = new ResultsOverlay()
     overlay.received(choice(5, { countA: 2, countB: 1 }))
-    const write = overlay.issue(pollId, { maybeFrom: Option.some(answerB), to: answerA })
+    const write = overlay.issue(pollId, {
+      maybeFrom: Option.some(answerB),
+      to: answerA
+    })
     overlay.received(choice(6, { countA: 2, countB: 2 }))
     overlay.drop(write)
     assert.deepStrictEqual(counts(overlay.view(pollId)), [[2, 2], 4])
@@ -81,9 +96,15 @@ describe("Optimistic poll results", () => {
   it("follows queued changes of mind, each against the snapshots that predate it", () => {
     const overlay = new ResultsOverlay()
     overlay.received(choice(5, { countA: 0, countB: 0 }))
-    const first = overlay.issue(pollId, { maybeFrom: Option.none(), to: answerA })
+    const first = overlay.issue(pollId, {
+      maybeFrom: Option.none(),
+      to: answerA
+    })
     overlay.confirm(first, 6)
-    const second = overlay.issue(pollId, { maybeFrom: Option.none(), to: answerB })
+    const second = overlay.issue(pollId, {
+      maybeFrom: Option.none(),
+      to: answerB
+    })
     assert.deepStrictEqual(counts(overlay.view(pollId)), [[0, 1], 1])
 
     overlay.confirm(second, 7)
@@ -103,7 +124,10 @@ describe("Optimistic poll results", () => {
       ],
       total: 3
     }
-    const changed = withResponseChanged(hidden, { maybeFrom: Option.none(), to: answerA })
+    const changed = withResponseChanged(hidden, {
+      maybeFrom: Option.none(),
+      to: answerA
+    })
     assert.deepStrictEqual(changed.options, hidden.options)
     assert.strictEqual(changed.total, 4)
   })

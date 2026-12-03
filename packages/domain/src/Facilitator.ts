@@ -11,9 +11,11 @@ export const Facilitator = Schema.Struct({
 export type Facilitator = typeof Facilitator.Type
 
 /** The Facilitator making the current request, provided by `FacilitatorAuthorization`. */
-export class CurrentFacilitator extends Context.Service<CurrentFacilitator, Facilitator>()(
-  "workshop/CurrentFacilitator"
-) {}
+export class CurrentFacilitator
+  extends Context.Service<CurrentFacilitator, Facilitator>()(
+    "workshop/CurrentFacilitator"
+  )
+{}
 
 /** Fails with `Unauthorized` unless the request comes from a Facilitator. */
 export class FacilitatorAuthorization extends HttpApiMiddleware.Service<

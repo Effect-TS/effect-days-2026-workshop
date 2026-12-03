@@ -14,7 +14,11 @@ import {
   wordResults,
   wordsId
 } from "../../../../testing/Samples.ts"
-import { HideEntry, PresenterPageMessage, PresenterPageNoDeps } from "./PresenterPage.ts"
+import {
+  HideEntry,
+  PresenterPageMessage,
+  PresenterPageNoDeps
+} from "./PresenterPage.ts"
 
 // The join screen shows the page's own origin.
 beforeAll(() => {
@@ -24,11 +28,16 @@ afterAll(() => {
   vi.unstubAllGlobals()
 })
 
-const presenting = Effect.fnUntraced(function*(snapshot: PresenterSnapshot = presenter()) {
-  const s = yield* HtmlScene.make(PresenterPageNoDeps, { presentationId })
+const presenting = Effect.fnUntraced(
+  function*(snapshot: PresenterSnapshot = presenter()) {
+    const s = yield* HtmlScene.make(PresenterPageNoDeps, { presentationId })
 
-  return s.loaded("presentations", [presentation]).loaded("presenter", Option.some(snapshot))
-})
+    return s.loaded("presentations", [presentation]).loaded(
+      "presenter",
+      Option.some(snapshot)
+    )
+  }
+)
 
 describe("PresenterPage", () => {
   it.effect("starts on the join screen, with the join URL and its QR code", () =>
@@ -37,14 +46,20 @@ describe("PresenterPage", () => {
       const url = "https://workshop.example/join?code=effect-days"
       s.expect(Locator.text("Join on your phone")).toExist()
         .expect(Locator.text(url)).toExist()
-        .expect(HtmlLocator.role("img", { name: `QR code for ${url}` })).toExist()
-        .expect(Locator.text("← → Poll · J join screen · R reveal results · F full screen")).toExist()
+        .expect(HtmlLocator.role("img", { name: `QR code for ${url}` }))
+        .toExist()
+        .expect(
+          Locator.text(
+            "← → Poll · J join screen · R reveal results · F full screen"
+          )
+        ).toExist()
     }))
 
   it.effect("shows the Active Poll's question and live results", () =>
     Effect.gen(function*() {
       const s = yield* presenting(presenter({ activePoll: results() }))
-      s.expect(HtmlLocator.role("heading", { name: favourite.question })).toExist()
+      s.expect(HtmlLocator.role("heading", { name: favourite.question }))
+        .toExist()
         .expect(Locator.text("Join on your phone")).toBeAbsent()
     }))
 
@@ -55,7 +70,9 @@ describe("PresenterPage", () => {
         .expectExact(HideEntry.make({ pollId: wordsId, text: "fun" }))
         .resolve(
           HideEntry,
-          PresenterPageMessage.FailedHideEntry({ failure: ActionFailure.Refused({ message: "Poll not found" }) })
+          PresenterPageMessage.FailedHideEntry({
+            failure: ActionFailure.Refused({ message: "Poll not found" })
+          })
         )
         .expect(Locator.text("Poll not found")).toExist()
     }))
@@ -77,6 +94,8 @@ describe("PresenterPage", () => {
       const s = yield* presenting()
       s.loadFailed("presenter", unreachable)
         .expect(Locator.text("Join on your phone")).toExist()
-        .expect(HtmlLocator.role("status")).toHaveText(`${unreachable.message} Showing what last loaded.`)
+        .expect(HtmlLocator.role("status")).toHaveText(
+          `${unreachable.message} Showing what last loaded.`
+        )
     }))
 })

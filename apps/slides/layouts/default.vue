@@ -8,11 +8,14 @@ const { $page, $nav } = useSlideContext()
 <template>
   <div class="slidev-layout frame">
     <div class="frame-rails" aria-hidden="true"></div>
-    <div class="cover-columns" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    <div class="cover-columns" aria-hidden="true">
+      <i></i><i></i><i></i><i></i><i></i><i></i>
+    </div>
     <div class="cover-glow" aria-hidden="true"></div>
     <header class="frame-header">
       <EffectLogo />
-      <span class="frame-title">Effect Days 2026 <span>·</span> Afternoon Workshop</span>
+      <span class="frame-title"
+      >Effect Days 2026 <span>·</span> Afternoon Workshop</span>
       <span class="frame-page">{{ String($page).padStart(2, "0") }}<span>
           / {{ String($nav.total).padStart(2, "0") }}</span></span>
     </header>

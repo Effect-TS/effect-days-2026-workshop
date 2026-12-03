@@ -51,21 +51,40 @@ export const authenticate = <S, E, R>(
   }).pipe(
     Effect.tapError((cause) =>
       Effect.logError("Authentication could not be checked", cause).pipe(
-        Effect.annotateLogs({ [Telemetry.Attr.authGate]: gate, [Telemetry.Attr.authReason]: "unavailable" })
+        Effect.annotateLogs({
+          [Telemetry.Attr.authGate]: gate,
+          [Telemetry.Attr.authReason]: "unavailable"
+        })
       )
     ),
-    Effect.withSpan(`Auth.${gate}`, { attributes: { [Telemetry.Attr.authGate]: gate } }),
+    Effect.withSpan(`Auth.${gate}`, {
+      attributes: { [Telemetry.Attr.authGate]: gate }
+    }),
     Effect.catch(() =>
-      Effect.as(Telemetry.count(Telemetry.authFailures, { gate, reason: "unavailable" }), Option.none())
+      Effect.as(
+        Telemetry.count(Telemetry.authFailures, {
+          gate,
+          reason: "unavailable"
+        }),
+        Option.none()
+      )
     )
   )
 
 /** A short, stable, non-reversible id for a Facilitator: the first 12 hex digits of the email's SHA-256. */
-export const facilitatorId = (email: string): Effect.Effect<string, never, Digest.Digest> =>
+export const facilitatorId = (
+  email: string
+): Effect.Effect<string, never, Digest.Digest> =>
   Effect.flatMap(
     Digest.Digest,
     (digest) =>
-      Effect.map(digest.digestHex(Digest.sha256, encoder.encode(email.trim().toLowerCase())), (hex) => hex.slice(0, 12))
+      Effect.map(
+        digest.digestHex(
+          Digest.sha256,
+          encoder.encode(email.trim().toLowerCase())
+        ),
+        (hex) => hex.slice(0, 12)
+      )
   )
 
 // -----------------------------------------------------------------------------
@@ -75,10 +94,18 @@ export const facilitatorId = (email: string): Effect.Effect<string, never, Diges
 const encoder = new TextEncoder()
 
 /** Records a rejected request: on the current span, in `workshop.auth.failures` and as a Warning log. */
-export const rejected = Effect.fnUntraced(function*(gate: AuthGate, reason: AuthReason) {
-  yield* Effect.annotateCurrentSpan({ [Telemetry.Attr.authResult]: "rejected", [Telemetry.Attr.authReason]: reason })
-  yield* Telemetry.count(Telemetry.authFailures, { gate, reason })
-  yield* Effect.logWarning("Authentication rejected").pipe(
-    Effect.annotateLogs({ [Telemetry.Attr.authGate]: gate, [Telemetry.Attr.authReason]: reason })
-  )
-})
+export const rejected = Effect.fnUntraced(
+  function*(gate: AuthGate, reason: AuthReason) {
+    yield* Effect.annotateCurrentSpan({
+      [Telemetry.Attr.authResult]: "rejected",
+      [Telemetry.Attr.authReason]: reason
+    })
+    yield* Telemetry.count(Telemetry.authFailures, { gate, reason })
+    yield* Effect.logWarning("Authentication rejected").pipe(
+      Effect.annotateLogs({
+        [Telemetry.Attr.authGate]: gate,
+        [Telemetry.Attr.authReason]: reason
+      })
+    )
+  }
+)

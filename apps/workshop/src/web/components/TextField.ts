@@ -24,12 +24,20 @@ export const TextField = <M, R = never>(
   return Field(h, {
     key: options.key,
     view: (field) =>
-      field.root(h.div.class(options.hiddenLabel === true ? "contents" : "flex flex-col gap-1.5")).children(
-        field.label(h.label.class(options.hiddenLabel === true ? "sr-only" : label)).children(options.label),
+      field.root(
+        h.div.class(
+          options.hiddenLabel === true ? "contents" : "flex flex-col gap-1.5"
+        )
+      ).children(
+        field.label(
+          h.label.class(options.hiddenLabel === true ? "sr-only" : label)
+        ).children(options.label),
         Input(h, {
           element: field.control(options.element ?? h.input),
           props: { value: options.value },
-          onUpdate: onUpdate === undefined ? undefined : ({ value }) => onUpdate(value)
+          onUpdate: onUpdate === undefined
+            ? undefined
+            : ({ value }) => onUpdate(value)
         })
           .attr("type", "text")
           .attr("readonly", onUpdate === undefined ? "" : undefined)

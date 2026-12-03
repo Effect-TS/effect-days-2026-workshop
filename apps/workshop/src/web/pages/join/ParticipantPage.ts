@@ -21,7 +21,10 @@ import { AsyncResult } from "effect/reactivity"
 import { Command, Component, Router, UiSchema, UiStruct } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { Form } from "effect/ui/kit"
-import { ApiClient, failingWithActionFailure } from "../../api/services/ApiClient.ts"
+import {
+  ApiClient,
+  failingWithActionFailure
+} from "../../api/services/ApiClient.ts"
 import { LiveStream } from "../../live/services/LiveStream.ts"
 import { ParticipantWrites } from "../../participants/services/ParticipantWrites.ts"
 import { expectedResponse } from "../../results/services/ResultsOverlay.ts"
@@ -50,7 +53,9 @@ export type JoinAttempt = typeof JoinAttempt.Type
 export const ParticipantPageModel = Schema.Struct({
   join: JoinAttempt,
   /** The Word Cloud entry being typed, and the Poll it's for. None shows the saved entry. */
-  maybeEntryDraft: Schema.Option(Schema.Struct({ pollId: PollId, text: Schema.String })),
+  maybeEntryDraft: Schema.Option(
+    Schema.Struct({ pollId: PollId, text: Schema.String })
+  ),
   /** The Poll whose answer form the Participant reopened to change their Response. */
   maybeEditing: Schema.Option(PollId),
   /** Why the last answer didn't count. */
@@ -74,10 +79,12 @@ export type ParticipantPageMessage = typeof ParticipantPageMessage.Type
  * Joins with `joinCode`, setting the Participant cookie. The `web.join` span
  * records why joining failed as `workshop.outcome`, never the code.
  */
-export class JoinWithCode extends Command.Service<JoinWithCode>()("join/JoinWithCode", {
-  args: { joinCode: Schema.String },
-  success: ParticipantPageMessage
-}) {
+export class JoinWithCode
+  extends Command.Service<JoinWithCode>()("join/JoinWithCode", {
+    args: { joinCode: Schema.String },
+    success: ParticipantPageMessage
+  })
+{
   static readonly layer = this.toLayer(
     Effect.gen(function*() {
       const { client } = yield* ApiClient
@@ -111,12 +118,18 @@ export class Respond extends Command.Service<Respond>()("join/Respond", {
   error: ActionFailure,
   mode: "queue",
   optimistic: ({ pollId, response }) => [
-    LiveParticipant.patch({}, (view) =>
-      ParticipantView.is("Joined")(view) && view.snapshot.activePoll?.id === pollId
-        ? ParticipantView.Joined({
-          snapshot: UiStruct.evolve(view.snapshot, { response: expectedResponse(pollId, response) })
-        })
-        : view)
+    LiveParticipant.patch(
+      {},
+      (view) =>
+        ParticipantView.is("Joined")(view) &&
+          view.snapshot.activePoll?.id === pollId
+          ? ParticipantView.Joined({
+            snapshot: UiStruct.evolve(view.snapshot, {
+              response: expectedResponse(pollId, response)
+            })
+          })
+          : view
+    )
   ]
 }) {
   static readonly layer = this.toLayer(
@@ -126,41 +139,68 @@ export class Respond extends Command.Service<Respond>()("join/Respond", {
       const results = yield* ResultsWrites
 
       return ({ pollId, response }) =>
-        client.participant.respond({ params: { pollId }, payload: response }).pipe(
-          results.track(pollId, { maybeFrom: writes.serverResponse(), to: expectedResponse(pollId, response) }),
-          Effect.tap((snapshot) => Effect.sync(() => writes.record(snapshot))),
-          failingWithActionFailure,
-          annotated(
-            "text" in response
-              ? { [Attr.pollId]: pollId, [Attr.pollKind]: "wordCloud", [Attr.entryLength]: response.text.length }
-              : { [Attr.pollId]: pollId, [Attr.pollKind]: "multipleChoice" }
+        client.participant.respond({ params: { pollId }, payload: response })
+          .pipe(
+            results.track(pollId, {
+              maybeFrom: writes.serverResponse(),
+              to: expectedResponse(pollId, response)
+            }),
+            Effect.tap((snapshot) =>
+              Effect.sync(() => writes.record(snapshot))
+            ),
+            failingWithActionFailure,
+            annotated(
+              "text" in response
+                ? {
+                  [Attr.pollId]: pollId,
+                  [Attr.pollKind]: "wordCloud",
+                  [Attr.entryLength]: response.text.length
+                }
+                : { [Attr.pollId]: pollId, [Attr.pollKind]: "multipleChoice" }
+            )
           )
-        )
     })
   )
 }
 
 /** Runs {@link Respond}, reporting back for `pollId`. */
-const respond = ({ pollId, response }: { readonly pollId: PollId; readonly response: ResponseInput }) =>
+const respond = (
+  { pollId, response }: {
+    readonly pollId: PollId
+    readonly response: ResponseInput
+  }
+) =>
   Respond.make({ pollId, response }).pipe(
     Command.match({
       onSuccess: () => ParticipantPageMessage.SucceededRespond({ pollId }),
-      onFailure: (failure) => ParticipantPageMessage.FailedRespond({ pollId, failure })
+      onFailure: (failure) =>
+        ParticipantPageMessage.FailedRespond({ pollId, failure })
     })
   )
 
 /** The Participant's snapshot while they're joined. */
-const joinedSnapshot = (view: ParticipantView): Option.Option<ParticipantSnapshot> =>
-  ParticipantView.is("Joined")(view) ? Option.some(view.snapshot) : Option.none()
+const joinedSnapshot = (
+  view: ParticipantView
+): Option.Option<ParticipantSnapshot> =>
+  ParticipantView.is("Joined")(view)
+    ? Option.some(view.snapshot)
+    : Option.none()
 
 /** True when the Participant has answered the Active Poll and isn't changing their answer: the page shows results. */
 const showsResults = (
-  { poll, snapshot }: { readonly poll: ParticipantPoll; readonly snapshot: ParticipantSnapshot },
+  { poll, snapshot }: {
+    readonly poll: ParticipantPoll
+    readonly snapshot: ParticipantSnapshot
+  },
   model: ParticipantPageModel
-): boolean => snapshot.response?.pollId === poll.id && !Option.contains(model.maybeEditing, poll.id)
+): boolean =>
+  snapshot.response?.pollId === poll.id &&
+  !Option.contains(model.maybeEditing, poll.id)
 
-const INVALID_LINK = "This link isn't valid. Scan the QR code on the screen again."
-const SIGNED_OUT = "The Join Code has changed. Scan the QR code on the screen again."
+const INVALID_LINK =
+  "This link isn't valid. Scan the QR code on the screen again."
+const SIGNED_OUT =
+  "The Join Code has changed. Scan the QR code on the screen again."
 
 const ParticipantPageDef = Html.component({
   name: "ParticipantPage",
@@ -171,7 +211,9 @@ const ParticipantPageDef = Html.component({
     // Waits for a join with the URL's code, so the cookie it sets is the one read.
     participant: {
       query: LiveParticipant,
-      args: ({ model }) => (JoinAttempt.is("Settled")(model.join) ? {} : undefined)
+      args: (
+        { model }
+      ) => (JoinAttempt.is("Settled")(model.join) ? {} : undefined)
     },
     results: {
       query: LiveResults,
@@ -189,13 +231,21 @@ const ParticipantPageDef = Html.component({
 })
 
 const invalidLink = ParticipantPageDef.fragment((h, notice: string) =>
-  h.div.class("card").children(h.h2("Can't join"), h.p.class("notice").children(notice))
+  h.div.class("card").children(
+    h.h2("Can't join"),
+    h.p.class("notice").children(notice)
+  )
 )
 
 const waiting = ParticipantPageDef.fragment((h) =>
   h.div
     .class("card waiting")
-    .children(h.h2("You're in"), h.p.class("notice").children("Waiting for the next Poll. Keep this page open."))
+    .children(
+      h.h2("You're in"),
+      h.p.class("notice").children(
+        "Waiting for the next Poll. Keep this page open."
+      )
+    )
 )
 
 const optionsForm = ParticipantPageDef.fragment((h, { poll, snapshot }: {
@@ -217,12 +267,18 @@ const optionsForm = ParticipantPageDef.fragment((h, { poll, snapshot }: {
       Array.map(poll.options, (option) =>
         ChoiceToggle(h, {
           pressed: Option.contains(maybeChosen, option.id),
-          onPress: ParticipantPageMessage.ToggledOption({ pollId: poll.id, optionId: option.id })
+          onPress: ParticipantPageMessage.ToggledOption({
+            pollId: poll.id,
+            optionId: option.id
+          })
         }).children(option.label))
     ),
     Option.match(maybeChosenLabel, {
       onNone: () => h.p.class("notice").children("Tap an option to answer."),
-      onSome: (label) => h.p.class("notice").children(`Your answer: ${label}. Tap another option to change it.`)
+      onSome: (label) =>
+        h.p.class("notice").children(
+          `Your answer: ${label}. Tap another option to change it.`
+        )
     })
   )
 })
@@ -236,7 +292,10 @@ const entryForm = ParticipantPageDef.fragment((h, { model, poll, snapshot }: {
     Option.filter((response) => response.pollId === poll.id),
     Option.flatMapNullishOr((response) => response.text)
   )
-  const text = Option.filter(model.maybeEntryDraft, (draft) => draft.pollId === poll.id).pipe(
+  const text = Option.filter(
+    model.maybeEntryDraft,
+    (draft) => draft.pollId === poll.id
+  ).pipe(
     Option.map((draft) => draft.text),
     Option.orElse(() => maybeSaved),
     Option.getOrElse(() => "")
@@ -245,24 +304,32 @@ const entryForm = ParticipantPageDef.fragment((h, { model, poll, snapshot }: {
   return h.div.class("card").children(
     h.h2(poll.question),
     Form(h, {
-      onEmit: () => ParticipantPageMessage.SubmittedEntryForm({ pollId: poll.id, text }),
+      onEmit: () =>
+        ParticipantPageMessage.SubmittedEntryForm({ pollId: poll.id, text }),
       view: (form) =>
         form.root(h.form.class("entry-form")).children(
           CardTextField(h, {
             key: "entry",
             label: "Your answer",
             value: text,
-            onUpdate: (value) => ParticipantPageMessage.UpdatedEntry({ pollId: poll.id, text: value }),
+            onUpdate: (value) =>
+              ParticipantPageMessage.UpdatedEntry({
+                pollId: poll.id,
+                text: value
+              }),
             element: h.input
               .attr("maxlength", String(MAX_ENTRY_LENGTH))
               .attr("autocomplete", "off")
               .attr("placeholder", "Type a short answer")
           }),
-          CardButton(h, { variant: "primary", type: "submit" }).children(Option.isNone(maybeSaved) ? "Send" : "Update")
+          CardButton(h, { variant: "primary", type: "submit" }).children(
+            Option.isNone(maybeSaved) ? "Send" : "Update"
+          )
         )
     }),
     Option.match(maybeSaved, {
-      onNone: () => h.p.class("notice").children(`Up to ${MAX_ENTRY_LENGTH} characters.`),
+      onNone: () =>
+        h.p.class("notice").children(`Up to ${MAX_ENTRY_LENGTH} characters.`),
       onSome: (saved) => h.p.class("notice").children(`Your answer: ${saved}.`)
     })
   )
@@ -274,7 +341,10 @@ const resultsCard = ParticipantPageDef.fragment((h, { poll, snapshot }: {
 }) => {
   const answerLabel = poll.kind === "wordCloud"
     ? snapshot.response?.text
-    : Array.findFirst(poll.options, (option) => option.id === snapshot.response?.optionId).pipe(
+    : Array.findFirst(
+      poll.options,
+      (option) => option.id === snapshot.response?.optionId
+    ).pipe(
       Option.map((option) => option.label),
       Option.getOrUndefined
     )
@@ -283,7 +353,9 @@ const resultsCard = ParticipantPageDef.fragment((h, { poll, snapshot }: {
     results.hidden
       ? h.div.children(
         ResultsView(h, results),
-        h.p.class("notice").children("Results show here once the Facilitator reveals them.")
+        h.p.class("notice").children(
+          "Results show here once the Facilitator reveals them."
+        )
       )
       : ResultsView(h, results)
 
@@ -292,15 +364,18 @@ const resultsCard = ParticipantPageDef.fragment((h, { poll, snapshot }: {
     h.p.class("notice").children(`Your answer: ${answerLabel ?? ""}`),
     matchLoadable(h.queries.results, {
       onLoading: () => h.p.class("notice").children("Loading results..."),
-      onFailure: (message) => h.p.class("notice").attr("role", "alert").children(message),
+      onFailure: (message) =>
+        h.p.class("notice").attr("role", "alert").children(message),
       onValue: Option.match({
-        onNone: () => h.p.class("notice").children("This Poll's results aren't available."),
+        onNone: () =>
+          h.p.class("notice").children("This Poll's results aren't available."),
         onSome: results
       })
     }),
     Option.match(refreshFailure(h.queries.results), {
       onNone: () => null,
-      onSome: (message) => h.p.class("notice").attr("role", "status").children(staleText(message))
+      onSome: (message) =>
+        h.p.class("notice").attr("role", "status").children(staleText(message))
     }),
     h.div.class("actions").children(
       CardButton(h, {
@@ -357,33 +432,44 @@ export const ParticipantPageNoDeps = ParticipantPageDef.make({
 
     return Option.match(Option.fromUndefinedOr($.props.route.search.code), {
       onNone: () => model(JoinAttempt.Settled()),
-      onSome: (joinCode) => $.set(model(JoinAttempt.Joining())).run(JoinWithCode.make({ joinCode }))
+      onSome: (joinCode) =>
+        $.set(model(JoinAttempt.Joining())).run(JoinWithCode.make({ joinCode }))
     })
   },
   update: {
     // Drops the code from the address bar, so reloading later reuses the cookie.
     SucceededJoinWithCode: ($) =>
       $.evolve({ join: JoinAttempt.Settled() }).run(
-        Router.patchSearch(AppRoute, $.props.route, { code: undefined }).pipe(Command.asNoop)
+        Router.patchSearch(AppRoute, $.props.route, { code: undefined }).pipe(
+          Command.asNoop
+        )
       ),
 
     FailedJoinWithCode: ($) => $.evolve({ join: JoinAttempt.Refused() }),
 
     ToggledOption: ($, { optionId, pollId }) =>
-      $.evolve({ maybeEditing: Option.none(), maybeFailure: Option.none() }).run(
-        respond({ pollId, response: { optionId } })
-      ),
+      $.evolve({ maybeEditing: Option.none(), maybeFailure: Option.none() })
+        .run(
+          respond({ pollId, response: { optionId } })
+        ),
 
     UpdatedEntry: ($, { pollId, text }) =>
-      $.evolve({ maybeEntryDraft: Option.some({ pollId, text }), maybeFailure: Option.none() }),
+      $.evolve({
+        maybeEntryDraft: Option.some({ pollId, text }),
+        maybeFailure: Option.none()
+      }),
 
     SubmittedEntryForm: ($, { pollId, text }) =>
-      $.evolve({ maybeEditing: Option.none(), maybeFailure: Option.none() }).run(
-        respond({ pollId, response: { text } })
-      ),
+      $.evolve({ maybeEditing: Option.none(), maybeFailure: Option.none() })
+        .run(
+          respond({ pollId, response: { text } })
+        ),
 
     ClickedChangeAnswer: ($, { pollId }) =>
-      $.evolve({ maybeEditing: Option.some(pollId), maybeFailure: Option.none() }),
+      $.evolve({
+        maybeEditing: Option.some(pollId),
+        maybeFailure: Option.none()
+      }),
 
     SucceededRespond: ($, { pollId }) =>
       $.evolve({
@@ -392,19 +478,27 @@ export const ParticipantPageNoDeps = ParticipantPageDef.make({
 
     // Back to the form, where the answer the server kept shows.
     FailedRespond: ($, { failure, pollId }) =>
-      $.evolve({ maybeEditing: Option.some(pollId), maybeFailure: Option.some(failure) })
+      $.evolve({
+        maybeEditing: Option.some(pollId),
+        maybeFailure: Option.some(failure)
+      })
   },
   view: (h, model) => {
     // Once this device isn't a Participant, a Response's error is moot.
     const refused = JoinAttempt.is("Refused")(model.join)
     const joined = !refused &&
-      Option.isSome(AsyncResult.value(h.queries.participant).pipe(Option.flatMap(joinedSnapshot)))
+      Option.isSome(
+        AsyncResult.value(h.queries.participant).pipe(
+          Option.flatMap(joinedSnapshot)
+        )
+      )
 
     const body = refused
       ? invalidLink(h, INVALID_LINK)
       : matchLoadable(h.queries.participant, {
         onLoading: () => h.div.class("card").children("Loading..."),
-        onFailure: (message) => h.div.class("card").attr("role", "alert").children(message),
+        onFailure: (message) =>
+          h.div.class("card").attr("role", "alert").children(message),
         onValue: (view) => participantView(h, { view, model })
       })
 
@@ -414,12 +508,19 @@ export const ParticipantPageNoDeps = ParticipantPageDef.make({
         h.header.class("header").children(h.h1("Effect Days Workshop")),
         Option.match(Option.filter(model.maybeFailure, () => joined), {
           onNone: () => null,
-          onSome: (failure) => h.div.class("error").children(actionFailureText(failure))
+          onSome: (failure) =>
+            h.div.class("error").children(actionFailureText(failure))
         }),
-        Option.match(Option.filter(refreshFailure(h.queries.participant), () => joined), {
-          onNone: () => null,
-          onSome: (message) => h.div.class("error").attr("role", "status").children(staleText(message))
-        }),
+        Option.match(
+          Option.filter(refreshFailure(h.queries.participant), () => joined),
+          {
+            onNone: () => null,
+            onSome: (message) =>
+              h.div.class("error").attr("role", "status").children(
+                staleText(message)
+              )
+          }
+        ),
         body
       )
   }
@@ -428,8 +529,17 @@ export const ParticipantPageNoDeps = ParticipantPageDef.make({
 export const ParticipantPage = ParticipantPageNoDeps.pipe(
   Component.provide(
     // One `ParticipantWrites` and one `ResultsWrites` behind the queries and `Respond`.
-    Layer.mergeAll(LiveParticipant.layer, LiveResults.layerWithWrites, Respond.layer, JoinWithCode.layer).pipe(
-      Layer.provide([ParticipantWrites.layer, ResultsWrites.layer, LiveStream.layer]),
+    Layer.mergeAll(
+      LiveParticipant.layer,
+      LiveResults.layerWithWrites,
+      Respond.layer,
+      JoinWithCode.layer
+    ).pipe(
+      Layer.provide([
+        ParticipantWrites.layer,
+        ResultsWrites.layer,
+        LiveStream.layer
+      ]),
       Layer.provide(ApiClient.layer)
     )
   )

@@ -14,7 +14,10 @@ import { Route } from "effect/ui"
 const PresentFlag = Schema.String.pipe(
   Schema.decodeTo(
     Schema.Literal(true),
-    SchemaTransformation.transform({ decode: () => true as const, encode: () => "" })
+    SchemaTransformation.transform({
+      decode: () => true as const,
+      encode: () => ""
+    })
   )
 )
 

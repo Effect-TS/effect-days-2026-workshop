@@ -20,7 +20,8 @@ describe("App", () => {
           AppRoute.Present({ params: { presentationId } })
         ]
       ) {
-        s.subscription("effect/ui/Router", AppMessage.ChangedRoute({ route })).expectNone()
+        s.subscription("effect/ui/Router", AppMessage.ChangedRoute({ route }))
+          .expectNone()
         assert.deepStrictEqual(s.model.route, route)
       }
     }))

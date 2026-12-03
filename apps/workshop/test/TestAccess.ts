@@ -24,7 +24,9 @@ export interface TokenOptions {
   readonly signedByStranger?: boolean | undefined
 }
 
-const SignatureLayer = Signature.layerWebCrypto.pipe(Layer.provide(SecureRandom.layerWebCrypto))
+const SignatureLayer = Signature.layerWebCrypto.pipe(
+  Layer.provide(SecureRandom.layerWebCrypto)
+)
 
 const AccessClaims = Schema.Struct({
   ...Jwt.RegisteredClaims.fields,
@@ -33,15 +35,27 @@ const AccessClaims = Schema.Struct({
 })
 
 export const makeTeam = Effect.gen(function*() {
-  const teamKeys = yield* Jwk.generateKeyPair({ algorithm: "RS256", kid: "team-key" })
-  const strangerKeys = yield* Jwk.generateKeyPair({ algorithm: "RS256", kid: "team-key" })
+  const teamKeys = yield* Jwk.generateKeyPair({
+    algorithm: "RS256",
+    kid: "team-key"
+  })
+  const strangerKeys = yield* Jwk.generateKeyPair({
+    algorithm: "RS256",
+    kid: "team-key"
+  })
   const teamSigningKey = yield* Jwk.importPrivate(teamKeys.privateKey, "RS256")
-  const strangerSigningKey = yield* Jwk.importPrivate(strangerKeys.privateKey, "RS256")
+  const strangerSigningKey = yield* Jwk.importPrivate(
+    strangerKeys.privateKey,
+    "RS256"
+  )
 
   const identity = FacilitatorIdentity.CloudflareAccessIdentityLayer({
     teamDomain: TEAM_DOMAIN,
     audience: AUDIENCE
-  }).pipe(Layer.provide(Jwks.layerLocal({ keys: [teamKeys.publicKey] })), Layer.provide(SignatureLayer))
+  }).pipe(
+    Layer.provide(Jwks.layerLocal({ keys: [teamKeys.publicKey] })),
+    Layer.provide(SignatureLayer)
+  )
 
   const signToken = Effect.fnUntraced(
     function*(options: TokenOptions) {

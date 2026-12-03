@@ -56,22 +56,34 @@ export const presentation: Presentation = {
   polls: [favourite, words]
 }
 
-export const otherPresentation: Presentation = { id: otherPresentationId, title: "Lightning talks", polls: [] }
+export const otherPresentation: Presentation = {
+  id: otherPresentationId,
+  title: "Lightning talks",
+  polls: []
+}
 
-export const results = (overrides: Partial<ResultsSnapshot> = {}): ResultsSnapshot => ({
+export const results = (
+  overrides: Partial<ResultsSnapshot> = {}
+): ResultsSnapshot => ({
   pollId: favouriteId,
   status: "active",
   kind: "multipleChoice",
   question: favourite.question,
   hidden: false,
-  options: [{ id: yesId, label: "Yes", count: 3 }, { id: noId, label: "No", count: 1 }],
+  options: [{ id: yesId, label: "Yes", count: 3 }, {
+    id: noId,
+    label: "No",
+    count: 1
+  }],
   entries: [],
   total: 4,
   revision: 5,
   ...overrides
 })
 
-export const wordResults = (overrides: Partial<ResultsSnapshot> = {}): ResultsSnapshot => ({
+export const wordResults = (
+  overrides: Partial<ResultsSnapshot> = {}
+): ResultsSnapshot => ({
   pollId: wordsId,
   status: "active",
   kind: "wordCloud",
@@ -84,7 +96,9 @@ export const wordResults = (overrides: Partial<ResultsSnapshot> = {}): ResultsSn
   ...overrides
 })
 
-export const presenter = (overrides: Partial<PresenterSnapshot> = {}): PresenterSnapshot => ({
+export const presenter = (
+  overrides: Partial<PresenterSnapshot> = {}
+): PresenterSnapshot => ({
   presentationId,
   joinCode: "effect-days",
   activePoll: null,
@@ -93,8 +107,15 @@ export const presenter = (overrides: Partial<PresenterSnapshot> = {}): Presenter
 })
 
 /** A Participant's snapshot with `favourite` active and no answer yet. */
-export const participantSnapshot = (overrides: Partial<ParticipantSnapshot> = {}): ParticipantSnapshot => ({
-  activePoll: { id: favouriteId, kind: "multipleChoice", question: favourite.question, options: favourite.options },
+export const participantSnapshot = (
+  overrides: Partial<ParticipantSnapshot> = {}
+): ParticipantSnapshot => ({
+  activePoll: {
+    id: favouriteId,
+    kind: "multipleChoice",
+    question: favourite.question,
+    options: favourite.options
+  },
   response: null,
   revision: 5,
   ...overrides

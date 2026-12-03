@@ -12,8 +12,22 @@
  * every Participant call (`JoinCodeChanged`), so changing the Join Code signs
  * every Participant out.
  */
-import { type InvalidJoinCode, JoinCodeVersion, Participant, ParticipantId } from "@workshop/domain"
-import { Clock, Context, Duration, Effect, Layer, Option, Redacted, Result } from "effect"
+import {
+  type InvalidJoinCode,
+  JoinCodeVersion,
+  Participant,
+  ParticipantId
+} from "@workshop/domain"
+import {
+  Clock,
+  Context,
+  Duration,
+  Effect,
+  Layer,
+  Option,
+  Redacted,
+  Result
+} from "effect"
 import { Mac, SecureRandom } from "effect/crypto"
 import { Base64Url } from "effect/encoding"
 import { HttpEffect, HttpServerRequest, HttpServerResponse } from "effect/http"
@@ -35,7 +49,11 @@ export class ParticipantIdentity extends Context.Service<
      */
     readonly join: (
       joinCode: string
-    ) => Effect.Effect<Participant, InvalidJoinCode, HttpServerRequest.HttpServerRequest>
+    ) => Effect.Effect<
+      Participant,
+      InvalidJoinCode,
+      HttpServerRequest.HttpServerRequest
+    >
     /**
      * The Participant making `request`, or why not: the cookie is `missing`,
      * `malformed`, `invalid` (tampered with or signed with another key) or
@@ -52,84 +70,113 @@ export const make = Effect.gen(function*() {
   const room = yield* WorkshopRoom
   const mac = yield* Mac.Mac
   const random = yield* SecureRandom.SecureRandom
-  const key = yield* Mac.key(Mac.hmacSha256, encoder.encode(Redacted.value(config.participantCookieKey))).pipe(
+  const key = yield* Mac.key(
+    Mac.hmacSha256,
+    encoder.encode(Redacted.value(config.participantCookieKey))
+  ).pipe(
     Effect.orDie
   )
   const lifetimeMillis = Duration.toMillis(PARTICIPANT_COOKIE_LIFETIME)
 
-  const sign = (payload: string) => mac.sign(key, encoder.encode(payload)).pipe(Effect.map(Base64Url.encode))
+  const sign = (payload: string) =>
+    mac.sign(key, encoder.encode(payload)).pipe(Effect.map(Base64Url.encode))
 
-  const join = Effect.fn("ParticipantIdentity.join")(function*(joinCode: string) {
-    const joinCodeVersion = yield* room
-      .verifyJoinCode(joinCode)
-      .pipe(Effect.tapError(() => Telemetry.count(Telemetry.joins, { outcome: "InvalidJoinCode", returning: "false" })))
+  const join = Effect.fn("ParticipantIdentity.join")(
+    function*(joinCode: string) {
+      const joinCodeVersion = yield* room
+        .verifyJoinCode(joinCode)
+        .pipe(Effect.tapError(() =>
+          Telemetry.count(Telemetry.joins, {
+            outcome: "InvalidJoinCode",
+            returning: "false"
+          })
+        ))
 
-    // A device that is already a Participant (scanning the QR code again, or
-    // joining again after the Join Code changed) stays the same Participant.
-    const existing = yield* identify(yield* HttpServerRequest.HttpServerRequest)
-    const returning = Result.isSuccess(existing)
-    const participantId = returning ? existing.success.id : ParticipantId.make(yield* random.uuidV4())
+      // A device that is already a Participant (scanning the QR code again, or
+      // joining again after the Join Code changed) stays the same Participant.
+      const existing = yield* identify(
+        yield* HttpServerRequest.HttpServerRequest
+      )
+      const returning = Result.isSuccess(existing)
+      const participantId = returning
+        ? existing.success.id
+        : ParticipantId.make(yield* random.uuidV4())
 
-    yield* Effect.annotateCurrentSpan({
-      [Telemetry.Attr.participantId]: participantId,
-      [Telemetry.Attr.joinReturning]: returning,
-      [Telemetry.Attr.joinCodeVersion]: joinCodeVersion
-    })
-    yield* Telemetry.count(Telemetry.joins, { outcome: "joined", returning: String(returning) })
+      yield* Effect.annotateCurrentSpan({
+        [Telemetry.Attr.participantId]: participantId,
+        [Telemetry.Attr.joinReturning]: returning,
+        [Telemetry.Attr.joinCodeVersion]: joinCodeVersion
+      })
+      yield* Telemetry.count(Telemetry.joins, {
+        outcome: "joined",
+        returning: String(returning)
+      })
 
-    const expiresAt = (yield* Clock.currentTimeMillis) + lifetimeMillis
-    const payload = `${participantId}.${expiresAt}.${joinCodeVersion}`
-    const value = `${payload}.${yield* sign(payload).pipe(Effect.orDie)}`
-    yield* HttpEffect.appendPreResponseHandler((_request, response) =>
-      Effect.orDie(
-        HttpServerResponse.setCookie(response, PARTICIPANT_COOKIE, value, {
-          httpOnly: true,
-          secure: true,
-          sameSite: "lax",
-          path: "/",
-          maxAge: PARTICIPANT_COOKIE_LIFETIME
+      const expiresAt = (yield* Clock.currentTimeMillis) + lifetimeMillis
+      const payload = `${participantId}.${expiresAt}.${joinCodeVersion}`
+      const value = `${payload}.${yield* sign(payload).pipe(Effect.orDie)}`
+      yield* HttpEffect.appendPreResponseHandler((_request, response) =>
+        Effect.orDie(
+          HttpServerResponse.setCookie(response, PARTICIPANT_COOKIE, value, {
+            httpOnly: true,
+            secure: true,
+            sameSite: "lax",
+            path: "/",
+            maxAge: PARTICIPANT_COOKIE_LIFETIME
+          })
+        )
+      )
+
+      return Participant.make({ id: participantId, joinCodeVersion })
+    }
+  )
+
+  const identify = Effect.fnUntraced(
+    function*(request: HttpServerRequest.HttpServerRequest) {
+      const cookie = request.cookies[PARTICIPANT_COOKIE]
+      if (cookie === undefined || cookie.length === 0) {
+        return Result.fail<Auth.AuthReason>("missing")
+      }
+
+      const maybeParsed = parseCookie(cookie)
+      if (Option.isNone(maybeParsed)) {
+        return Result.fail<Auth.AuthReason>("malformed")
+      }
+
+      const { participantId, expiresAt, joinCodeVersion, tag } =
+        maybeParsed.value
+      if (
+        !(yield* mac.verify(
+          key,
+          tag,
+          encoder.encode(`${participantId}.${expiresAt}.${joinCodeVersion}`)
+        ))
+      ) {
+        return Result.fail<Auth.AuthReason>("invalid")
+      }
+
+      if ((yield* Clock.currentTimeMillis) >= expiresAt) {
+        return Result.fail<Auth.AuthReason>("expired")
+      }
+
+      return Result.succeed(
+        Participant.make({
+          id: ParticipantId.make(participantId),
+          joinCodeVersion: JoinCodeVersion.make(joinCodeVersion)
         })
       )
-    )
-
-    return Participant.make({ id: participantId, joinCodeVersion })
-  })
-
-  const identify = Effect.fnUntraced(function*(request: HttpServerRequest.HttpServerRequest) {
-    const cookie = request.cookies[PARTICIPANT_COOKIE]
-    if (cookie === undefined || cookie.length === 0) {
-      return Result.fail<Auth.AuthReason>("missing")
-    }
-
-    const maybeParsed = parseCookie(cookie)
-    if (Option.isNone(maybeParsed)) {
-      return Result.fail<Auth.AuthReason>("malformed")
-    }
-
-    const { participantId, expiresAt, joinCodeVersion, tag } = maybeParsed.value
-    if (!(yield* mac.verify(key, tag, encoder.encode(`${participantId}.${expiresAt}.${joinCodeVersion}`)))) {
-      return Result.fail<Auth.AuthReason>("invalid")
-    }
-
-    if ((yield* Clock.currentTimeMillis) >= expiresAt) {
-      return Result.fail<Auth.AuthReason>("expired")
-    }
-
-    return Result.succeed(
-      Participant.make({
-        id: ParticipantId.make(participantId),
-        joinCodeVersion: JoinCodeVersion.make(joinCodeVersion)
-      })
-    )
-  }, Effect.orDie)
+    },
+    Effect.orDie
+  )
 
   return ParticipantIdentity.of({ join, identify })
 })
 
-export const ParticipantIdentityLayer = Layer.effect(ParticipantIdentity, make).pipe(
-  Layer.provide(Mac.layerWebCrypto),
-  Layer.provide(SecureRandom.layerWebCrypto)
-)
+export const ParticipantIdentityLayer = Layer.effect(ParticipantIdentity, make)
+  .pipe(
+    Layer.provide(Mac.layerWebCrypto),
+    Layer.provide(SecureRandom.layerWebCrypto)
+  )
 
 // -----------------------------------------------------------------------------
 // Helpers
@@ -167,5 +214,10 @@ function parseCookie(value: string): Option.Option<{
     return Option.none()
   }
 
-  return Option.some({ participantId, expiresAt, joinCodeVersion, tag: tag.success })
+  return Option.some({
+    participantId,
+    expiresAt,
+    joinCodeVersion,
+    tag: tag.success
+  })
 }

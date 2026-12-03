@@ -104,32 +104,43 @@ export interface WorkshopObjectShape {
   readonly createEmbedKey: () => Effect.Effect<CreatedEmbedKey>
   // @effect-diagnostics-next-line lazyEffect:off
   readonly listEmbedKeys: () => Effect.Effect<ReadonlyArray<EmbedKey>>
-  readonly revokeEmbedKey: (id: EmbedKeyId) => Effect.Effect<EmbedKey, EmbedKeyNotFound>
-  readonly verifyEmbedKey: (secret: string) => Effect.Effect<EmbedKeyVerification>
+  readonly revokeEmbedKey: (
+    id: EmbedKeyId
+  ) => Effect.Effect<EmbedKey, EmbedKeyNotFound>
+  readonly verifyEmbedKey: (
+    secret: string
+  ) => Effect.Effect<EmbedKeyVerification>
   readonly subscribeParticipant: (
     participant: Participant
   ) => Effect.Effect<Stream.Stream<ParticipantLiveMessage>, JoinCodeChanged>
-  readonly subscribePoll: (pollId: PollId) => Effect.Effect<Stream.Stream<ResultsLiveMessage>, PollNotFound>
+  readonly subscribePoll: (
+    pollId: PollId
+  ) => Effect.Effect<Stream.Stream<ResultsLiveMessage>, PollNotFound>
   readonly subscribePresentation: (
     presentationId: PresentationId
   ) => Effect.Effect<Stream.Stream<PresenterLiveMessage>, PresentationNotFound>
 }
 
-export class WorkshopObject extends Cloudflare.DurableObject<WorkshopObject, WorkshopObjectShape>()("WorkshopObject", {
-  errors: [
-    PresentationNotFound,
-    PollNotFound,
-    InvalidPoll,
-    InvalidPresentation,
-    PollHasResponses,
-    InvalidResponse,
-    PollNotActive,
-    ParticipantRemoved,
-    InvalidJoinCode,
-    JoinCodeChanged,
-    EmbedKeyNotFound
-  ]
-}) {}
+export class WorkshopObject
+  extends Cloudflare.DurableObject<WorkshopObject, WorkshopObjectShape>()(
+    "WorkshopObject",
+    {
+      errors: [
+        PresentationNotFound,
+        PollNotFound,
+        InvalidPoll,
+        InvalidPresentation,
+        PollHasResponses,
+        InvalidResponse,
+        PollNotActive,
+        ParticipantRemoved,
+        InvalidJoinCode,
+        JoinCodeChanged,
+        EmbedKeyNotFound
+      ]
+    }
+  )
+{}
 
 /** The object's implementation, provided by the Worker that hosts it. */
 export const WorkshopObjectLive = WorkshopObject.make(
@@ -160,8 +171,10 @@ export const WorkshopObjectLive = WorkshopObject.make(
         // Flushes start from the RPC call that made the change, which is where
         // `waitUntil` runs; its `RuntimeContext` requirement is only a marker.
         schedule: (effect) =>
-          // @effect-diagnostics-next-line strictEffectProvide:off
-          state.waitUntil(effect).pipe(Effect.provide(Alchemy.RuntimeContext.phantom))
+          state.waitUntil(effect).pipe(
+            // @effect-diagnostics-next-line strictEffectProvide:off
+            Effect.provide(Alchemy.RuntimeContext.phantom)
+          )
       }).pipe(Scope.provide(instanceScope))
 
       return {
@@ -197,8 +210,14 @@ export const WorkshopObjectLive = WorkshopObject.make(
           Effect.map(
             embedKeys.verify(secret),
             Result.match({
-              onSuccess: (embedKeyId): EmbedKeyVerification => ({ ok: true, embedKeyId }),
-              onFailure: (reason): EmbedKeyVerification => ({ ok: false, reason })
+              onSuccess: (embedKeyId): EmbedKeyVerification => ({
+                ok: true,
+                embedKeyId
+              }),
+              onFailure: (reason): EmbedKeyVerification => ({
+                ok: false,
+                reason
+              })
             })
           ),
         subscribeParticipant: live.participant,

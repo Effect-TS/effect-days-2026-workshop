@@ -10,7 +10,10 @@ import { Cause, Match, Schema } from "effect"
 import type { HttpClientError } from "effect/http"
 
 /** The request never got a response: the network is down, the server is unreachable, or it took too long. */
-export class ApiUnreachable extends Schema.TaggedError<ApiUnreachable, { readonly brand: unique symbol }>()(
+export class ApiUnreachable extends Schema.TaggedError<
+  ApiUnreachable,
+  { readonly brand: unique symbol }
+>()(
   "ApiUnreachable",
   {
     /** What was loading, as a noun phrase, e.g. "the Presentations". */
@@ -26,10 +29,15 @@ export class ApiUnreachable extends Schema.TaggedError<ApiUnreachable, { readonl
 }
 
 /** The server answered with an error status. */
-export class ApiRefused extends Schema.TaggedError<ApiRefused, { readonly brand: unique symbol }>()("ApiRefused", {
-  resource: Schema.String,
-  status: Schema.Int
-}) {
+export class ApiRefused
+  extends Schema.TaggedError<ApiRefused, { readonly brand: unique symbol }>()(
+    "ApiRefused",
+    {
+      resource: Schema.String,
+      status: Schema.Int
+    }
+  )
+{
   override get message(): string {
     if (this.status === 401 || this.status === 403) {
       return `You're not signed in, so ${this.resource} couldn't load. Reload the page to sign in again.`
@@ -45,7 +53,10 @@ export class ApiRefused extends Schema.TaggedError<ApiRefused, { readonly brand:
  * The response wasn't what this page expects: a deploy changed the API, or a
  * sign-in page answered instead of the API.
  */
-export class ApiResponseInvalid extends Schema.TaggedError<ApiResponseInvalid, { readonly brand: unique symbol }>()(
+export class ApiResponseInvalid extends Schema.TaggedError<
+  ApiResponseInvalid,
+  { readonly brand: unique symbol }
+>()(
   "ApiResponseInvalid",
   {
     resource: Schema.String
@@ -57,27 +68,44 @@ export class ApiResponseInvalid extends Schema.TaggedError<ApiResponseInvalid, {
 }
 
 /** Any reason a query couldn't load. */
-export const LoadError = Schema.Union([ApiUnreachable, ApiRefused, ApiResponseInvalid])
+export const LoadError = Schema.Union([
+  ApiUnreachable,
+  ApiRefused,
+  ApiResponseInvalid
+])
 export type LoadError = typeof LoadError.Type
 
 /** A client failure a fetcher left unhandled: transport and decoding failures, and the API's `Unauthorized`. */
-type UnhandledFailure = HttpClientError.HttpClientError | Schema.SchemaError | { readonly _tag: "Unauthorized" }
+type UnhandledFailure = HttpClientError.HttpClientError | Schema.SchemaError | {
+  readonly _tag: "Unauthorized"
+}
 
 /** Maps a failure loading `resource` (e.g. "the Presentations") to the {@link LoadError} that explains it. */
-export const toLoadError = (resource: string) => (error: UnhandledFailure): LoadError =>
-  Match.valueTags(error, {
-    Unauthorized: () => new ApiRefused({ resource, status: 401 }),
-    SchemaError: () => new ApiResponseInvalid({ resource }),
-    HttpClientError: ({ reason }) => fromClientFailure(reason, resource)
-  })
+export const toLoadError =
+  (resource: string) => (error: UnhandledFailure): LoadError =>
+    Match.valueTags(error, {
+      Unauthorized: () => new ApiRefused({ resource, status: 401 }),
+      SchemaError: () => new ApiResponseInvalid({ resource }),
+      HttpClientError: ({ reason }) => fromClientFailure(reason, resource)
+    })
 
 /** A transport failure or an error status, by its reason; any other reason means the response couldn't be read. */
-const fromClientFailure = (reason: HttpClientError.HttpClientErrorReason, resource: string): LoadError =>
+const fromClientFailure = (
+  reason: HttpClientError.HttpClientErrorReason,
+  resource: string
+): LoadError =>
   Match.value(reason).pipe(
     Match.tag(
       "TransportError",
-      (transport) => new ApiUnreachable({ resource, timedOut: Cause.isTimeoutError(transport.cause) })
+      (transport) =>
+        new ApiUnreachable({
+          resource,
+          timedOut: Cause.isTimeoutError(transport.cause)
+        })
     ),
-    Match.tag("StatusCodeError", (status) => new ApiRefused({ resource, status: status.response.status })),
-    Match.orElse(() => new ApiResponseInvalid({ resource }))
+    Match.tag("StatusCodeError", (status) =>
+      new ApiRefused({ resource, status: status.response.status })),
+    Match.orElse(() =>
+      new ApiResponseInvalid({ resource })
+    )
   )

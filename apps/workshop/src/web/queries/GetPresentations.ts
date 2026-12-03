@@ -5,17 +5,22 @@ import { Query } from "effect/ui"
 import { ApiClient } from "../api/services/ApiClient.ts"
 
 /** Every Presentation with its Polls in order. */
-export class GetPresentations extends Query.Service<GetPresentations>()("workshop/GetPresentations", {
-  args: {},
-  success: Schema.Array(Presentation),
-  error: LoadError,
-  staleTime: "10 seconds"
-}) {
+export class GetPresentations
+  extends Query.Service<GetPresentations>()("workshop/GetPresentations", {
+    args: {},
+    success: Schema.Array(Presentation),
+    error: LoadError,
+    staleTime: "10 seconds"
+  })
+{
   static readonly layer = this.toLayer(
     Effect.gen(function*() {
       const { queryClient } = yield* ApiClient
 
-      return () => queryClient.facilitator.listPresentations().pipe(Effect.mapError(toLoadError("the Presentations")))
+      return () =>
+        queryClient.facilitator.listPresentations().pipe(
+          Effect.mapError(toLoadError("the Presentations"))
+        )
     })
   )
 }

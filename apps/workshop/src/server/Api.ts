@@ -42,27 +42,47 @@ const FacilitatorApiLayer = HttpApiBuilder.group(
       listPresentations: () => room.listPresentations,
       createPresentation: ({ payload }) => room.createPresentation(payload),
       renamePresentation: ({ params, payload }) =>
-        room.renamePresentation({ presentationId: params.presentationId, title: payload.title }),
-      deletePresentation: ({ params }) => room.deletePresentation(params.presentationId),
-      getPresenter: ({ params }) => room.getPresenterSnapshot(params.presentationId),
+        room.renamePresentation({
+          presentationId: params.presentationId,
+          title: payload.title
+        }),
+      deletePresentation: ({ params }) =>
+        room.deletePresentation(params.presentationId),
+      getPresenter: ({ params }) =>
+        room.getPresenterSnapshot(params.presentationId),
       changeJoinCode: ({ payload }) => room.changeJoinCode(payload.joinCode),
       addMultipleChoicePoll: ({ params, payload }) =>
-        room.addMultipleChoicePoll({ presentationId: params.presentationId, ...payload }),
+        room.addMultipleChoicePoll({
+          presentationId: params.presentationId,
+          ...payload
+        }),
       addWordCloudPoll: ({ params, payload }) =>
-        room.addWordCloudPoll({ presentationId: params.presentationId, question: payload.question }),
+        room.addWordCloudPoll({
+          presentationId: params.presentationId,
+          question: payload.question
+        }),
       reorderPolls: ({ params, payload }) =>
-        room.reorderPolls({ presentationId: params.presentationId, pollIds: payload.pollIds }),
-      editPoll: ({ params, payload }) => room.editPoll({ pollId: params.pollId, ...payload }),
+        room.reorderPolls({
+          presentationId: params.presentationId,
+          pollIds: payload.pollIds
+        }),
+      editPoll: ({ params, payload }) =>
+        room.editPoll({ pollId: params.pollId, ...payload }),
       deletePoll: ({ params }) => room.deletePoll(params.pollId),
       activatePoll: ({ params }) => room.activatePoll(params.pollId),
       closePoll: ({ params }) => room.closePoll(params.pollId),
       clearResponses: ({ params }) => room.clearResponses(params.pollId),
-      hideEntry: ({ params, payload }) => room.hideEntry({ pollId: params.pollId, text: payload.text }),
+      hideEntry: ({ params, payload }) =>
+        room.hideEntry({ pollId: params.pollId, text: payload.text }),
       setHiddenResults: ({ params, payload }) =>
-        room.setHiddenResults({ pollId: params.pollId, hiddenResults: payload.hiddenResults }),
+        room.setHiddenResults({
+          pollId: params.pollId,
+          hiddenResults: payload.hiddenResults
+        }),
       revealResults: ({ params }) => room.revealResults(params.pollId),
       listParticipants: () => room.listParticipants,
-      removeParticipant: ({ params }) => room.removeParticipant(params.participantId),
+      removeParticipant: ({ params }) =>
+        room.removeParticipant(params.participantId),
       listEmbedKeys: () => embedKeys.list,
       createEmbedKey: () => embedKeys.create,
       revokeEmbedKey: ({ params }) => embedKeys.revoke(params.embedKeyId)
@@ -86,7 +106,12 @@ const ParticipantApiLayer = HttpApiBuilder.group(
       respond: ({ params, payload }) =>
         Effect.flatMap(
           CurrentParticipant,
-          (participant) => room.respond({ participant, pollId: params.pollId, response: payload })
+          (participant) =>
+            room.respond({
+              participant,
+              pollId: params.pollId,
+              response: payload
+            })
         ).pipe(Effect.catchTag("JoinCodeChanged", signedOut))
     })
   })
@@ -111,7 +136,8 @@ const EmbedApiLayer = HttpApiBuilder.group(
     const room = yield* WorkshopRoom
 
     return handlers.handleAll({
-      getJoinInfo: () => Effect.map(room.getJoinCode, (joinCode) => ({ joinCode })),
+      getJoinInfo: () =>
+        Effect.map(room.getJoinCode, (joinCode) => ({ joinCode })),
       listPresentations: () => room.listPresentations,
       activatePoll: ({ params }) => room.activatePoll(params.pollId),
       closePoll: ({ params }) => room.closePoll(params.pollId)
@@ -128,7 +154,9 @@ const LiveApiLayer = HttpApiBuilder.group(
 
     return handlers.handleAll({
       participant: () =>
-        Effect.flatMap(CurrentParticipant, live.participant).pipe(Effect.catchTag("JoinCodeChanged", signedOut)),
+        Effect.flatMap(CurrentParticipant, live.participant).pipe(
+          Effect.catchTag("JoinCodeChanged", signedOut)
+        ),
       poll: ({ params }) => live.poll(params.pollId),
       presentation: ({ params }) => live.presentation(params.presentationId)
     })
@@ -148,13 +176,17 @@ const EmbedKeyAuthorizationLayer = Layer.effect(
 
       const match = /^Bearer\s+(\S+)$/i.exec(authorization)
 
-      return match === null ? Effect.succeed(Result.fail<Auth.AuthReason>("malformed")) : embedKeys.verify(match[1]!)
+      return match === null
+        ? Effect.succeed(Result.fail<Auth.AuthReason>("malformed"))
+        : embedKeys.verify(match[1]!)
     }
 
     return EmbedKeyAuthorization.of((httpEffect) =>
       Effect.flatMap(
-        authorize("embedKey", verify, (embedKeyId) => Effect.succeed({ [Telemetry.Attr.embedKeyId]: embedKeyId })),
-        ({ asActor }) => asActor(httpEffect)
+        authorize("embedKey", verify, (embedKeyId) =>
+          Effect.succeed({ [Telemetry.Attr.embedKeyId]: embedKeyId })),
+        ({ asActor }) =>
+          asActor(httpEffect)
       )
     )
   })
@@ -162,17 +194,23 @@ const EmbedKeyAuthorizationLayer = Layer.effect(
 
 const ParticipantAuthorizationLayer = Layer.effect(
   ParticipantAuthorization,
-  Effect.map(ParticipantIdentity, (identity) =>
-    ParticipantAuthorization.of((httpEffect) =>
-      Effect.flatMap(
-        authorize("participant", identity.identify, (participant) =>
-          Effect.succeed({
-            [Telemetry.Attr.participantId]: participant.id,
-            [Telemetry.Attr.joinCodeVersion]: participant.joinCodeVersion
-          })),
-        ({ identity, asActor }) => asActor(Effect.provideService(httpEffect, CurrentParticipant, identity))
+  Effect.map(
+    ParticipantIdentity,
+    (identity) =>
+      ParticipantAuthorization.of((httpEffect) =>
+        Effect.flatMap(
+          authorize("participant", identity.identify, (participant) =>
+            Effect.succeed({
+              [Telemetry.Attr.participantId]: participant.id,
+              [Telemetry.Attr.joinCodeVersion]: participant.joinCodeVersion
+            })),
+          ({ identity, asActor }) =>
+            asActor(
+              Effect.provideService(httpEffect, CurrentParticipant, identity)
+            )
+        )
       )
-    ))
+  )
 )
 
 const FacilitatorAuthorizationLayer = Layer.effect(
@@ -181,14 +219,22 @@ const FacilitatorAuthorizationLayer = Layer.effect(
     const identity = yield* FacilitatorIdentity
     const digest = yield* Digest.Digest
     const attributes = (facilitator: Facilitator) =>
-      Effect.map(Auth.facilitatorId(facilitator.email).pipe(Effect.provideService(Digest.Digest, digest)), (id) => ({
-        [Telemetry.Attr.facilitatorId]: id
-      }))
+      Effect.map(
+        Auth.facilitatorId(facilitator.email).pipe(
+          Effect.provideService(Digest.Digest, digest)
+        ),
+        (id) => ({
+          [Telemetry.Attr.facilitatorId]: id
+        })
+      )
 
     return FacilitatorAuthorization.of((httpEffect) =>
       Effect.flatMap(
         authorize("facilitator", identity.identify, attributes),
-        ({ identity, asActor }) => asActor(Effect.provideService(httpEffect, CurrentFacilitator, identity))
+        ({ identity, asActor }) =>
+          asActor(
+            Effect.provideService(httpEffect, CurrentFacilitator, identity)
+          )
       )
     )
   })
@@ -229,11 +275,22 @@ const liveCors = HttpMiddleware.cors({
 })
 
 /** Every HttpApi group's handlers and middleware. */
-export const ApiLayer = Layer.mergeAll(HttpApiBuilder.layer(Api), DeckCorsLayer).pipe(
-  Layer.provide([FacilitatorApiLayer, ParticipantApiLayer, ResultsApiLayer, EmbedApiLayer, LiveApiLayer]),
-  Layer.provide([FacilitatorAuthorizationLayer, ParticipantAuthorizationLayer, EmbedKeyAuthorizationLayer]),
-  Layer.provide(Digest.layerWebCrypto)
-)
+export const ApiLayer = Layer.mergeAll(HttpApiBuilder.layer(Api), DeckCorsLayer)
+  .pipe(
+    Layer.provide([
+      FacilitatorApiLayer,
+      ParticipantApiLayer,
+      ResultsApiLayer,
+      EmbedApiLayer,
+      LiveApiLayer
+    ]),
+    Layer.provide([
+      FacilitatorAuthorizationLayer,
+      ParticipantAuthorizationLayer,
+      EmbedKeyAuthorizationLayer
+    ]),
+    Layer.provide(Digest.layerWebCrypto)
+  )
 
 // -----------------------------------------------------------------------------
 // Helpers
@@ -246,7 +303,9 @@ export const ApiLayer = Layer.mergeAll(HttpApiBuilder.layer(Api), DeckCorsLayer)
  */
 const authorize = Effect.fnUntraced(function*<S, IE>(
   gate: Auth.AuthGate,
-  identify: (request: HttpServerRequest.HttpServerRequest) => Effect.Effect<Result.Result<S, Auth.AuthReason>, IE>,
+  identify: (
+    request: HttpServerRequest.HttpServerRequest
+  ) => Effect.Effect<Result.Result<S, Auth.AuthReason>, IE>,
   identityAttributes: (identity: S) => Effect.Effect<Record<string, unknown>>
 ) {
   const request = yield* HttpServerRequest.HttpServerRequest
@@ -266,7 +325,10 @@ const authorize = Effect.fnUntraced(function*<S, IE>(
  * same as an expired one, recorded as a rejection by the Participant gate.
  */
 const signedOut = () =>
-  Effect.andThen(Auth.rejected("participant", "joinCodeChanged"), Effect.fail(new HttpApiError.Unauthorized()))
+  Effect.andThen(
+    Auth.rejected("participant", "joinCodeChanged"),
+    Effect.fail(new HttpApiError.Unauthorized())
+  )
 
 const actorOf: Record<Auth.AuthGate, Telemetry.Actor> = {
   participant: "participant",

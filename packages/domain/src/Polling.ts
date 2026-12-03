@@ -30,7 +30,11 @@ export type PollKind = typeof PollKind.Type
  * Hidden: only the total, until a Facilitator reveals them. Revealed: revealed
  * since Hidden Results was last turned on.
  */
-export const ResultsVisibility = Schema.Literals(["shown", "hidden", "revealed"])
+export const ResultsVisibility = Schema.Literals([
+  "shown",
+  "hidden",
+  "revealed"
+])
 export type ResultsVisibility = typeof ResultsVisibility.Type
 
 export const PollOption = Schema.Struct({
@@ -59,7 +63,10 @@ export const Presentation = Schema.Struct({
 })
 export type Presentation = typeof Presentation.Type
 
-export class InvalidPresentation extends Schema.TaggedError<InvalidPresentation, { readonly brand: unique symbol }>()(
+export class InvalidPresentation extends Schema.TaggedError<
+  InvalidPresentation,
+  { readonly brand: unique symbol }
+>()(
   "InvalidPresentation",
   { message: Schema.String },
   { httpApiStatus: 400 }
@@ -84,30 +91,40 @@ export const InvalidPollReason = Schema.TaggedUnion({
 })
 export type InvalidPollReason = typeof InvalidPollReason.Type
 
-export class InvalidPoll extends Schema.TaggedError<InvalidPoll, { readonly brand: unique symbol }>()(
-  "InvalidPoll",
-  { reason: InvalidPollReason },
-  { httpApiStatus: 400 }
-) {}
+export class InvalidPoll
+  extends Schema.TaggedError<InvalidPoll, { readonly brand: unique symbol }>()(
+    "InvalidPoll",
+    { reason: InvalidPollReason },
+    { httpApiStatus: 400 }
+  )
+{}
 
-export class PresentationNotFound extends Schema.TaggedError<PresentationNotFound, { readonly brand: unique symbol }>()(
+export class PresentationNotFound extends Schema.TaggedError<
+  PresentationNotFound,
+  { readonly brand: unique symbol }
+>()(
   "PresentationNotFound",
   { message: Schema.String },
   { httpApiStatus: 404 }
 ) {}
 
 /** A Poll's options can't change while it has Responses; clearing them unlocks it. */
-export class PollHasResponses extends Schema.TaggedError<PollHasResponses, { readonly brand: unique symbol }>()(
+export class PollHasResponses extends Schema.TaggedError<
+  PollHasResponses,
+  { readonly brand: unique symbol }
+>()(
   "PollHasResponses",
   { message: Schema.String },
   { httpApiStatus: 409 }
 ) {}
 
-export class PollNotFound extends Schema.TaggedError<PollNotFound, { readonly brand: unique symbol }>()(
-  "PollNotFound",
-  { message: Schema.String },
-  { httpApiStatus: 404 }
-) {}
+export class PollNotFound
+  extends Schema.TaggedError<PollNotFound, { readonly brand: unique symbol }>()(
+    "PollNotFound",
+    { message: Schema.String },
+    { httpApiStatus: 404 }
+  )
+{}
 
 /**
  * One option of a Multiple Choice Poll with how many Responses chose it.

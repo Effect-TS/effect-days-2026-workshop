@@ -3,7 +3,12 @@
  * asked, kept as data. The words for a failure are in `actionFailureText`,
  * which every view that shows one calls.
  */
-import { InvalidPoll, InvalidPollReason, InvalidResponse, InvalidResponseReason } from "@workshop/domain"
+import {
+  InvalidPoll,
+  InvalidPollReason,
+  InvalidResponse,
+  InvalidResponseReason
+} from "@workshop/domain"
 import { Match, Predicate, Schema } from "effect"
 import { UiSchema } from "effect/ui"
 import { invalidPollText, invalidResponseText } from "./InvalidInputText.ts"
@@ -33,8 +38,14 @@ export const isRunning = Action.is("Running")
 /** The {@link ActionFailure} for a failed API call. */
 export const toActionFailure = (error: unknown): ActionFailure =>
   Match.value(error).pipe(
-    Match.when(Schema.is(InvalidPoll), ({ reason }) => ActionFailure.InvalidPoll({ reason })),
-    Match.when(Schema.is(InvalidResponse), ({ reason }) => ActionFailure.InvalidResponse({ reason })),
+    Match.when(
+      Schema.is(InvalidPoll),
+      ({ reason }) => ActionFailure.InvalidPoll({ reason })
+    ),
+    Match.when(
+      Schema.is(InvalidResponse),
+      ({ reason }) => ActionFailure.InvalidResponse({ reason })
+    ),
     Match.when(hasMessage, ({ message }) => ActionFailure.Refused({ message })),
     Match.orElse(() => ActionFailure.Unexplained())
   )

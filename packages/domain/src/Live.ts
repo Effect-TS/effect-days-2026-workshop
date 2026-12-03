@@ -28,14 +28,20 @@ export type PresenterSnapshot = typeof PresenterSnapshot.Type
 const liveTrace = { traceparent: Schema.optional(Schema.String) }
 
 /** A Participant's live message: the Active Poll and their own Response. */
-export const ParticipantLiveMessage = Schema.TaggedStruct("ParticipantSnapshot", {
-  snapshot: ParticipantSnapshot,
-  ...liveTrace
-})
+export const ParticipantLiveMessage = Schema.TaggedStruct(
+  "ParticipantSnapshot",
+  {
+    snapshot: ParticipantSnapshot,
+    ...liveTrace
+  }
+)
 export type ParticipantLiveMessage = typeof ParticipantLiveMessage.Type
 
 /** A Poll results view's live message (Dashboard results page, a Slidev deck's `<LivePoll>`). */
-export const ResultsLiveMessage = Schema.TaggedStruct("ResultsSnapshot", { snapshot: ResultsSnapshot, ...liveTrace })
+export const ResultsLiveMessage = Schema.TaggedStruct("ResultsSnapshot", {
+  snapshot: ResultsSnapshot,
+  ...liveTrace
+})
 export type ResultsLiveMessage = typeof ResultsLiveMessage.Type
 
 /** A Presenter View's live message. */
@@ -45,7 +51,11 @@ export const PresenterLiveMessage = Schema.TaggedStruct("PresenterSnapshot", {
 })
 export type PresenterLiveMessage = typeof PresenterLiveMessage.Type
 
-export const LiveMessage = Schema.Union([ParticipantLiveMessage, ResultsLiveMessage, PresenterLiveMessage])
+export const LiveMessage = Schema.Union([
+  ParticipantLiveMessage,
+  ResultsLiveMessage,
+  PresenterLiveMessage
+])
 export type LiveMessage = typeof LiveMessage.Type
 
 /**

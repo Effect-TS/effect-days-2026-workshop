@@ -42,7 +42,9 @@ describe("Joining as a Participant", () => {
       const { makeClient } = yield* TestApp.makeApp
       const { participant } = yield* makeClient
 
-      const error = yield* participant.join({ payload: { joinCode: "not-the-code" } }).pipe(Effect.flip)
+      const error = yield* participant.join({
+        payload: { joinCode: "not-the-code" }
+      }).pipe(Effect.flip)
       const snapshotError = yield* participant.getSnapshot().pipe(Effect.flip)
 
       assert.strictEqual(error._tag, "InvalidJoinCode")
@@ -54,7 +56,9 @@ describe("Joining as a Participant", () => {
       const { makeClient } = yield* TestApp.makeApp
       const { participant } = yield* makeClient
 
-      const error = yield* participant.join({ payload: { joinCode: "" } }).pipe(Effect.flip)
+      const error = yield* participant.join({ payload: { joinCode: "" } }).pipe(
+        Effect.flip
+      )
 
       assert.strictEqual(error._tag, "InvalidJoinCode")
     }))
@@ -81,7 +85,9 @@ describe("Joining as a Participant", () => {
       const [pair] = joined.headers.getSetCookie()[0]!.split(";")
       const [name, value] = pair!.split("=")
       const tampered = `${name}=x${value!.slice(1)}`
-      const response = yield* fetchRaw("/api/participant/snapshot", { headers: { cookie: tampered } })
+      const response = yield* fetchRaw("/api/participant/snapshot", {
+        headers: { cookie: tampered }
+      })
 
       assert.strictEqual(response.status, 401)
     }))
@@ -106,16 +112,29 @@ describe("Joining as a Participant", () => {
       const { makeClient, makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
       const ada = yield* TestApp.makeParticipant(makeClient)
-      const poll = yield* TestApp.addPoll(facilitator, "Tabs or spaces?", ["Tabs", "Spaces"])
+      const poll = yield* TestApp.addPoll(facilitator, "Tabs or spaces?", [
+        "Tabs",
+        "Spaces"
+      ])
       yield* facilitator.activatePoll({ params: { pollId: poll.id } })
       const [tabs] = poll.options
-      yield* ada.participant.respond({ params: { pollId: poll.id }, payload: { optionId: tabs!.id } })
+      yield* ada.participant.respond({
+        params: { pollId: poll.id },
+        payload: { optionId: tabs!.id }
+      })
 
-      yield* ada.participant.join({ payload: { joinCode: TestApp.TEST_JOIN_CODE } })
+      yield* ada.participant.join({
+        payload: { joinCode: TestApp.TEST_JOIN_CODE }
+      })
       const snapshot = yield* ada.participant.getSnapshot()
-      const results = yield* ada.results.getResults({ params: { pollId: poll.id } })
+      const results = yield* ada.results.getResults({
+        params: { pollId: poll.id }
+      })
 
-      assert.deepStrictEqual(TestApp.responseOf(snapshot), { pollId: poll.id, optionId: tabs!.id })
+      assert.deepStrictEqual(TestApp.responseOf(snapshot), {
+        pollId: poll.id,
+        optionId: tabs!.id
+      })
       assert.strictEqual(results.total, 1)
     }))
 })

@@ -9,7 +9,10 @@ describe("Responses to a Multiple Choice Poll", () => {
       const { facilitator } = yield* makeFacilitatorClient()
       const ada = yield* TestApp.makeParticipant(makeClient)
       const grace = yield* TestApp.makeParticipant(makeClient)
-      const poll = yield* TestApp.addPoll(facilitator, "Tabs or spaces?", ["Tabs", "Spaces"])
+      const poll = yield* TestApp.addPoll(facilitator, "Tabs or spaces?", [
+        "Tabs",
+        "Spaces"
+      ])
       yield* facilitator.activatePoll({ params: { pollId: poll.id } })
       const [tabs, spaces] = poll.options
 
@@ -17,14 +20,28 @@ describe("Responses to a Multiple Choice Poll", () => {
         params: { pollId: poll.id },
         payload: { optionId: tabs!.id }
       })
-      yield* grace.participant.respond({ params: { pollId: poll.id }, payload: { optionId: tabs!.id } })
+      yield* grace.participant.respond({
+        params: { pollId: poll.id },
+        payload: { optionId: tabs!.id }
+      })
       const graceSnapshot = yield* grace.participant.getSnapshot()
-      const results = yield* ada.results.getResults({ params: { pollId: poll.id } })
+      const results = yield* ada.results.getResults({
+        params: { pollId: poll.id }
+      })
 
-      assert.deepStrictEqual(TestApp.responseOf(adaSnapshot), { pollId: poll.id, optionId: tabs!.id })
-      assert.deepStrictEqual(TestApp.responseOf(graceSnapshot), { pollId: poll.id, optionId: tabs!.id })
+      assert.deepStrictEqual(TestApp.responseOf(adaSnapshot), {
+        pollId: poll.id,
+        optionId: tabs!.id
+      })
+      assert.deepStrictEqual(TestApp.responseOf(graceSnapshot), {
+        pollId: poll.id,
+        optionId: tabs!.id
+      })
       assert.deepStrictEqual(
-        results.options.map((option) => ({ label: option.label, count: option.count })),
+        results.options.map((option) => ({
+          label: option.label,
+          count: option.count
+        })),
         [
           { label: "Tabs", count: 2 },
           { label: "Spaces", count: 0 }
@@ -41,18 +58,29 @@ describe("Responses to a Multiple Choice Poll", () => {
       const { makeClient, makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
       const ada = yield* TestApp.makeParticipant(makeClient)
-      const poll = yield* TestApp.addPoll(facilitator, "Tabs or spaces?", ["Tabs", "Spaces"])
+      const poll = yield* TestApp.addPoll(facilitator, "Tabs or spaces?", [
+        "Tabs",
+        "Spaces"
+      ])
       yield* facilitator.activatePoll({ params: { pollId: poll.id } })
       const [tabs, spaces] = poll.options
 
-      yield* ada.participant.respond({ params: { pollId: poll.id }, payload: { optionId: tabs!.id } })
+      yield* ada.participant.respond({
+        params: { pollId: poll.id },
+        payload: { optionId: tabs!.id }
+      })
       const changed = yield* ada.participant.respond({
         params: { pollId: poll.id },
         payload: { optionId: spaces!.id }
       })
-      const results = yield* ada.results.getResults({ params: { pollId: poll.id } })
+      const results = yield* ada.results.getResults({
+        params: { pollId: poll.id }
+      })
 
-      assert.deepStrictEqual(TestApp.responseOf(changed), { pollId: poll.id, optionId: spaces!.id })
+      assert.deepStrictEqual(TestApp.responseOf(changed), {
+        pollId: poll.id,
+        optionId: spaces!.id
+      })
       assert.deepStrictEqual(
         results.options.map((option) => option.count),
         [0, 1]
@@ -65,12 +93,22 @@ describe("Responses to a Multiple Choice Poll", () => {
       const { makeClient, makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
       const ada = yield* TestApp.makeParticipant(makeClient)
-      const poll = yield* TestApp.addPoll(facilitator, "Tabs or spaces?", ["Tabs", "Spaces"])
+      const poll = yield* TestApp.addPoll(facilitator, "Tabs or spaces?", [
+        "Tabs",
+        "Spaces"
+      ])
       yield* facilitator.activatePoll({ params: { pollId: poll.id } })
-      const before = yield* ada.results.getResults({ params: { pollId: poll.id } })
+      const before = yield* ada.results.getResults({
+        params: { pollId: poll.id }
+      })
 
-      yield* ada.participant.respond({ params: { pollId: poll.id }, payload: { optionId: poll.options[0]!.id } })
-      const after = yield* ada.results.getResults({ params: { pollId: poll.id } })
+      yield* ada.participant.respond({
+        params: { pollId: poll.id },
+        payload: { optionId: poll.options[0]!.id }
+      })
+      const after = yield* ada.results.getResults({
+        params: { pollId: poll.id }
+      })
 
       assert.isAbove(after.revision, before.revision)
     }))
@@ -80,10 +118,16 @@ describe("Responses to a Multiple Choice Poll", () => {
       const { makeClient, makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
       const ada = yield* TestApp.makeParticipant(makeClient)
-      const poll = yield* TestApp.addPoll(facilitator, "Too early?", ["Yes", "No"])
+      const poll = yield* TestApp.addPoll(facilitator, "Too early?", [
+        "Yes",
+        "No"
+      ])
 
       const error = yield* ada.participant
-        .respond({ params: { pollId: poll.id }, payload: { optionId: poll.options[0]!.id } })
+        .respond({
+          params: { pollId: poll.id },
+          payload: { optionId: poll.options[0]!.id }
+        })
         .pipe(Effect.flip)
 
       assert.strictEqual(error._tag, "PollNotActive")
@@ -94,16 +138,24 @@ describe("Responses to a Multiple Choice Poll", () => {
       const { makeClient, makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
       const ada = yield* TestApp.makeParticipant(makeClient)
-      const poll = yield* TestApp.addPoll(facilitator, "Too late?", ["Yes", "No"])
+      const poll = yield* TestApp.addPoll(facilitator, "Too late?", [
+        "Yes",
+        "No"
+      ])
       const [yes, no] = poll.options
       yield* facilitator.activatePoll({ params: { pollId: poll.id } })
-      yield* ada.participant.respond({ params: { pollId: poll.id }, payload: { optionId: yes!.id } })
+      yield* ada.participant.respond({
+        params: { pollId: poll.id },
+        payload: { optionId: yes!.id }
+      })
       yield* facilitator.closePoll({ params: { pollId: poll.id } })
 
       const error = yield* ada.participant
         .respond({ params: { pollId: poll.id }, payload: { optionId: no!.id } })
         .pipe(Effect.flip)
-      const results = yield* ada.results.getResults({ params: { pollId: poll.id } })
+      const results = yield* ada.results.getResults({
+        params: { pollId: poll.id }
+      })
 
       assert.strictEqual(error._tag, "PollNotActive")
       assert.deepStrictEqual(
@@ -117,12 +169,21 @@ describe("Responses to a Multiple Choice Poll", () => {
       const { makeClient, makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
       const ada = yield* TestApp.makeParticipant(makeClient)
-      const poll = yield* TestApp.addPoll(facilitator, "This one?", ["Yes", "No"])
-      const other = yield* TestApp.addPoll(facilitator, "Other one?", ["Maybe", "Never"])
+      const poll = yield* TestApp.addPoll(facilitator, "This one?", [
+        "Yes",
+        "No"
+      ])
+      const other = yield* TestApp.addPoll(facilitator, "Other one?", [
+        "Maybe",
+        "Never"
+      ])
       yield* facilitator.activatePoll({ params: { pollId: poll.id } })
 
       const error = yield* ada.participant
-        .respond({ params: { pollId: poll.id }, payload: { optionId: other.options[0]!.id } })
+        .respond({
+          params: { pollId: poll.id },
+          payload: { optionId: other.options[0]!.id }
+        })
         .pipe(Effect.flip)
 
       assert.strictEqual(error._tag, "InvalidResponse")
@@ -134,11 +195,17 @@ describe("Responses to a Multiple Choice Poll", () => {
       const { makeClient, makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
       const stranger = yield* makeClient
-      const poll = yield* TestApp.addPoll(facilitator, "Who are you?", ["Me", "You"])
+      const poll = yield* TestApp.addPoll(facilitator, "Who are you?", [
+        "Me",
+        "You"
+      ])
       yield* facilitator.activatePoll({ params: { pollId: poll.id } })
 
       const error = yield* stranger.participant
-        .respond({ params: { pollId: poll.id }, payload: { optionId: poll.options[0]!.id } })
+        .respond({
+          params: { pollId: poll.id },
+          payload: { optionId: poll.options[0]!.id }
+        })
         .pipe(Effect.flip)
 
       assert.strictEqual(error._tag, "Unauthorized")
@@ -150,9 +217,15 @@ describe("Responses to a Multiple Choice Poll", () => {
       const { facilitator } = yield* makeFacilitatorClient()
       const ada = yield* TestApp.makeParticipant(makeClient)
       const first = yield* TestApp.addPoll(facilitator, "First?", ["Yes", "No"])
-      const second = yield* TestApp.addPoll(facilitator, "Second?", ["Yes", "No"])
+      const second = yield* TestApp.addPoll(facilitator, "Second?", [
+        "Yes",
+        "No"
+      ])
       yield* facilitator.activatePoll({ params: { pollId: first.id } })
-      yield* ada.participant.respond({ params: { pollId: first.id }, payload: { optionId: first.options[0]!.id } })
+      yield* ada.participant.respond({
+        params: { pollId: first.id },
+        payload: { optionId: first.options[0]!.id }
+      })
 
       yield* facilitator.activatePoll({ params: { pollId: second.id } })
       const onSecond = yield* ada.participant.getSnapshot()
@@ -161,6 +234,9 @@ describe("Responses to a Multiple Choice Poll", () => {
 
       assert.strictEqual(onSecond.activePoll?.id, second.id)
       assert.isNull(onSecond.response)
-      assert.deepStrictEqual(TestApp.responseOf(backOnFirst), { pollId: first.id, optionId: first.options[0]!.id })
+      assert.deepStrictEqual(TestApp.responseOf(backOnFirst), {
+        pollId: first.id,
+        optionId: first.options[0]!.id
+      })
     }))
 })

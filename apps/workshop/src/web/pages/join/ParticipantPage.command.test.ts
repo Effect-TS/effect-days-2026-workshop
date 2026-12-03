@@ -7,7 +7,11 @@ import { makeApp, TEST_JOIN_CODE } from "../../../../test/TestApp.ts"
 import { ApiClient } from "../../api/services/ApiClient.ts"
 import { ParticipantWrites } from "../../participants/services/ParticipantWrites.ts"
 import { ResultsWrites } from "../../results/services/ResultsWrites.ts"
-import { JoinWithCode, ParticipantPageMessage, Respond } from "./ParticipantPage.ts"
+import {
+  JoinWithCode,
+  ParticipantPageMessage,
+  Respond
+} from "./ParticipantPage.ts"
 
 /**
  * The page's Commands as the page provides them, over the real API in-process
@@ -20,7 +24,9 @@ const participantDevice = Effect.gen(function*() {
   const httpClient = yield* app.makeBrowserHttpClient
   const context = yield* Layer.build(
     Layer.mergeAll(JoinWithCode.layer, Respond.layer).pipe(
-      Layer.provideMerge(Layer.mergeAll(ParticipantWrites.layer, ResultsWrites.layer)),
+      Layer.provideMerge(
+        Layer.mergeAll(ParticipantWrites.layer, ResultsWrites.layer)
+      ),
       Layer.provide(ApiClient.layer),
       Layer.provide(Layer.succeed(HttpClient.HttpClient, httpClient))
     )
@@ -30,19 +36,28 @@ const participantDevice = Effect.gen(function*() {
 })
 
 /** A Presentation with one Poll of each kind. */
-const seed = Effect.fnUntraced(function*(facilitator: Effect.Success<typeof participantDevice>["facilitator"]) {
-  const presentation = yield* facilitator.createPresentation({ payload: { title: "Effect Days 2026" } })
-  const choice = yield* facilitator.addMultipleChoicePoll({
-    params: { presentationId: presentation.id },
-    payload: { question: "Do you use Effect at work?", options: ["Yes", "No"] }
-  })
-  const words = yield* facilitator.addWordCloudPoll({
-    params: { presentationId: presentation.id },
-    payload: { question: "One word for Effect?" }
-  })
+const seed = Effect.fnUntraced(
+  function*(
+    facilitator: Effect.Success<typeof participantDevice>["facilitator"]
+  ) {
+    const presentation = yield* facilitator.createPresentation({
+      payload: { title: "Effect Days 2026" }
+    })
+    const choice = yield* facilitator.addMultipleChoicePoll({
+      params: { presentationId: presentation.id },
+      payload: {
+        question: "Do you use Effect at work?",
+        options: ["Yes", "No"]
+      }
+    })
+    const words = yield* facilitator.addWordCloudPoll({
+      params: { presentationId: presentation.id },
+      payload: { question: "One word for Effect?" }
+    })
 
-  return { choice, words }
-})
+    return { choice, words }
+  }
+)
 
 describe("JoinWithCode", () => {
   it.effect("joins with the Join Code and refuses any other", () =>
@@ -68,11 +83,22 @@ describe("Respond", () => {
       yield* provide(JoinWithCode.make({ joinCode: TEST_JOIN_CODE }).effect)
 
       const optionId = choice.options[1]!.id
-      const snapshot = yield* provide(Respond.make({ pollId: choice.id, response: { optionId } }).effect)
-      assert.deepStrictEqual(snapshot.response, { pollId: choice.id, optionId, text: null })
+      const snapshot = yield* provide(
+        Respond.make({ pollId: choice.id, response: { optionId } }).effect
+      )
+      assert.deepStrictEqual(snapshot.response, {
+        pollId: choice.id,
+        optionId,
+        text: null
+      })
 
-      const writes = yield* provide(ParticipantWrites.useSync((writes) => writes))
-      assert.deepStrictEqual(writes.serverResponse(), Option.some({ pollId: choice.id, optionId, text: null }))
+      const writes = yield* provide(
+        ParticipantWrites.useSync((writes) => writes)
+      )
+      assert.deepStrictEqual(
+        writes.serverResponse(),
+        Option.some({ pollId: choice.id, optionId, text: null })
+      )
     }))
 
   it.effect("fails with why the server refused it", () =>
@@ -83,17 +109,29 @@ describe("Respond", () => {
 
       // Not active yet.
       const notActive = yield* provide(
-        Effect.flip(Respond.make({ pollId: choice.id, response: { optionId: choice.options[0]!.id } }).effect)
+        Effect.flip(
+          Respond.make({
+            pollId: choice.id,
+            response: { optionId: choice.options[0]!.id }
+          }).effect
+        )
       )
       assert.isTrue(ActionFailure.is("Refused")(notActive))
 
       yield* facilitator.activatePoll({ params: { pollId: words.id } })
       const tooLong = yield* provide(
-        Effect.flip(Respond.make({ pollId: words.id, response: { text: "x".repeat(MAX_ENTRY_LENGTH + 1) } }).effect)
+        Effect.flip(
+          Respond.make({
+            pollId: words.id,
+            response: { text: "x".repeat(MAX_ENTRY_LENGTH + 1) }
+          }).effect
+        )
       )
       assert.deepStrictEqual(
         tooLong,
-        ActionFailure.InvalidResponse({ reason: { _tag: "EntryLength", max: MAX_ENTRY_LENGTH } })
+        ActionFailure.InvalidResponse({
+          reason: { _tag: "EntryLength", max: MAX_ENTRY_LENGTH }
+        })
       )
     }))
 })

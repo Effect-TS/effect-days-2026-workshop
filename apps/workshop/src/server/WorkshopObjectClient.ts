@@ -24,25 +24,33 @@ export const layer = (object: () => Stub) => {
     method: (stub: Stub) => (...args: Args) => Effect.Effect<A, E>
   ): (...args: Args) => Effect.Effect<A, E> =>
     Effect.fnUntraced(function*(...args: Args) {
-      return yield* method(object())(...args).pipe(Effect.catchIf(Predicate.isTagged("RpcCallError"), Effect.die))
+      return yield* method(object())(...args).pipe(
+        Effect.catchIf(Predicate.isTagged("RpcCallError"), Effect.die)
+      )
     })
 
   /** Forwards a live stream, ending it when the object drops it so the browser reconnects. */
-  const forwardStream = <K, M, E>(method: (stub: Stub) => (key: K) => Effect.Effect<Stream.Stream<M>, E>) => {
+  const forwardStream = <K, M, E>(
+    method: (stub: Stub) => (key: K) => Effect.Effect<Stream.Stream<M>, E>
+  ) => {
     const open = forward(method)
     return Effect.fnUntraced(function*(key: K) {
       const stream = yield* open(key)
 
       return stream.pipe(
         Stream.catchCause((cause) =>
-          Stream.fromEffect(Effect.logWarning("WorkshopObject dropped a live stream", cause)).pipe(Stream.drain)
+          Stream.fromEffect(
+            Effect.logWarning("WorkshopObject dropped a live stream", cause)
+          ).pipe(Stream.drain)
         )
       )
     })
   }
 
   const listPresentations = forward((stub) => stub.listPresentations)
-  const getParticipantSnapshots = forward((stub) => stub.getParticipantSnapshots)
+  const getParticipantSnapshots = forward((stub) =>
+    stub.getParticipantSnapshots
+  )
   const listParticipants = forward((stub) => stub.listParticipants)
   const getJoinCode = forward((stub) => stub.getJoinCode)
   const createEmbedKey = forward((stub) => stub.createEmbedKey)
@@ -83,7 +91,11 @@ export const layer = (object: () => Stub) => {
         getPresenterSnapshot: forward((stub) => stub.getPresenterSnapshot),
         // Changes happen, and are fanned out, inside the object.
         onChange: Effect.fnUntraced(function*() {
-          return yield* Effect.die(new Error("Workshop changes are only observable inside WorkshopObject"))
+          return yield* Effect.die(
+            new Error(
+              "Workshop changes are only observable inside WorkshopObject"
+            )
+          )
         })
       })
     ),
@@ -96,7 +108,9 @@ export const layer = (object: () => Stub) => {
         verify: Effect.fnUntraced(function*(secret) {
           const verification = yield* verifyEmbedKey(secret)
 
-          return verification.ok ? Result.succeed(verification.embedKeyId) : Result.fail(verification.reason)
+          return verification.ok
+            ? Result.succeed(verification.embedKeyId)
+            : Result.fail(verification.reason)
         })
       })
     ),

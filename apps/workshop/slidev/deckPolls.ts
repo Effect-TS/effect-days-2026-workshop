@@ -14,11 +14,15 @@
 export interface DeckPresentation {
   readonly id: number
   readonly title: string
-  readonly polls: ReadonlyArray<{ readonly id: number; readonly question: string }>
+  readonly polls: ReadonlyArray<
+    { readonly id: number; readonly question: string }
+  >
 }
 
 /** The Presentations in a `GET /api/embed/presentations` body, or null when it isn't one. */
-export function decodePresentations(body: unknown): ReadonlyArray<DeckPresentation> | null {
+export function decodePresentations(
+  body: unknown
+): ReadonlyArray<DeckPresentation> | null {
   if (!Array.isArray(body)) return null
 
   const presentations: Array<DeckPresentation> = []
@@ -46,7 +50,9 @@ export function pollAtPosition(
   const presentation = presentations.find((p) => p.id === presentationId)
   if (presentation === undefined) return { _tag: "NoPresentation" }
 
-  const poll = Number.isInteger(position) ? presentation.polls[position - 1] : undefined
+  const poll = Number.isInteger(position)
+    ? presentation.polls[position - 1]
+    : undefined
   return poll === undefined
     ? { _tag: "NoPoll", pollCount: presentation.polls.length }
     : { _tag: "Found", pollId: poll.id }
@@ -62,9 +68,13 @@ function decodePresentation(item: unknown): DeckPresentation | null {
   const id: unknown = Reflect.get(item, "id")
   const title: unknown = Reflect.get(item, "title")
   const polls: unknown = Reflect.get(item, "polls")
-  if (typeof id !== "number" || typeof title !== "string" || !Array.isArray(polls)) return null
+  if (
+    typeof id !== "number" || typeof title !== "string" || !Array.isArray(polls)
+  ) return null
 
-  const decodedPolls: Array<{ readonly id: number; readonly question: string }> = []
+  const decodedPolls: Array<
+    { readonly id: number; readonly question: string }
+  > = []
   for (const poll of polls) {
     if (typeof poll !== "object" || poll === null) return null
 

@@ -100,12 +100,21 @@ body:has([data-app-shell]) {
 @utility hairline {
   height: 1px;
   border: 0;
-  background: linear-gradient(to right, transparent, var(--border-strong), transparent);
+  background: linear-gradient(
+    to right,
+    transparent,
+    var(--border-strong),
+    transparent
+  );
 }
 
 /* The faint emerald glow at the top of effect.website's hero. */
 @utility hero-glow {
-  background-image: radial-gradient(ellipse 50% 80% at 75% -20%, var(--glow) 0%, transparent 60%);
+  background-image: radial-gradient(
+    ellipse 50% 80% at 75% -20%,
+    var(--glow) 0%,
+    transparent 60%
+  );
   background-repeat: no-repeat;
   background-size: 100% 320px;
 }

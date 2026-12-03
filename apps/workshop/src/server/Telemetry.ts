@@ -42,7 +42,8 @@ export const Attr = {
   liveBatchAllParticipants: "workshop.live.batch.all_participants",
   liveBatchRecipientsParticipant: "workshop.live.batch.recipients.participant",
   liveBatchRecipientsPoll: "workshop.live.batch.recipients.poll",
-  liveBatchRecipientsPresentation: "workshop.live.batch.recipients.presentation",
+  liveBatchRecipientsPresentation:
+    "workshop.live.batch.recipients.presentation",
   liveBatchMessages: "workshop.live.batch.messages",
   liveBatchSendFailures: "workshop.live.batch.send_failures",
   liveBatchSnapshotFailures: "workshop.live.batch.snapshot_failures"
@@ -73,22 +74,33 @@ export const authFailures = Metric.counter("workshop.auth.failures", {
 })
 
 /** Join attempts. Labels: `outcome` (`joined` or an error tag), `returning`. */
-export const joins = Metric.counter("workshop.joins", { description: "Join attempts", incremental: true })
-
-/** Open live streams, sampled at each broadcast. Label: `role`. */
-export const liveStreams = Metric.gauge("workshop.live.streams", { description: "Open live streams" })
-
-/** How long one broadcast (a flushed batch) took, in milliseconds. */
-export const broadcastDuration = Metric.histogram("workshop.live.broadcast.duration", {
-  description: "Duration of one live broadcast in milliseconds",
-  boundaries: [5, 10, 25, 50, 100, 250, 500, 1000, 2500]
-})
-
-/** Live messages sent. Label: `role`. */
-export const broadcastMessages = Metric.counter("workshop.live.broadcast.messages", {
-  description: "Live messages sent",
+export const joins = Metric.counter("workshop.joins", {
+  description: "Join attempts",
   incremental: true
 })
+
+/** Open live streams, sampled at each broadcast. Label: `role`. */
+export const liveStreams = Metric.gauge("workshop.live.streams", {
+  description: "Open live streams"
+})
+
+/** How long one broadcast (a flushed batch) took, in milliseconds. */
+export const broadcastDuration = Metric.histogram(
+  "workshop.live.broadcast.duration",
+  {
+    description: "Duration of one live broadcast in milliseconds",
+    boundaries: [5, 10, 25, 50, 100, 250, 500, 1000, 2500]
+  }
+)
+
+/** Live messages sent. Label: `role`. */
+export const broadcastMessages = Metric.counter(
+  "workshop.live.broadcast.messages",
+  {
+    description: "Live messages sent",
+    incremental: true
+  }
+)
 
 /** Live messages that could not be pushed (the stream had closed). Label: `role`. */
 export const sendFailures = Metric.counter("workshop.live.send.failures", {
@@ -97,9 +109,12 @@ export const sendFailures = Metric.counter("workshop.live.send.failures", {
 })
 
 /** The actor of the current request, for metric labels. Spans get it through {@link asActor}. */
-export const CurrentActor = Context.Reference<Actor | "system">("workshop/Telemetry/CurrentActor", {
-  defaultValue: () => "system"
-})
+export const CurrentActor = Context.Reference<Actor | "system">(
+  "workshop/Telemetry/CurrentActor",
+  {
+    defaultValue: () => "system"
+  }
+)
 
 /**
  * Runs `self` as `actor`: annotates the current span (the request's server
@@ -121,24 +136,28 @@ export const asActor =
   }
 
 /** The `traceparent` of the current span, or undefined when nothing is exporting it. */
-export const currentTraceparent: Effect.Effect<string | undefined> = Effect.gen(function*() {
-  if ((yield* Tracer.Tracer) === Tracer.nativeTracer) {
-    return undefined
+export const currentTraceparent: Effect.Effect<string | undefined> = Effect.gen(
+  function*() {
+    if ((yield* Tracer.Tracer) === Tracer.nativeTracer) {
+      return undefined
+    }
+
+    const maybeSpan = yield* Effect.option(Effect.currentSpan)
+
+    return Option.isSome(maybeSpan) && maybeSpan.value.sampled
+      ? HttpTraceContext.toHeaders(maybeSpan.value).traceparent
+      : undefined
   }
-
-  const maybeSpan = yield* Effect.option(Effect.currentSpan)
-
-  return Option.isSome(maybeSpan) && maybeSpan.value.sampled
-    ? HttpTraceContext.toHeaders(maybeSpan.value).traceparent
-    : undefined
-})
+)
 
 /**
  * Cuts work handed off from a request loose from it: no inherited span
  * annotations, links, log annotations or actor. For a background task that
  * starts its own root span.
  */
-export const detached = <A, E, R>(self: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> =>
+export const detached = <A, E, R>(
+  self: Effect.Effect<A, E, R>
+): Effect.Effect<A, E, R> =>
   self.pipe(
     Effect.provideService(References.TracerSpanAnnotations, {}),
     Effect.provideService(References.TracerSpanLinks, []),
@@ -153,12 +172,21 @@ export const detached = <A, E, R>(self: Effect.Effect<A, E, R>): Effect.Effect<A
  * needs its own series for a backend to tell a restart from a counter that
  * didn't move. Gauges don't need it: set them with `Metric.update` directly.
  */
-export const record = (metric: Metric.Metric<number, unknown>, value: number, labels: Record<string, string> = {}) =>
-  Metric.update(Metric.withAttributes(metric, { ...labels, isolate: isolateId() }), value)
+export const record = (
+  metric: Metric.Metric<number, unknown>,
+  value: number,
+  labels: Record<string, string> = {}
+) =>
+  Metric.update(
+    Metric.withAttributes(metric, { ...labels, isolate: isolateId() }),
+    value
+  )
 
 /** Increments `metric` by one with `labels` (see {@link record}). */
-export const count = (metric: Metric.Metric<number, unknown>, labels: Record<string, string> = {}) =>
-  record(metric, 1, labels)
+export const count = (
+  metric: Metric.Metric<number, unknown>,
+  labels: Record<string, string> = {}
+) => record(metric, 1, labels)
 
 // -----------------------------------------------------------------------------
 // Helpers

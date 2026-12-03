@@ -15,10 +15,14 @@ export function stepPoll(
   maybeCurrent: Option.Option<PollId>,
   direction: PresenterDirection
 ): Option.Option<PollId> {
-  const maybeIndex = Option.flatMap(maybeCurrent, (current) => Array.findFirstIndex(pollIds, (id) => id === current))
+  const maybeIndex = Option.flatMap(
+    maybeCurrent,
+    (current) => Array.findFirstIndex(pollIds, (id) => id === current)
+  )
 
   return Option.match(maybeIndex, {
     onNone: () => (direction === "next" ? Array.head(pollIds) : Option.none()),
-    onSome: (index) => Array.get(pollIds, direction === "next" ? index + 1 : index - 1)
+    onSome: (index) =>
+      Array.get(pollIds, direction === "next" ? index + 1 : index - 1)
   })
 }

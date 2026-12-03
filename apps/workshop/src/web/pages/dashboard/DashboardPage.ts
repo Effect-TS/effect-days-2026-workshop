@@ -1,7 +1,12 @@
 import { ActionButton } from "#components/ActionButton"
 import { AppShell } from "#components/AppShell"
 import { Icon } from "#components/Icon"
-import { failureMessage, matchLoadable, refreshFailure, StaleBanner } from "#components/Loadable"
+import {
+  failureMessage,
+  matchLoadable,
+  refreshFailure,
+  StaleBanner
+} from "#components/Loadable"
 import { button } from "#components/Styles"
 import { Action, ActionFailure, isRunning } from "#domain/Action"
 import {
@@ -27,7 +32,10 @@ import { Array, Effect, Layer, Option, Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { Command, Component, Router, UiSchema, UiStruct } from "effect/ui"
 import { Html } from "effect/ui/html"
-import { ApiClient, failingWithActionFailure } from "../../api/services/ApiClient.ts"
+import {
+  ApiClient,
+  failingWithActionFailure
+} from "../../api/services/ApiClient.ts"
 import { LiveStream } from "../../live/services/LiveStream.ts"
 import {
   ConfirmDialog,
@@ -74,7 +82,9 @@ export const DashboardPageModel = Schema.Struct({
   maybeSelectedPollId: Schema.Option(PollId),
   filter: PollFilter,
   /** The title being typed while renaming the Presentation. */
-  maybeRenaming: Schema.Option(Schema.Struct({ presentationId: PresentationId, title: Schema.String })),
+  maybeRenaming: Schema.Option(
+    Schema.Struct({ presentationId: PresentationId, title: Schema.String })
+  ),
   maybeDialog: Schema.Option(DashboardDialog),
   action: Action
 })
@@ -108,7 +118,10 @@ export const DashboardPageMessage = UiSchema.TaggedEnum({
   ClickedClosePoll: { pollId: PollId },
   ToggledHiddenResultsSwitch: { pollId: PollId, hiddenResults: Schema.Boolean },
   ClickedRevealResults: { pollId: PollId },
-  ClickedMovePoll: { presentationId: PresentationId, pollIds: Schema.Array(PollId) },
+  ClickedMovePoll: {
+    presentationId: PresentationId,
+    pollIds: Schema.Array(PollId)
+  },
   ClickedDestructive: { confirmation: Confirmation },
   ClickedChangeJoinCode: { joinCode: Schema.String },
   UpdatedJoinCode: { joinCode: Schema.String },
@@ -146,11 +159,14 @@ export const DashboardPageMessage = UiSchema.TaggedEnum({
 })
 export type DashboardPageMessage = typeof DashboardPageMessage.Type
 
-export class CreatePresentation extends Command.Service<CreatePresentation>()("dashboard/CreatePresentation", {
-  args: { title: Schema.String },
-  success: DashboardPageMessage,
-  invalidates: () => [GetPresentations]
-}) {
+export class CreatePresentation extends Command.Service<CreatePresentation>()(
+  "dashboard/CreatePresentation",
+  {
+    args: { title: Schema.String },
+    success: DashboardPageMessage,
+    invalidates: () => [GetPresentations]
+  }
+) {
   static readonly layer = this.toLayer(
     Effect.gen(function*() {
       const { client } = yield* ApiClient
@@ -160,28 +176,36 @@ export class CreatePresentation extends Command.Service<CreatePresentation>()("d
           failingWithActionFailure,
           Effect.match({
             onSuccess: () => DashboardPageMessage.SucceededCreatePresentation(),
-            onFailure: (failure) => DashboardPageMessage.FailedCreatePresentation({ failure })
+            onFailure: (failure) =>
+              DashboardPageMessage.FailedCreatePresentation({ failure })
           })
         )
     })
   )
 }
 
-export class RenamePresentation extends Command.Service<RenamePresentation>()("dashboard/RenamePresentation", {
-  args: { presentationId: PresentationId, title: Schema.String },
-  success: DashboardPageMessage,
-  invalidates: () => [GetPresentations]
-}) {
+export class RenamePresentation extends Command.Service<RenamePresentation>()(
+  "dashboard/RenamePresentation",
+  {
+    args: { presentationId: PresentationId, title: Schema.String },
+    success: DashboardPageMessage,
+    invalidates: () => [GetPresentations]
+  }
+) {
   static readonly layer = this.toLayer(
     Effect.gen(function*() {
       const { client } = yield* ApiClient
 
       return ({ presentationId, title }) =>
-        client.facilitator.renamePresentation({ params: { presentationId }, payload: { title } }).pipe(
+        client.facilitator.renamePresentation({
+          params: { presentationId },
+          payload: { title }
+        }).pipe(
           failingWithActionFailure,
           Effect.match({
             onSuccess: () => DashboardPageMessage.SucceededRenamePresentation(),
-            onFailure: (failure) => DashboardPageMessage.FailedRenamePresentation({ failure })
+            onFailure: (failure) =>
+              DashboardPageMessage.FailedRenamePresentation({ failure })
           }),
           annotated({ [Attr.presentationId]: presentationId })
         )
@@ -189,87 +213,129 @@ export class RenamePresentation extends Command.Service<RenamePresentation>()("d
   )
 }
 
-export class DeletePresentation extends Command.Service<DeletePresentation>()("dashboard/DeletePresentation", {
-  args: { presentationId: PresentationId },
-  success: DashboardPageMessage,
-  invalidates: () => [GetPresentations]
-}) {
+export class DeletePresentation extends Command.Service<DeletePresentation>()(
+  "dashboard/DeletePresentation",
+  {
+    args: { presentationId: PresentationId },
+    success: DashboardPageMessage,
+    invalidates: () => [GetPresentations]
+  }
+) {
   static readonly layer = this.toLayer(
     Effect.gen(function*() {
       const { client } = yield* ApiClient
 
       return ({ presentationId }) =>
-        client.facilitator.deletePresentation({ params: { presentationId } }).pipe(
-          failingWithActionFailure,
-          Effect.match({
-            onSuccess: () => DashboardPageMessage.SucceededDeletePresentation(),
-            onFailure: (failure) => DashboardPageMessage.FailedDeletePresentation({ failure })
-          }),
-          annotated({ [Attr.presentationId]: presentationId })
-        )
+        client.facilitator.deletePresentation({ params: { presentationId } })
+          .pipe(
+            failingWithActionFailure,
+            Effect.match({
+              onSuccess: () =>
+                DashboardPageMessage.SucceededDeletePresentation(),
+              onFailure: (failure) =>
+                DashboardPageMessage.FailedDeletePresentation({ failure })
+            }),
+            annotated({ [Attr.presentationId]: presentationId })
+          )
     })
   )
 }
 
-export class AddMultipleChoicePoll extends Command.Service<AddMultipleChoicePoll>()("dashboard/AddMultipleChoicePoll", {
-  args: { presentationId: PresentationId, question: Schema.String, options: Schema.Array(Schema.String) },
-  success: DashboardPageMessage,
-  invalidates: () => [GetPresentations]
-}) {
+export class AddMultipleChoicePoll
+  extends Command.Service<AddMultipleChoicePoll>()(
+    "dashboard/AddMultipleChoicePoll",
+    {
+      args: {
+        presentationId: PresentationId,
+        question: Schema.String,
+        options: Schema.Array(Schema.String)
+      },
+      success: DashboardPageMessage,
+      invalidates: () => [GetPresentations]
+    }
+  )
+{
   static readonly layer = this.toLayer(
     Effect.gen(function*() {
       const { client } = yield* ApiClient
 
       return ({ options, presentationId, question }) =>
-        client.facilitator.addMultipleChoicePoll({ params: { presentationId }, payload: { question, options } }).pipe(
+        client.facilitator.addMultipleChoicePoll({
+          params: { presentationId },
+          payload: { question, options }
+        }).pipe(
           failingWithActionFailure,
           Effect.match({
-            onSuccess: () => DashboardPageMessage.SucceededAddMultipleChoicePoll(),
-            onFailure: (failure) => DashboardPageMessage.FailedAddMultipleChoicePoll({ failure })
+            onSuccess: () =>
+              DashboardPageMessage.SucceededAddMultipleChoicePoll(),
+            onFailure: (failure) =>
+              DashboardPageMessage.FailedAddMultipleChoicePoll({ failure })
           }),
-          annotated({ [Attr.presentationId]: presentationId, [Attr.pollKind]: "multipleChoice" })
+          annotated({
+            [Attr.presentationId]: presentationId,
+            [Attr.pollKind]: "multipleChoice"
+          })
         )
     })
   )
 }
 
-export class AddWordCloudPoll extends Command.Service<AddWordCloudPoll>()("dashboard/AddWordCloudPoll", {
-  args: { presentationId: PresentationId, question: Schema.String },
-  success: DashboardPageMessage,
-  invalidates: () => [GetPresentations]
-}) {
+export class AddWordCloudPoll
+  extends Command.Service<AddWordCloudPoll>()("dashboard/AddWordCloudPoll", {
+    args: { presentationId: PresentationId, question: Schema.String },
+    success: DashboardPageMessage,
+    invalidates: () => [GetPresentations]
+  })
+{
   static readonly layer = this.toLayer(
     Effect.gen(function*() {
       const { client } = yield* ApiClient
 
       return ({ presentationId, question }) =>
-        client.facilitator.addWordCloudPoll({ params: { presentationId }, payload: { question } }).pipe(
+        client.facilitator.addWordCloudPoll({
+          params: { presentationId },
+          payload: { question }
+        }).pipe(
           failingWithActionFailure,
           Effect.match({
             onSuccess: () => DashboardPageMessage.SucceededAddWordCloudPoll(),
-            onFailure: (failure) => DashboardPageMessage.FailedAddWordCloudPoll({ failure })
+            onFailure: (failure) =>
+              DashboardPageMessage.FailedAddWordCloudPoll({ failure })
           }),
-          annotated({ [Attr.presentationId]: presentationId, [Attr.pollKind]: "wordCloud" })
+          annotated({
+            [Attr.presentationId]: presentationId,
+            [Attr.pollKind]: "wordCloud"
+          })
         )
     })
   )
 }
 
-export class EditPoll extends Command.Service<EditPoll>()("dashboard/EditPoll", {
-  args: { pollId: PollId, question: Schema.String, options: Schema.Array(Schema.String) },
-  success: DashboardPageMessage,
-  invalidates: () => [GetPresentations]
-}) {
+export class EditPoll
+  extends Command.Service<EditPoll>()("dashboard/EditPoll", {
+    args: {
+      pollId: PollId,
+      question: Schema.String,
+      options: Schema.Array(Schema.String)
+    },
+    success: DashboardPageMessage,
+    invalidates: () => [GetPresentations]
+  })
+{
   static readonly layer = this.toLayer(
     Effect.gen(function*() {
       const { client } = yield* ApiClient
 
       return ({ options, pollId, question }) =>
-        client.facilitator.editPoll({ params: { pollId }, payload: { question, options } }).pipe(
+        client.facilitator.editPoll({
+          params: { pollId },
+          payload: { question, options }
+        }).pipe(
           failingWithActionFailure,
           Effect.match({
             onSuccess: () => DashboardPageMessage.SucceededEditPoll(),
-            onFailure: (failure) => DashboardPageMessage.FailedEditPoll({ failure })
+            onFailure: (failure) =>
+              DashboardPageMessage.FailedEditPoll({ failure })
           }),
           annotated({ [Attr.pollId]: pollId })
         )
@@ -277,11 +343,13 @@ export class EditPoll extends Command.Service<EditPoll>()("dashboard/EditPoll", 
   )
 }
 
-export class DeletePoll extends Command.Service<DeletePoll>()("dashboard/DeletePoll", {
-  args: { pollId: PollId },
-  success: DashboardPageMessage,
-  invalidates: () => [GetPresentations]
-}) {
+export class DeletePoll
+  extends Command.Service<DeletePoll>()("dashboard/DeletePoll", {
+    args: { pollId: PollId },
+    success: DashboardPageMessage,
+    invalidates: () => [GetPresentations]
+  })
+{
   static readonly layer = this.toLayer(
     Effect.gen(function*() {
       const { client } = yield* ApiClient
@@ -291,7 +359,8 @@ export class DeletePoll extends Command.Service<DeletePoll>()("dashboard/DeleteP
           failingWithActionFailure,
           Effect.match({
             onSuccess: () => DashboardPageMessage.SucceededDeletePoll(),
-            onFailure: (failure) => DashboardPageMessage.FailedDeletePoll({ failure })
+            onFailure: (failure) =>
+              DashboardPageMessage.FailedDeletePoll({ failure })
           }),
           annotated({ [Attr.pollId]: pollId })
         )
@@ -299,21 +368,27 @@ export class DeletePoll extends Command.Service<DeletePoll>()("dashboard/DeleteP
   )
 }
 
-export class ReorderPolls extends Command.Service<ReorderPolls>()("dashboard/ReorderPolls", {
-  args: { presentationId: PresentationId, pollIds: Schema.Array(PollId) },
-  success: DashboardPageMessage,
-  invalidates: () => [GetPresentations]
-}) {
+export class ReorderPolls
+  extends Command.Service<ReorderPolls>()("dashboard/ReorderPolls", {
+    args: { presentationId: PresentationId, pollIds: Schema.Array(PollId) },
+    success: DashboardPageMessage,
+    invalidates: () => [GetPresentations]
+  })
+{
   static readonly layer = this.toLayer(
     Effect.gen(function*() {
       const { client } = yield* ApiClient
 
       return ({ pollIds, presentationId }) =>
-        client.facilitator.reorderPolls({ params: { presentationId }, payload: { pollIds } }).pipe(
+        client.facilitator.reorderPolls({
+          params: { presentationId },
+          payload: { pollIds }
+        }).pipe(
           failingWithActionFailure,
           Effect.match({
             onSuccess: () => DashboardPageMessage.SucceededReorderPolls(),
-            onFailure: (failure) => DashboardPageMessage.FailedReorderPolls({ failure })
+            onFailure: (failure) =>
+              DashboardPageMessage.FailedReorderPolls({ failure })
           }),
           annotated({ [Attr.presentationId]: presentationId })
         )
@@ -321,11 +396,13 @@ export class ReorderPolls extends Command.Service<ReorderPolls>()("dashboard/Reo
   )
 }
 
-export class ClearResponses extends Command.Service<ClearResponses>()("dashboard/ClearResponses", {
-  args: { pollId: PollId },
-  success: DashboardPageMessage,
-  invalidates: () => [GetPresentations]
-}) {
+export class ClearResponses
+  extends Command.Service<ClearResponses>()("dashboard/ClearResponses", {
+    args: { pollId: PollId },
+    success: DashboardPageMessage,
+    invalidates: () => [GetPresentations]
+  })
+{
   static readonly layer = this.toLayer(
     Effect.gen(function*() {
       const { client } = yield* ApiClient
@@ -335,7 +412,8 @@ export class ClearResponses extends Command.Service<ClearResponses>()("dashboard
           failingWithActionFailure,
           Effect.match({
             onSuccess: () => DashboardPageMessage.SucceededClearResponses(),
-            onFailure: (failure) => DashboardPageMessage.FailedClearResponses({ failure })
+            onFailure: (failure) =>
+              DashboardPageMessage.FailedClearResponses({ failure })
           }),
           annotated({ [Attr.pollId]: pollId })
         )
@@ -343,21 +421,27 @@ export class ClearResponses extends Command.Service<ClearResponses>()("dashboard
   )
 }
 
-export class SetHiddenResults extends Command.Service<SetHiddenResults>()("dashboard/SetHiddenResults", {
-  args: { pollId: PollId, hiddenResults: Schema.Boolean },
-  success: DashboardPageMessage,
-  invalidates: () => [GetPresentations]
-}) {
+export class SetHiddenResults
+  extends Command.Service<SetHiddenResults>()("dashboard/SetHiddenResults", {
+    args: { pollId: PollId, hiddenResults: Schema.Boolean },
+    success: DashboardPageMessage,
+    invalidates: () => [GetPresentations]
+  })
+{
   static readonly layer = this.toLayer(
     Effect.gen(function*() {
       const { client } = yield* ApiClient
 
       return ({ hiddenResults, pollId }) =>
-        client.facilitator.setHiddenResults({ params: { pollId }, payload: { hiddenResults } }).pipe(
+        client.facilitator.setHiddenResults({
+          params: { pollId },
+          payload: { hiddenResults }
+        }).pipe(
           failingWithActionFailure,
           Effect.match({
             onSuccess: () => DashboardPageMessage.SucceededSetHiddenResults(),
-            onFailure: (failure) => DashboardPageMessage.FailedSetHiddenResults({ failure })
+            onFailure: (failure) =>
+              DashboardPageMessage.FailedSetHiddenResults({ failure })
           }),
           annotated({ [Attr.pollId]: pollId })
         )
@@ -370,10 +454,12 @@ export class SetHiddenResults extends Command.Service<SetHiddenResults>()("dashb
  * again with the new one. Presenter Views get the new code over their live
  * streams.
  */
-export class ChangeJoinCode extends Command.Service<ChangeJoinCode>()("dashboard/ChangeJoinCode", {
-  args: { joinCode: Schema.String },
-  success: DashboardPageMessage
-}) {
+export class ChangeJoinCode
+  extends Command.Service<ChangeJoinCode>()("dashboard/ChangeJoinCode", {
+    args: { joinCode: Schema.String },
+    success: DashboardPageMessage
+  })
+{
   static readonly layer = this.toLayer(
     Effect.gen(function*() {
       const { client } = yield* ApiClient
@@ -384,18 +470,21 @@ export class ChangeJoinCode extends Command.Service<ChangeJoinCode>()("dashboard
           failingWithActionFailure,
           Effect.match({
             onSuccess: () => DashboardPageMessage.SucceededChangeJoinCode(),
-            onFailure: (failure) => DashboardPageMessage.FailedChangeJoinCode({ failure })
+            onFailure: (failure) =>
+              DashboardPageMessage.FailedChangeJoinCode({ failure })
           })
         )
     })
   )
 }
 
-export class ActivatePoll extends Command.Service<ActivatePoll>()("dashboard/ActivatePoll", {
-  args: { pollId: PollId },
-  success: DashboardPageMessage,
-  invalidates: () => [GetPresentations]
-}) {
+export class ActivatePoll
+  extends Command.Service<ActivatePoll>()("dashboard/ActivatePoll", {
+    args: { pollId: PollId },
+    success: DashboardPageMessage,
+    invalidates: () => [GetPresentations]
+  })
+{
   static readonly layer = this.toLayer(
     Effect.gen(function*() {
       const polls = yield* PollControls
@@ -404,18 +493,21 @@ export class ActivatePoll extends Command.Service<ActivatePoll>()("dashboard/Act
         polls.activate(pollId).pipe(
           Effect.match({
             onSuccess: () => DashboardPageMessage.SucceededActivatePoll(),
-            onFailure: (failure) => DashboardPageMessage.FailedActivatePoll({ failure })
+            onFailure: (failure) =>
+              DashboardPageMessage.FailedActivatePoll({ failure })
           })
         )
     })
   )
 }
 
-export class ClosePoll extends Command.Service<ClosePoll>()("dashboard/ClosePoll", {
-  args: { pollId: PollId },
-  success: DashboardPageMessage,
-  invalidates: () => [GetPresentations]
-}) {
+export class ClosePoll
+  extends Command.Service<ClosePoll>()("dashboard/ClosePoll", {
+    args: { pollId: PollId },
+    success: DashboardPageMessage,
+    invalidates: () => [GetPresentations]
+  })
+{
   static readonly layer = this.toLayer(
     Effect.gen(function*() {
       const polls = yield* PollControls
@@ -424,18 +516,21 @@ export class ClosePoll extends Command.Service<ClosePoll>()("dashboard/ClosePoll
         polls.close(pollId).pipe(
           Effect.match({
             onSuccess: () => DashboardPageMessage.SucceededClosePoll(),
-            onFailure: (failure) => DashboardPageMessage.FailedClosePoll({ failure })
+            onFailure: (failure) =>
+              DashboardPageMessage.FailedClosePoll({ failure })
           })
         )
     })
   )
 }
 
-export class RevealResults extends Command.Service<RevealResults>()("dashboard/RevealResults", {
-  args: { pollId: PollId },
-  success: DashboardPageMessage,
-  invalidates: () => [GetPresentations]
-}) {
+export class RevealResults
+  extends Command.Service<RevealResults>()("dashboard/RevealResults", {
+    args: { pollId: PollId },
+    success: DashboardPageMessage,
+    invalidates: () => [GetPresentations]
+  })
+{
   static readonly layer = this.toLayer(
     Effect.gen(function*() {
       const polls = yield* PollControls
@@ -444,7 +539,8 @@ export class RevealResults extends Command.Service<RevealResults>()("dashboard/R
         polls.revealResults(pollId).pipe(
           Effect.match({
             onSuccess: () => DashboardPageMessage.SucceededRevealResults(),
-            onFailure: (failure) => DashboardPageMessage.FailedRevealResults({ failure })
+            onFailure: (failure) =>
+              DashboardPageMessage.FailedRevealResults({ failure })
           })
         )
     })
@@ -452,8 +548,12 @@ export class RevealResults extends Command.Service<RevealResults>()("dashboard/R
 }
 
 /** Switches between light and dark. Nothing on the page depends on which is showing. */
-export class ToggleTheme extends Command.Service<ToggleTheme>()("dashboard/ToggleTheme", { args: {} }) {
-  static readonly layer = this.toLayer(ThemeStorage.useSync((storage) => () => storage.toggle))
+export class ToggleTheme
+  extends Command.Service<ToggleTheme>()("dashboard/ToggleTheme", { args: {} })
+{
+  static readonly layer = this.toLayer(
+    ThemeStorage.useSync((storage) => () => storage.toggle)
+  )
 }
 
 const DashboardPageDef = Html.component({
@@ -489,7 +589,9 @@ const DashboardPageDef = Html.component({
 })
 
 /** The action is done: the controls come back. */
-const settled = { action: Action.Idle() } satisfies UiStruct.EvolveFields<DashboardPageModel>
+const settled = { action: Action.Idle() } satisfies UiStruct.EvolveFields<
+  DashboardPageModel
+>
 
 /** A dialog's action is done: the dialog closes. */
 const closedDialog = {
@@ -498,13 +600,19 @@ const closedDialog = {
 } satisfies UiStruct.EvolveFields<DashboardPageModel>
 
 /** An action starts: the controls are disabled until it settles, and the last failure goes. */
-const running = { action: Action.Running() } satisfies UiStruct.EvolveFields<DashboardPageModel>
+const running = { action: Action.Running() } satisfies UiStruct.EvolveFields<
+  DashboardPageModel
+>
 
 const failed = (failure: ActionFailure) =>
-  ({ action: Action.Failed({ failure }) }) satisfies UiStruct.EvolveFields<DashboardPageModel>
+  ({ action: Action.Failed({ failure }) }) satisfies UiStruct.EvolveFields<
+    DashboardPageModel
+  >
 
 /** The last failure, dismissed. An action that's running keeps running. */
-const dismissedFailure = (action: Action): Action => (Action.is("Failed")(action) ? Action.Idle() : action)
+const dismissedFailure = (
+  action: Action
+): Action => (Action.is("Failed")(action) ? Action.Idle() : action)
 
 const openedDialog = (dialog: DashboardDialog) =>
   ({
@@ -517,23 +625,34 @@ const openedDialog = (dialog: DashboardDialog) =>
 const evolvedPollForm = (fields: UiStruct.EvolveFields<PollForm>) =>
   ({
     maybeDialog: Option.map((dialog) =>
-      DashboardDialog.is("PollForm")(dialog) ? UiStruct.evolve(dialog, fields) : dialog
+      DashboardDialog.is("PollForm")(dialog)
+        ? UiStruct.evolve(dialog, fields)
+        : dialog
     )
   }) satisfies UiStruct.EvolveFields<DashboardPageModel>
 
 const emptyState = DashboardPageDef.fragment((h) =>
-  h.main.class("hero-glow flex flex-1 items-center justify-center p-7").children(
-    h.div.class("flex max-w-sm flex-col items-center gap-3 text-center").children(
-      h.p.class("eyebrow").children("getting started"),
-      h.h1.class("text-xl font-semibold tracking-tight").children("No Presentations yet"),
-      h.p
-        .class("text-muted-foreground")
-        .children("A Presentation holds the Polls you run during one talk or workshop."),
-      ActionButton(h, { variant: "primary", onPress: DashboardPageMessage.ClickedNewPresentation() })
-        .class("mt-2")
-        .children(Icon(h, "plus").class("size-3.5"), "New Presentation")
+  h.main.class("hero-glow flex flex-1 items-center justify-center p-7")
+    .children(
+      h.div.class("flex max-w-sm flex-col items-center gap-3 text-center")
+        .children(
+          h.p.class("eyebrow").children("getting started"),
+          h.h1.class("text-xl font-semibold tracking-tight").children(
+            "No Presentations yet"
+          ),
+          h.p
+            .class("text-muted-foreground")
+            .children(
+              "A Presentation holds the Polls you run during one talk or workshop."
+            ),
+          ActionButton(h, {
+            variant: "primary",
+            onPress: DashboardPageMessage.ClickedNewPresentation()
+          })
+            .class("mt-2")
+            .children(Icon(h, "plus").class("size-3.5"), "New Presentation")
+        )
     )
-  )
 )
 
 const dialogView = DashboardPageDef.fragment((h, { busy, dialog }: {
@@ -562,15 +681,18 @@ const dialogView = DashboardPageDef.fragment((h, { busy, dialog }: {
         options: form.options,
         optionsLocked: form.optionsLocked,
         onKind: (kind) => DashboardPageMessage.PickedPollKind({ kind }),
-        onQuestion: (question) => DashboardPageMessage.UpdatedPollQuestion({ question }),
-        onOptions: (options) => DashboardPageMessage.UpdatedPollOptions({ options })
+        onQuestion: (question) =>
+          DashboardPageMessage.UpdatedPollQuestion({ question }),
+        onOptions: (options) =>
+          DashboardPageMessage.UpdatedPollOptions({ options })
       }),
     Confirm: ({ confirmation }) => ConfirmDialog(h, { ...frame, confirmation }),
     JoinCode: ({ joinCode }) =>
       JoinCodeDialog(h, {
         ...frame,
         joinCode,
-        onJoinCode: (joinCode) => DashboardPageMessage.UpdatedJoinCode({ joinCode })
+        onJoinCode: (joinCode) =>
+          DashboardPageMessage.UpdatedJoinCode({ joinCode })
       })
   })
 })
@@ -583,12 +705,18 @@ const dashboardView = DashboardPageDef.view((h, model) => {
     maybeInspected: latestSnapshot(h.queries.inspected)
   }
   const busy = isRunning(model.action)
-  const maybeFailure = Action.is("Failed")(model.action) ? Option.some(model.action.failure) : Option.none()
+  const maybeFailure = Action.is("Failed")(model.action)
+    ? Option.some(model.action.failure)
+    : Option.none()
 
   // A failed refetch of the Presenter snapshot shows too: the Join Code may be out of date.
   const maybeRefreshFailure = Option.orElse(
     refreshFailure(h.queries.presentations),
-    () => Option.flatMap(maybePresentation, () => failureMessage(h.queries.presenter))
+    () =>
+      Option.flatMap(
+        maybePresentation,
+        () => failureMessage(h.queries.presenter)
+      )
   )
 
   const presentationView = (presentation: Presentation) => {
@@ -598,7 +726,9 @@ const dashboardView = DashboardPageDef.view((h, model) => {
     })
 
     return h.div
-      .class("min-h-0 flex-1 overflow-auto xl:grid xl:grid-cols-[minmax(0,1fr)_380px] xl:overflow-hidden")
+      .class(
+        "min-h-0 flex-1 overflow-auto xl:grid xl:grid-cols-[minmax(0,1fr)_380px] xl:overflow-hidden"
+      )
       .children(
         h.main
           .class("hero-glow min-w-0 px-7 pt-6 pb-10 xl:overflow-auto")
@@ -607,7 +737,9 @@ const dashboardView = DashboardPageDef.view((h, model) => {
               presentation,
               live,
               maybeRenameTitle: model.maybeRenaming.pipe(
-                Option.filter((renaming) => renaming.presentationId === presentation.id),
+                Option.filter((renaming) =>
+                  renaming.presentationId === presentation.id
+                ),
                 Option.map((renaming) => renaming.title)
               ),
               busy,
@@ -616,12 +748,15 @@ const dashboardView = DashboardPageDef.view((h, model) => {
                 presentationId: presentation.id,
                 title: presentation.title
               }),
-              onRenameTitle: (title) => DashboardPageMessage.UpdatedRenameTitle({ title }),
+              onRenameTitle: (title) =>
+                DashboardPageMessage.UpdatedRenameTitle({ title }),
               onSubmitRename: DashboardPageMessage.SubmittedRenameForm(),
               onCancelRename: DashboardPageMessage.RequestedCloseRename(),
               onDismissFailure: DashboardPageMessage.ClickedDismissError(),
-              onConfirm: (confirmation) => DashboardPageMessage.ClickedDestructive({ confirmation }),
-              onChangeJoinCode: (joinCode) => DashboardPageMessage.ClickedChangeJoinCode({ joinCode })
+              onConfirm: (confirmation) =>
+                DashboardPageMessage.ClickedDestructive({ confirmation }),
+              onChangeJoinCode: (joinCode) =>
+                DashboardPageMessage.ClickedChangeJoinCode({ joinCode })
             }),
             PollTable(h, {
               presentation,
@@ -629,11 +764,19 @@ const dashboardView = DashboardPageDef.view((h, model) => {
               filter: model.filter,
               maybeSelectedPollId: Option.map(maybePoll, (poll) => poll.id),
               busy,
-              onSelectPoll: (pollId) => DashboardPageMessage.ClickedPoll({ pollId }),
-              onFilter: (filter) => DashboardPageMessage.PickedPollFilter({ filter }),
-              onActivatePoll: (pollId) => DashboardPageMessage.ClickedActivatePoll({ pollId }),
-              onClosePoll: (pollId) => DashboardPageMessage.ClickedClosePoll({ pollId }),
-              onAddPoll: (kind) => DashboardPageMessage.ClickedAddPoll({ presentationId: presentation.id, kind })
+              onSelectPoll: (pollId) =>
+                DashboardPageMessage.ClickedPoll({ pollId }),
+              onFilter: (filter) =>
+                DashboardPageMessage.PickedPollFilter({ filter }),
+              onActivatePoll: (pollId) =>
+                DashboardPageMessage.ClickedActivatePoll({ pollId }),
+              onClosePoll: (pollId) =>
+                DashboardPageMessage.ClickedClosePoll({ pollId }),
+              onAddPoll: (kind) =>
+                DashboardPageMessage.ClickedAddPoll({
+                  presentationId: presentation.id,
+                  kind
+                })
             })
           ),
         Option.match(maybePoll, {
@@ -645,7 +788,10 @@ const dashboardView = DashboardPageDef.view((h, model) => {
               live,
               busy,
               onMovePolls: (pollIds) =>
-                DashboardPageMessage.ClickedMovePoll({ presentationId: presentation.id, pollIds }),
+                DashboardPageMessage.ClickedMovePoll({
+                  presentationId: presentation.id,
+                  pollIds
+                }),
               onEditPoll: (responseCount) =>
                 DashboardPageMessage.ClickedEditPoll({
                   poll: {
@@ -653,32 +799,52 @@ const dashboardView = DashboardPageDef.view((h, model) => {
                     presentationId: poll.presentationId,
                     kind: poll.kind,
                     question: poll.question,
-                    options: Array.map(poll.options, (option) => option.label).join("\n"),
+                    options: Array.map(poll.options, (option) => option.label)
+                      .join("\n"),
                     responseCount
                   }
                 }),
-              onActivatePoll: DashboardPageMessage.ClickedActivatePoll({ pollId: poll.id }),
-              onClosePoll: DashboardPageMessage.ClickedClosePoll({ pollId: poll.id }),
+              onActivatePoll: DashboardPageMessage.ClickedActivatePoll({
+                pollId: poll.id
+              }),
+              onClosePoll: DashboardPageMessage.ClickedClosePoll({
+                pollId: poll.id
+              }),
               onHiddenResults: (hiddenResults) =>
-                DashboardPageMessage.ToggledHiddenResultsSwitch({ pollId: poll.id, hiddenResults }),
-              onRevealResults: DashboardPageMessage.ClickedRevealResults({ pollId: poll.id }),
-              onConfirm: (confirmation) => DashboardPageMessage.ClickedDestructive({ confirmation })
+                DashboardPageMessage.ToggledHiddenResultsSwitch({
+                  pollId: poll.id,
+                  hiddenResults
+                }),
+              onRevealResults: DashboardPageMessage.ClickedRevealResults({
+                pollId: poll.id
+              }),
+              onConfirm: (confirmation) =>
+                DashboardPageMessage.ClickedDestructive({ confirmation })
             })
         })
       )
   }
 
   const main = matchLoadable(h.queries.presentations, {
-    onLoading: () => h.p.class("p-7 text-subtle-foreground").children("Loading…"),
-    onFailure: (message) => h.p.class("p-7 text-destructive").attr("role", "alert").children(message),
-    onValue: () => Option.match(maybePresentation, { onNone: () => emptyState(h), onSome: presentationView })
+    onLoading: () =>
+      h.p.class("p-7 text-subtle-foreground").children("Loading…"),
+    onFailure: (message) =>
+      h.p.class("p-7 text-destructive").attr("role", "alert").children(message),
+    onValue: () =>
+      Option.match(maybePresentation, {
+        onNone: () => emptyState(h),
+        onSome: presentationView
+      })
   })
 
   return h.div.children(
     AppShell(h, {
       section: "presentations",
       maybePresentations,
-      maybeCurrentPresentationId: Option.map(maybePresentation, (presentation) => presentation.id),
+      maybeCurrentPresentationId: Option.map(
+        maybePresentation,
+        (presentation) => presentation.id
+      ),
       crumbs: Option.match(maybePresentation, {
         onNone: () => ["Presentations"],
         onSome: (presentation) => ["Presentations", presentation.title]
@@ -690,8 +856,16 @@ const dashboardView = DashboardPageDef.view((h, model) => {
         onSome: (presentation) => [
           h.a
             .class(button("primary"))
-            .attr("href", AppRoute.Present.href({ params: { presentationId: presentation.id } }))
-            .children(Icon(h, "play").class("size-3.5 fill-current stroke-0"), "Present")
+            .attr(
+              "href",
+              AppRoute.Present.href({
+                params: { presentationId: presentation.id }
+              })
+            )
+            .children(
+              Icon(h, "play").class("size-3.5 fill-current stroke-0"),
+              "Present"
+            )
         ]
       }),
       children: [StaleBanner(h, maybeRefreshFailure), main]
@@ -710,7 +884,9 @@ const dashboardView = DashboardPageDef.view((h, model) => {
  */
 export const DashboardPageNoDeps = DashboardPageDef.make({
   init: ($) => {
-    const model = (maybeDialog: Option.Option<DashboardDialog>): DashboardPageModel => ({
+    const model = (
+      maybeDialog: Option.Option<DashboardDialog>
+    ): DashboardPageModel => ({
       maybeSelectedPollId: Option.none(),
       filter: "all",
       maybeRenaming: Option.none(),
@@ -720,24 +896,32 @@ export const DashboardPageNoDeps = DashboardPageDef.make({
 
     // `?new` opens the New Presentation dialog once: dropped from the URL, a reload doesn't reopen it.
     return $.props.route.search.new === true
-      ? $.set(model(Option.some(DashboardDialog.NewPresentation({ title: "" })))).run(
-        Router.patchSearch(AppRoute, $.props.route, { new: undefined }).pipe(Command.asNoop)
+      ? $.set(
+        model(Option.some(DashboardDialog.NewPresentation({ title: "" })))
+      ).run(
+        Router.patchSearch(AppRoute, $.props.route, { new: undefined }).pipe(
+          Command.asNoop
+        )
       )
       : model(Option.none())
   },
   update: {
-    ClickedPoll: ($, { pollId }) => $.evolve({ maybeSelectedPollId: Option.some(pollId) }),
+    ClickedPoll: ($, { pollId }) =>
+      $.evolve({ maybeSelectedPollId: Option.some(pollId) }),
 
     PickedPollFilter: ($, { filter }) => $.evolve({ filter }),
 
     ClickedToggleTheme: ($) => $.run(ToggleTheme.make({})),
 
-    ClickedNewPresentation: ($) => $.evolve(openedDialog(DashboardDialog.NewPresentation({ title: "" }))),
+    ClickedNewPresentation: ($) =>
+      $.evolve(openedDialog(DashboardDialog.NewPresentation({ title: "" }))),
 
     UpdatedNewTitle: ($, { title }) =>
       $.evolve({
         maybeDialog: Option.map((dialog) =>
-          DashboardDialog.is("NewPresentation")(dialog) ? UiStruct.evolve(dialog, { title }) : dialog
+          DashboardDialog.is("NewPresentation")(dialog)
+            ? UiStruct.evolve(dialog, { title })
+            : dialog
         )
       }),
 
@@ -748,12 +932,14 @@ export const DashboardPageNoDeps = DashboardPageDef.make({
         maybeRenaming: Option.some({ presentationId, title })
       }),
 
-    UpdatedRenameTitle: ($, { title }) => $.evolve({ maybeRenaming: Option.map(UiStruct.evolve({ title })) }),
+    UpdatedRenameTitle: ($, { title }) =>
+      $.evolve({ maybeRenaming: Option.map(UiStruct.evolve({ title })) }),
 
     SubmittedRenameForm: ($) =>
       Option.match($.model.maybeRenaming, {
         onNone: () => $.model,
-        onSome: (renaming) => $.evolve(running).run(RenamePresentation.make(renaming))
+        onSome: (renaming) =>
+          $.evolve(running).run(RenamePresentation.make(renaming))
       }),
 
     ClickedAddPoll: ($, { kind, presentationId }) =>
@@ -778,47 +964,61 @@ export const DashboardPageNoDeps = DashboardPageDef.make({
 
     PickedPollKind: ($, { kind }) => $.evolve(evolvedPollForm({ kind })),
 
-    UpdatedPollQuestion: ($, { question }) => $.evolve(evolvedPollForm({ question })),
+    UpdatedPollQuestion: ($, { question }) =>
+      $.evolve(evolvedPollForm({ question })),
 
-    UpdatedPollOptions: ($, { options }) => $.evolve(evolvedPollForm({ options })),
+    UpdatedPollOptions: ($, { options }) =>
+      $.evolve(evolvedPollForm({ options })),
 
     SubmittedDialogForm: ($) =>
       Option.match($.model.maybeDialog, {
         onNone: () => $.model,
         onSome: DashboardDialog.match({
-          NewPresentation: ({ title }) => $.evolve(running).run(CreatePresentation.make({ title })),
+          NewPresentation: ({ title }) =>
+            $.evolve(running).run(CreatePresentation.make({ title })),
           PollForm: (form) => $.evolve(running).run(pollFormCommand(form)),
-          Confirm: ({ confirmation }) => $.evolve(running).run(confirmationCommand(confirmation)),
-          JoinCode: ({ joinCode }) => $.evolve(running).run(ChangeJoinCode.make({ joinCode }))
+          Confirm: ({ confirmation }) =>
+            $.evolve(running).run(confirmationCommand(confirmation)),
+          JoinCode: ({ joinCode }) =>
+            $.evolve(running).run(ChangeJoinCode.make({ joinCode }))
         })
       }),
 
-    ClickedActivatePoll: ($, { pollId }) => $.evolve(running).run(ActivatePoll.make({ pollId })),
+    ClickedActivatePoll: ($, { pollId }) =>
+      $.evolve(running).run(ActivatePoll.make({ pollId })),
 
-    ClickedClosePoll: ($, { pollId }) => $.evolve(running).run(ClosePoll.make({ pollId })),
+    ClickedClosePoll: ($, { pollId }) =>
+      $.evolve(running).run(ClosePoll.make({ pollId })),
 
     ToggledHiddenResultsSwitch: ($, { hiddenResults, pollId }) =>
       $.evolve(running).run(SetHiddenResults.make({ pollId, hiddenResults })),
 
-    ClickedRevealResults: ($, { pollId }) => $.evolve(running).run(RevealResults.make({ pollId })),
+    ClickedRevealResults: ($, { pollId }) =>
+      $.evolve(running).run(RevealResults.make({ pollId })),
 
     ClickedMovePoll: ($, { pollIds, presentationId }) =>
       $.evolve(running).run(ReorderPolls.make({ presentationId, pollIds })),
 
-    ClickedDestructive: ($, { confirmation }) => $.evolve(openedDialog(DashboardDialog.Confirm({ confirmation }))),
+    ClickedDestructive: ($, { confirmation }) =>
+      $.evolve(openedDialog(DashboardDialog.Confirm({ confirmation }))),
 
-    ClickedChangeJoinCode: ($, { joinCode }) => $.evolve(openedDialog(DashboardDialog.JoinCode({ joinCode }))),
+    ClickedChangeJoinCode: ($, { joinCode }) =>
+      $.evolve(openedDialog(DashboardDialog.JoinCode({ joinCode }))),
 
     UpdatedJoinCode: ($, { joinCode }) =>
       $.evolve({
         maybeDialog: Option.map((dialog) =>
-          DashboardDialog.is("JoinCode")(dialog) ? UiStruct.evolve(dialog, { joinCode }) : dialog
+          DashboardDialog.is("JoinCode")(dialog)
+            ? UiStruct.evolve(dialog, { joinCode })
+            : dialog
         )
       }),
 
-    RequestedCloseDialog: ($) => $.evolve({ action: dismissedFailure, maybeDialog: Option.none() }),
+    RequestedCloseDialog: ($) =>
+      $.evolve({ action: dismissedFailure, maybeDialog: Option.none() }),
 
-    RequestedCloseRename: ($) => $.evolve({ action: dismissedFailure, maybeRenaming: Option.none() }),
+    RequestedCloseRename: ($) =>
+      $.evolve({ action: dismissedFailure, maybeRenaming: Option.none() }),
 
     ClickedDismissError: ($) => $.evolve({ action: dismissedFailure }),
 
@@ -826,7 +1026,8 @@ export const DashboardPageNoDeps = DashboardPageDef.make({
 
     FailedCreatePresentation: ($, { failure }) => $.evolve(failed(failure)),
 
-    SucceededRenamePresentation: ($) => $.evolve({ action: Action.Idle(), maybeRenaming: Option.none() }),
+    SucceededRenamePresentation: ($) =>
+      $.evolve({ action: Action.Idle(), maybeRenaming: Option.none() }),
 
     FailedRenamePresentation: ($, { failure }) => $.evolve(failed(failure)),
 
@@ -898,7 +1099,8 @@ export const DashboardPage = DashboardPageNoDeps.pipe(
       ClearResponses.layer,
       ChangeJoinCode.layer,
       SetHiddenResults.layer,
-      Layer.mergeAll(ActivatePoll.layer, ClosePoll.layer, RevealResults.layer).pipe(Layer.provide(PollControls.layer)),
+      Layer.mergeAll(ActivatePoll.layer, ClosePoll.layer, RevealResults.layer)
+        .pipe(Layer.provide(PollControls.layer)),
       ToggleTheme.layer.pipe(Layer.provide(ThemeStorage.layer))
     ).pipe(Layer.provide(LiveStream.layer), Layer.provide(ApiClient.layer))
   )
@@ -911,7 +1113,11 @@ function showing(
 ): Option.Option<Presentation> {
   return Option.flatMap(
     AsyncResult.value(presentations),
-    (loaded) => currentPresentation(loaded, Option.fromUndefinedOr(route.search.presentation))
+    (loaded) =>
+      currentPresentation(
+        loaded,
+        Option.fromUndefinedOr(route.search.presentation)
+      )
   )
 }
 
@@ -924,10 +1130,18 @@ function latestSnapshot<A extends PresenterSnapshot | ResultsSnapshot>(
 
 function pollFormCommand(form: PollForm) {
   return Option.match(form.maybePollId, {
-    onSome: (pollId) => EditPoll.make({ pollId, question: form.question, options: parseOptions(form.options) }),
+    onSome: (pollId) =>
+      EditPoll.make({
+        pollId,
+        question: form.question,
+        options: parseOptions(form.options)
+      }),
     onNone: () =>
       form.kind === "wordCloud"
-        ? AddWordCloudPoll.make({ presentationId: form.presentationId, question: form.question })
+        ? AddWordCloudPoll.make({
+          presentationId: form.presentationId,
+          question: form.question
+        })
         : AddMultipleChoicePoll.make({
           presentationId: form.presentationId,
           question: form.question,
@@ -937,7 +1151,8 @@ function pollFormCommand(form: PollForm) {
 }
 
 const confirmationCommand = Confirmation.match({
-  DeletePresentation: ({ presentationId }) => DeletePresentation.make({ presentationId }),
+  DeletePresentation: ({ presentationId }) =>
+    DeletePresentation.make({ presentationId }),
   DeletePoll: ({ pollId }) => DeletePoll.make({ pollId }),
   ClearResponses: ({ pollId }) => ClearResponses.make({ pollId })
 })

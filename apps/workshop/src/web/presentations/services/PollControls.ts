@@ -1,7 +1,10 @@
 import type { ActionFailure } from "#domain/Action"
 import type { PollId } from "@workshop/domain"
 import { Context, Effect, Layer } from "effect"
-import { ApiClient, failingWithActionFailure } from "../../api/services/ApiClient.ts"
+import {
+  ApiClient,
+  failingWithActionFailure
+} from "../../api/services/ApiClient.ts"
 import { Attr } from "../../telemetry/Spans.ts"
 
 /**
@@ -15,9 +18,13 @@ export class PollControls extends Context.Service<
   {
     readonly activate: (pollId: PollId) => Effect.Effect<void, ActionFailure>
     readonly close: (pollId: PollId) => Effect.Effect<void, ActionFailure>
-    readonly revealResults: (pollId: PollId) => Effect.Effect<void, ActionFailure>
+    readonly revealResults: (
+      pollId: PollId
+    ) => Effect.Effect<void, ActionFailure>
     /** Leaves a Word Cloud entry out of its Poll's results. Live results views update over their live streams. */
-    readonly hideEntry: (options: { readonly pollId: PollId; readonly text: string }) => Effect.Effect<
+    readonly hideEntry: (
+      options: { readonly pollId: PollId; readonly text: string }
+    ) => Effect.Effect<
       void,
       ActionFailure
     >
@@ -32,23 +39,41 @@ export class PollControls extends Context.Service<
         activate: Effect.fnUntraced(function*(pollId: PollId) {
           yield* Effect.annotateCurrentSpan({ [Attr.pollId]: pollId })
 
-          yield* failingWithActionFailure(client.facilitator.activatePoll({ params: { pollId } }))
+          yield* failingWithActionFailure(
+            client.facilitator.activatePoll({ params: { pollId } })
+          )
         }),
         close: Effect.fnUntraced(function*(pollId: PollId) {
           yield* Effect.annotateCurrentSpan({ [Attr.pollId]: pollId })
 
-          yield* failingWithActionFailure(client.facilitator.closePoll({ params: { pollId } }))
+          yield* failingWithActionFailure(
+            client.facilitator.closePoll({ params: { pollId } })
+          )
         }),
         revealResults: Effect.fnUntraced(function*(pollId: PollId) {
           yield* Effect.annotateCurrentSpan({ [Attr.pollId]: pollId })
 
-          yield* failingWithActionFailure(client.facilitator.revealResults({ params: { pollId } }))
+          yield* failingWithActionFailure(
+            client.facilitator.revealResults({ params: { pollId } })
+          )
         }),
-        hideEntry: Effect.fnUntraced(function*({ pollId, text }: { readonly pollId: PollId; readonly text: string }) {
-          yield* Effect.annotateCurrentSpan({ [Attr.pollId]: pollId, [Attr.entryLength]: text.length })
+        hideEntry: Effect.fnUntraced(
+          function*(
+            { pollId, text }: { readonly pollId: PollId; readonly text: string }
+          ) {
+            yield* Effect.annotateCurrentSpan({
+              [Attr.pollId]: pollId,
+              [Attr.entryLength]: text.length
+            })
 
-          yield* failingWithActionFailure(client.facilitator.hideEntry({ params: { pollId }, payload: { text } }))
-        })
+            yield* failingWithActionFailure(
+              client.facilitator.hideEntry({
+                params: { pollId },
+                payload: { text }
+              })
+            )
+          }
+        )
       })
     })
   )

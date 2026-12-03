@@ -3,7 +3,11 @@ import { Icon } from "#components/Icon"
 import { SegmentedControl } from "#components/SegmentedControl"
 import { TextAreaField } from "#components/TextAreaField"
 import { TextField } from "#components/TextField"
-import { Confirmation, kindLabel, responseCountLabel } from "#domain/Presentations"
+import {
+  Confirmation,
+  kindLabel,
+  responseCountLabel
+} from "#domain/Presentations"
 import type { PollKind } from "@workshop/domain"
 import type { Html } from "effect/ui/html"
 
@@ -19,7 +23,10 @@ interface DialogOptions<M> {
 /** Naming a new Presentation. */
 export const NewPresentationDialog = <M>(
   h: Html.H<M>,
-  options: DialogOptions<M> & { readonly title: string; readonly onTitle: (title: string) => M }
+  options: DialogOptions<M> & {
+    readonly title: string
+    readonly onTitle: (title: string) => M
+  }
 ) =>
   FormDialog(h, {
     ...options,
@@ -34,7 +41,10 @@ export const NewPresentationDialog = <M>(
         label: "Title",
         value: options.title,
         onUpdate: options.onTitle,
-        element: dialog.initialFocus(h.input).attr("placeholder", "Effect Days 2026 — Workshop")
+        element: dialog.initialFocus(h.input).attr(
+          "placeholder",
+          "Effect Days 2026 — Workshop"
+        )
       })
     ]
   })
@@ -58,7 +68,11 @@ export const PollFormDialog = <M>(
     key: "kind",
     label: "Kind",
     segments: [
-      { value: "multipleChoice", text: kindLabel("multipleChoice"), icon: "list" },
+      {
+        value: "multipleChoice",
+        text: kindLabel("multipleChoice"),
+        icon: "list"
+      },
       { value: "wordCloud", text: kindLabel("wordCloud"), icon: "cloud" }
     ],
     value: options.kind,
@@ -87,7 +101,9 @@ export const PollFormDialog = <M>(
     ...options,
     key: "PollForm",
     role: "dialog",
-    title: options.adding ? `Add a ${kindLabel(options.kind)} Poll` : "Edit Poll",
+    title: options.adding
+      ? `Add a ${kindLabel(options.kind)} Poll`
+      : "Edit Poll",
     submit: options.adding ? "Add Poll" : "Save",
     variant: "primary",
     body: (dialog) => [
@@ -100,7 +116,9 @@ export const PollFormDialog = <M>(
         element: dialog.initialFocus(h.input)
       }),
       options.kind === "wordCloud"
-        ? h.p.class("text-xs text-subtle-foreground").children("Participants answer in their own words.")
+        ? h.p.class("text-xs text-subtle-foreground").children(
+          "Participants answer in their own words."
+        )
         : optionsField
     ]
   })
@@ -120,14 +138,21 @@ export const ConfirmDialog = <M>(
     title,
     submit: action,
     variant: "danger",
-    body: (dialog) => [dialog.description(h.p.class("text-muted-foreground")).children(detail)]
+    body: (
+      dialog
+    ) => [
+      dialog.description(h.p.class("text-muted-foreground")).children(detail)
+    ]
   })
 }
 
 /** A new Join Code being typed. Saving it signs every Participant out. */
 export const JoinCodeDialog = <M>(
   h: Html.H<M>,
-  options: DialogOptions<M> & { readonly joinCode: string; readonly onJoinCode: (joinCode: string) => M }
+  options: DialogOptions<M> & {
+    readonly joinCode: string
+    readonly onJoinCode: (joinCode: string) => M
+  }
 ) =>
   FormDialog(h, {
     ...options,
@@ -165,12 +190,16 @@ const confirmationText = Confirmation.match({
   }),
   DeletePoll: ({ question, responseCount }) => ({
     title: "Delete this Poll?",
-    detail: `"${question}" and its ${responseCountLabel(responseCount)} will be deleted.`,
+    detail: `"${question}" and its ${
+      responseCountLabel(responseCount)
+    } will be deleted.`,
     action: "Delete Poll"
   }),
   ClearResponses: ({ question, responseCount }) => ({
     title: "Clear this Poll's Responses?",
-    detail: `${responseCountLabel(responseCount)} to "${question}" will be removed. This can't be undone.`,
+    detail: `${
+      responseCountLabel(responseCount)
+    } to "${question}" will be removed. This can't be undone.`,
     action: "Clear Responses"
   })
 })

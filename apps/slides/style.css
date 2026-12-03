@@ -219,8 +219,18 @@
   display: grid;
   grid-template-columns: repeat(6, 1fr);
   pointer-events: none;
-  -webkit-mask-image: radial-gradient(ellipse 46% 42% at 50% 51%, transparent 0%, transparent 52%, black 85%);
-  mask-image: radial-gradient(ellipse 46% 42% at 50% 51%, transparent 0%, transparent 52%, black 85%);
+  -webkit-mask-image: radial-gradient(
+    ellipse 46% 42% at 50% 51%,
+    transparent 0%,
+    transparent 52%,
+    black 85%
+  );
+  mask-image: radial-gradient(
+    ellipse 46% 42% at 50% 51%,
+    transparent 0%,
+    transparent 52%,
+    black 85%
+  );
 }
 .cover-columns > i {
   border-right: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
@@ -242,7 +252,11 @@
   width: 900px;
   height: 520px;
   transform: translateX(-50%);
-  background: radial-gradient(ellipse at center, rgba(255, 255, 255, 0.09), transparent 65%);
+  background: radial-gradient(
+    ellipse at center,
+    rgba(255, 255, 255, 0.09),
+    transparent 65%
+  );
   pointer-events: none;
 }
 .frame.hero h1 {

@@ -13,11 +13,13 @@ import { ParticipantWrites } from "../participants/services/ParticipantWrites.ts
  * got back laid over older ones (see `ParticipantWrites`). `Respond` patches
  * it optimistically.
  */
-export class LiveParticipant extends Query.StreamService<LiveParticipant>()("workshop/LiveParticipant", {
-  args: {},
-  success: ParticipantView,
-  error: LoadError
-}) {
+export class LiveParticipant
+  extends Query.StreamService<LiveParticipant>()("workshop/LiveParticipant", {
+    args: {},
+    success: ParticipantView,
+    error: LoadError
+  })
+{
   static readonly layer = this.toLayer(
     Effect.gen(function*() {
       const { queryClient } = yield* ApiClient
@@ -27,17 +29,23 @@ export class LiveParticipant extends Query.StreamService<LiveParticipant>()("wor
       return () =>
         Stream.unwrap(
           Effect.gen(function*() {
-            const maybeFirst = yield* queryClient.participant.getSnapshot().pipe(
-              Effect.asSome,
-              Effect.catchTag("Unauthorized", () => Effect.succeedNone),
-              Effect.mapError(toLoadError("the current Poll"))
-            )
+            const maybeFirst = yield* queryClient.participant.getSnapshot()
+              .pipe(
+                Effect.asSome,
+                Effect.catchTag("Unauthorized", () => Effect.succeedNone),
+                Effect.mapError(toLoadError("the current Poll"))
+              )
 
             return Option.match(maybeFirst, {
-              onNone: (): Stream.Stream<ParticipantView> => Stream.make(ParticipantView.NotJoined()),
+              onNone: (): Stream.Stream<ParticipantView> =>
+                Stream.make(ParticipantView.NotJoined()),
               onSome: (first) =>
                 following(first, live.participant).pipe(
-                  Stream.map((snapshot) => ParticipantView.Joined({ snapshot: writes.overlay(snapshot) })),
+                  Stream.map((snapshot) =>
+                    ParticipantView.Joined({
+                      snapshot: writes.overlay(snapshot)
+                    })
+                  ),
                   // The live stream only ends when the server refuses this Participant.
                   // Stay open after that, so the entry isn't refetched into `NotJoined`.
                   Stream.concat(Stream.make(ParticipantView.SignedOut())),

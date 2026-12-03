@@ -7,14 +7,19 @@ describe("Managing Presentations", () => {
     Effect.gen(function*() {
       const { makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
-      const presentation = yield* facilitator.createPresentation({ payload: { title: "Draft talk" } })
+      const presentation = yield* facilitator.createPresentation({
+        payload: { title: "Draft talk" }
+      })
 
       const renamed = yield* facilitator.renamePresentation({
         params: { presentationId: presentation.id },
         payload: { title: "  Effect in production  " }
       })
       const blank = yield* facilitator
-        .renamePresentation({ params: { presentationId: presentation.id }, payload: { title: " " } })
+        .renamePresentation({
+          params: { presentationId: presentation.id },
+          payload: { title: " " }
+        })
         .pipe(Effect.flip)
       const listed = yield* facilitator.listPresentations()
 
@@ -30,7 +35,9 @@ describe("Managing Presentations", () => {
     Effect.gen(function*() {
       const { makeClient, makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
-      const kept = yield* facilitator.createPresentation({ payload: { title: "Kept" } })
+      const kept = yield* facilitator.createPresentation({
+        payload: { title: "Kept" }
+      })
       const poll = yield* TestApp.addPoll(facilitator, "Doomed?", ["Yes", "No"])
       const participant = yield* TestApp.makeParticipant(makeClient)
       yield* facilitator.activatePoll({ params: { pollId: poll.id } })
@@ -39,9 +46,13 @@ describe("Managing Presentations", () => {
         payload: { optionId: poll.options[0]!.id }
       })
 
-      yield* facilitator.deletePresentation({ params: { presentationId: poll.presentationId } })
+      yield* facilitator.deletePresentation({
+        params: { presentationId: poll.presentationId }
+      })
       const listed = yield* facilitator.listPresentations()
-      const results = yield* participant.results.getResults({ params: { pollId: poll.id } }).pipe(Effect.flip)
+      const results = yield* participant.results.getResults({
+        params: { pollId: poll.id }
+      }).pipe(Effect.flip)
       const snapshot = yield* participant.participant.getSnapshot()
       const again = yield* facilitator
         .deletePresentation({ params: { presentationId: poll.presentationId } })

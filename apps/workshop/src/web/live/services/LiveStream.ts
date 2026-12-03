@@ -40,7 +40,19 @@ import type {
   PresenterSnapshot,
   ResultsSnapshot
 } from "@workshop/domain"
-import { Clock, Context, Data, Effect, Layer, Metric, Option, Predicate, Schedule, Stream, type Tracer } from "effect"
+import {
+  Clock,
+  Context,
+  Data,
+  Effect,
+  Layer,
+  Metric,
+  Option,
+  Predicate,
+  Schedule,
+  Stream,
+  type Tracer
+} from "effect"
 import { Headers, HttpTraceContext } from "effect/http"
 import { ApiClient } from "../../api/services/ApiClient.ts"
 import { Attr, failureTag, withOutcome } from "../../telemetry/Spans.ts"
@@ -56,7 +68,9 @@ export class LiveStream extends Context.Service<
     /** A Poll's results, across reconnects. Never ends. */
     readonly poll: (pollId: PollId) => Stream.Stream<ResultsSnapshot>
     /** A Presentation's Presenter snapshots, across reconnects. Never ends. */
-    readonly presentation: (presentationId: PresentationId) => Stream.Stream<PresenterSnapshot>
+    readonly presentation: (
+      presentationId: PresentationId
+    ) => Stream.Stream<PresenterSnapshot>
   }
 >()("workshop/LiveStream") {
   static readonly layer = Layer.effect(
@@ -68,9 +82,13 @@ export class LiveStream extends Context.Service<
         participant: follow("participant", client.live.participant(), {
           endWhen: Predicate.isTagged("Unauthorized")
         }),
-        poll: (pollId) => follow("poll", client.live.poll({ params: { pollId } })),
+        poll: (pollId) =>
+          follow("poll", client.live.poll({ params: { pollId } })),
         presentation: (presentationId) =>
-          follow("presentation", client.live.presentation({ params: { presentationId } }))
+          follow(
+            "presentation",
+            client.live.presentation({ params: { presentationId } })
+          )
       })
     })
   )
@@ -82,13 +100,18 @@ export interface Revisioned {
 }
 
 /** `first`, then each snapshot of `live` newer than the last one emitted: a reconnect can replay older ones. */
-export const following = <A extends Revisioned>(first: A, live: Stream.Stream<A>): Stream.Stream<A> =>
+export const following = <A extends Revisioned>(
+  first: A,
+  live: Stream.Stream<A>
+): Stream.Stream<A> =>
   Stream.make(first).pipe(
     Stream.concat(
       live.pipe(
         Stream.mapAccum(
           () => first.revision,
-          (revision, snapshot) => (snapshot.revision > revision ? [snapshot.revision, [snapshot]] : [revision, []])
+          (revision, snapshot) => (snapshot.revision > revision
+            ? [snapshot.revision, [snapshot]]
+            : [revision, []])
         )
       )
     )
@@ -104,7 +127,10 @@ type LiveRole = "participant" | "poll" | "presentation"
 const WARN_AFTER_ATTEMPTS = 3
 
 /** "Full jitter" exponential backoff from half a second, capped at 15 seconds. */
-const backoff = Schedule.min([Schedule.exponential("500 millis"), Schedule.spaced("15 seconds")]).pipe(
+const backoff = Schedule.min([
+  Schedule.exponential("500 millis"),
+  Schedule.spaced("15 seconds")
+]).pipe(
   Schedule.jittered
 )
 
@@ -121,24 +147,35 @@ const RESYNC_AFTER_HIDDEN_MS = 5_000
  * Fails with `LiveStreamResync` once the page is visible again after being
  * hidden for at least `RESYNC_AFTER_HIDDEN_MS`. Never completes outside a browser.
  */
-const resyncOnReturn: Effect.Effect<never, LiveStreamResync> = Clock.clockWith((clock) =>
+const resyncOnReturn: Effect.Effect<never, LiveStreamResync> = Clock.clockWith((
+  clock
+) =>
   Effect.callback<never, LiveStreamResync>((resume) => {
     if (typeof document === "undefined") {
       return
     }
 
     const now = () => clock.currentTimeMillisUnsafe()
-    let maybeHiddenSince = document.visibilityState === "hidden" ? Option.some(now()) : Option.none<number>()
+    let maybeHiddenSince = document.visibilityState === "hidden"
+      ? Option.some(now())
+      : Option.none<number>()
     const onChange = () => {
       if (document.visibilityState === "hidden") {
-        maybeHiddenSince = Option.orElse(maybeHiddenSince, () => Option.some(now()))
+        maybeHiddenSince = Option.orElse(maybeHiddenSince, () =>
+          Option.some(now()))
         return
       }
 
       const maybeWasHidden = maybeHiddenSince
       maybeHiddenSince = Option.none()
 
-      if (Option.exists(maybeWasHidden, (hiddenSince) => now() - hiddenSince >= RESYNC_AFTER_HIDDEN_MS)) {
+      if (
+        Option.exists(
+          maybeWasHidden,
+          (hiddenSince) =>
+            now() - hiddenSince >= RESYNC_AFTER_HIDDEN_MS
+        )
+      ) {
         document.removeEventListener("visibilitychange", onChange)
         resume(Effect.fail(new LiveStreamResync()))
       }
@@ -146,7 +183,9 @@ const resyncOnReturn: Effect.Effect<never, LiveStreamResync> = Clock.clockWith((
 
     document.addEventListener("visibilitychange", onChange)
 
-    return Effect.sync(() => document.removeEventListener("visibilitychange", onChange))
+    return Effect.sync(() =>
+      document.removeEventListener("visibilitychange", onChange)
+    )
   })
 )
 
@@ -170,13 +209,19 @@ function follow<M extends LiveMessage, E, E2>(
         withOutcome,
         Effect.withSpan("web.LiveStream.connect", {
           root: true,
-          attributes: { [Attr.liveRole]: role, "workshop.live.attempt": attempt }
+          attributes: {
+            [Attr.liveRole]: role,
+            "workshop.live.attempt": attempt
+          }
         })
       )
     )
     const reconnecting = Effect.fnUntraced(function*(error: unknown) {
       attempt++
-      yield* Metric.update(Metric.withAttributes(reconnects, { [Attr.liveRole]: role }), 1)
+      yield* Metric.update(
+        Metric.withAttributes(reconnects, { [Attr.liveRole]: role }),
+        1
+      )
 
       if (attempt >= WARN_AFTER_ATTEMPTS) {
         yield* Effect.logWarning("Live stream still reconnecting").pipe(
@@ -218,9 +263,13 @@ function follow<M extends LiveMessage, E, E2>(
 }
 
 /** A link to the server span that pushed a message, from its W3C `traceparent`. */
-function senderLinks(traceparent: string | undefined): ReadonlyArray<Tracer.SpanLink> {
+function senderLinks(
+  traceparent: string | undefined
+): ReadonlyArray<Tracer.SpanLink> {
   return Option.fromUndefinedOr(traceparent).pipe(
-    Option.flatMap((traceparent) => HttpTraceContext.w3c(Headers.fromInput({ traceparent }))),
+    Option.flatMap((traceparent) =>
+      HttpTraceContext.w3c(Headers.fromInput({ traceparent }))
+    ),
     Option.match({
       onNone: () => [],
       onSome: (span) => [{ span, attributes: { "workshop.link": "live.sent" } }]

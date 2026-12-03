@@ -1,5 +1,9 @@
 import { assert, describe, it } from "@effect/vitest"
-import type { ParticipantSnapshot, PresenterSnapshot, ResultsSnapshot } from "@workshop/domain"
+import type {
+  ParticipantSnapshot,
+  PresenterSnapshot,
+  ResultsSnapshot
+} from "@workshop/domain"
 import { PollId, PresentationId } from "@workshop/domain"
 import { Effect, Stream, type Tracer } from "effect"
 import { Attr } from "../src/server/Telemetry.ts"
@@ -11,7 +15,10 @@ describe("Live updates", () => {
       const { makeClient, makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
       const ada = yield* TestApp.makeParticipant(makeClient)
-      const poll = yield* TestApp.addPoll(facilitator, "Tabs or spaces?", ["Tabs", "Spaces"])
+      const poll = yield* TestApp.addPoll(facilitator, "Tabs or spaces?", [
+        "Tabs",
+        "Spaces"
+      ])
       yield* facilitator.activatePoll({ params: { pollId: poll.id } })
 
       const stream = yield* TestApp.follow(ada.live.participant())
@@ -27,7 +34,10 @@ describe("Live updates", () => {
       const { facilitator } = yield* makeFacilitatorClient()
       const ada = yield* TestApp.makeParticipant(makeClient)
       const grace = yield* TestApp.makeParticipant(makeClient)
-      const poll = yield* TestApp.addPoll(facilitator, "Tabs or spaces?", ["Tabs", "Spaces"])
+      const poll = yield* TestApp.addPoll(facilitator, "Tabs or spaces?", [
+        "Tabs",
+        "Spaces"
+      ])
       const adaStream = yield* TestApp.follow(ada.live.participant())
       const graceStream = yield* TestApp.follow(grace.live.participant())
 
@@ -50,32 +60,46 @@ describe("Live updates", () => {
       const { facilitator } = yield* makeFacilitatorClient()
       const ada = yield* TestApp.makeParticipant(makeClient)
       const grace = yield* TestApp.makeParticipant(makeClient)
-      const poll = yield* TestApp.addPoll(facilitator, "Tabs or spaces?", ["Tabs", "Spaces"])
+      const poll = yield* TestApp.addPoll(facilitator, "Tabs or spaces?", [
+        "Tabs",
+        "Spaces"
+      ])
       yield* facilitator.activatePoll({ params: { pollId: poll.id } })
       yield* TestApp.settle
       const adaStream = yield* TestApp.follow(ada.live.participant())
       const graceStream = yield* TestApp.follow(grace.live.participant())
       const [tabs] = poll.options
 
-      yield* grace.participant.respond({ params: { pollId: poll.id }, payload: { optionId: tabs!.id } })
+      yield* grace.participant.respond({
+        params: { pollId: poll.id },
+        payload: { optionId: tabs!.id }
+      })
       yield* TestApp.settle
 
       assert.strictEqual((yield* adaStream.messages).length, 1)
-      assert.deepStrictEqual(snapshots(yield* graceStream.messages).map(TestApp.responseOf), [
-        null,
-        { pollId: poll.id, optionId: tabs!.id }
-      ])
+      assert.deepStrictEqual(
+        snapshots(yield* graceStream.messages).map(TestApp.responseOf),
+        [
+          null,
+          { pollId: poll.id, optionId: tabs!.id }
+        ]
+      )
     }))
 
   it.effect("a results stream gets Responses coalesced into one snapshot per batch window", () =>
     Effect.gen(function*() {
       const { makeClient, makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
-      const poll = yield* TestApp.addPoll(facilitator, "Tabs or spaces?", ["Tabs", "Spaces"])
+      const poll = yield* TestApp.addPoll(facilitator, "Tabs or spaces?", [
+        "Tabs",
+        "Spaces"
+      ])
       yield* facilitator.activatePoll({ params: { pollId: poll.id } })
       yield* TestApp.settle
       const viewer = yield* makeClient
-      const stream = yield* TestApp.follow(viewer.live.poll({ params: { pollId: poll.id } }))
+      const stream = yield* TestApp.follow(
+        viewer.live.poll({ params: { pollId: poll.id } })
+      )
 
       for (let i = 0; i < 3; i++) {
         const participant = yield* TestApp.makeParticipant(makeClient)
@@ -99,19 +123,32 @@ describe("Live updates", () => {
       const facilitatorClient = yield* makeFacilitatorClient()
       const { facilitator } = facilitatorClient
       const ada = yield* TestApp.makeParticipant(makeClient)
-      const poll = yield* TestApp.addPoll(facilitator, "Tabs or spaces?", ["Tabs", "Spaces"])
+      const poll = yield* TestApp.addPoll(facilitator, "Tabs or spaces?", [
+        "Tabs",
+        "Spaces"
+      ])
       const stream = yield* TestApp.follow(
-        facilitatorClient.live.presentation({ params: { presentationId: poll.presentationId } })
+        facilitatorClient.live.presentation({
+          params: { presentationId: poll.presentationId }
+        })
       )
 
       yield* facilitator.activatePoll({ params: { pollId: poll.id } })
       yield* TestApp.settle
-      yield* ada.participant.respond({ params: { pollId: poll.id }, payload: { optionId: poll.options[1]!.id } })
+      yield* ada.participant.respond({
+        params: { pollId: poll.id },
+        payload: { optionId: poll.options[1]!.id }
+      })
       yield* TestApp.settle
 
       assert.deepStrictEqual(
         snapshots<PresenterSnapshot>(yield* stream.messages).map(
-          (snapshot) => snapshot.activePoll && { pollId: snapshot.activePoll.pollId, total: snapshot.activePoll.total }
+          (snapshot) =>
+            snapshot.activePoll &&
+            {
+              pollId: snapshot.activePoll.pollId,
+              total: snapshot.activePoll.total
+            }
         ),
         [null, { pollId: poll.id, total: 0 }, { pollId: poll.id, total: 1 }]
       )
@@ -123,14 +160,27 @@ describe("Live updates", () => {
       const facilitatorClient = yield* makeFacilitatorClient()
       const { facilitator } = facilitatorClient
       const ada = yield* TestApp.makeParticipant(makeClient)
-      const poll = yield* TestApp.addPoll(facilitator, "Tabs or spaces?", ["Tabs", "Spaces"])
-      yield* facilitator.setHiddenResults({ params: { pollId: poll.id }, payload: { hiddenResults: true } })
+      const poll = yield* TestApp.addPoll(facilitator, "Tabs or spaces?", [
+        "Tabs",
+        "Spaces"
+      ])
+      yield* facilitator.setHiddenResults({
+        params: { pollId: poll.id },
+        payload: { hiddenResults: true }
+      })
       yield* facilitator.activatePoll({ params: { pollId: poll.id } })
-      yield* ada.participant.respond({ params: { pollId: poll.id }, payload: { optionId: poll.options[0]!.id } })
+      yield* ada.participant.respond({
+        params: { pollId: poll.id },
+        payload: { optionId: poll.options[0]!.id }
+      })
       yield* TestApp.settle
-      const resultsStream = yield* TestApp.follow((yield* makeClient).live.poll({ params: { pollId: poll.id } }))
+      const resultsStream = yield* TestApp.follow(
+        (yield* makeClient).live.poll({ params: { pollId: poll.id } })
+      )
       const presenterStream = yield* TestApp.follow(
-        facilitatorClient.live.presentation({ params: { presentationId: poll.presentationId } })
+        facilitatorClient.live.presentation({
+          params: { presentationId: poll.presentationId }
+        })
       )
       const adaStream = yield* TestApp.follow(ada.live.participant())
 
@@ -143,11 +193,14 @@ describe("Live updates", () => {
       })
       const before = { hidden: true, counts: [null, null] }
       const after = { hidden: false, counts: [1, 0] }
-      assert.deepStrictEqual(snapshots<ResultsSnapshot>(yield* resultsStream.messages).map(shown), [before, after])
       assert.deepStrictEqual(
-        snapshots<PresenterSnapshot>(yield* presenterStream.messages).flatMap((snapshot) =>
-          snapshot.activePoll ? [shown(snapshot.activePoll)] : []
-        ),
+        snapshots<ResultsSnapshot>(yield* resultsStream.messages).map(shown),
+        [before, after]
+      )
+      assert.deepStrictEqual(
+        snapshots<PresenterSnapshot>(yield* presenterStream.messages).flatMap((
+          snapshot
+        ) => snapshot.activePoll ? [shown(snapshot.activePoll)] : []),
         [before, after]
       )
       assert.strictEqual((yield* adaStream.messages).length, 1)
@@ -157,20 +210,41 @@ describe("Live updates", () => {
     Effect.gen(function*() {
       const { makeClient, makeFacilitatorClient } = yield* TestApp.makeApp
       const facilitatorClient = yield* makeFacilitatorClient()
-      const poll = yield* TestApp.addPoll(facilitatorClient.facilitator, "Tabs or spaces?", ["Tabs", "Spaces"])
+      const poll = yield* TestApp.addPoll(
+        facilitatorClient.facilitator,
+        "Tabs or spaces?",
+        ["Tabs", "Spaces"]
+      )
       const stranger = yield* makeClient
       const ada = yield* TestApp.makeParticipant(makeClient)
-      const refused = <A, E extends { readonly _tag: string }>(open: Effect.Effect<A, E>) =>
-        Effect.map(Effect.flip(open), (error) => error._tag)
+      const refused = <A, E extends { readonly _tag: string }>(
+        open: Effect.Effect<A, E>
+      ) => Effect.map(Effect.flip(open), (error) => error._tag)
 
-      assert.strictEqual(yield* refused(stranger.live.participant()), "Unauthorized")
       assert.strictEqual(
-        yield* refused(ada.live.presentation({ params: { presentationId: poll.presentationId } })),
+        yield* refused(stranger.live.participant()),
         "Unauthorized"
       )
-      assert.strictEqual(yield* refused(stranger.live.poll({ params: { pollId: PollId.make(999) } })), "PollNotFound")
       assert.strictEqual(
-        yield* refused(facilitatorClient.live.presentation({ params: { presentationId: PresentationId.make(999) } })),
+        yield* refused(
+          ada.live.presentation({
+            params: { presentationId: poll.presentationId }
+          })
+        ),
+        "Unauthorized"
+      )
+      assert.strictEqual(
+        yield* refused(
+          stranger.live.poll({ params: { pollId: PollId.make(999) } })
+        ),
+        "PollNotFound"
+      )
+      assert.strictEqual(
+        yield* refused(
+          facilitatorClient.live.presentation({
+            params: { presentationId: PresentationId.make(999) }
+          })
+        ),
         "PresentationNotFound"
       )
     }))
@@ -186,23 +260,36 @@ describe("Live updates", () => {
 
       assert.strictEqual(unauthorized.status, 401)
       assert.strictEqual(notFound.status, 404)
-      assert.notInclude(notFound.headers.get("content-type") ?? "", "text/event-stream")
+      assert.notInclude(
+        notFound.headers.get("content-type") ?? "",
+        "text/event-stream"
+      )
     }))
 
   it.effect("a reconnecting stream starts again from the current snapshot", () =>
     Effect.gen(function*() {
       const { makeClient, makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
-      const poll = yield* TestApp.addPoll(facilitator, "Tabs or spaces?", ["Tabs", "Spaces"])
+      const poll = yield* TestApp.addPoll(facilitator, "Tabs or spaces?", [
+        "Tabs",
+        "Spaces"
+      ])
       yield* facilitator.activatePoll({ params: { pollId: poll.id } })
       const viewer = yield* makeClient
-      const first = yield* TestApp.follow(viewer.live.poll({ params: { pollId: poll.id } }))
+      const first = yield* TestApp.follow(
+        viewer.live.poll({ params: { pollId: poll.id } })
+      )
       yield* first.close
       const ada = yield* TestApp.makeParticipant(makeClient)
-      yield* ada.participant.respond({ params: { pollId: poll.id }, payload: { optionId: poll.options[0]!.id } })
+      yield* ada.participant.respond({
+        params: { pollId: poll.id },
+        payload: { optionId: poll.options[0]!.id }
+      })
       yield* TestApp.settle
 
-      const second = yield* TestApp.follow(viewer.live.poll({ params: { pollId: poll.id } }))
+      const second = yield* TestApp.follow(
+        viewer.live.poll({ params: { pollId: poll.id } })
+      )
 
       assert.deepStrictEqual(totals(yield* first.messages), [0])
       assert.deepStrictEqual(totals(yield* second.messages), [1])
@@ -211,11 +298,18 @@ describe("Live updates", () => {
   it.effect("closing a stream unsubscribes it", () =>
     Effect.gen(function*() {
       const spans: Array<Tracer.NativeSpan> = []
-      const { makeClient, makeFacilitatorClient } = yield* TestApp.makeAppWith({ spans })
+      const { makeClient, makeFacilitatorClient } = yield* TestApp.makeAppWith({
+        spans
+      })
       const { facilitator } = yield* makeFacilitatorClient()
-      const poll = yield* TestApp.addPoll(facilitator, "Tabs or spaces?", ["Tabs", "Spaces"])
+      const poll = yield* TestApp.addPoll(facilitator, "Tabs or spaces?", [
+        "Tabs",
+        "Spaces"
+      ])
       const viewer = yield* makeClient
-      const kept = yield* TestApp.follow(viewer.live.poll({ params: { pollId: poll.id } }))
+      const kept = yield* TestApp.follow(
+        viewer.live.poll({ params: { pollId: poll.id } })
+      )
       const stream = yield* viewer.live.poll({ params: { pollId: poll.id } })
 
       // Reading only the first snapshot closes the stream, as a page navigating away does.
@@ -235,21 +329,34 @@ describe("Live updates", () => {
       const { makeClient, makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
       const ada = yield* TestApp.makeParticipant(makeClient)
-      const poll = yield* TestApp.addPoll(facilitator, "Tabs or spaces?", ["Tabs", "Spaces"])
+      const poll = yield* TestApp.addPoll(facilitator, "Tabs or spaces?", [
+        "Tabs",
+        "Spaces"
+      ])
       yield* facilitator.activatePoll({ params: { pollId: poll.id } })
-      yield* ada.participant.respond({ params: { pollId: poll.id }, payload: { optionId: poll.options[0]!.id } })
+      yield* ada.participant.respond({
+        params: { pollId: poll.id },
+        payload: { optionId: poll.options[0]!.id }
+      })
       yield* TestApp.settle
       const adaStream = yield* TestApp.follow(ada.live.participant())
-      const resultsStream = yield* TestApp.follow((yield* makeClient).live.poll({ params: { pollId: poll.id } }))
+      const resultsStream = yield* TestApp.follow(
+        (yield* makeClient).live.poll({ params: { pollId: poll.id } })
+      )
 
       yield* facilitator.clearResponses({ params: { pollId: poll.id } })
       yield* TestApp.settle
 
       assert.deepStrictEqual(totals(yield* resultsStream.messages), [1, 0])
-      assert.deepStrictEqual(snapshots<ParticipantSnapshot>(yield* adaStream.messages).map(TestApp.responseOf), [
-        { pollId: poll.id, optionId: poll.options[0]!.id },
-        null
-      ])
+      assert.deepStrictEqual(
+        snapshots<ParticipantSnapshot>(yield* adaStream.messages).map(
+          TestApp.responseOf
+        ),
+        [
+          { pollId: poll.id, optionId: poll.options[0]!.id },
+          null
+        ]
+      )
     }))
 
   it.effect("editing or deleting the Active Poll reaches every Participant", () =>
@@ -257,14 +364,20 @@ describe("Live updates", () => {
       const { makeClient, makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
       const ada = yield* TestApp.makeParticipant(makeClient)
-      const poll = yield* TestApp.addPoll(facilitator, "Tabs or spaces?", ["Tabs", "Spaces"])
+      const poll = yield* TestApp.addPoll(facilitator, "Tabs or spaces?", [
+        "Tabs",
+        "Spaces"
+      ])
       yield* facilitator.activatePoll({ params: { pollId: poll.id } })
       yield* TestApp.settle
       const adaStream = yield* TestApp.follow(ada.live.participant())
 
       yield* facilitator.editPoll({
         params: { pollId: poll.id },
-        payload: { question: "Tabs or spaces, really?", options: ["Tabs", "Spaces"] }
+        payload: {
+          question: "Tabs or spaces, really?",
+          options: ["Tabs", "Spaces"]
+        }
       })
       yield* TestApp.settle
       yield* facilitator.deletePoll({ params: { pollId: poll.id } })
@@ -283,22 +396,31 @@ describe("Live updates", () => {
       const { makeClient, makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
       const ada = yield* TestApp.makeParticipant(makeClient)
-      const poll = yield* TestApp.addPoll(facilitator, "Tabs or spaces?", ["Tabs", "Spaces"])
+      const poll = yield* TestApp.addPoll(facilitator, "Tabs or spaces?", [
+        "Tabs",
+        "Spaces"
+      ])
       yield* facilitator.activatePoll({ params: { pollId: poll.id } })
       yield* TestApp.settle
       const adaStream = yield* TestApp.follow(ada.live.participant())
 
-      yield* facilitator.deletePresentation({ params: { presentationId: poll.presentationId } })
+      yield* facilitator.deletePresentation({
+        params: { presentationId: poll.presentationId }
+      })
       yield* TestApp.settle
 
       assert.deepStrictEqual(
-        snapshots<ParticipantSnapshot>(yield* adaStream.messages).map((snapshot) => snapshot.activePoll?.id ?? null),
+        snapshots<ParticipantSnapshot>(yield* adaStream.messages).map((
+          snapshot
+        ) => snapshot.activePoll?.id ?? null),
         [poll.id, null]
       )
     }))
 })
 
-const snapshots = <S>(messages: ReadonlyArray<{ readonly snapshot: S }>) => messages.map((message) => message.snapshot)
+const snapshots = <S>(messages: ReadonlyArray<{ readonly snapshot: S }>) =>
+  messages.map((message) => message.snapshot)
 
-const totals = (messages: ReadonlyArray<{ readonly snapshot: ResultsSnapshot }>) =>
-  messages.map((message) => message.snapshot.total)
+const totals = (
+  messages: ReadonlyArray<{ readonly snapshot: ResultsSnapshot }>
+) => messages.map((message) => message.snapshot.total)

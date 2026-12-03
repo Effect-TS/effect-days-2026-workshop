@@ -11,20 +11,38 @@ describe("Managing Participants", () => {
       const ada = yield* TestApp.makeParticipant(makeClient)
       const grace = yield* TestApp.makeParticipant(makeClient)
       yield* TestApp.makeParticipant(makeClient)
-      const first = yield* TestApp.addPoll(facilitator, "Tabs or spaces?", ["Tabs", "Spaces"])
-      const second = yield* TestApp.addPoll(facilitator, "Light or dark?", ["Light", "Dark"])
+      const first = yield* TestApp.addPoll(facilitator, "Tabs or spaces?", [
+        "Tabs",
+        "Spaces"
+      ])
+      const second = yield* TestApp.addPoll(facilitator, "Light or dark?", [
+        "Light",
+        "Dark"
+      ])
 
       yield* facilitator.activatePoll({ params: { pollId: first.id } })
-      yield* ada.participant.respond({ params: { pollId: first.id }, payload: { optionId: first.options[0]!.id } })
-      yield* grace.participant.respond({ params: { pollId: first.id }, payload: { optionId: first.options[1]!.id } })
+      yield* ada.participant.respond({
+        params: { pollId: first.id },
+        payload: { optionId: first.options[0]!.id }
+      })
+      yield* grace.participant.respond({
+        params: { pollId: first.id },
+        payload: { optionId: first.options[1]!.id }
+      })
       yield* facilitator.activatePoll({ params: { pollId: second.id } })
-      yield* ada.participant.respond({ params: { pollId: second.id }, payload: { optionId: second.options[1]!.id } })
+      yield* ada.participant.respond({
+        params: { pollId: second.id },
+        payload: { optionId: second.options[1]!.id }
+      })
 
       const participants = yield* facilitator.listParticipants()
 
       // The Participant who joined but never responded isn't known to the server.
       assert.deepStrictEqual(
-        participants.map((participant) => participant.responseCount).sort((a, b) => a - b),
+        participants.map((participant) => participant.responseCount).sort((
+          a,
+          b
+        ) => a - b),
         [1, 2]
       )
     }))
@@ -35,22 +53,43 @@ describe("Managing Participants", () => {
       const { facilitator } = yield* makeFacilitatorClient()
       const ada = yield* TestApp.makeParticipant(makeClient)
       const grace = yield* TestApp.makeParticipant(makeClient)
-      const poll = yield* TestApp.addPoll(facilitator, "Tabs or spaces?", ["Tabs", "Spaces"])
+      const poll = yield* TestApp.addPoll(facilitator, "Tabs or spaces?", [
+        "Tabs",
+        "Spaces"
+      ])
       yield* facilitator.activatePoll({ params: { pollId: poll.id } })
-      yield* grace.participant.respond({ params: { pollId: poll.id }, payload: { optionId: poll.options[1]!.id } })
+      yield* grace.participant.respond({
+        params: { pollId: poll.id },
+        payload: { optionId: poll.options[1]!.id }
+      })
       const [graceListed] = yield* facilitator.listParticipants()
-      yield* ada.participant.respond({ params: { pollId: poll.id }, payload: { optionId: poll.options[0]!.id } })
+      yield* ada.participant.respond({
+        params: { pollId: poll.id },
+        payload: { optionId: poll.options[0]!.id }
+      })
 
-      yield* facilitator.removeParticipant({ params: { participantId: graceListed!.id } })
-      const results = yield* ada.results.getResults({ params: { pollId: poll.id } })
+      yield* facilitator.removeParticipant({
+        params: { participantId: graceListed!.id }
+      })
+      const results = yield* ada.results.getResults({
+        params: { pollId: poll.id }
+      })
       const participants = yield* facilitator.listParticipants()
       const refused = yield* grace.participant
-        .respond({ params: { pollId: poll.id }, payload: { optionId: poll.options[0]!.id } })
+        .respond({
+          params: { pollId: poll.id },
+          payload: { optionId: poll.options[0]!.id }
+        })
         .pipe(Effect.flip)
       // Scanning the QR code again keeps the same Participant, so they stay removed.
-      yield* grace.participant.join({ payload: { joinCode: TestApp.TEST_JOIN_CODE } })
+      yield* grace.participant.join({
+        payload: { joinCode: TestApp.TEST_JOIN_CODE }
+      })
       const refusedAgain = yield* grace.participant
-        .respond({ params: { pollId: poll.id }, payload: { optionId: poll.options[0]!.id } })
+        .respond({
+          params: { pollId: poll.id },
+          payload: { optionId: poll.options[0]!.id }
+        })
         .pipe(Effect.flip)
       const stillCounted = yield* ada.participant.respond({
         params: { pollId: poll.id },
@@ -76,13 +115,23 @@ describe("Managing Participants", () => {
       const { makeClient, makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
       const ada = yield* TestApp.makeParticipant(makeClient)
-      const poll = yield* TestApp.addPoll(facilitator, "Tabs or spaces?", ["Tabs", "Spaces"])
+      const poll = yield* TestApp.addPoll(facilitator, "Tabs or spaces?", [
+        "Tabs",
+        "Spaces"
+      ])
       yield* facilitator.activatePoll({ params: { pollId: poll.id } })
-      yield* ada.participant.respond({ params: { pollId: poll.id }, payload: { optionId: poll.options[0]!.id } })
+      yield* ada.participant.respond({
+        params: { pollId: poll.id },
+        payload: { optionId: poll.options[0]!.id }
+      })
       const [listed] = yield* facilitator.listParticipants()
-      const stream = yield* TestApp.follow(ada.live.poll({ params: { pollId: poll.id } }))
+      const stream = yield* TestApp.follow(
+        ada.live.poll({ params: { pollId: poll.id } })
+      )
 
-      yield* facilitator.removeParticipant({ params: { participantId: listed!.id } })
+      yield* facilitator.removeParticipant({
+        params: { participantId: listed!.id }
+      })
       yield* TestApp.settle
       const messages = yield* stream.messages
 
@@ -97,8 +146,12 @@ describe("Managing Participants", () => {
       const { makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
 
-      yield* facilitator.removeParticipant({ params: { participantId: ParticipantId.make("never-seen") } })
-      yield* facilitator.removeParticipant({ params: { participantId: ParticipantId.make("never-seen") } })
+      yield* facilitator.removeParticipant({
+        params: { participantId: ParticipantId.make("never-seen") }
+      })
+      yield* facilitator.removeParticipant({
+        params: { participantId: ParticipantId.make("never-seen") }
+      })
       const participants = yield* facilitator.listParticipants()
 
       assert.deepStrictEqual(participants, [])

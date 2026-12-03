@@ -21,7 +21,10 @@ const QUERY_RETRIES = 3
 const queryBackoff = Schedule.exponential("250 millis").pipe(Schedule.jittered)
 
 const withFacilitatorHeader = HttpClient.mapRequest(
-  HttpClientRequest.setHeader(STAND_IN_FACILITATOR_HEADER, STAND_IN_FACILITATOR_EMAIL)
+  HttpClientRequest.setHeader(
+    STAND_IN_FACILITATOR_HEADER,
+    STAND_IN_FACILITATOR_EMAIL
+  )
 )
 
 /** The typed client for the Workshop HTTP API. */
@@ -51,12 +54,17 @@ export class ApiClient extends Context.Service<
     Effect.gen(function*() {
       // No base URL: each request's path is relative, so it goes to the page's
       // own origin, and a test's HTTP client can give it one.
-      const client = yield* HttpApiClient.make(Api, { transformClient: withFacilitatorHeader })
+      const client = yield* HttpApiClient.make(Api, {
+        transformClient: withFacilitatorHeader
+      })
       const queryClient = yield* HttpApiClient.make(Api, {
         transformClient: flow(
           withFacilitatorHeader,
           HttpClient.timeout(QUERY_ATTEMPT_TIMEOUT),
-          HttpClient.retryTransient({ schedule: queryBackoff, times: QUERY_RETRIES })
+          HttpClient.retryTransient({
+            schedule: queryBackoff,
+            times: QUERY_RETRIES
+          })
         )
       })
 
@@ -70,5 +78,7 @@ export class ApiClient extends Context.Service<
  * turns its failure into an {@link ActionFailure}, for the calling Command to
  * report as one of its component's messages.
  */
-export const failingWithActionFailure = <A, E, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<A, ActionFailure, R> =>
+export const failingWithActionFailure = <A, E, R>(
+  effect: Effect.Effect<A, E, R>
+): Effect.Effect<A, ActionFailure, R> =>
   effect.pipe(withOutcome, Effect.mapError(toActionFailure))

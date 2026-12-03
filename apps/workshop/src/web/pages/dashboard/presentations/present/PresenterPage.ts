@@ -4,18 +4,29 @@ import { ActionFailure, actionFailureText } from "#domain/Action"
 import { encodeQrMatrix } from "#domain/QrCode"
 import { GetPresentations } from "#queries/GetPresentations"
 import { LivePresenter } from "#queries/LivePresenter"
-import { joinUrl, PollId, PresentationId, type PresenterDirection, stepPoll } from "@workshop/domain"
+import {
+  joinUrl,
+  PollId,
+  PresentationId,
+  type PresenterDirection,
+  stepPoll
+} from "@workshop/domain"
 import { Array, Effect, Layer, Option, Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { Command, Component, UiSchema, type UiStruct } from "effect/ui"
 import { Html, HtmlSubscription } from "effect/ui/html"
-import { ApiClient, failingWithActionFailure } from "../../../../api/services/ApiClient.ts"
+import {
+  ApiClient,
+  failingWithActionFailure
+} from "../../../../api/services/ApiClient.ts"
 import { LiveStream } from "../../../../live/services/LiveStream.ts"
 import { PollControls } from "../../../../presentations/services/PollControls.ts"
 import { AppRoute } from "../../../../routes.ts"
 import { annotated, Attr } from "../../../../telemetry/Spans.ts"
 
-export const PresenterPageProps = Schema.Struct({ presentationId: PresentationId })
+export const PresenterPageProps = Schema.Struct({
+  presentationId: PresentationId
+})
 
 export const PresenterPageModel = Schema.Struct({
   /** The Poll last on screen, so the right arrow from the join screen goes on from there. */
@@ -50,11 +61,17 @@ export type PresenterPageMessage = typeof PresenterPageMessage.Type
  * on screen or last shown, or none when none has been), traced as
  * `web.PresenterPage.navigate`.
  */
-export class StepPoll extends Command.Service<StepPoll>()("presenter/StepPoll", {
-  args: { direction: Schema.Literals(["next", "previous"]), maybeFrom: Schema.Option(PollId), to: PollId },
-  success: PresenterPageMessage,
-  invalidates: () => [GetPresentations]
-}) {
+export class StepPoll
+  extends Command.Service<StepPoll>()("presenter/StepPoll", {
+    args: {
+      direction: Schema.Literals(["next", "previous"]),
+      maybeFrom: Schema.Option(PollId),
+      to: PollId
+    },
+    success: PresenterPageMessage,
+    invalidates: () => [GetPresentations]
+  })
+{
   static readonly layer = this.toLayer(
     Effect.gen(function*() {
       const { client } = yield* ApiClient
@@ -75,7 +92,8 @@ export class StepPoll extends Command.Service<StepPoll>()("presenter/StepPoll", 
           failingWithActionFailure,
           Effect.match({
             onSuccess: () => PresenterPageMessage.SucceededStepPoll(),
-            onFailure: (failure) => PresenterPageMessage.FailedStepPoll({ failure })
+            onFailure: (failure) =>
+              PresenterPageMessage.FailedStepPoll({ failure })
           }),
           annotated({ [Attr.pollId]: to })
         )
@@ -83,11 +101,13 @@ export class StepPoll extends Command.Service<StepPoll>()("presenter/StepPoll", 
   )
 }
 
-export class ClosePoll extends Command.Service<ClosePoll>()("presenter/ClosePoll", {
-  args: { pollId: PollId },
-  success: PresenterPageMessage,
-  invalidates: () => [GetPresentations]
-}) {
+export class ClosePoll
+  extends Command.Service<ClosePoll>()("presenter/ClosePoll", {
+    args: { pollId: PollId },
+    success: PresenterPageMessage,
+    invalidates: () => [GetPresentations]
+  })
+{
   static readonly layer = this.toLayer(
     Effect.gen(function*() {
       const polls = yield* PollControls
@@ -96,7 +116,8 @@ export class ClosePoll extends Command.Service<ClosePoll>()("presenter/ClosePoll
         polls.close(pollId).pipe(
           Effect.match({
             onSuccess: () => PresenterPageMessage.SucceededClosePoll(),
-            onFailure: (failure) => PresenterPageMessage.FailedClosePoll({ failure })
+            onFailure: (failure) =>
+              PresenterPageMessage.FailedClosePoll({ failure })
           })
         )
     })
@@ -104,10 +125,12 @@ export class ClosePoll extends Command.Service<ClosePoll>()("presenter/ClosePoll
 }
 
 /** Leaves a Word Cloud entry out of the results. The page updates over its live stream. */
-export class HideEntry extends Command.Service<HideEntry>()("presenter/HideEntry", {
-  args: { pollId: PollId, text: Schema.String },
-  success: PresenterPageMessage
-}) {
+export class HideEntry
+  extends Command.Service<HideEntry>()("presenter/HideEntry", {
+    args: { pollId: PollId, text: Schema.String },
+    success: PresenterPageMessage
+  })
+{
   static readonly layer = this.toLayer(
     Effect.gen(function*() {
       const polls = yield* PollControls
@@ -116,18 +139,21 @@ export class HideEntry extends Command.Service<HideEntry>()("presenter/HideEntry
         polls.hideEntry(options).pipe(
           Effect.match({
             onSuccess: () => PresenterPageMessage.SucceededHideEntry(),
-            onFailure: (failure) => PresenterPageMessage.FailedHideEntry({ failure })
+            onFailure: (failure) =>
+              PresenterPageMessage.FailedHideEntry({ failure })
           })
         )
     })
   )
 }
 
-export class RevealResults extends Command.Service<RevealResults>()("presenter/RevealResults", {
-  args: { pollId: PollId },
-  success: PresenterPageMessage,
-  invalidates: () => [GetPresentations]
-}) {
+export class RevealResults
+  extends Command.Service<RevealResults>()("presenter/RevealResults", {
+    args: { pollId: PollId },
+    success: PresenterPageMessage,
+    invalidates: () => [GetPresentations]
+  })
+{
   static readonly layer = this.toLayer(
     Effect.gen(function*() {
       const polls = yield* PollControls
@@ -136,7 +162,8 @@ export class RevealResults extends Command.Service<RevealResults>()("presenter/R
         polls.revealResults(pollId).pipe(
           Effect.match({
             onSuccess: () => PresenterPageMessage.SucceededRevealResults(),
-            onFailure: (failure) => PresenterPageMessage.FailedRevealResults({ failure })
+            onFailure: (failure) =>
+              PresenterPageMessage.FailedRevealResults({ failure })
           })
         )
     })
@@ -148,7 +175,9 @@ export const EnterFullScreen = Command.make(
   "workshop/EnterFullScreen",
   { args: {} },
   () =>
-    Effect.promise(() => document.documentElement.requestFullscreen().catch(() => undefined)).pipe(
+    Effect.promise(() =>
+      document.documentElement.requestFullscreen().catch(() => undefined)
+    ).pipe(
       Effect.as(Component.noop)
     )
 )
@@ -165,7 +194,9 @@ const PresenterPageDef = Html.component({
       onChange: (result) =>
         Option.flatten(AsyncResult.value(result)).pipe(
           Option.flatMapNullishOr((snapshot) => snapshot.activePoll),
-          Option.map((activePoll) => PresenterPageMessage.ShowedPoll({ pollId: activePoll.pollId })),
+          Option.map((activePoll) =>
+            PresenterPageMessage.ShowedPoll({ pollId: activePoll.pollId })
+          ),
           Option.getOrUndefined
         )
     },
@@ -174,16 +205,25 @@ const PresenterPageDef = Html.component({
 })
 
 const failed = (failure: ActionFailure) =>
-  ({ maybeFailure: Option.some(failure) }) satisfies UiStruct.EvolveFields<PresenterPageModel>
+  ({ maybeFailure: Option.some(failure) }) satisfies UiStruct.EvolveFields<
+    PresenterPageModel
+  >
 
 /** A new action starts: the last failure goes. */
-const cleared = { maybeFailure: Option.none() } satisfies UiStruct.EvolveFields<PresenterPageModel>
+const cleared = { maybeFailure: Option.none() } satisfies UiStruct.EvolveFields<
+  PresenterPageModel
+>
 
 /** Steps to the Poll after or before the one on screen, or the one last shown. */
 const stepped = PresenterPageDef.update(($, message) => {
-  const direction: PresenterDirection = PresenterPageMessage.is("PressedNext")(message) ? "next" : "previous"
+  const direction: PresenterDirection =
+    PresenterPageMessage.is("PressedNext")(message) ? "next" : "previous"
   const maybePresentation = AsyncResult.value($.queries.presentations).pipe(
-    Option.flatMap(Array.findFirst((presentation) => presentation.id === $.props.presentationId))
+    Option.flatMap(
+      Array.findFirst((presentation) =>
+        presentation.id === $.props.presentationId
+      )
+    )
   )
   const maybeFrom = Option.orElse(
     Option.map(activePoll($.queries.presenter), (poll) => poll.pollId),
@@ -191,13 +231,21 @@ const stepped = PresenterPageDef.update(($, message) => {
   )
   const maybeTarget = Option.flatMap(
     maybePresentation,
-    (presentation) => stepPoll(Array.map(presentation.polls, (poll) => poll.id), maybeFrom, direction)
+    (presentation) =>
+      stepPoll(
+        Array.map(presentation.polls, (poll) => poll.id),
+        maybeFrom,
+        direction
+      )
   )
 
   return Option.match(maybeTarget, {
     onNone: () => $.model,
     onSome: (target) =>
-      $.evolve({ maybeLastShown: Option.some(target), maybeFailure: Option.none() }).run(
+      $.evolve({
+        maybeLastShown: Option.some(target),
+        maybeFailure: Option.none()
+      }).run(
         StepPoll.make({ direction, maybeFrom, to: target })
       )
   })
@@ -223,19 +271,30 @@ const joinScreen = PresenterPageDef.fragment((h, joinCode: string) => {
         "shape-rendering": "crispEdges"
       })
       .children(
-        h.rect.attrs({ width: String(qr.size), height: String(qr.size), fill: "#ffffff" }),
-        h.path.attrs({ d: Array.map(qr.cells, ({ x, y }) => `M${x} ${y}h1v1h-1z`).join(""), fill: "#000000" })
+        h.rect.attrs({
+          width: String(qr.size),
+          height: String(qr.size),
+          fill: "#ffffff"
+        }),
+        h.path.attrs({
+          d: Array.map(qr.cells, ({ x, y }) => `M${x} ${y}h1v1h-1z`).join(""),
+          fill: "#000000"
+        })
       )
   )
 })
 
 const footerNotice = PresenterPageDef.fragment((h, model: PresenterPageModel) =>
   Option.match(model.maybeFailure, {
-    onSome: (failure) => h.span.class("presenter-error").children(actionFailureText(failure)),
+    onSome: (failure) =>
+      h.span.class("presenter-error").children(actionFailureText(failure)),
     onNone: () =>
       Option.match(refreshFailure(h.queries.presenter), {
         onNone: () => null,
-        onSome: (message) => h.span.class("presenter-error").attr("role", "status").children(staleText(message))
+        onSome: (message) =>
+          h.span.class("presenter-error").attr("role", "status").children(
+            staleText(message)
+          )
       })
   })
 )
@@ -258,20 +317,27 @@ export const PresenterPageNoDeps = PresenterPageDef.make({
     PressedClose: ($) =>
       Option.match(activePoll($.queries.presenter), {
         onNone: () => $.model,
-        onSome: (poll) => $.evolve(cleared).run(ClosePoll.make({ pollId: poll.pollId }))
+        onSome: (poll) =>
+          $.evolve(cleared).run(ClosePoll.make({ pollId: poll.pollId }))
       }),
 
     PressedReveal: ($) =>
-      Option.match(Option.filter(activePoll($.queries.presenter), (poll) => poll.hidden), {
-        onNone: () => $.model,
-        onSome: (poll) => $.evolve(cleared).run(RevealResults.make({ pollId: poll.pollId }))
-      }),
+      Option.match(
+        Option.filter(activePoll($.queries.presenter), (poll) => poll.hidden),
+        {
+          onNone: () => $.model,
+          onSome: (poll) =>
+            $.evolve(cleared).run(RevealResults.make({ pollId: poll.pollId }))
+        }
+      ),
 
     PressedFullScreen: ($) => $.run(EnterFullScreen.make({})),
 
-    ClickedHide: ($, { pollId, text }) => $.evolve(cleared).run(HideEntry.make({ pollId, text })),
+    ClickedHide: ($, { pollId, text }) =>
+      $.evolve(cleared).run(HideEntry.make({ pollId, text })),
 
-    ShowedPoll: ($, { pollId }) => $.evolve({ maybeLastShown: Option.some(pollId) }),
+    ShowedPoll: ($, { pollId }) =>
+      $.evolve({ maybeLastShown: Option.some(pollId) }),
 
     SucceededStepPoll: ($) => $.model,
 
@@ -303,9 +369,13 @@ export const PresenterPageNoDeps = PresenterPageDef.make({
   view: (h, model) => {
     const body = matchLoadable(h.queries.presenter, {
       onLoading: () => h.p.class("presenter-message").children("Loading..."),
-      onFailure: (message) => h.p.class("presenter-message").attr("role", "alert").children(message),
+      onFailure: (message) =>
+        h.p.class("presenter-message").attr("role", "alert").children(message),
       onValue: Option.match({
-        onNone: () => h.p.class("presenter-message").children("That Presentation doesn't exist."),
+        onNone: () =>
+          h.p.class("presenter-message").children(
+            "That Presentation doesn't exist."
+          ),
         onSome: (snapshot) =>
           Option.match(Option.fromNullishOr(snapshot.activePoll), {
             onNone: () => joinScreen(h, snapshot.joinCode),
@@ -313,7 +383,11 @@ export const PresenterPageNoDeps = PresenterPageDef.make({
               h.div.class("presenter-poll").children(
                 h.h1.class("presenter-question").children(poll.question),
                 ResultsView(h, poll, {
-                  onHide: (text) => PresenterPageMessage.ClickedHide({ pollId: poll.pollId, text })
+                  onHide: (text) =>
+                    PresenterPageMessage.ClickedHide({
+                      pollId: poll.pollId,
+                      text
+                    })
                 })
               )
           })
@@ -328,7 +402,9 @@ export const PresenterPageNoDeps = PresenterPageDef.make({
           .class("presenter-footer")
           .children(
             footerNotice(h, model),
-            h.span.children("← → Poll · J join screen · R reveal results · F full screen"),
+            h.span.children(
+              "← → Poll · J join screen · R reveal results · F full screen"
+            ),
             h.a.attr("href", AppRoute.Dashboard.href()).children("Dashboard")
           )
       )
@@ -341,14 +417,17 @@ export const PresenterPage = PresenterPageNoDeps.pipe(
       LivePresenter.layer,
       GetPresentations.layer,
       StepPoll.layer,
-      Layer.mergeAll(ClosePoll.layer, HideEntry.layer, RevealResults.layer).pipe(Layer.provide(PollControls.layer))
+      Layer.mergeAll(ClosePoll.layer, HideEntry.layer, RevealResults.layer)
+        .pipe(Layer.provide(PollControls.layer))
     ).pipe(Layer.provide(LiveStream.layer), Layer.provide(ApiClient.layer))
   )
 )
 
 /** The Active Poll's results in the newest Presenter snapshot. */
 function activePoll(presenter: LivePresenterResult) {
-  return Option.flatten(AsyncResult.value(presenter)).pipe(Option.flatMapNullishOr((snapshot) => snapshot.activePoll))
+  return Option.flatten(AsyncResult.value(presenter)).pipe(
+    Option.flatMapNullishOr((snapshot) => snapshot.activePoll)
+  )
 }
 
 type LivePresenterResult = AsyncResult.AsyncResult<

@@ -7,7 +7,12 @@
   never loaded: only the app's host shows, so a published deck can't leak it.
 -->
 <script setup lang="ts">
-import { onSlideEnter, useIsSlideActive, useNav, useSlideContext } from "@slidev/client"
+import {
+  onSlideEnter,
+  useIsSlideActive,
+  useNav,
+  useSlideContext
+} from "@slidev/client"
 import { encode } from "uqr"
 import { computed, ref, watch } from "vue"
 import { shouldActivatePoll } from "./livePollActivation"
@@ -16,18 +21,29 @@ import { appOrigin, embedKey, joinUrl, loadJoinCode } from "./workshopDeck"
 const { $renderContext } = useSlideContext()
 const { isPrintMode } = useNav()
 const isSlideActive = useIsSlideActive()
-const live = computed(() => shouldActivatePoll({ renderContext: $renderContext.value, printMode: isPrintMode.value }))
+const live = computed(() =>
+  shouldActivatePoll({
+    renderContext: $renderContext.value,
+    printMode: isPrintMode.value
+  })
+)
 
 const joinCode = ref<string | null>(null)
 const error = ref<string | null>(null)
 const notice = computed(() => {
   if (appOrigin === null) return "Set workshopApp in the deck's headmatter."
-  if (embedKey.value === null) return "No Embed Key yet. Enter it on the setup slide."
+  if (embedKey.value === null) {
+    return "No Embed Key yet. Enter it on the setup slide."
+  }
   return error.value
 })
 
 const host = appOrigin === null ? "" : new URL(appOrigin).host
-const url = computed(() => (appOrigin === null || joinCode.value === null ? null : joinUrl(appOrigin, joinCode.value)))
+const url = computed(
+  () => (appOrigin === null || joinCode.value === null
+    ? null
+    : joinUrl(appOrigin, joinCode.value))
+)
 const qr = computed(() => {
   if (url.value === null) return null
   const { data, size } = encode(url.value, { ecc: "M", border: 2 })

@@ -24,7 +24,10 @@ export const TextAreaField = <M, D extends View.Children<M> = []>(
 ) =>
   Field(h, {
     key: options.key,
-    props: { disabled: options.disabled, described: options.description !== undefined },
+    props: {
+      disabled: options.disabled,
+      described: options.description !== undefined
+    },
     view: (field) =>
       field.root(h.div.class("flex flex-col gap-1.5")).children(
         field.label(h.label.class(label)).children(options.label),
@@ -35,7 +38,11 @@ export const TextAreaField = <M, D extends View.Children<M> = []>(
           .on("input", ({ value }) => options.onUpdate(value)),
         options.description === undefined
           ? null
-          : field.description(h.p.class("flex items-center gap-1.5 text-xs text-subtle-foreground")).children(
+          : field.description(
+            h.p.class(
+              "flex items-center gap-1.5 text-xs text-subtle-foreground"
+            )
+          ).children(
             options.description
           )
       )
