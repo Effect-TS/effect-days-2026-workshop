@@ -25,25 +25,39 @@
  * of every change in the batch, and every message it pushes carries its
  * `traceparent`.
  */
-import type {
-  JoinCodeChanged,
-  Participant,
-  ParticipantId,
+import {
+  type JoinCodeChanged,
+  type Participant,
+  type ParticipantId,
   ParticipantLiveMessage,
-  ParticipantSnapshot,
-  PollId,
-  PollNotFound,
-  PresentationId,
-  PresentationNotFound,
+  type ParticipantSnapshot,
+  type PollId,
+  type PollNotFound,
+  type PresentationId,
+  type PresentationNotFound,
   PresenterLiveMessage,
-  PresenterSnapshot,
+  type PresenterSnapshot,
   ResultsLiveMessage,
-  ResultsSnapshot
+  type ResultsSnapshot
 } from "@workshop/domain"
-import { Cause, Clock, Context, Duration, Effect, Layer, Metric, Option, Queue, Ref, Stream, type Tracer } from "effect"
+import {
+  Array,
+  Cause,
+  Clock,
+  Context,
+  Duration,
+  Effect,
+  Layer,
+  Metric,
+  Option,
+  Queue,
+  Ref,
+  Stream,
+  type Tracer
+} from "effect"
 import { identity } from "effect/Function"
 import * as Telemetry from "./Telemetry.ts"
-import { type WorkshopChange, WorkshopRoom } from "./WorkshopRoom.ts"
+import { WorkshopChange, WorkshopRoom } from "./WorkshopRoom.ts"
 
 /** How long changes are collected before one round of snapshots goes out. */
 export const BATCH_WINDOW = Duration.millis(150)
@@ -99,7 +113,7 @@ export const make = Effect.fnUntraced(function* ({ room, schedule }: LiveStreams
   const participants = makeTopic<ParticipantId, ParticipantLiveMessage>()
   const polls = makeTopic<PollId, ResultsLiveMessage>()
   const presentations = makeTopic<PresentationId, PresenterLiveMessage>()
-  const pending = yield* Ref.make<Pending | undefined>(undefined)
+  const pending = yield* Ref.make(Option.none<Pending>())
 
   /**
    * Streams for one role. Opening one checks `read` succeeds now, so a missing
@@ -107,33 +121,43 @@ export const make = Effect.fnUntraced(function* ({ room, schedule }: LiveStreams
    * stream itself subscribes first and then reads its first snapshot, so it
    * misses no change in between.
    */
-  const subscriber = <A, K extends string | number, S, M, E>(
-    role: Telemetry.LiveRole,
-    keyAttribute: string,
-    topic: Topic<K, M>,
-    keyOf: (subject: A) => K,
-    read: (subject: A) => Effect.Effect<S, E>,
-    toMessage: (snapshot: S, traceparent: string | undefined) => M
-  ) =>
+  const subscriber = <A, K extends string | number, S, M, E>({
+    role,
+    keyAttribute,
+    topic,
+    keyOf,
+    read,
+    toMessage
+  }: {
+    readonly role: Telemetry.LiveRole
+    readonly keyAttribute: string
+    readonly topic: Topic<K, M>
+    readonly keyOf: (subject: A) => K
+    readonly read: (subject: A) => Effect.Effect<S, E>
+    readonly toMessage: (snapshot: S, traceparent: string | undefined) => M
+  }) =>
     Effect.fnUntraced(
       function* (subject: A) {
         const key = keyOf(subject)
         yield* Effect.annotateCurrentSpan(keyAttribute, key)
         yield* read(subject)
         const traceparent = yield* Telemetry.currentTraceparent
+
         return Stream.callback<M>(
           Effect.fnUntraced(function* (queue) {
             yield* Effect.acquireRelease(
               Effect.sync(() => topic.add(key, queue)),
               () => Effect.sync(() => topic.remove(key, queue))
             )
-            const first = yield* Effect.option(read(subject))
-            if (Option.isNone(first)) {
+
+            const maybeFirst = yield* Effect.option(read(subject))
+            if (Option.isNone(maybeFirst)) {
               // Deleted (or the Join Code changed) since the check: there is nothing left to follow.
               yield* Queue.end(queue)
               return
             }
-            Queue.offerUnsafe(queue, toMessage(first.value, traceparent))
+
+            Queue.offerUnsafe(queue, toMessage(maybeFirst.value, traceparent))
           }),
           { bufferSize: STREAM_BUFFER, strategy: "sliding" }
         )
@@ -142,8 +166,12 @@ export const make = Effect.fnUntraced(function* ({ room, schedule }: LiveStreams
     )
 
   const flush = Effect.gen(function* () {
-    const batch = yield* Ref.getAndSet(pending, undefined)
-    if (batch === undefined) return
+    const maybeBatch = yield* Ref.getAndSet(pending, Option.none())
+    if (Option.isNone(maybeBatch)) {
+      return
+    }
+
+    const batch = maybeBatch.value
     yield* broadcast(batch).pipe(
       Effect.withSpan("LiveStreams.flush", {
         root: true,
@@ -162,7 +190,10 @@ export const make = Effect.fnUntraced(function* ({ room, schedule }: LiveStreams
     const traceparent = yield* Telemetry.currentTraceparent
     const stats = emptyStats()
 
-    const push = <K, M>(role: Telemetry.LiveRole, topic: Topic<K, M>, key: K, message: M) => {
+    const push = <K, M>(
+      topic: Topic<K, M>,
+      { role, key, message }: { readonly role: Telemetry.LiveRole; readonly key: K; readonly message: M }
+    ) => {
       for (const queue of topic.get(key)) {
         stats.recipients[role]++
         if (Queue.offerUnsafe(queue, message)) {
@@ -189,38 +220,54 @@ export const make = Effect.fnUntraced(function* ({ room, schedule }: LiveStreams
     const participantIds = batch.allParticipants
       ? participants.keys()
       : [...batch.participants].filter((participantId) => participants.has(participantId))
-    if (participantIds.length > 0) {
+    if (Array.isReadonlyArrayNonEmpty(participantIds)) {
       yield* guarded(
         "participant",
         { [Telemetry.Attr.liveRole]: "participant" },
         Effect.gen(function* () {
           const snapshots = yield* room.getParticipantSnapshots(participantIds)
           for (const [participantId, snapshot] of snapshots) {
-            push("participant", participants, participantId, participantMessage(snapshot, traceparent))
+            push(participants, {
+              role: "participant",
+              key: participantId,
+              message: participantMessage(snapshot, traceparent)
+            })
           }
         })
       )
     }
     for (const pollId of batch.polls) {
-      if (!polls.has(pollId)) continue
+      if (!polls.has(pollId)) {
+        continue
+      }
+
       yield* guarded(
         "results",
         { [Telemetry.Attr.pollId]: pollId },
         room.getResults(pollId).pipe(
-          Effect.map((snapshot) => push("poll", polls, pollId, resultsMessage(snapshot, traceparent))),
+          Effect.map((snapshot) =>
+            push(polls, { role: "poll", key: pollId, message: resultsMessage(snapshot, traceparent) })
+          ),
           // The Poll was deleted in this batch: its results views have nothing new to show.
           Effect.catchTag("PollNotFound", () => Effect.void)
         )
       )
     }
     for (const presentationId of batch.allPresentations ? presentations.keys() : batch.presentations) {
-      if (!presentations.has(presentationId)) continue
+      if (!presentations.has(presentationId)) {
+        continue
+      }
+
       yield* guarded(
         "presenter",
         { [Telemetry.Attr.presentationId]: presentationId },
         room.getPresenterSnapshot(presentationId).pipe(
           Effect.map((snapshot) =>
-            push("presentation", presentations, presentationId, presenterMessage(snapshot, traceparent))
+            push(presentations, {
+              role: "presentation",
+              key: presentationId,
+              message: presenterMessage(snapshot, traceparent)
+            })
           ),
           Effect.catchTag("PresentationNotFound", () => Effect.void)
         )
@@ -232,24 +279,30 @@ export const make = Effect.fnUntraced(function* ({ room, schedule }: LiveStreams
       poll: polls.size(),
       presentation: presentations.size()
     }
-    yield* report(stats, open, (yield* Clock.currentTimeMillis) - startedAt)
+    const durationMillis = (yield* Clock.currentTimeMillis) - startedAt
+    yield* report(stats, { open, durationMillis })
   })
 
   const record = Effect.fnUntraced(function* (change: WorkshopChange) {
-    if (change._tag === "JoinCodeChanged") {
+    if (WorkshopChange.$is("JoinCodeChanged")(change)) {
       // Every Participant is signed out: end their streams now rather than in the next batch.
       for (const queue of participants.all()) {
         Queue.endUnsafe(queue)
       }
     }
-    const span = yield* Effect.option(Effect.currentSpan)
-    const scheduled = yield* Ref.modify(pending, (current) => {
-      const next = current ?? emptyPending()
+
+    const maybeSpan = yield* Effect.option(Effect.currentSpan)
+    const scheduled = yield* Ref.modify(pending, (maybeCurrent) => {
+      const next = Option.getOrElse(maybeCurrent, emptyPending)
       addChange(next, change)
       next.changes++
-      if (Option.isSome(span)) next.links.push(span.value)
-      return [current !== undefined, next] as const
+      if (Option.isSome(maybeSpan)) {
+        next.links.push(maybeSpan.value)
+      }
+
+      return [Option.isSome(maybeCurrent), Option.some(next)] as const
     })
+
     if (!scheduled) {
       yield* schedule(Effect.sleep(BATCH_WINDOW).pipe(Effect.andThen(flush), Telemetry.detached))
     }
@@ -258,23 +311,30 @@ export const make = Effect.fnUntraced(function* ({ room, schedule }: LiveStreams
   yield* room.onChange(record)
 
   return LiveStreams.of({
-    participant: subscriber(
-      "participant",
-      Telemetry.Attr.participantId,
-      participants,
-      (participant: Participant) => participant.id,
-      room.getParticipantSnapshot,
-      participantMessage
-    ),
-    poll: subscriber("poll", Telemetry.Attr.pollId, polls, identity<PollId>, room.getResults, resultsMessage),
-    presentation: subscriber(
-      "presentation",
-      Telemetry.Attr.presentationId,
-      presentations,
-      identity<PresentationId>,
-      room.getPresenterSnapshot,
-      presenterMessage
-    )
+    participant: subscriber({
+      role: "participant",
+      keyAttribute: Telemetry.Attr.participantId,
+      topic: participants,
+      keyOf: (participant: Participant) => participant.id,
+      read: room.getParticipantSnapshot,
+      toMessage: participantMessage
+    }),
+    poll: subscriber({
+      role: "poll",
+      keyAttribute: Telemetry.Attr.pollId,
+      topic: polls,
+      keyOf: identity<PollId>,
+      read: room.getResults,
+      toMessage: resultsMessage
+    }),
+    presentation: subscriber({
+      role: "presentation",
+      keyAttribute: Telemetry.Attr.presentationId,
+      topic: presentations,
+      keyOf: identity<PresentationId>,
+      read: room.getPresenterSnapshot,
+      toMessage: presenterMessage
+    })
   })
 })
 
@@ -287,6 +347,7 @@ export const LiveStreamsLayer = Layer.effect(
   Effect.gen(function* () {
     const room = yield* WorkshopRoom
     const scope = yield* Effect.scope
+
     return yield* make({ room, schedule: (effect) => Effect.asVoid(Effect.forkIn(effect, scope)) })
   })
 )
@@ -316,14 +377,21 @@ function makeTopic<K, M>(): Topic<K, M> {
   return {
     add: (key, queue) => {
       const queues = byKey.get(key) ?? new Set()
-      if (!queues.has(queue)) size++
+      if (!queues.has(queue)) {
+        size++
+      }
       byKey.set(key, queues.add(queue))
     },
     remove: (key, queue) => {
       const queues = byKey.get(key)
-      if (queues === undefined || !queues.delete(queue)) return
+      if (queues === undefined || !queues.delete(queue)) {
+        return
+      }
+
       size--
-      if (queues.size === 0) byKey.delete(key)
+      if (queues.size === 0) {
+        byKey.delete(key)
+      }
     },
     get: (key) => byKey.get(key) ?? [],
     has: (key) => byKey.has(key),
@@ -334,17 +402,16 @@ function makeTopic<K, M>(): Topic<K, M> {
 }
 
 const participantMessage = (snapshot: ParticipantSnapshot, traceparent: string | undefined): ParticipantLiveMessage =>
-  traceparent === undefined
-    ? { _tag: "ParticipantSnapshot", snapshot }
-    : { _tag: "ParticipantSnapshot", snapshot, traceparent }
+  ParticipantLiveMessage.make({ snapshot, ...withTraceparent(traceparent) })
 
 const resultsMessage = (snapshot: ResultsSnapshot, traceparent: string | undefined): ResultsLiveMessage =>
-  traceparent === undefined ? { _tag: "ResultsSnapshot", snapshot } : { _tag: "ResultsSnapshot", snapshot, traceparent }
+  ResultsLiveMessage.make({ snapshot, ...withTraceparent(traceparent) })
 
 const presenterMessage = (snapshot: PresenterSnapshot, traceparent: string | undefined): PresenterLiveMessage =>
-  traceparent === undefined
-    ? { _tag: "PresenterSnapshot", snapshot }
-    : { _tag: "PresenterSnapshot", snapshot, traceparent }
+  PresenterLiveMessage.make({ snapshot, ...withTraceparent(traceparent) })
+
+/** A message's `traceparent` field, left out entirely when nothing is tracing. */
+const withTraceparent = (traceparent: string | undefined) => (traceparent === undefined ? {} : { traceparent })
 
 interface Pending {
   allParticipants: boolean
@@ -370,29 +437,29 @@ function emptyPending(): Pending {
 }
 
 function addChange(pending: Pending, change: WorkshopChange): void {
-  switch (change._tag) {
-    case "ActivePollChanged":
+  WorkshopChange.$match(change, {
+    ActivePollChanged: ({ polls }) => {
       pending.allParticipants = true
-      for (const poll of change.polls) {
+      for (const poll of polls) {
         pending.polls.add(poll.pollId)
         pending.presentations.add(poll.presentationId)
       }
-      return
-    case "PollChanged":
-      pending.allParticipants ||= change.wasActive
-      pending.polls.add(change.poll.pollId)
-      pending.presentations.add(change.poll.presentationId)
-      return
-    case "ResponseChanged":
-      pending.participants.add(change.participantId)
-      pending.polls.add(change.poll.pollId)
-      pending.presentations.add(change.poll.presentationId)
-      return
-    case "JoinCodeChanged":
+    },
+    PollChanged: ({ poll, wasActive }) => {
+      pending.allParticipants ||= wasActive
+      pending.polls.add(poll.pollId)
+      pending.presentations.add(poll.presentationId)
+    },
+    ResponseChanged: ({ poll, participantId }) => {
+      pending.participants.add(participantId)
+      pending.polls.add(poll.pollId)
+      pending.presentations.add(poll.presentationId)
+    },
+    JoinCodeChanged: () => {
       // Participant streams were ended in `record`; every Presenter View shows the new Join Code.
       pending.allPresentations = true
-      return
-  }
+    }
+  })
 }
 
 interface Stats {
@@ -414,11 +481,12 @@ function emptyStats(): Stats {
 /** Puts a flush's counts on its span and in the live metrics. */
 const report = Effect.fnUntraced(function* (
   stats: Stats,
-  open: Record<Telemetry.LiveRole, number>,
-  durationMillis: number
+  { open, durationMillis }: { readonly open: Record<Telemetry.LiveRole, number>; readonly durationMillis: number }
 ) {
-  const sum = (byRole: Record<Telemetry.LiveRole, number>) => ROLES.reduce((total, role) => total + byRole[role], 0)
+  const sum = (byRole: Record<Telemetry.LiveRole, number>) =>
+    Array.reduce(ROLES, 0, (total, role) => total + byRole[role])
   const sendFailures = sum(stats.sendFailures)
+
   yield* Effect.annotateCurrentSpan({
     [Telemetry.Attr.liveBatchRecipientsParticipant]: stats.recipients.participant,
     [Telemetry.Attr.liveBatchRecipientsPoll]: stats.recipients.poll,
@@ -427,6 +495,7 @@ const report = Effect.fnUntraced(function* (
     [Telemetry.Attr.liveBatchSendFailures]: sendFailures,
     [Telemetry.Attr.liveBatchSnapshotFailures]: stats.snapshotFailures
   })
+
   for (const role of ROLES) {
     yield* Metric.update(Metric.withAttributes(Telemetry.liveStreams, { role }), open[role])
     if (stats.messages[role] > 0) {
@@ -437,6 +506,7 @@ const report = Effect.fnUntraced(function* (
     }
   }
   yield* Telemetry.record(Telemetry.broadcastDuration, durationMillis)
+
   if (sendFailures > 0) {
     yield* Effect.logWarning("Some live messages could not be pushed").pipe(
       Effect.annotateLogs({

@@ -70,6 +70,7 @@ export default class Worker extends Cloudflare.Worker<Worker>()(
           Layer.provide(Http.Platform)
         )
         const workerScope = yield* Scope.make()
+
         return yield* HttpRouter.toHttpEffect(appLayer).pipe(
           Scope.provide(workerScope),
           // HttpApi handlers run with the context they were built in over the
@@ -88,6 +89,7 @@ export default class Worker extends Cloudflare.Worker<Worker>()(
         if (HttpTracing.isOtlpProxyRequest(request)) {
           return yield* relayOtlp(request)
         }
+
         return yield* yield* getHandleApi
       })
     }
@@ -111,8 +113,9 @@ export default class Worker extends Cloudflare.Worker<Worker>()(
 function relayOtlp(request: HttpServerRequest.HttpServerRequest) {
   return Effect.gen(function* () {
     if (request.url === OTLP_PROXY_STATUS_PATH && request.method === "GET") {
-      const target = yield* OtlpConfig.OtlpTarget.pipe(Effect.orElseSucceed(() => Option.none()))
-      const accepting = Option.isSome(target) && (yield* collectorAccepts(target.value))
+      const maybeTarget = yield* OtlpConfig.OtlpTarget.pipe(Effect.orElseSucceed(() => Option.none()))
+      const accepting = Option.isSome(maybeTarget) && (yield* collectorAccepts(maybeTarget.value))
+
       return HttpServerResponse.jsonUnsafe({ accepting }, { headers: { "cache-control": "no-store" } })
     }
     return yield* Alchemy.Telemetry.relay()
@@ -128,6 +131,7 @@ function collectorAccepts(target: OtlpConfig.OtlpTarget) {
         headers: OtlpConfig.headersOf(target)
       }).pipe(HttpClientRequest.bodyJsonUnsafe({ resourceSpans: [] }))
     )
+
     return true
   }).pipe(
     Effect.timeout("2 seconds"),

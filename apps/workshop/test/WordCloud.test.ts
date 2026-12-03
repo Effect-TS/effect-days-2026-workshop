@@ -64,8 +64,9 @@ describe("Word Cloud Polls", () => {
       const longest = yield* respond(`  ${"y".repeat(20)}    ${"z".repeat(19)}  `)
 
       assert.strictEqual(blank._tag, "InvalidResponse")
+      assert.deepStrictEqual(TestApp.reasonOf(blank), { _tag: "EntryLength", max: 40 })
       assert.strictEqual(tooLong._tag, "InvalidResponse")
-      assert.include(tooLong.message, "1 to 40 characters")
+      assert.deepStrictEqual(TestApp.reasonOf(tooLong), { _tag: "EntryLength", max: 40 })
       assert.deepStrictEqual(TestApp.responseOf(longest), {
         pollId: poll.id,
         text: `${"y".repeat(20)} ${"z".repeat(19)}`
@@ -108,6 +109,7 @@ describe("Word Cloud Polls", () => {
       )
 
       assert.strictEqual(error._tag, "InvalidResponse")
+      assert.deepStrictEqual(TestApp.reasonOf(error), { _tag: "WrongResponseKind", pollKind: "wordCloud" })
     })
   )
 
@@ -236,6 +238,7 @@ describe("Word Cloud Polls", () => {
       assert.strictEqual(edited.question, "One word for Effect v4?")
       assert.strictEqual(edited.kind, "wordCloud")
       assert.strictEqual(withOptions._tag, "InvalidPoll")
+      assert.deepStrictEqual(TestApp.reasonOf(withOptions), { _tag: "WordCloudHasOptions" })
     })
   )
 

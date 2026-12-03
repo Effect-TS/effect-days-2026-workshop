@@ -60,6 +60,7 @@ export const makeTeam = Effect.gen(function* () {
         },
         options.signedByStranger === true ? strangerSigningKey : teamSigningKey
       )
+
       return Redacted.value(token)
     },
     Effect.provide(SignatureLayer),

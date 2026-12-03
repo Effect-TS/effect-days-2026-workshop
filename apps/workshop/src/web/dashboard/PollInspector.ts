@@ -159,40 +159,38 @@ export const PollInspector = (
           h.button
             .class(
               "relative mt-0.5 h-[18px] w-8 shrink-0 cursor-pointer rounded-full transition-colors disabled:opacity-45",
-              poll.hiddenResults ? "bg-brand" : "bg-border-strong"
+              poll.resultsVisibility !== "shown" ? "bg-brand" : "bg-border-strong"
             )
             .attr("type", "button")
             .attr("role", "switch")
-            .attr("aria-checked", `${poll.hiddenResults}`)
+            .attr("aria-checked", `${poll.resultsVisibility !== "shown"}`)
             .attr("aria-labelledby", "hidden-results-label")
             .disabled(model.busy)
-            .on("click", () => Message.ClickedHiddenResults({ pollId: poll.id, hiddenResults: !poll.hiddenResults }))
+            .on("click", () =>
+              Message.ClickedHiddenResults({ pollId: poll.id, hiddenResults: poll.resultsVisibility === "shown" })
+            )
             .children(
               h.span.class(
                 "absolute top-0.5 left-0.5 size-3.5 rounded-full transition-transform",
-                poll.hiddenResults ? "translate-x-3.5 bg-background" : "bg-foreground"
+                poll.resultsVisibility !== "shown" ? "translate-x-3.5 bg-background" : "bg-foreground"
               )
             )
         ),
         h.div.class("mt-3.5 flex items-start gap-3").children(
-          h.div
-            .class("flex-1")
-            .children(
-              h.p.class("font-medium").children("Reveal results"),
-              h.p
-                .class("text-xs text-subtle-foreground")
-                .children(
-                  !poll.hiddenResults
-                    ? "Results are showing to everyone."
-                    : poll.resultsRevealed
-                      ? "Revealed. Turning Hide results off and on hides them again."
-                      : "Show the results to everyone now."
-                )
-            ),
+          h.div.class("flex-1").children(
+            h.p.class("font-medium").children("Reveal results"),
+            h.p.class("text-xs text-subtle-foreground").children(
+              {
+                shown: "Results are showing to everyone.",
+                hidden: "Show the results to everyone now.",
+                revealed: "Revealed. Turning Hide results off and on hides them again."
+              }[poll.resultsVisibility]
+            )
+          ),
           h.button
             .class(button("outline", "sm"))
             .attr("type", "button")
-            .disabled(model.busy || !poll.hiddenResults || poll.resultsRevealed)
+            .disabled(model.busy || poll.resultsVisibility !== "hidden")
             .on("click", () => Message.ClickedRevealResults({ pollId: poll.id }))
             .children(Icon(h, "eye").class("size-3.5"), "Reveal")
         )

@@ -27,8 +27,8 @@ export const config = Config.Boolean("ALCHEMY_DEV").pipe(
   Config.withDefault(false),
   Config.flatMap((dev) =>
     Config.all({
-      joinCode: secret("JOIN_CODE", dev, "effect-days-2026"),
-      participantCookieKey: secret("PARTICIPANT_COOKIE_KEY", dev, "dev-participant-cookie-key")
+      joinCode: secret("JOIN_CODE", { dev, devDefault: "effect-days-2026" }),
+      participantCookieKey: secret("PARTICIPANT_COOKIE_KEY", { dev, devDefault: "dev-participant-cookie-key" })
     })
   )
 )
@@ -38,5 +38,5 @@ export const config = Config.Boolean("ALCHEMY_DEV").pipe(
 // -----------------------------------------------------------------------------
 
 /** A secret that falls back to a public `devDefault` only under `alchemy dev`. */
-const secret = (name: string, dev: boolean, devDefault: string) =>
+const secret = (name: string, { dev, devDefault }: { readonly dev: boolean; readonly devDefault: string }) =>
   dev ? Config.Redacted(name).pipe(Config.withDefault(Redacted.make(devDefault))) : Config.Redacted(name)

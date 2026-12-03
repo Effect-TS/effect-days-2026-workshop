@@ -131,6 +131,7 @@ describe("Responses to a Multiple Choice Poll", () => {
         .pipe(Effect.flip)
 
       assert.strictEqual(error._tag, "InvalidResponse")
+      assert.deepStrictEqual(TestApp.reasonOf(error), { _tag: "UnknownOption" })
     })
   )
 

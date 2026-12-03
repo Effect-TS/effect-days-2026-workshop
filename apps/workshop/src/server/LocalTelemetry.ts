@@ -25,7 +25,7 @@
  */
 import * as Docker from "@alchemy.run/docker"
 import * as Alchemy from "alchemy"
-import { Config, Duration, Effect, Option, Path, Stream } from "effect"
+import { Config, Data, Duration, Effect, Option, Path, Stream } from "effect"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
 import * as Net from "node:net"
 import { OtlpTarget } from "./OtlpConfig.ts"
@@ -46,13 +46,16 @@ export const LOCAL_OTLP_ENDPOINT = `http://127.0.0.1:${OTLP_HTTP_PORT}`
  */
 export const LocalTelemetryStack = Effect.gen(function* () {
   const decision = yield* decide
-  if (decision._tag === "Silent") {
+  if (Decision.$is("Silent")(decision)) {
     return Option.none<string>()
   }
-  if (decision._tag === "Skip") {
+
+  if (Decision.$is("Skip")(decision)) {
     yield* Effect.logWarning(decision.message)
+
     return Option.none<string>()
   }
+
   yield* Docker.Container("Telemetry", {
     name: CONTAINER_NAME,
     image: IMAGE,
@@ -78,6 +81,7 @@ export const LocalTelemetryStack = Effect.gen(function* () {
     },
     start: true
   }).pipe(Alchemy.RemovalPolicy.retain(), Alchemy.AdoptPolicy.adopt())
+
   return Option.some(LOCAL_OTLP_ENDPOINT)
 })
 
@@ -89,13 +93,15 @@ export const LocalTelemetryStack = Effect.gen(function* () {
 const PROVIDER_PATH = "/otel-lgtm/grafana/conf/provisioning/dashboards/workshop.yaml"
 const DASHBOARDS_PATH = "/otel-lgtm/workshop-dashboards"
 
-type Decision =
-  | { readonly _tag: "Silent" }
-  | { readonly _tag: "Skip"; readonly message: string }
-  | { readonly _tag: "Run"; readonly dashboards: string; readonly provider: string }
+/** Whether to run the stack: say nothing (not `alchemy dev`), skip it with a line saying why, or run it. */
+type Decision = Data.TaggedEnum<{
+  Silent: {}
+  Skip: { readonly message: string }
+  Run: { readonly dashboards: string; readonly provider: string }
+}>
+const Decision = Data.taggedEnum<Decision>()
 
-const silent: Decision = { _tag: "Silent" }
-const off = (reason: string): Decision => ({ _tag: "Skip", message: `Telemetry is off: ${reason}` })
+const off = (reason: string) => Decision.Skip({ message: `Telemetry is off: ${reason}` })
 
 const TelemetrySwitch = Config.String("TELEMETRY").pipe(Config.withDefault("on"))
 /** The CLI `@alchemy.run/docker` runs: `DOCKER_BIN`, else `docker`. */
@@ -104,24 +110,27 @@ const DockerBin = Config.String("DOCKER_BIN").pipe(Config.withDefault("docker"))
 const decide = Effect.gen(function* () {
   const stage = yield* Alchemy.Stage
   if (!(yield* Alchemy.ALCHEMY_DEV) || stage === "prod") {
-    return silent
+    return Decision.Silent()
   }
+
   if (["off", "false", "0"].includes((yield* TelemetrySwitch).trim().toLowerCase())) {
     return off("TELEMETRY=off is set.")
   }
-  const configured = yield* OtlpTarget
-  if (Option.isSome(configured)) {
-    return {
-      _tag: "Skip",
-      message: `Telemetry: exporting to ${configured.value.endpoint} (OTEL_EXPORTER_OTLP_ENDPOINT); not starting the local Grafana stack.`
-    } satisfies Decision
+
+  const maybeConfigured = yield* OtlpTarget
+  if (Option.isSome(maybeConfigured)) {
+    return Decision.Skip({
+      message: `Telemetry: exporting to ${maybeConfigured.value.endpoint} (OTEL_EXPORTER_OTLP_ENDPOINT); not starting the local Grafana stack.`
+    })
   }
+
   const bin = yield* DockerBin
   const container = yield* inspectContainer(bin)
-  if (container._tag === "Unavailable") {
+  if (ContainerState.$is("Unavailable")(container)) {
     return off(container.reason)
   }
-  if (container._tag !== "Running") {
+
+  if (!ContainerState.$is("Running")(container)) {
     // Something else holds a port only if our container doesn't.
     for (const port of [GRAFANA_PORT, OTLP_HTTP_PORT]) {
       if (yield* isListening(port)) {
@@ -129,29 +138,33 @@ const decide = Effect.gen(function* () {
       }
     }
   }
-  if (container._tag === "Stopped") {
+
+  if (ContainerState.$is("Stopped")(container)) {
     // Alchemy sees an unchanged container and leaves a stopped one stopped.
     const started = yield* run(bin, ["container", "start", CONTAINER_NAME])
     if (started.exitCode !== 0) {
       return off(`\`${bin} container start ${CONTAINER_NAME}\` failed: ${firstLine(started.stderr)}`)
     }
   }
+
   const path = yield* Path.Path
   const telemetry = yield* path.fromFileUrl(new URL("../../../../telemetry/grafana/", import.meta.url))
-  return {
-    _tag: "Run",
+
+  return Decision.Run({
     dashboards: path.join(telemetry, "dashboards"),
     provider: path.join(telemetry, "provisioning", "dashboards", "workshop.yaml")
-  } satisfies Decision
+  })
 }).pipe(
   Effect.catchCause((cause) => Effect.succeed(off(`the container runtime check failed: ${firstLine(String(cause))}`)))
 )
 
-type ContainerState =
-  | { readonly _tag: "Unavailable"; readonly reason: string }
-  | { readonly _tag: "Absent" }
-  | { readonly _tag: "Stopped" }
-  | { readonly _tag: "Running" }
+type ContainerState = Data.TaggedEnum<{
+  Unavailable: { readonly reason: string }
+  Absent: {}
+  Stopped: {}
+  Running: {}
+}>
+const ContainerState = Data.taggedEnum<ContainerState>()
 
 /**
  * One CLI call that both checks the runtime answers and finds our container.
@@ -160,30 +173,33 @@ type ContainerState =
  */
 const inspectContainer = (bin: string): Effect.Effect<ContainerState, never, ChildProcessSpawner.ChildProcessSpawner> =>
   run(bin, ["container", "inspect", "--format", "{{.State.Status}}", CONTAINER_NAME]).pipe(
-    Effect.map((result): ContainerState => {
+    Effect.map((result) => {
       if (result.exitCode === 0) {
-        return result.stdout.trim() === "running" ? { _tag: "Running" } : { _tag: "Stopped" }
+        return result.stdout.trim() === "running" ? ContainerState.Running() : ContainerState.Stopped()
       }
+
       if (/no such (container|object)/i.test(result.stderr)) {
-        return { _tag: "Absent" }
+        return ContainerState.Absent()
       }
-      return {
-        _tag: "Unavailable",
+
+      return ContainerState.Unavailable({
         reason: `the container runtime isn't answering (\`${bin}\`: ${firstLine(result.stderr)})`
-      }
+      })
     }),
     Effect.timeoutOrElse({
       duration: Duration.seconds(10),
       orElse: () =>
-        Effect.succeed<ContainerState>({
-          _tag: "Unavailable",
-          reason: `\`${bin}\` didn't answer within 10 seconds; is the container runtime running?`
-        })
+        Effect.succeed(
+          ContainerState.Unavailable({
+            reason: `\`${bin}\` didn't answer within 10 seconds; is the container runtime running?`
+          })
+        )
     }),
-    Effect.orElseSucceed((): ContainerState => ({
-      _tag: "Unavailable",
-      reason: `\`${bin}\` isn't on PATH. Install Docker, OrbStack or Podman to get the local Grafana stack.`
-    }))
+    Effect.orElseSucceed(() =>
+      ContainerState.Unavailable({
+        reason: `\`${bin}\` isn't on PATH. Install Docker, OrbStack or Podman to get the local Grafana stack.`
+      })
+    )
   )
 
 /** Runs a CLI to completion and collects its exit code and output. */
@@ -192,6 +208,7 @@ const run = Effect.fnUntraced(function* (bin: string, args: ReadonlyArray<string
   const child = yield* spawner.spawn(
     ChildProcess.make(bin, [...args], { stdin: "ignore", stdout: "pipe", stderr: "pipe" })
   )
+
   return yield* Effect.all(
     {
       exitCode: child.exitCode,

@@ -105,9 +105,20 @@ export class PollNotActive extends Schema.TaggedError<PollNotActive, { readonly 
   { httpApiStatus: 409 }
 ) {}
 
+/** Why a Response was refused. */
+export const InvalidResponseReason = Schema.TaggedUnion({
+  /** The Response is for another kind of Poll: an entry for a Multiple Choice Poll, or an option for a Word Cloud. */
+  WrongResponseKind: { pollKind: PollKind },
+  /** The option isn't one of this Poll's options. */
+  UnknownOption: {},
+  /** A Word Cloud entry is blank or longer than `max` characters after normalising. */
+  EntryLength: { max: Schema.Int }
+})
+export type InvalidResponseReason = typeof InvalidResponseReason.Type
+
 export class InvalidResponse extends Schema.TaggedError<InvalidResponse, { readonly brand: unique symbol }>()(
   "InvalidResponse",
-  { message: Schema.String },
+  { reason: InvalidResponseReason },
   { httpApiStatus: 400 }
 ) {}
 

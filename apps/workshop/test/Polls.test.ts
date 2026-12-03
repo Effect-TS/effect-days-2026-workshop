@@ -93,8 +93,11 @@ describe("Multiple Choice Polls", () => {
       const [listed] = yield* facilitator.listPresentations()
 
       assert.strictEqual(tooFew._tag, "InvalidPoll")
+      assert.deepStrictEqual(TestApp.reasonOf(tooFew), { _tag: "OptionCount", min: 2, max: 10 })
       assert.strictEqual(tooMany._tag, "InvalidPoll")
+      assert.deepStrictEqual(TestApp.reasonOf(tooMany), { _tag: "OptionCount", min: 2, max: 10 })
       assert.strictEqual(blankOption._tag, "InvalidPoll")
+      assert.deepStrictEqual(TestApp.reasonOf(blankOption), { _tag: "OptionLabelLength", max: 60 })
       assert.deepStrictEqual(
         listed?.polls.map((poll) => poll.options.length),
         [2, 10]
@@ -116,6 +119,7 @@ describe("Multiple Choice Polls", () => {
         .pipe(Effect.flip)
 
       assert.strictEqual(error._tag, "InvalidPoll")
+      assert.deepStrictEqual(TestApp.reasonOf(error), { _tag: "QuestionLength", max: 200 })
     })
   )
 

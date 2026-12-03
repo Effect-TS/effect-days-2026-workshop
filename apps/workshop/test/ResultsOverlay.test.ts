@@ -6,7 +6,10 @@ const pollId = PollId.make(1)
 const a = PollOptionId.make(10)
 const b = PollOptionId.make(11)
 
-const choice = (revision: number, countA: number, countB: number): ResultsSnapshot => ({
+const choice = (
+  revision: number,
+  { countA, countB }: { readonly countA: number; readonly countB: number }
+): ResultsSnapshot => ({
   pollId,
   status: "active",
   kind: "multipleChoice",
@@ -30,32 +33,32 @@ const answerB = expectedResponse(pollId, { optionId: b })
 describe("Optimistic poll results", () => {
   it("counts a first answer at once, and drops the overlay once the server counts it", () => {
     const overlay = new ResultsOverlay()
-    overlay.received(choice(5, 2, 1))
+    overlay.received(choice(5, { countA: 2, countB: 1 }))
     const write = overlay.issue(pollId, null, answerA)
     assert.deepStrictEqual(counts(overlay.view(pollId)), [[3, 1], 4])
 
     overlay.confirm(write, 7)
     // A snapshot from before the write still needs the overlay.
-    overlay.received(choice(6, 2, 2))
+    overlay.received(choice(6, { countA: 2, countB: 2 }))
     assert.deepStrictEqual(counts(overlay.view(pollId)), [[3, 2], 5])
 
-    overlay.received(choice(7, 3, 2))
+    overlay.received(choice(7, { countA: 3, countB: 2 }))
     assert.deepStrictEqual(counts(overlay.view(pollId)), [[3, 2], 5])
   })
 
   it("moves a changed answer between options without changing the total", () => {
     const overlay = new ResultsOverlay()
-    overlay.received(choice(5, 2, 1))
+    overlay.received(choice(5, { countA: 2, countB: 1 }))
     overlay.issue(pollId, answerA, answerB)
     assert.deepStrictEqual(counts(overlay.view(pollId)), [[1, 2], 3])
   })
 
   it("holds back snapshots that arrive while a write is in flight", () => {
     const overlay = new ResultsOverlay()
-    overlay.received(choice(5, 2, 1))
+    overlay.received(choice(5, { countA: 2, countB: 1 }))
     const write = overlay.issue(pollId, null, answerA)
     // This one already counts the write: showing it with the overlay would count it twice.
-    overlay.received(choice(6, 3, 1))
+    overlay.received(choice(6, { countA: 3, countB: 1 }))
     assert.deepStrictEqual(counts(overlay.view(pollId)), [[3, 1], 4])
 
     overlay.confirm(write, 6)
@@ -64,31 +67,31 @@ describe("Optimistic poll results", () => {
 
   it("goes back to the server's results when a write fails", () => {
     const overlay = new ResultsOverlay()
-    overlay.received(choice(5, 2, 1))
+    overlay.received(choice(5, { countA: 2, countB: 1 }))
     const write = overlay.issue(pollId, answerB, answerA)
-    overlay.received(choice(6, 2, 2))
+    overlay.received(choice(6, { countA: 2, countB: 2 }))
     overlay.drop(write)
     assert.deepStrictEqual(counts(overlay.view(pollId)), [[2, 2], 4])
   })
 
   it("follows queued changes of mind, each against the snapshots that predate it", () => {
     const overlay = new ResultsOverlay()
-    overlay.received(choice(5, 0, 0))
+    overlay.received(choice(5, { countA: 0, countB: 0 }))
     const first = overlay.issue(pollId, null, answerA)
     overlay.confirm(first, 6)
     const second = overlay.issue(pollId, null, answerB)
     assert.deepStrictEqual(counts(overlay.view(pollId)), [[0, 1], 1])
 
     overlay.confirm(second, 7)
-    overlay.received(choice(6, 1, 0))
+    overlay.received(choice(6, { countA: 1, countB: 0 }))
     assert.deepStrictEqual(counts(overlay.view(pollId)), [[0, 1], 1])
-    overlay.received(choice(7, 0, 1))
+    overlay.received(choice(7, { countA: 0, countB: 1 }))
     assert.deepStrictEqual(counts(overlay.view(pollId)), [[0, 1], 1])
   })
 
   it("only moves the total while counts are hidden", () => {
     const hidden: ResultsSnapshot = {
-      ...choice(5, 0, 0),
+      ...choice(5, { countA: 0, countB: 0 }),
       hidden: true,
       options: [
         { id: a, label: "A" },
@@ -103,7 +106,7 @@ describe("Optimistic poll results", () => {
 
   it("moves a Word Cloud entry and keeps the server's order", () => {
     const cloud: ResultsSnapshot = {
-      ...choice(5, 0, 0),
+      ...choice(5, { countA: 0, countB: 0 }),
       kind: "wordCloud",
       options: [],
       entries: [

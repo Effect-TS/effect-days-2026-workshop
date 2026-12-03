@@ -71,11 +71,13 @@ export const make = Effect.gen(function* () {
     const createdAt = yield* Clock.currentTimeMillis
     const expiresAt = createdAt + lifetimeMillis
     const secretHash = yield* hash(secret)
+
     const [row] = yield* sql<{ readonly id: number }>`
       INSERT INTO embed_keys (secret_hash, created_at, expires_at) VALUES (${secretHash}, ${createdAt}, ${expiresAt})
       RETURNING id
     `.pipe(Effect.orDie)
     yield* Effect.annotateCurrentSpan(Telemetry.Attr.embedKeyId, row!.id)
+
     return CreatedEmbedKey.make({
       embedKey: toEmbedKey({ id: row!.id, created_at: createdAt, expires_at: expiresAt, revoked_at: null }),
       secret
@@ -90,31 +92,39 @@ export const make = Effect.gen(function* () {
 
   const revoke = Effect.fn("EmbedKeys.revoke")(function* (id: EmbedKeyId) {
     yield* Effect.annotateCurrentSpan(Telemetry.Attr.embedKeyId, id)
+
     const now = yield* Clock.currentTimeMillis
     yield* sql`UPDATE embed_keys SET revoked_at = ${now} WHERE id = ${id} AND revoked_at IS NULL`.pipe(Effect.orDie)
-    const row = yield* findById(id).pipe(Effect.orDie)
-    if (Option.isNone(row)) {
+
+    const maybeRow = yield* findById(id).pipe(Effect.orDie)
+    if (Option.isNone(maybeRow)) {
       return yield* new EmbedKeyNotFound({ message: "That Embed Key doesn't exist." })
     }
-    return toEmbedKey(row.value)
+
+    return toEmbedKey(maybeRow.value)
   })
 
   const verify = Effect.fn("EmbedKeys.verify")(function* (secret: string) {
     if (secret.length === 0) {
       return Result.fail<Auth.AuthReason>("missing")
     }
-    const row = yield* findByHash(yield* hash(secret)).pipe(Effect.orDie)
-    if (Option.isNone(row)) {
+
+    const maybeRow = yield* findByHash(yield* hash(secret)).pipe(Effect.orDie)
+    if (Option.isNone(maybeRow)) {
       return Result.fail<Auth.AuthReason>("unknown")
     }
-    yield* Effect.annotateCurrentSpan(Telemetry.Attr.embedKeyId, row.value.id)
-    if (row.value.revoked_at !== null) {
+
+    const row = maybeRow.value
+    yield* Effect.annotateCurrentSpan(Telemetry.Attr.embedKeyId, row.id)
+    if (row.revoked_at !== null) {
       return Result.fail<Auth.AuthReason>("revoked")
     }
-    if ((yield* Clock.currentTimeMillis) >= row.value.expires_at) {
+
+    if ((yield* Clock.currentTimeMillis) >= row.expires_at) {
       return Result.fail<Auth.AuthReason>("expired")
     }
-    return Result.succeed(EmbedKeyId.make(row.value.id))
+
+    return Result.succeed(EmbedKeyId.make(row.id))
   })
 
   return EmbedKeys.of({ create, list, revoke, verify })
