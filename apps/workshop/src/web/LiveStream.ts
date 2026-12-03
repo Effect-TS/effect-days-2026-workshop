@@ -8,6 +8,13 @@
  * The server sends a keep-alive comment while it's quiet, so an idle stream
  * stays open without pings.
  *
+ * A connection can also die without any error reaching the page: a hidden
+ * tab that the browser froze or throttled, a laptop that slept, a network
+ * change. The keep-alive comments never reach this code (the client drops
+ * them), so such a stream would wait forever. Instead, a page that comes back
+ * into view after `RESYNC_AFTER_HIDDEN_MS` hidden drops its streams and reconnects:
+ * each new connection starts with the current snapshot.
+ *
  * After any drop (a redeploy ends every stream, a network error, a refusal)
  * it reconnects with jittered exponential backoff, reset by the first
  * snapshot of the new connection. The one exception: a Participant's stream
@@ -110,6 +117,35 @@ const backoff = Schedule.min([Schedule.exponential("500 millis"), Schedule.space
 /** The server ended the stream cleanly (a redeploy): reconnect like after any other drop. */
 class LiveStreamEnded extends Data.TaggedError("LiveStreamEnded") {}
 
+/** The page came back into view after a while hidden: the connection may have died silently, so reconnect. */
+class LiveStreamResync extends Data.TaggedError("LiveStreamResync") {}
+
+/** How long a page must stay hidden before coming back into view reconnects its streams. */
+const RESYNC_AFTER_HIDDEN_MS = 5_000
+
+/**
+ * Fails with `LiveStreamResync` once the page is visible again after being
+ * hidden for at least `RESYNC_AFTER_HIDDEN_MS`. Never completes outside a browser.
+ */
+const resyncOnReturn: Effect.Effect<never, LiveStreamResync> = Effect.callback<never, LiveStreamResync>((resume) => {
+  if (typeof document === "undefined") return
+  let hiddenSince = document.visibilityState === "hidden" ? Date.now() : null
+  const onChange = () => {
+    if (document.visibilityState === "hidden") {
+      hiddenSince ??= Date.now()
+      return
+    }
+    const wasHidden = hiddenSince
+    hiddenSince = null
+    if (wasHidden !== null && Date.now() - wasHidden >= RESYNC_AFTER_HIDDEN_MS) {
+      document.removeEventListener("visibilitychange", onChange)
+      resume(Effect.fail(new LiveStreamResync()))
+    }
+  }
+  document.addEventListener("visibilitychange", onChange)
+  return Effect.sync(() => document.removeEventListener("visibilitychange", onChange))
+})
+
 const reconnects = Metric.counter("workshop.web.live.reconnects", {
   description: "Live stream reconnects scheduled after a drop",
   incremental: true
@@ -163,6 +199,7 @@ function follow<M extends LiveMessage, E, E2>(
         )
       ),
       Stream.concat(Stream.fail(new LiveStreamEnded())),
+      Stream.interruptWhen(resyncOnReturn),
       Stream.catchIf(endWhen, () => Stream.empty),
       Stream.tapError(reconnecting),
       Stream.retry(backoff),
