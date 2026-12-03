@@ -1,6 +1,6 @@
 import { Command, Component, Subscription } from "effect/ui"
 import { Html } from "effect/ui/html"
-import { PollId, presentPath, PresentationId, type Presentation } from "@workshop/domain"
+import { PollId, presentPath, PresentationId, type Presentation, type PresenterSnapshot } from "@workshop/domain"
 import { Stream } from "effect"
 import type { AsyncResult } from "effect/reactivity"
 import {
@@ -210,7 +210,8 @@ export const DashboardPage = Html.component({
     },
     subscriptions: ({ props, model, queries }) => {
       const presentation = showing(queries.presentations, props.presentationId)
-      const poll = presentation === null ? null : selectedPoll(presentation, model)
+      const poll =
+        presentation === null ? null : selectedPoll(presentation, withPresenter(model, presentation, queries))
       return [
         presentation !== null &&
           Subscription.make("presentation", presentation.id, (presentationId) =>
@@ -226,14 +227,13 @@ export const DashboardPage = Html.component({
           )
       ]
     },
-    view: (h, model) => {
+    view: (h, stored) => {
       const presentations = latestValue(h.queries.presentations)
       const presentation = presentations === null ? null : currentPresentation(presentations, h.props.presentationId)
-      // The newest Presenter snapshot of the showing Presentation, so a changed Join Code shows at once.
-      const presenter =
-        presentation === null
-          ? null
-          : LiveStream.newest(latestValue(h.queries.presenter), sameKey(model.presenter, presentation.id))
+      // The newest Presenter snapshot, from the live stream or the refetch after a change, so the
+      // Join Code and every Poll's status are current even when the stream missed a snapshot.
+      const model = presentation === null ? stored : withPresenter(stored, presentation, h.queries)
+      const presenter = model.presenter
       const poll = presentation === null ? null : selectedPoll(presentation, model)
 
       // A failed refetch of the Presenter snapshot shows too: the Join Code may be out of date.
@@ -316,6 +316,20 @@ function showing(
 ): Presentation | null {
   const loaded = latestValue(presentations)
   return loaded === null ? null : currentPresentation(loaded, requested)
+}
+
+/**
+ * The model with its Presenter snapshot replaced by the newest of the live
+ * stream's and the `presenter` query's for `presentation`. A command refetches
+ * the query, so a missed or late live snapshot can't leave a Poll's status stale.
+ */
+function withPresenter(
+  model: Model,
+  presentation: Presentation,
+  queries: { readonly presenter: AsyncResult.AsyncResult<PresenterSnapshot | null, unknown> }
+): Model {
+  const presenter = LiveStream.newest(latestValue(queries.presenter), sameKey(model.presenter, presentation.id))
+  return presenter === model.presenter ? model : { ...model, presenter }
 }
 
 /** The current snapshot when it belongs to `presentationId`, so another Presentation's revision doesn't win. */
