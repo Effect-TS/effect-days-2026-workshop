@@ -1,8 +1,6 @@
 import { assert, describe, it } from "@effect/vitest"
 import { PollOptionId } from "@workshop/domain"
 import { Effect } from "effect"
-import { TestClock } from "effect/testing"
-import { BATCH_WINDOW } from "../src/server/LiveUpdates.ts"
 import * as TestApp from "./TestApp.ts"
 
 describe("Word Cloud Polls", () => {
@@ -200,22 +198,20 @@ describe("Word Cloud Polls", () => {
 
   it.effect("hiding an entry updates live results views", () =>
     Effect.gen(function* () {
-      const { makeClient, makeFacilitatorClient, openSocket } = yield* TestApp.makeApp
+      const { makeClient, makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
       const poll = yield* addWordCloudPoll(facilitator, "One word for Effect?")
       yield* facilitator.activatePoll({ params: { pollId: poll.id } })
       const ada = yield* TestApp.makeParticipant(makeClient)
       yield* ada.participant.respond({ params: { pollId: poll.id }, payload: { text: "rude" } })
-      yield* settle
+      yield* TestApp.settle
       const viewer = yield* makeClient
-      const socket = yield* openSocket(viewer, `/api/live/polls/${poll.id}`)
+      const stream = yield* TestApp.follow(viewer.live.poll({ params: { pollId: poll.id } }))
 
       yield* facilitator.hideEntry({ params: { pollId: poll.id }, payload: { text: "rude" } })
-      yield* settle
+      yield* TestApp.settle
 
-      const entries = (yield* socket.messages).flatMap((message) =>
-        message._tag === "ResultsSnapshot" ? [TestApp.entriesOf(message.snapshot)] : []
-      )
+      const entries = (yield* stream.messages).map((message) => TestApp.entriesOf(message.snapshot))
       assert.deepStrictEqual(entries, [[{ text: "rude", count: 1 }], []])
     })
   )
@@ -275,10 +271,4 @@ describe("Word Cloud Polls", () => {
 const addWordCloudPoll = Effect.fnUntraced(function* (facilitator: TestApp.ApiClient["facilitator"], question: string) {
   const presentation = yield* facilitator.createPresentation({ payload: { title: `About: ${question}` } })
   return yield* facilitator.addWordCloudPoll({ params: { presentationId: presentation.id }, payload: { question } })
-})
-
-/** Lets the broadcaster see the change, then runs one batch window. */
-const settle = Effect.gen(function* () {
-  yield* Effect.yieldNow
-  yield* TestClock.adjust(BATCH_WINDOW)
 })

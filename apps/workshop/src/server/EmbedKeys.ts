@@ -41,12 +41,9 @@ export const make = Effect.gen(function* () {
   const random = yield* SecureRandom.SecureRandom
   const lifetimeMillis = Duration.toMillis(EMBED_KEY_LIFETIME)
 
-  // D1 migrations are applied at deploy/dev time by `Cloudflare.D1.Database({ migrations })`.
-  if (!("~@effect/sql-d1/D1Client" in sql)) {
-    yield* Migrator.make({})({ loader: Migrator.fromRecord(migrations), table: "embed_key_migrations" }).pipe(
-      Effect.orDie
-    )
-  }
+  yield* Migrator.make({})({ loader: Migrator.fromRecord(migrations), table: "embed_key_migrations" }).pipe(
+    Effect.orDie
+  )
 
   const hash = (secret: string) => digest.digestHex(Digest.sha256, encoder.encode(secret))
 

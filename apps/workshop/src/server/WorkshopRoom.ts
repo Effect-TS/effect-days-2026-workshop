@@ -207,11 +207,9 @@ export const make = Effect.gen(function* () {
       })
     )
 
-  const isD1 = "~@effect/sql-d1/D1Client" in sql
-
-  /** Runs a change in a transaction when supported (SQLite). D1 has no interactive transactions. */
+  /** Runs a change in one SQLite transaction; a SQL failure is a defect. */
   const transaction = <A, E, R>(self: Effect.Effect<A, E, R>) =>
-    (isD1 ? self : sql.withTransaction(self)).pipe(Effect.catchTag("SqlError", Effect.die))
+    sql.withTransaction(self).pipe(Effect.catchTag("SqlError", Effect.die))
 
   /** Takes the next Workshop revision. Call it inside the change's transaction. */
   const nextRevision = sql<{ readonly revision: number }>`
@@ -226,10 +224,7 @@ export const make = Effect.gen(function* () {
     Effect.orDie
   )
 
-  // D1 migrations are applied at deploy/dev time by `Cloudflare.D1.Database({ migrations })`.
-  if (!isD1) {
-    yield* Migrator.make({})({ loader: Migrator.fromRecord(migrations) }).pipe(Effect.orDie)
-  }
+  yield* Migrator.make({})({ loader: Migrator.fromRecord(migrations) }).pipe(Effect.orDie)
 
   const findPresentations = SqlSchema.findAll({
     Request: Schema.Void,

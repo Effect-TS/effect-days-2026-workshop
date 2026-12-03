@@ -5,8 +5,9 @@ Live audience polling for the Effect Days 2026 workshop.
 It is a full-stack Effect app in `apps/workshop` with shared domain models in `packages/domain`:
 
 - `packages/domain/`: the shared domain models and `HttpApi` definition (`@workshop/domain`), used by the server, the browser, and the tests.
-- `apps/workshop/src/server/`: the Workshop room service, the API handlers, the SQLite-backed Durable Object that hosts
-  them, and the Worker that forwards `/api/*` to it.
+- `apps/workshop/src/server/`: the Workshop room service, the API handlers, the stateless Worker that hosts the HTTP
+  API (live updates included, as Server-Sent Events), and the SQLite-backed Durable Object that holds the Workshop's
+  state and fans out live updates, called from the Worker over Durable Object RPC.
 - `apps/workshop/src/web/`: the frontend, built with Effect UI and Vite, served by the Worker as static assets.
 - `apps/workshop/alchemy.run.ts`: the infrastructure (Worker and Durable Object), defined with Alchemy.
 
@@ -49,7 +50,7 @@ Production (`--stage prod`) stores Alchemy state on Cloudflare (`Cloudflare.stat
 
 It also puts Cloudflare Access in front of `/dashboard` (which includes the Presenter View) and `/api/facilitator`,
 with an email one-time PIN login and 24-hour sessions (`apps/workshop/src/server/FacilitatorAccess.ts`). Everything
-else stays public. The Durable Object verifies the Access JWT on Facilitator requests. Infisical needs:
+else stays public. The Worker verifies the Access JWT on Facilitator requests. Infisical needs:
 
 - `FACILITATOR_EMAILS`: the two Facilitators' addresses, comma separated.
 - `CLOUDFLARE_ACCESS_TEAM_DOMAIN`: the Zero Trust team domain, e.g. `<team>.cloudflareaccess.com`.

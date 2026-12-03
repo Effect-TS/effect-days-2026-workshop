@@ -97,8 +97,8 @@
     },
     {
       "type": "timeseries",
-      "title": "Live sockets by role",
-      "description": "Open live WebSockets in the Durable Object, sampled at each broadcast (workshop.live.sockets). Carried forward 15 minutes between broadcasts.",
+      "title": "Live streams by role",
+      "description": "Open live SSE streams in the Durable Object, sampled at each broadcast (workshop.live.streams). Carried forward 15 minutes between broadcasts.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -111,7 +111,7 @@
             "uid": "prometheus"
           },
           "refId": "A",
-          "expr": "max by (role) (last_over_time(workshop_live_sockets[15m]))",
+          "expr": "max by (role) (last_over_time(workshop_live_streams[15m]))",
           "legendFormat": "{{role}}",
           "range": true,
           "instant": false

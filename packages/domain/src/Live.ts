@@ -1,11 +1,11 @@
 /**
- * What the Workshop Durable Object pushes down a live WebSocket: the full
- * snapshot for the socket's role, the same one the HTTP endpoints return.
- * Clients keep the snapshot with the highest `revision` and ignore older ones.
+ * What the live endpoints stream as Server-Sent Events: the full snapshot for
+ * the stream's role, the same one the HTTP endpoints return. Clients keep the
+ * snapshot with the highest `revision` and ignore older ones.
  */
 import { Schema } from "effect"
 import { ParticipantSnapshot } from "./Participant.ts"
-import { type PollId, PresentationId, ResultsSnapshot } from "./Polling.ts"
+import { PresentationId, ResultsSnapshot } from "./Polling.ts"
 
 /** What a Presentation's Presenter View shows: the Active Poll's results, if the Active Poll is in this Presentation. */
 export const PresenterSnapshot = Schema.Struct({
@@ -29,36 +29,32 @@ export type PresenterView = typeof PresenterView.Type
  */
 const liveTrace = { traceparent: Schema.optional(Schema.String) }
 
-export const LiveMessage = Schema.Union([
-  Schema.TaggedStruct("ParticipantSnapshot", { snapshot: ParticipantSnapshot, ...liveTrace }),
-  Schema.TaggedStruct("ResultsSnapshot", { snapshot: ResultsSnapshot, ...liveTrace }),
-  Schema.TaggedStruct("PresenterSnapshot", { snapshot: PresenterSnapshot, ...liveTrace })
-])
+/** A Participant's live message: the Active Poll and their own Response. */
+export const ParticipantLiveMessage = Schema.TaggedStruct("ParticipantSnapshot", {
+  snapshot: ParticipantSnapshot,
+  ...liveTrace
+})
+export type ParticipantLiveMessage = typeof ParticipantLiveMessage.Type
+
+/** A Poll results view's live message (Dashboard results page, Embed). */
+export const ResultsLiveMessage = Schema.TaggedStruct("ResultsSnapshot", { snapshot: ResultsSnapshot, ...liveTrace })
+export type ResultsLiveMessage = typeof ResultsLiveMessage.Type
+
+/** A Presenter View's live message. */
+export const PresenterLiveMessage = Schema.TaggedStruct("PresenterSnapshot", {
+  snapshot: PresenterSnapshot,
+  ...liveTrace
+})
+export type PresenterLiveMessage = typeof PresenterLiveMessage.Type
+
+export const LiveMessage = Schema.Union([ParticipantLiveMessage, ResultsLiveMessage, PresenterLiveMessage])
 export type LiveMessage = typeof LiveMessage.Type
 
-/** Encodes and decodes a `LiveMessage` as the JSON text sent over the socket. */
-export const LiveMessageJson = Schema.fromJsonString(LiveMessage)
-
-/** Route templates of the live WebSocket endpoints, as the server registers them. */
-export const LiveRoutes = {
-  participant: "/api/live/participant",
-  poll: "/api/live/polls/:pollId",
-  presentation: "/api/live/presentations/:presentationId"
-} as const
-
-/** Paths of the live WebSocket endpoints, one per role. */
-export const LivePaths = {
-  participant: LiveRoutes.participant,
-  poll: (pollId: PollId) => `/api/live/polls/${pollId}`,
-  presentation: (presentationId: PresentationId) => `/api/live/presentations/${presentationId}`
-} as const
-
 /**
- * The query parameter a live socket may carry the W3C `traceparent` of the
- * client span that opened it in, since a browser can't set headers on a
- * WebSocket upgrade. Telemetry only; a `traceparent` header wins.
+ * How often an idle live stream sends an SSE comment, so proxies and the
+ * runtime don't close a quiet connection.
  */
-export const LIVE_TRACEPARENT_PARAM = "traceparent"
+export const LIVE_KEEP_ALIVE = "25 seconds"
 
 /** Where browsers post their OTLP telemetry: `<prefix>/v1/{traces,logs,metrics}`, proxied by the Worker. */
 export const OTLP_PROXY_PREFIX = "/api/otlp"
@@ -69,7 +65,3 @@ export const OTLP_PROXY_PREFIX = "/api/otlp"
  * local stack is down or off logs no failed requests.
  */
 export const OTLP_PROXY_STATUS_PATH = `${OTLP_PROXY_PREFIX}/status`
-
-/** Clients send this text and the Durable Object answers `LIVE_PONG` without waking up. */
-export const LIVE_PING = "ping"
-export const LIVE_PONG = "pong"

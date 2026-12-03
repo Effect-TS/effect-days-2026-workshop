@@ -1,44 +1,31 @@
 /**
  * The stateless Cloudflare Worker. It serves the built frontend from `dist/`
- * as static assets, hosts the full HTTP API and authentication gates backed by
- * Cloudflare D1 (`WorkshopDb`), publishes committed changes to
- * `WorkshopChangesQueue`, consumes batches from that queue to notify
- * `LiveHub`, and forwards authenticated WebSocket upgrades to `LiveHub`.
+ * as static assets and hosts the full HTTP API, its authentication gates and
+ * the live SSE endpoints. All Workshop state lives in the one
+ * `WorkshopObject` Durable Object, which the API reaches over RPC
+ * (`WorkshopObjectClient.ts`).
  *
  * Telemetry: with `OTEL_EXPORTER_OTLP_ENDPOINT` bound (the local stack or
  * `.env` under `alchemy dev`; unbound, and so off, in production unless
  * configured; see `OtlpConfig.ts`), Alchemy exports each event's traces, logs
  * and metrics there. The Worker also relays the browser's OTLP posts to it
- * (`OTLP_PROXY_PREFIX`), so they never hit D1 or `LiveHub`.
+ * (`OTLP_PROXY_PREFIX`), so they never reach the Durable Object.
  */
 import * as Cloudflare from "@alchemy.run/cloudflare"
-import * as SQL from "@alchemy.run/cloudflare/D1/SQL"
 import { EMBED_PAGE_PREFIX, OTLP_PROXY_STATUS_PATH } from "@workshop/domain"
 import * as Alchemy from "alchemy"
 import * as Http from "alchemy/Http"
-import { Config, ConfigProvider, Context, Effect, Layer, Option, Scope, Stream } from "effect"
-import { Headers, HttpClient, HttpClientRequest, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
+import { Config, ConfigProvider, Context, Effect, Layer, Option, Scope } from "effect"
+import { HttpClient, HttpClientRequest, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { ApiLayer } from "./Api.ts"
-import * as EmbedKeys from "./EmbedKeys.ts"
 import { WORKSHOP_DOMAIN } from "./FacilitatorAccess.ts"
 import * as FacilitatorIdentity from "./FacilitatorIdentity.ts"
 import * as HttpTracing from "./HttpTracing.ts"
-import LiveHub from "./LiveHub.ts"
-import { LiveEndpointsLayer } from "./LiveUpdates.ts"
 import * as OtlpConfig from "./OtlpConfig.ts"
 import * as ParticipantIdentity from "./ParticipantIdentity.ts"
-import * as Telemetry from "./Telemetry.ts"
-import { WebSockets } from "./WebSockets.ts"
 import * as WorkshopConfig from "./WorkshopConfig.ts"
-import {
-  LIVE_FIRST_MESSAGE_HEADER,
-  LIVE_HUB_LOCATION_HINT,
-  LIVE_HUB_NAME,
-  LIVE_TAGS_HEADER,
-  WorkshopChangesQueue,
-  WorkshopDb
-} from "./WorkshopInfra.ts"
-import * as WorkshopRoom from "./WorkshopRoom.ts"
+import { WORKSHOP_LOCATION_HINT, WORKSHOP_OBJECT_NAME, WorkshopObject, WorkshopObjectLive } from "./WorkshopObject.ts"
+import * as WorkshopObjectClient from "./WorkshopObjectClient.ts"
 
 export default class Worker extends Cloudflare.Worker<Worker>()(
   "Worker",
@@ -66,59 +53,8 @@ export default class Worker extends Cloudflare.Worker<Worker>()(
   Effect.gen(function* () {
     // Read in the Init phase, so Alchemy binds the secrets at deploy time.
     const config = yield* WorkshopConfig.config.pipe(Effect.orDie)
-    const db = yield* WorkshopDb
-    const d1 = yield* Cloudflare.D1.QueryDatabase(db)
-    const changesQueue = yield* WorkshopChangesQueue
-    const writeQueue = yield* Cloudflare.Queues.WriteQueue(changesQueue)
-    const liveHubs = yield* LiveHub
-
-    const hub = () => liveHubs.getByName(LIVE_HUB_NAME, { locationHint: LIVE_HUB_LOCATION_HINT })
-
-    // Consume committed changes from the Queue and hand each batch to LiveHub over RPC.
-    yield* Cloudflare.Queues.consumeQueueMessages<WorkshopRoom.WorkshopChange>(
-      changesQueue,
-      { batchSize: 100, maxWaitTime: "1 second" },
-      (stream) =>
-        Effect.gen(function* () {
-          const messages = yield* Stream.runCollect(stream)
-          if (messages.length === 0) return
-          yield* hub().notify(messages.map((message) => message.body))
-        })
-    )
-
-    const WorkerWebSocketsLayer = Layer.succeed(
-      WebSockets,
-      WebSockets.of({
-        accept: Effect.fn("Worker.forwardUpgrade", { kind: "client" })(function* (tags, firstMessage) {
-          const request = yield* HttpServerRequest.HttpServerRequest
-          const traceparent = yield* Telemetry.currentTraceparent
-          let headers = Headers.set(request.headers, LIVE_TAGS_HEADER, JSON.stringify(tags))
-          headers = Headers.set(headers, LIVE_FIRST_MESSAGE_HEADER, firstMessage)
-          if (traceparent !== undefined) {
-            headers = Headers.set(headers, "traceparent", traceparent)
-          }
-          return yield* hub().fetch(request.modify({ headers })).pipe(Effect.orDie)
-        }),
-        list: Effect.fnUntraced(function* () {
-          return []
-        }),
-        background: Effect.fnUntraced(function* () {})
-      })
-    )
-
-    const ChangePublisherLayer = Layer.effectDiscard(
-      Effect.gen(function* () {
-        const room = yield* WorkshopRoom.WorkshopRoom
-        yield* room.onChange((change) =>
-          writeQueue.send(change).pipe(
-            // Listeners run inside request handlers where Alchemy's RuntimeContext is active.
-            // @effect-diagnostics-next-line strictEffectProvide:off
-            Effect.provide(Alchemy.RuntimeContext.phantom),
-            Effect.orDie
-          )
-        )
-      })
-    )
+    const objects = yield* WorkshopObject
+    const object = () => objects.getByName(WORKSHOP_OBJECT_NAME, { locationHint: WORKSHOP_LOCATION_HINT })
 
     // Built lazily on the first request (not during deploy/plan) so `WorkerConfigProvider()`
     // reads the real runtime bindings (e.g. `CLOUDFLARE_ACCESS_TEAM_DOMAIN` bound by
@@ -126,14 +62,9 @@ export default class Worker extends Cloudflare.Worker<Worker>()(
     const getHandleApi = yield* Effect.cached(
       Effect.gen(function* () {
         const env = yield* Cloudflare.WorkerConfigProvider()
-        const appLayer = Layer.mergeAll(ApiLayer, LiveEndpointsLayer, ChangePublisherLayer).pipe(
-          Layer.provide([
-            WorkshopRoom.WorkshopRoomLayer,
-            ParticipantIdentity.ParticipantIdentityLayer,
-            EmbedKeys.EmbedKeysLayer
-          ]),
-          Layer.provide(WorkerWebSocketsLayer),
-          Layer.provide(SQL.D1Layer(d1)),
+        const appLayer = ApiLayer.pipe(
+          Layer.provide(ParticipantIdentity.ParticipantIdentityLayer),
+          Layer.provide(WorkshopObjectClient.layer(object)),
           Layer.provide(FacilitatorIdentity.FacilitatorIdentityLayer.pipe(Layer.provide(ConfigProvider.layer(env)))),
           Layer.provide(Layer.succeed(WorkshopConfig.WorkshopConfig, config)),
           Layer.provide(Http.Platform)
@@ -157,25 +88,13 @@ export default class Worker extends Cloudflare.Worker<Worker>()(
         if (HttpTracing.isOtlpProxyRequest(request)) {
           return yield* relayOtlp(request)
         }
-        // Strip internal upgrade headers so clients can never spoof verified LiveHub metadata.
-        const sanitized = request.modify({
-          headers: Headers.remove(Headers.remove(request.headers, LIVE_TAGS_HEADER), LIVE_FIRST_MESSAGE_HEADER)
-        })
-        const handleApi = yield* getHandleApi
-        return yield* handleApi.pipe(Effect.provideService(HttpServerRequest.HttpServerRequest, sanitized))
-      }).pipe(HttpTracing.tracedFromQuery)
+        return yield* yield* getHandleApi
+      })
     }
   }).pipe(
     // The init Effect is the Worker's entry point: Alchemy reads the per-event telemetry layer from here.
     // @effect-diagnostics-next-line strictEffectProvide:off
-    Effect.provide(
-      Layer.mergeAll(
-        Alchemy.Telemetry.layer(HttpTracing.EventLayer),
-        Cloudflare.D1.QueryDatabaseBinding,
-        Cloudflare.Queues.WriteQueueBinding,
-        Cloudflare.Queues.EventSourceLive
-      )
-    )
+    Effect.provide(Layer.mergeAll(Alchemy.Telemetry.layer(HttpTracing.EventLayer), WorkshopObjectLive))
   )
 ) {}
 

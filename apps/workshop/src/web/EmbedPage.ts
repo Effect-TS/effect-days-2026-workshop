@@ -1,17 +1,17 @@
 import { Component, Subscription, UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
-import { LivePaths, PollId, ResultsSnapshot } from "@workshop/domain"
+import { PollId, ResultsSnapshot } from "@workshop/domain"
 import { Schema, Stream } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import * as EmbedControl from "./EmbedControl.ts"
-import * as LiveSocket from "./LiveSocket.ts"
+import * as LiveStream from "./LiveStream.ts"
 import { resultsView } from "./ResultsView.ts"
 import { GetResults } from "./Queries.ts"
 
 const Props = Schema.Struct({ pollId: PollId })
 
 const Model = Schema.Struct({
-  /** The newest results pushed over the live socket. */
+  /** The newest results pushed over the live stream. */
   live: Schema.NullOr(ResultsSnapshot),
   /** The last Embed control failure, shown small so the Facilitator notices a bad key. */
   controlError: Schema.NullOr(Schema.String)
@@ -42,16 +42,16 @@ export const EmbedPage = Html.component({
     update: ($, message) => {
       switch (message._tag) {
         case "ReceivedResults":
-          return LiveSocket.isNewer(message.snapshot, $.model.live) ? { ...$.model, live: message.snapshot } : $.model
+          return LiveStream.isNewer(message.snapshot, $.model.live) ? { ...$.model, live: message.snapshot } : $.model
         case "HandledControl":
           return { ...$.model, controlError: message.error }
       }
     },
     subscriptions: ({ props }) => [
       Subscription.make("live", props.pollId, (pollId) =>
-        LiveSocket.snapshots(LivePaths.poll(PollId.make(pollId)), (message) =>
-          message._tag === "ResultsSnapshot" ? message.snapshot : undefined
-        ).pipe(Stream.map((snapshot) => Message.ReceivedResults({ snapshot })))
+        LiveStream.pollSnapshots(PollId.make(pollId)).pipe(
+          Stream.map((snapshot) => Message.ReceivedResults({ snapshot }))
+        )
       ),
       Subscription.make("control", props.pollId, (pollId) =>
         EmbedControl.fromParent(PollId.make(pollId)).pipe(
@@ -71,7 +71,7 @@ export const EmbedPage = Html.component({
         onSuccess: ({ value }) =>
           value === null
             ? h.p.class("notice").children("That Poll doesn't exist.")
-            : renderResults(LiveSocket.newest(value, model.live)!)
+            : renderResults(LiveStream.newest(value, model.live)!)
       })
 
       return h.div
@@ -79,4 +79,4 @@ export const EmbedPage = Html.component({
         .children(body, model.controlError !== null ? h.p.class("embed-error").children(model.controlError) : null)
     }
   })
-  .pipe(Component.provide([GetResults.layer, LiveSocket.LiveSocketLayer]))
+  .pipe(Component.provide([GetResults.layer, LiveStream.LiveStreamLayer]))

@@ -49,7 +49,7 @@ export const Attr = {
 /** Who is acting on a request, set once by the auth gate. */
 export type Actor = "participant" | "facilitator" | "embed"
 
-/** What a live socket is for, from its tags. */
+/** What a live stream is for. */
 export type LiveRole = "participant" | "poll" | "presentation"
 
 /** Responses stored or refused. Labels: `poll.kind`, `outcome` (`stored` or an error tag), `replaced`. */
@@ -73,8 +73,8 @@ export const authFailures = Metric.counter("workshop.auth.failures", {
 /** Join attempts. Labels: `outcome` (`joined` or an error tag), `returning`. */
 export const joins = Metric.counter("workshop.joins", { description: "Join attempts", incremental: true })
 
-/** Open live sockets, sampled at each broadcast. Label: `role`. */
-export const liveSockets = Metric.gauge("workshop.live.sockets", { description: "Open live sockets" })
+/** Open live streams, sampled at each broadcast. Label: `role`. */
+export const liveStreams = Metric.gauge("workshop.live.streams", { description: "Open live streams" })
 
 /** How long one broadcast (a flushed batch) took, in milliseconds. */
 export const broadcastDuration = Metric.histogram("workshop.live.broadcast.duration", {
@@ -88,9 +88,9 @@ export const broadcastMessages = Metric.counter("workshop.live.broadcast.message
   incremental: true
 })
 
-/** Live messages that could not be sent. Label: `role`. */
+/** Live messages that could not be pushed (the stream had closed). Label: `role`. */
 export const sendFailures = Metric.counter("workshop.live.send.failures", {
-  description: "Live messages that could not be sent",
+  description: "Live messages that could not be pushed",
   incremental: true
 })
 
