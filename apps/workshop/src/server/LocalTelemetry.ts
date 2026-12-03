@@ -44,7 +44,7 @@ export const LOCAL_OTLP_ENDPOINT = `http://127.0.0.1:${OTLP_HTTP_PORT}`
  * endpoint the Worker should export to, or none. Never fails: anything that
  * keeps the stack from running turns telemetry off with one log line.
  */
-export const LocalTelemetryStack = Effect.gen(function* () {
+export const LocalTelemetryStack = Effect.gen(function*() {
   const decision = yield* decide
   if (Decision.$is("Silent")(decision)) {
     return Option.none<string>()
@@ -107,7 +107,7 @@ const TelemetrySwitch = Config.String("TELEMETRY").pipe(Config.withDefault("on")
 /** The CLI `@alchemy.run/docker` runs: `DOCKER_BIN`, else `docker`. */
 const DockerBin = Config.String("DOCKER_BIN").pipe(Config.withDefault("docker"))
 
-const decide = Effect.gen(function* () {
+const decide = Effect.gen(function*() {
   const stage = yield* Alchemy.Stage
   if (!(yield* Alchemy.ALCHEMY_DEV) || stage === "prod") {
     return Decision.Silent()
@@ -120,7 +120,8 @@ const decide = Effect.gen(function* () {
   const maybeConfigured = yield* OtlpTarget
   if (Option.isSome(maybeConfigured)) {
     return Decision.Skip({
-      message: `Telemetry: exporting to ${maybeConfigured.value.endpoint} (OTEL_EXPORTER_OTLP_ENDPOINT); not starting the local Grafana stack.`
+      message:
+        `Telemetry: exporting to ${maybeConfigured.value.endpoint} (OTEL_EXPORTER_OTLP_ENDPOINT); not starting the local Grafana stack.`
     })
   }
 
@@ -203,7 +204,7 @@ const inspectContainer = (bin: string): Effect.Effect<ContainerState, never, Chi
   )
 
 /** Runs a CLI to completion and collects its exit code and output. */
-const run = Effect.fnUntraced(function* (bin: string, args: ReadonlyArray<string>) {
+const run = Effect.fnUntraced(function*(bin: string, args: ReadonlyArray<string>) {
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
   const child = yield* spawner.spawn(
     ChildProcess.make(bin, [...args], { stdin: "ignore", stdout: "pipe", stderr: "pipe" })

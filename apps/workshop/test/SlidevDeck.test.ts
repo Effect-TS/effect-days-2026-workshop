@@ -6,7 +6,7 @@ import * as TestApp from "./TestApp.ts"
 
 describe("Slidev deck", () => {
   it.effect("a deck lists the Presentations with its Embed Key and finds each Poll by position", () =>
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const { fetchRaw, makeClient, makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
       const presentation = yield* facilitator.createPresentation({ payload: { title: "Afternoon" } })
@@ -55,11 +55,10 @@ describe("Slidev deck", () => {
       assert.deepStrictEqual(reordered, { _tag: "Found", pollId: second.id })
       assert.deepStrictEqual(pollAtPosition(listed, presentation.id + 1, 1), { _tag: "NoPresentation" })
       assert.strictEqual(missing._tag, "Unauthorized")
-    })
-  )
+    }))
 
   it.effect("Embed control answers a deck on another origin; other endpoints don't", () =>
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const { fetchRaw } = yield* TestApp.makeApp
       const preflight = (path: string, method: string) =>
         fetchRaw(path, {
@@ -87,11 +86,10 @@ describe("Slidev deck", () => {
       assert.strictEqual(unauthorized.status, 401)
       assert.strictEqual(unauthorized.headers.get("access-control-allow-origin"), "*")
       assert.isNull(facilitator.headers.get("access-control-allow-origin"))
-    })
-  )
+    }))
 
   it.effect("a deck on another origin follows a Poll's live results and decodes them", () =>
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const { fetchRaw, makeClient, makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
       const poll = yield* TestApp.addPoll(facilitator, "Tabs or spaces?", ["Tabs", "Spaces", "Both"])
@@ -144,8 +142,7 @@ describe("Slidev deck", () => {
       assert.isFalse(isNewer({ ...results, revision: results.revision - 1 }, results))
       assert.isNull(decodeResultsMessage("not json"))
       assert.isNull(decodeResultsMessage(JSON.stringify({ _tag: "ParticipantSnapshot", snapshot: {} })))
-    })
-  )
+    }))
 
   it("a Word Cloud puts its most given entries in the middle, sized by count", () => {
     const words = cloudWords({

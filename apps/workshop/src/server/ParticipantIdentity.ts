@@ -47,7 +47,7 @@ export class ParticipantIdentity extends Context.Service<
   }
 >()("workshop/ParticipantIdentity") {}
 
-export const make = Effect.gen(function* () {
+export const make = Effect.gen(function*() {
   const config = yield* WorkshopConfig
   const room = yield* WorkshopRoom
   const mac = yield* Mac.Mac
@@ -59,7 +59,7 @@ export const make = Effect.gen(function* () {
 
   const sign = (payload: string) => mac.sign(key, encoder.encode(payload)).pipe(Effect.map(Base64Url.encode))
 
-  const join = Effect.fn("ParticipantIdentity.join")(function* (joinCode: string) {
+  const join = Effect.fn("ParticipantIdentity.join")(function*(joinCode: string) {
     const joinCodeVersion = yield* room
       .verifyJoinCode(joinCode)
       .pipe(Effect.tapError(() => Telemetry.count(Telemetry.joins, { outcome: "InvalidJoinCode", returning: "false" })))
@@ -95,7 +95,7 @@ export const make = Effect.gen(function* () {
     return Participant.make({ id: participantId, joinCodeVersion })
   })
 
-  const identify = Effect.fnUntraced(function* (request: HttpServerRequest.HttpServerRequest) {
+  const identify = Effect.fnUntraced(function*(request: HttpServerRequest.HttpServerRequest) {
     const cookie = request.cookies[PARTICIPANT_COOKIE]
     if (cookie === undefined || cookie.length === 0) {
       return Result.fail<Auth.AuthReason>("missing")

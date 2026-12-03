@@ -1,11 +1,11 @@
-import { PollId } from "@workshop/domain"
 import { assert, describe, it } from "@effect/vitest"
+import { PollId } from "@workshop/domain"
 import { Effect } from "effect"
 import * as TestApp from "./TestApp.ts"
 
 describe("Poll lifecycle", () => {
   it.effect("a Facilitator activates a Poll and Participants see it without results", () =>
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const { makeClient, makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
       const { participant } = yield* makeClient
@@ -25,11 +25,10 @@ describe("Poll lifecycle", () => {
         { id: poll.id, question: "Tabs or spaces?", options: ["Tabs", "Spaces"] }
       )
       assert.isNull(snapshot.response)
-    })
-  )
+    }))
 
   it.effect("activating a Poll closes the Active Poll", () =>
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const { makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
       const first = yield* TestApp.addPoll(facilitator, "First?", ["Yes", "No"])
@@ -39,11 +38,10 @@ describe("Poll lifecycle", () => {
       yield* facilitator.activatePoll({ params: { pollId: second.id } })
 
       assert.deepStrictEqual(yield* TestApp.pollStatuses(facilitator), ["closed", "active"])
-    })
-  )
+    }))
 
   it.effect("activating the Active Poll again changes nothing", () =>
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const { makeClient, makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
       const { results } = yield* makeClient
@@ -57,11 +55,10 @@ describe("Poll lifecycle", () => {
       assert.strictEqual(again.status, "active")
       assert.strictEqual(after.revision, before.revision)
       assert.deepStrictEqual(yield* TestApp.pollStatuses(facilitator), ["active"])
-    })
-  )
+    }))
 
   it.effect("closing the Active Poll sends Participants back to the waiting screen", () =>
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const { makeClient, makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
       const { participant } = yield* makeClient
@@ -74,11 +71,10 @@ describe("Poll lifecycle", () => {
 
       assert.strictEqual(closed.status, "closed")
       assert.isNull(snapshot.activePoll)
-    })
-  )
+    }))
 
   it.effect("activating a Closed Poll reopens it", () =>
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const { makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
       const poll = yield* TestApp.addPoll(facilitator, "Reopen?", ["Yes", "No"])
@@ -88,11 +84,10 @@ describe("Poll lifecycle", () => {
       const reopened = yield* facilitator.activatePoll({ params: { pollId: poll.id } })
 
       assert.strictEqual(reopened.status, "active")
-    })
-  )
+    }))
 
   it.effect("reopening a Closed Poll keeps its Responses", () =>
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const { makeClient, makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
       const poll = yield* TestApp.addPoll(facilitator, "Reopen?", ["Yes", "No"])
@@ -114,11 +109,10 @@ describe("Poll lifecycle", () => {
         [0, 1]
       )
       assert.deepStrictEqual(TestApp.responseOf(snapshot), { pollId: poll.id, optionId: poll.options[1]!.id })
-    })
-  )
+    }))
 
   it.effect("activating or closing an unknown Poll fails with PollNotFound", () =>
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const { makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
 
@@ -127,11 +121,10 @@ describe("Poll lifecycle", () => {
 
       assert.strictEqual(activateError._tag, "PollNotFound")
       assert.strictEqual(closeError._tag, "PollNotFound")
-    })
-  )
+    }))
 
   it.effect("a Participant can't activate Polls", () =>
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const { makeClient, makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
       const participantClient = yield* makeClient
@@ -141,6 +134,5 @@ describe("Poll lifecycle", () => {
       const error = yield* participantClient.facilitator.activatePoll({ params: { pollId: poll.id } }).pipe(Effect.flip)
 
       assert.strictEqual(error._tag, "Unauthorized")
-    })
-  )
+    }))
 })

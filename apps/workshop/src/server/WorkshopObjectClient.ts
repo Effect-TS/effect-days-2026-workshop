@@ -22,15 +22,15 @@ export const layer = (object: () => Stub) => {
   /** Calls the object's `method`, with a failed call (not a declared error) turned into a defect. */
   const forward = <Args extends ReadonlyArray<unknown>, A, E>(
     method: (stub: Stub) => (...args: Args) => Effect.Effect<A, E>
-  ): ((...args: Args) => Effect.Effect<A, E>) =>
-    Effect.fnUntraced(function* (...args: Args) {
+  ): (...args: Args) => Effect.Effect<A, E> =>
+    Effect.fnUntraced(function*(...args: Args) {
       return yield* method(object())(...args).pipe(Effect.catchIf(Predicate.isTagged("RpcCallError"), Effect.die))
     })
 
   /** Forwards a live stream, ending it when the object drops it so the browser reconnects. */
   const forwardStream = <K, M, E>(method: (stub: Stub) => (key: K) => Effect.Effect<Stream.Stream<M>, E>) => {
     const open = forward(method)
-    return Effect.fnUntraced(function* (key: K) {
+    return Effect.fnUntraced(function*(key: K) {
       const stream = yield* open(key)
 
       return stream.pipe(
@@ -74,7 +74,7 @@ export const layer = (object: () => Stub) => {
         removeParticipant: forward((stub) => stub.removeParticipant),
         getParticipantSnapshot: forward((stub) => stub.getParticipantSnapshot),
         // Structured clone takes arrays and Maps, not any iterable.
-        getParticipantSnapshots: Effect.fnUntraced(function* (participantIds) {
+        getParticipantSnapshots: Effect.fnUntraced(function*(participantIds) {
           return yield* getParticipantSnapshots(Array.from(participantIds))
         }),
         getJoinCode: Effect.suspend(getJoinCode),
@@ -82,7 +82,7 @@ export const layer = (object: () => Stub) => {
         changeJoinCode: forward((stub) => stub.changeJoinCode),
         getPresenterSnapshot: forward((stub) => stub.getPresenterSnapshot),
         // Changes happen, and are fanned out, inside the object.
-        onChange: Effect.fnUntraced(function* () {
+        onChange: Effect.fnUntraced(function*() {
           return yield* Effect.die(new Error("Workshop changes are only observable inside WorkshopObject"))
         })
       })
@@ -93,7 +93,7 @@ export const layer = (object: () => Stub) => {
         create: Effect.suspend(createEmbedKey),
         list: Effect.suspend(listEmbedKeys),
         revoke: forward((stub) => stub.revokeEmbedKey),
-        verify: Effect.fnUntraced(function* (secret) {
+        verify: Effect.fnUntraced(function*(secret) {
           const verification = yield* verifyEmbedKey(secret)
 
           return verification.ok ? Result.succeed(verification.embedKeyId) : Result.fail(verification.reason)

@@ -2,18 +2,18 @@
  * The Dashboard's state and messages, and what it derives from them: which
  * Presentation and Poll are showing, and each Poll's live status and count.
  */
-import { UiSchema } from "effect/ui"
 import {
+  type Poll,
   PollId,
   PollKind,
   type PollStatus,
+  type Presentation,
   PresentationId,
   PresenterSnapshot,
-  ResultsSnapshot,
-  type Poll,
-  type Presentation
+  ResultsSnapshot
 } from "@workshop/domain"
 import { Schema } from "effect"
+import { UiSchema } from "effect/ui"
 import { ActionResult } from "../Commands.ts"
 import { Theme } from "../Theme.ts"
 
@@ -129,9 +129,9 @@ export function currentPresentation(
 ): Presentation | null {
   return (
     presentations.find((presentation) => presentation.id === requested) ??
-    presentations.find((presentation) => presentation.polls.some((poll) => poll.status === "active")) ??
-    presentations[0] ??
-    null
+      presentations.find((presentation) => presentation.polls.some((poll) => poll.status === "active")) ??
+      presentations[0] ??
+      null
   )
 }
 
@@ -140,9 +140,9 @@ export function selectedPoll(presentation: Presentation, model: Model): Poll | n
   const polls = presentation.polls
   return (
     polls.find((poll) => poll.id === model.selectedPollId) ??
-    polls.find((poll) => liveStatus(poll, model) === "active") ??
-    polls[0] ??
-    null
+      polls.find((poll) => liveStatus(poll, model) === "active") ??
+      polls[0] ??
+      null
   )
 }
 

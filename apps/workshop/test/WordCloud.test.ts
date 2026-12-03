@@ -5,7 +5,7 @@ import * as TestApp from "./TestApp.ts"
 
 describe("Word Cloud Polls", () => {
   it.effect("a Facilitator adds a Word Cloud Poll with a question", () =>
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const { makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
       const presentation = yield* facilitator.createPresentation({ payload: { title: "Effect Days" } })
@@ -23,11 +23,10 @@ describe("Word Cloud Polls", () => {
         listed!.polls.map((p) => ({ id: p.id, kind: p.kind })),
         [{ id: poll.id, kind: "wordCloud" }]
       )
-    })
-  )
+    }))
 
-  it.effect('entries are normalised, so "Effect " and "effect" count together', () =>
-    Effect.gen(function* () {
+  it.effect("entries are normalised, so \"Effect \" and \"effect\" count together", () =>
+    Effect.gen(function*() {
       const { makeClient, makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
       const poll = yield* addWordCloudPoll(facilitator, "One word for Effect?")
@@ -47,11 +46,10 @@ describe("Word Cloud Polls", () => {
         { text: "type safe", count: 1 }
       ])
       assert.strictEqual(results.total, 3)
-    })
-  )
+    }))
 
   it.effect("an entry must be 1 to 40 characters once normalised", () =>
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const { makeClient, makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
       const poll = yield* addWordCloudPoll(facilitator, "One word for Effect?")
@@ -71,11 +69,10 @@ describe("Word Cloud Polls", () => {
         pollId: poll.id,
         text: `${"y".repeat(20)} ${"z".repeat(19)}`
       })
-    })
-  )
+    }))
 
   it.effect("a Participant edits their entry while the Poll is active, but not after it closes", () =>
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const { makeClient, makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
       const poll = yield* addWordCloudPoll(facilitator, "One word for Effect?")
@@ -93,11 +90,10 @@ describe("Word Cloud Polls", () => {
       assert.deepStrictEqual(TestApp.entriesOf(results), [{ text: "effect", count: 1 }])
       assert.strictEqual(results.total, 1)
       assert.strictEqual(afterClose._tag, "PollNotActive")
-    })
-  )
+    }))
 
   it.effect("a Word Cloud Poll takes text, not an option id", () =>
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const { makeClient, makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
       const poll = yield* addWordCloudPoll(facilitator, "One word for Effect?")
@@ -110,11 +106,10 @@ describe("Word Cloud Polls", () => {
 
       assert.strictEqual(error._tag, "InvalidResponse")
       assert.deepStrictEqual(TestApp.reasonOf(error), { _tag: "WrongResponseKind", pollKind: "wordCloud" })
-    })
-  )
+    }))
 
   it.effect("a Facilitator hides an entry, leaving it out of the results", () =>
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const { makeClient, makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
       const poll = yield* addWordCloudPoll(facilitator, "One word for Effect?")
@@ -133,11 +128,10 @@ describe("Word Cloud Polls", () => {
       assert.deepStrictEqual(TestApp.entriesOf(afterHide), [{ text: "typed", count: 1 }])
       assert.deepStrictEqual(TestApp.entriesOf(results), [{ text: "typed", count: 1 }])
       assert.deepStrictEqual(TestApp.entriesOf(later), [])
-    })
-  )
+    }))
 
   it.effect("only a Facilitator can hide an entry", () =>
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const { makeClient, makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
       const poll = yield* addWordCloudPoll(facilitator, "One word for Effect?")
@@ -148,11 +142,10 @@ describe("Word Cloud Polls", () => {
       )
 
       assert.strictEqual(error._tag, "Unauthorized")
-    })
-  )
+    }))
 
   it.effect("clearing Responses also clears hidden entries", () =>
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const { makeClient, makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
       const poll = yield* addWordCloudPoll(facilitator, "One word for Effect?")
@@ -169,12 +162,11 @@ describe("Word Cloud Polls", () => {
       assert.deepStrictEqual(TestApp.entriesOf(cleared), [])
       assert.strictEqual(cleared.total, 0)
       assert.deepStrictEqual(TestApp.entriesOf(rerun), [{ text: "effect", count: 1 }])
-    })
-  )
+    }))
 
   for (const deleted of ["the Poll", "its Presentation"] as const) {
     it.effect(`deleting ${deleted} drops its hidden entries, so a new Poll doesn't inherit them`, () =>
-      Effect.gen(function* () {
+      Effect.gen(function*() {
         const { makeClient, makeFacilitatorClient } = yield* TestApp.makeApp
         const { facilitator } = yield* makeFacilitatorClient()
         const first = yield* addWordCloudPoll(facilitator, "One word for Effect?")
@@ -194,12 +186,11 @@ describe("Word Cloud Polls", () => {
 
         assert.strictEqual(second.id, first.id)
         assert.deepStrictEqual(TestApp.entriesOf(results), [{ text: "effect", count: 1 }])
-      })
-    )
+      }))
   }
 
   it.effect("hiding an entry updates live results views", () =>
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const { makeClient, makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
       const poll = yield* addWordCloudPoll(facilitator, "One word for Effect?")
@@ -215,11 +206,10 @@ describe("Word Cloud Polls", () => {
 
       const entries = (yield* stream.messages).map((message) => TestApp.entriesOf(message.snapshot))
       assert.deepStrictEqual(entries, [[{ text: "rude", count: 1 }], []])
-    })
-  )
+    }))
 
   it.effect("a Facilitator edits a Word Cloud Poll's question, even with Responses", () =>
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const { makeClient, makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
       const poll = yield* addWordCloudPoll(facilitator, "One word for Effect?")
@@ -239,11 +229,10 @@ describe("Word Cloud Polls", () => {
       assert.strictEqual(edited.kind, "wordCloud")
       assert.strictEqual(withOptions._tag, "InvalidPoll")
       assert.deepStrictEqual(TestApp.reasonOf(withOptions), { _tag: "WordCloudHasOptions" })
-    })
-  )
+    }))
 
   it.effect("Hidden Results leaves out every entry, showing only the total until revealed", () =>
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const { makeClient, makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
       const poll = yield* addWordCloudPoll(facilitator, "One word for Effect?")
@@ -267,11 +256,10 @@ describe("Word Cloud Polls", () => {
       }
       assert.isFalse(revealed.hidden)
       assert.deepStrictEqual(TestApp.entriesOf(revealed), [{ text: "effect", count: 1 }])
-    })
-  )
+    }))
 })
 
-const addWordCloudPoll = Effect.fnUntraced(function* (facilitator: TestApp.ApiClient["facilitator"], question: string) {
+const addWordCloudPoll = Effect.fnUntraced(function*(facilitator: TestApp.ApiClient["facilitator"], question: string) {
   const presentation = yield* facilitator.createPresentation({ payload: { title: `About: ${question}` } })
   return yield* facilitator.addWordCloudPoll({ params: { presentationId: presentation.id }, payload: { question } })
 })

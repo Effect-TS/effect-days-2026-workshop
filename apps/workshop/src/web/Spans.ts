@@ -50,6 +50,5 @@ export const withOutcome = <A, E, R>(effect: Effect.Effect<A, E, R>): Effect.Eff
 
 /** Adds `attributes` to the current span (a Command's run span, inside its handler) before running `effect`. */
 export const annotated =
-  (attributes: Record<string, unknown>) =>
-  <A, E, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> =>
+  (attributes: Record<string, unknown>) => <A, E, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> =>
     Effect.andThen(Effect.annotateCurrentSpan(attributes), effect)

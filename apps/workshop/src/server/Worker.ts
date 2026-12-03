@@ -29,7 +29,7 @@ import * as WorkshopObjectClient from "./WorkshopObjectClient.ts"
 
 export default class Worker extends Cloudflare.Worker<Worker>()(
   "Worker",
-  Effect.gen(function* () {
+  Effect.gen(function*() {
     return {
       main: import.meta.url,
       domain: WORKSHOP_DOMAIN,
@@ -48,7 +48,7 @@ export default class Worker extends Cloudflare.Worker<Worker>()(
       }
     }
   }),
-  Effect.gen(function* () {
+  Effect.gen(function*() {
     // Read in the Init phase, so Alchemy binds the secrets at deploy time.
     const config = yield* WorkshopConfig.config.pipe(Effect.orDie)
     const objects = yield* WorkshopObject
@@ -58,7 +58,7 @@ export default class Worker extends Cloudflare.Worker<Worker>()(
     // reads the real runtime bindings (e.g. `CLOUDFLARE_ACCESS_TEAM_DOMAIN` bound by
     // `protectFacilitatorPaths` after `Worker` is declared).
     const getHandleApi = yield* Effect.cached(
-      Effect.gen(function* () {
+      Effect.gen(function*() {
         const env = yield* Cloudflare.WorkerConfigProvider()
         const appLayer = ApiLayer.pipe(
           Layer.provide(ParticipantIdentity.ParticipantIdentityLayer),
@@ -82,7 +82,7 @@ export default class Worker extends Cloudflare.Worker<Worker>()(
     )
 
     return {
-      fetch: Effect.gen(function* () {
+      fetch: Effect.gen(function*() {
         const request = yield* HttpServerRequest.HttpServerRequest
         if (HttpTracing.isOtlpProxyRequest(request)) {
           return yield* relayOtlp(request)
@@ -109,7 +109,7 @@ export default class Worker extends Cloudflare.Worker<Worker>()(
  * probe says so and posts are accepted and dropped.
  */
 function relayOtlp(request: HttpServerRequest.HttpServerRequest) {
-  return Effect.gen(function* () {
+  return Effect.gen(function*() {
     if (request.url === OTLP_PROXY_STATUS_PATH && request.method === "GET") {
       const maybeTarget = yield* OtlpConfig.OtlpTarget.pipe(Effect.orElseSucceed(() => Option.none()))
       const accepting = Option.isSome(maybeTarget) && (yield* collectorAccepts(maybeTarget.value))
@@ -122,7 +122,7 @@ function relayOtlp(request: HttpServerRequest.HttpServerRequest) {
 
 /** Whether the collector takes an empty trace export within two seconds. */
 function collectorAccepts(target: OtlpConfig.OtlpTarget) {
-  return Effect.gen(function* () {
+  return Effect.gen(function*() {
     const client = (yield* HttpClient.HttpClient).pipe(HttpClient.filterStatusOk)
     yield* client.execute(
       HttpClientRequest.post(`${target.endpoint.replace(/\/$/, "")}/v1/traces`, {

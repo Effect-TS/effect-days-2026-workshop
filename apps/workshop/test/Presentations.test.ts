@@ -4,7 +4,7 @@ import * as TestApp from "./TestApp.ts"
 
 describe("Presentations", () => {
   it.effect("a Facilitator creates a Presentation and sees it listed", () =>
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const { makeFacilitatorClient } = yield* TestApp.makeApp
       const facilitator = yield* makeFacilitatorClient()
 
@@ -17,11 +17,10 @@ describe("Presentations", () => {
         listed.map((p) => ({ id: p.id, title: p.title })),
         [{ id: created.id, title: "Opening keynote" }]
       )
-    })
-  )
+    }))
 
   it.effect("a Presentation needs a title", () =>
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const { makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
 
@@ -30,6 +29,5 @@ describe("Presentations", () => {
 
       assert.strictEqual(error._tag, "InvalidPresentation")
       assert.deepStrictEqual(listed, [])
-    })
-  )
+    }))
 })

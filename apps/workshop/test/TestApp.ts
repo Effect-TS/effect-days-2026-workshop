@@ -12,8 +12,8 @@ import { SqliteClient } from "@effect/sql-sqlite-node"
 import {
   Api,
   CLOUDFLARE_ACCESS_JWT_HEADER,
-  type ResultsSnapshot,
   type ParticipantSnapshot,
+  type ResultsSnapshot,
   STAND_IN_FACILITATOR_HEADER
 } from "@workshop/domain"
 import { Clock, Context, Deferred, Effect, Fiber, Layer, Redacted, Stream, Tracer } from "effect"
@@ -24,9 +24,9 @@ import { TestClock } from "effect/testing"
 import { ApiLayer } from "../src/server/Api.ts"
 import * as EmbedKeys from "../src/server/EmbedKeys.ts"
 import * as FacilitatorIdentity from "../src/server/FacilitatorIdentity.ts"
+import * as HttpTracing from "../src/server/HttpTracing.ts"
 import { BATCH_WINDOW, LiveStreamsLayer } from "../src/server/LiveStreams.ts"
 import * as ParticipantIdentity from "../src/server/ParticipantIdentity.ts"
-import * as HttpTracing from "../src/server/HttpTracing.ts"
 import { WorkshopConfig } from "../src/server/WorkshopConfig.ts"
 import * as WorkshopRoom from "../src/server/WorkshopRoom.ts"
 
@@ -58,14 +58,13 @@ export interface ClientOptions {
  * Every request runs with the test's clock, so `TestClock.adjust` moves the
  * app's time too.
  */
-export const makeAppWith = Effect.fnUntraced(function* (appOptions?: AppOptions) {
+export const makeAppWith = Effect.fnUntraced(function*(appOptions?: AppOptions) {
   const clock = yield* Clock.Clock
-  const roomLayer =
-    appOptions?.room === undefined
-      ? WorkshopRoom.WorkshopRoomLayer
-      : Layer.effect(WorkshopRoom.WorkshopRoom, Effect.map(WorkshopRoom.make, appOptions.room)).pipe(
-          Layer.provide(Digest.layerWebCrypto)
-        )
+  const roomLayer = appOptions?.room === undefined
+    ? WorkshopRoom.WorkshopRoomLayer
+    : Layer.effect(WorkshopRoom.WorkshopRoom, Effect.map(WorkshopRoom.make, appOptions.room)).pipe(
+      Layer.provide(Digest.layerWebCrypto)
+    )
   const tracer = appOptions?.spans === undefined ? undefined : recordingTracer(appOptions.spans)
 
   const app = HttpRouter.toWebHandler(
@@ -95,7 +94,7 @@ export const makeAppWith = Effect.fnUntraced(function* (appOptions?: AppOptions)
   const fetchRaw = (path: string, init?: RequestInit) =>
     Effect.promise(() => handle(new Request(new URL(path, "http://localhost"), init)))
 
-  const makeClient = Effect.fnUntraced(function* (options?: ClientOptions) {
+  const makeClient = Effect.fnUntraced(function*(options?: ClientOptions) {
     const cookies = new Map<string, string>()
 
     const fetchFromApp: typeof fetch = async (input, init) => {
@@ -149,7 +148,7 @@ export const makeApp = makeAppWith()
 export type ApiClient = HttpApiClient.ForApi<typeof Api>
 
 /** A new device that has joined with the Join Code. */
-export const makeParticipant = Effect.fnUntraced(function* (makeClient: Effect.Effect<ApiClient>) {
+export const makeParticipant = Effect.fnUntraced(function*(makeClient: Effect.Effect<ApiClient>) {
   const client = yield* makeClient
   yield* client.participant.join({ payload: { joinCode: TEST_JOIN_CODE } })
 
@@ -176,7 +175,7 @@ export const entriesOf = (results: ResultsSnapshot) =>
   results.entries.map((entry) => ({ text: entry.text, count: entry.count }))
 
 /** Adds a Multiple Choice Poll to a fresh Presentation. */
-export const addPoll = Effect.fnUntraced(function* (
+export const addPoll = Effect.fnUntraced(function*(
   facilitator: ApiClient["facilitator"],
   question: string,
   options: ReadonlyArray<string>
@@ -190,8 +189,9 @@ export const addPoll = Effect.fnUntraced(function* (
 
 /** Every Poll's status, in Dashboard order. */
 export const pollStatuses = (facilitator: ApiClient["facilitator"]) =>
-  Effect.map(facilitator.listPresentations(), (presentations) =>
-    presentations.flatMap((presentation) => presentation.polls.map((poll) => poll.status))
+  Effect.map(
+    facilitator.listPresentations(),
+    (presentations) => presentations.flatMap((presentation) => presentation.polls.map((poll) => poll.status))
   )
 
 /**
@@ -200,7 +200,7 @@ export const pollStatuses = (facilitator: ApiClient["facilitator"]) =>
  * the background until `close` or the end of the test, and waits for its
  * first snapshot. `messages` is everything it has received so far, oldest first.
  */
-export const follow = Effect.fnUntraced(function* <A, E, E2>(open: Effect.Effect<Stream.Stream<A, E>, E2>) {
+export const follow = Effect.fnUntraced(function*<A, E, E2>(open: Effect.Effect<Stream.Stream<A, E>, E2>) {
   const stream = yield* open
   const messages: Array<A> = []
   const first = yield* Deferred.make<void>()
@@ -208,8 +208,7 @@ export const follow = Effect.fnUntraced(function* <A, E, E2>(open: Effect.Effect
     Effect.andThen(
       Effect.sync(() => messages.push(message)),
       Deferred.succeed(first, undefined)
-    )
-  ).pipe(Effect.forkScoped)
+    )).pipe(Effect.forkScoped)
   yield* Deferred.await(first)
 
   return {
@@ -226,7 +225,7 @@ export const follow = Effect.fnUntraced(function* <A, E, E2>(open: Effect.Effect
 export const delivered = Effect.promise(() => new Promise<void>((resolve) => setTimeout(resolve, 20)))
 
 /** Lets the hub see the change, runs one batch window, and waits for the pushed snapshots to arrive. */
-export const settle = Effect.gen(function* () {
+export const settle = Effect.gen(function*() {
   yield* Effect.yieldNow
   yield* TestClock.adjust(BATCH_WINDOW)
   yield* delivered

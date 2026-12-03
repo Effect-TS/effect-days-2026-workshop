@@ -1,11 +1,11 @@
-import { PresentationId } from "@workshop/domain"
 import { assert, describe, it } from "@effect/vitest"
+import { PresentationId } from "@workshop/domain"
 import { Effect } from "effect"
 import * as TestApp from "./TestApp.ts"
 
 describe("Multiple Choice Polls", () => {
   it.effect("a Facilitator adds Polls to a Presentation and sees them listed in order", () =>
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const { makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
       const presentation = yield* facilitator.createPresentation({ payload: { title: "Effect in production" } })
@@ -37,11 +37,10 @@ describe("Multiple Choice Polls", () => {
           { question: "Tabs or spaces?", kind: "multipleChoice", options: ["Tabs", "Spaces"] }
         ]
       )
-    })
-  )
+    }))
 
   it.effect("each option gets its own stable id", () =>
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const { makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
       const presentation = yield* facilitator.createPresentation({ payload: { title: "Talk" } })
@@ -54,11 +53,10 @@ describe("Multiple Choice Polls", () => {
 
       assert.strictEqual(new Set(poll.options.map((option) => option.id)).size, 3)
       assert.deepStrictEqual(listed?.polls[0]?.options, poll.options)
-    })
-  )
+    }))
 
   it.effect("both Facilitators see every Presentation", () =>
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const { makeFacilitatorClient } = yield* TestApp.makeApp
       const alice = yield* makeFacilitatorClient("alice@example.com")
       const bob = yield* makeFacilitatorClient("bob@example.com")
@@ -71,11 +69,10 @@ describe("Multiple Choice Polls", () => {
         seenByAlice.map((presentation) => presentation.title),
         ["Morning talk", "Afternoon talk"]
       )
-    })
-  )
+    }))
 
   it.effect("a Multiple Choice Poll needs 2 to 10 options", () =>
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const { makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
       const presentation = yield* facilitator.createPresentation({ payload: { title: "Talk" } })
@@ -102,11 +99,10 @@ describe("Multiple Choice Polls", () => {
         listed?.polls.map((poll) => poll.options.length),
         [2, 10]
       )
-    })
-  )
+    }))
 
   it.effect("a Poll needs a question", () =>
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const { makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
       const presentation = yield* facilitator.createPresentation({ payload: { title: "Talk" } })
@@ -120,11 +116,10 @@ describe("Multiple Choice Polls", () => {
 
       assert.strictEqual(error._tag, "InvalidPoll")
       assert.deepStrictEqual(TestApp.reasonOf(error), { _tag: "QuestionLength", max: 200 })
-    })
-  )
+    }))
 
   it.effect("adding a Poll to a missing Presentation fails with PresentationNotFound", () =>
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const { makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
 
@@ -136,6 +131,5 @@ describe("Multiple Choice Polls", () => {
         .pipe(Effect.flip)
 
       assert.strictEqual(error._tag, "PresentationNotFound")
-    })
-  )
+    }))
 })

@@ -121,7 +121,7 @@ export const asActor =
   }
 
 /** The `traceparent` of the current span, or undefined when nothing is exporting it. */
-export const currentTraceparent: Effect.Effect<string | undefined> = Effect.gen(function* () {
+export const currentTraceparent: Effect.Effect<string | undefined> = Effect.gen(function*() {
   if ((yield* Tracer.Tracer) === Tracer.nativeTracer) {
     return undefined
   }

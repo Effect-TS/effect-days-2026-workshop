@@ -547,7 +547,7 @@ body:has(.presenter) {
   color: #111827;
 }
 
-.cloud-entry:nth-child(3n + 2) {
+.cloud-entry:nth-child(3n+2) {
   color: #374151;
 }
 

@@ -9,7 +9,7 @@
 import { onSlideEnter, onSlideLeave, useIsSlideActive, useNav, useSlideContext } from "@slidev/client"
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from "vue"
 import { pollAtPosition } from "./deckPolls"
-import { cloudWords, decodeResultsMessage, type DeckResults, isNewer, responsesLabel, resultRows } from "./deckResults"
+import { cloudWords, type DeckResults, decodeResultsMessage, isNewer, responsesLabel, resultRows } from "./deckResults"
 import { shouldActivatePoll } from "./livePollActivation"
 import {
   activatePoll,
@@ -51,10 +51,12 @@ const notice = computed(() => {
   if (embedKey.value === null) return "No Embed Key yet. Enter it on the setup slide."
   if (loadError.value !== null) return loadError.value
   if (presentationId.value === null) return "No Presentation chosen yet. Pick one on the setup slide."
-  if (lookup.value?._tag === "NoPresentation")
+  if (lookup.value?._tag === "NoPresentation") {
     return "The chosen Presentation is gone. Pick another on the setup slide."
-  if (lookup.value?._tag === "NoPoll")
+  }
+  if (lookup.value?._tag === "NoPoll") {
     return `Poll ${props.poll} not found: the Presentation has ${lookup.value.pollCount}.`
+  }
   return null
 })
 
@@ -374,7 +376,7 @@ onBeforeUnmount(() => {
   color: var(--lp-fg);
 }
 
-.live-poll-cloud li:nth-child(3n + 2) {
+.live-poll-cloud li:nth-child(3n+2) {
   color: var(--lp-fg-2);
 }
 

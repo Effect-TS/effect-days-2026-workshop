@@ -15,7 +15,7 @@
  */
 import { configs } from "@slidev/client"
 import { ref, shallowRef } from "vue"
-import { decodePresentations, type DeckPresentation } from "./deckPolls"
+import { type DeckPresentation, decodePresentations } from "./deckPolls"
 
 /** The app's origin from `workshopApp:` in the headmatter, or null when it is missing or not a URL. */
 export const appOrigin: string | null = originOf(Reflect.get(configs, "workshopApp"))

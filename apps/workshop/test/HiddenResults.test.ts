@@ -5,7 +5,7 @@ import * as TestApp from "./TestApp.ts"
 
 describe("Hidden Results", () => {
   it.effect("a Multiple Choice Poll with Hidden Results shows only the total until revealed", () =>
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const { makeClient, makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
       const poll = yield* answeredPoll(facilitator, makeClient)
@@ -23,11 +23,10 @@ describe("Hidden Results", () => {
         ["Spaces", null]
       ])
       assert.strictEqual(results.total, 3)
-    })
-  )
+    }))
 
   it.effect("revealing shows every count to every results view", () =>
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const { makeClient, makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
       const poll = yield* answeredPoll(facilitator, makeClient)
@@ -46,11 +45,10 @@ describe("Hidden Results", () => {
         ])
         assert.strictEqual(shown.total, 3)
       }
-    })
-  )
+    }))
 
   it.effect("the Presenter View gets only the total while results are hidden", () =>
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const { makeClient, makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
       const poll = yield* answeredPoll(facilitator, makeClient)
@@ -64,11 +62,10 @@ describe("Hidden Results", () => {
         ["Spaces", null]
       ])
       assert.strictEqual(snapshot.activePoll?.total, 3)
-    })
-  )
+    }))
 
   it.effect("turning Hidden Results on again hides results that were revealed", () =>
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const { makeClient, makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
       const poll = yield* answeredPoll(facilitator, makeClient)
@@ -80,11 +77,10 @@ describe("Hidden Results", () => {
       const results = yield* facilitator.getPresenter({ params: { presentationId: poll.presentationId } })
 
       assert.isTrue(results.activePoll?.hidden)
-    })
-  )
+    }))
 
   it.effect("a Poll without Hidden Results shows its counts and lists as not hidden", () =>
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const { makeClient, makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
       const poll = yield* answeredPoll(facilitator, makeClient)
@@ -98,11 +94,10 @@ describe("Hidden Results", () => {
         ["Spaces", 2]
       ])
       assert.strictEqual(presentation!.polls[0]!.resultsVisibility, "shown")
-    })
-  )
+    }))
 
   it.effect("revealing results that aren't hidden changes nothing", () =>
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const { makeClient, makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
       const poll = yield* answeredPoll(facilitator, makeClient)
@@ -114,11 +109,10 @@ describe("Hidden Results", () => {
       assert.strictEqual(revealed.resultsVisibility, "shown")
       assert.strictEqual(revealed.responseCount, 3)
       assert.isTrue(results.activePoll?.hidden)
-    })
-  )
+    }))
 
   it.effect("only Facilitators can hide or reveal results", () =>
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const { makeClient, makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
       const poll = yield* TestApp.addPoll(facilitator, "Tabs or spaces?", ["Tabs", "Spaces"])
@@ -131,12 +125,11 @@ describe("Hidden Results", () => {
 
       assert.strictEqual(hide._tag, "Unauthorized")
       assert.strictEqual(reveal._tag, "Unauthorized")
-    })
-  )
+    }))
 })
 
 /** An Active Tabs-or-spaces Poll answered Tabs once and Spaces twice. */
-const answeredPoll = Effect.fnUntraced(function* (
+const answeredPoll = Effect.fnUntraced(function*(
   facilitator: TestApp.ApiClient["facilitator"],
   makeClient: Effect.Effect<TestApp.ApiClient>
 ) {

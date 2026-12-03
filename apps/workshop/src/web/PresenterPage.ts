@@ -1,16 +1,16 @@
-import { Command, Component, Subscription, UiSchema } from "effect/ui"
-import { Html, HtmlSubscription } from "effect/ui/html"
 import {
   DASHBOARD_PATH,
   joinUrl,
   PollId,
+  type Presentation,
   PresentationId,
   PresenterSnapshot,
-  type Presentation,
   stepPoll
 } from "@workshop/domain"
 import { Effect, Option, Schema, Stream } from "effect"
 import { AsyncResult } from "effect/reactivity"
+import { Command, Component, Subscription, UiSchema } from "effect/ui"
+import { Html, HtmlSubscription } from "effect/ui/html"
 import { ActionResult, ClosePoll, HideEntry, RevealResults, StepPoll } from "./Commands.ts"
 import * as LiveStream from "./LiveStream.ts"
 import { encodeQrMatrix } from "./QrCode.ts"
@@ -41,10 +41,13 @@ const Message = UiSchema.TaggedEnum({
 })
 
 /** Puts the whole page in full screen, for projecting. Needs a key press or click just before. */
-const EnterFullScreen = Command.make("workshop/EnterFullScreen", { args: {} }, () =>
-  Effect.promise(() => document.documentElement.requestFullscreen().catch(() => undefined)).pipe(
-    Effect.as(Component.noop)
-  )
+const EnterFullScreen = Command.make(
+  "workshop/EnterFullScreen",
+  { args: {} },
+  () =>
+    Effect.promise(() => document.documentElement.requestFullscreen().catch(() => undefined)).pipe(
+      Effect.as(Component.noop)
+    )
 )
 
 /**
@@ -122,10 +125,13 @@ export const PresenterPage = Html.component({
       }
     },
     subscriptions: ({ props }) => [
-      Subscription.make("live", props.presentationId, (presentationId) =>
-        LiveStream.presenterSnapshots(PresentationId.make(presentationId)).pipe(
-          Stream.map((snapshot) => Message.ReceivedSnapshot({ snapshot }))
-        )
+      Subscription.make(
+        "live",
+        props.presentationId,
+        (presentationId) =>
+          LiveStream.presenterSnapshots(PresentationId.make(presentationId)).pipe(
+            Stream.map((snapshot) => Message.ReceivedSnapshot({ snapshot }))
+          )
       ),
       HtmlSubscription.shortcuts([
         { key: "ArrowRight", message: Message.PressedNext() },
@@ -177,11 +183,11 @@ export const PresenterPage = Html.component({
           return activePoll === null
             ? joinScreen(snapshot.joinCode)
             : h.div.class("presenter-poll").children(
-                h.h1.class("presenter-question").children(activePoll.question),
-                resultsView(h, activePoll, {
-                  onHide: (text) => Message.ClickedHide({ pollId: activePoll.pollId, text })
-                })
-              )
+              h.h1.class("presenter-question").children(activePoll.question),
+              resultsView(h, activePoll, {
+                onHide: (text) => Message.ClickedHide({ pollId: activePoll.pollId, text })
+              })
+            )
         }
       })
 
@@ -195,8 +201,8 @@ export const PresenterPage = Html.component({
               model.error !== null
                 ? h.span.class("presenter-error").children(model.error)
                 : refreshFailed !== null
-                  ? h.span.class("presenter-error").attr("role", "status").children(staleText(refreshFailed))
-                  : null,
+                ? h.span.class("presenter-error").attr("role", "status").children(staleText(refreshFailed))
+                : null,
               h.span.children("← → Poll · J join screen · R reveal results · F full screen"),
               h.a.attr("href", DASHBOARD_PATH).children("Dashboard")
             )

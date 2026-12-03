@@ -1,6 +1,6 @@
+import { type Presentation, type PresenterSnapshot, presentPath } from "@workshop/domain"
 import type { View } from "effect/ui"
 import type { Html } from "effect/ui/html"
-import { presentPath, type PresenterSnapshot, type Presentation } from "@workshop/domain"
 import { Icon, type IconName } from "../ui/Icon.ts"
 import { button, input } from "../ui/Styles.ts"
 import { liveCount, liveStatus, Message, type Model } from "./Model.ts"
@@ -19,38 +19,37 @@ export const Overview = (
 
   const renaming = model.renaming !== null && model.renaming.presentationId === presentation.id ? model.renaming : null
 
-  const title =
-    renaming === null
-      ? h.h1.class("group flex items-center gap-1.5 text-[26px] leading-tight font-semibold tracking-tight").children(
-          h.span.class("min-w-0 truncate").children(presentation.title),
-          h.button
-            .class(button("ghost", "icon"), "opacity-0 group-hover:opacity-100 focus-visible:opacity-100")
-            .attr("type", "button")
-            .attr("title", "Rename")
-            .attr("aria-label", "Rename Presentation")
-            .on("click", () => Message.ClickedRename({ presentationId: presentation.id, title: presentation.title }))
-            .children(Icon(h, "pencil").class("size-3.5"))
-        )
-      : h.form
-          .class("flex max-w-xl items-center gap-2")
-          .on("submit", () => Message.SubmittedRename())
-          .children(
-            h.label.class("sr-only").attr("for", "rename-title").children("Title"),
-            h.input
-              .class(input, "h-9 text-lg font-semibold")
-              .attr("id", "rename-title")
-              .attr("type", "text")
-              .attr("autofocus", "")
-              .value(renaming.title)
-              .on("input", ({ value }) => Message.ChangedRenameTitle({ value }))
-              .on("keydown", ({ key }) => (key === "Escape" ? Message.ClickedCancel() : undefined)),
-            h.button.class(button("primary")).attr("type", "submit").disabled(model.busy).children("Save"),
-            h.button
-              .class(button("ghost"))
-              .attr("type", "button")
-              .on("click", () => Message.ClickedCancel())
-              .children("Cancel")
-          )
+  const title = renaming === null
+    ? h.h1.class("group flex items-center gap-1.5 text-[26px] leading-tight font-semibold tracking-tight").children(
+      h.span.class("min-w-0 truncate").children(presentation.title),
+      h.button
+        .class(button("ghost", "icon"), "opacity-0 group-hover:opacity-100 focus-visible:opacity-100")
+        .attr("type", "button")
+        .attr("title", "Rename")
+        .attr("aria-label", "Rename Presentation")
+        .on("click", () => Message.ClickedRename({ presentationId: presentation.id, title: presentation.title }))
+        .children(Icon(h, "pencil").class("size-3.5"))
+    )
+    : h.form
+      .class("flex max-w-xl items-center gap-2")
+      .on("submit", () => Message.SubmittedRename())
+      .children(
+        h.label.class("sr-only").attr("for", "rename-title").children("Title"),
+        h.input
+          .class(input, "h-9 text-lg font-semibold")
+          .attr("id", "rename-title")
+          .attr("type", "text")
+          .attr("autofocus", "")
+          .value(renaming.title)
+          .on("input", ({ value }) => Message.ChangedRenameTitle({ value }))
+          .on("keydown", ({ key }) => (key === "Escape" ? Message.ClickedCancel() : undefined)),
+        h.button.class(button("primary")).attr("type", "submit").disabled(model.busy).children("Save"),
+        h.button
+          .class(button("ghost"))
+          .attr("type", "button")
+          .on("click", () => Message.ClickedCancel())
+          .children("Cancel")
+      )
 
   const stat = (
     icon: IconName,
@@ -75,18 +74,18 @@ export const Overview = (
     model.error === null
       ? null
       : h.div
-          .class("mb-5 flex items-start gap-2.5 rounded-md border border-destructive/35 bg-destructive/10 px-3 py-2.5")
-          .attr("role", "alert")
-          .children(
-            Icon(h, "alert").class("mt-0.5 text-destructive"),
-            h.p.class("flex-1 text-muted-foreground").children(model.error),
-            h.button
-              .class(button("ghost", "iconSm"))
-              .attr("type", "button")
-              .attr("aria-label", "Dismiss")
-              .on("click", () => Message.ClickedDismissError())
-              .children(Icon(h, "x").class("size-3.5"))
-          ),
+        .class("mb-5 flex items-start gap-2.5 rounded-md border border-destructive/35 bg-destructive/10 px-3 py-2.5")
+        .attr("role", "alert")
+        .children(
+          Icon(h, "alert").class("mt-0.5 text-destructive"),
+          h.p.class("flex-1 text-muted-foreground").children(model.error),
+          h.button
+            .class(button("ghost", "iconSm"))
+            .attr("type", "button")
+            .attr("aria-label", "Dismiss")
+            .on("click", () => Message.ClickedDismissError())
+            .children(Icon(h, "x").class("size-3.5"))
+        ),
     h.div.class("flex flex-wrap items-end gap-4 pb-5").children(
       h.div
         .class("min-w-0 flex-1")
@@ -97,8 +96,8 @@ export const Overview = (
               active === null
                 ? h.span.children("// no poll live")
                 : h.span
-                    .class("inline-flex items-center gap-1.5 text-brand")
-                    .children(h.span.class("live-dot"), "live"),
+                  .class("inline-flex items-center gap-1.5 text-brand")
+                  .children(h.span.class("live-dot"), "live"),
               h.span.children(`// ${presentation.polls.length} ${presentation.polls.length === 1 ? "poll" : "polls"}`)
             ),
           title
@@ -111,8 +110,7 @@ export const Overview = (
           .on("click", () =>
             Message.ClickedDestructive({
               pending: { action: "deletePresentation", presentationId: presentation.id, title: presentation.title }
-            })
-          )
+            }))
           .children(Icon(h, "trash").class("size-3.5"), "Delete")
       )
     ),
@@ -130,9 +128,9 @@ export const Overview = (
         active === null
           ? h.span.class("block text-sm font-medium text-subtle-foreground").children("None")
           : h.span
-              .class("block truncate text-sm font-medium")
-              .attr("title", active.question)
-              .children(h.span.class("font-mono text-brand").children(`#${activeIndex + 1}`), ` · ${active.question}`),
+            .class("block truncate text-sm font-medium")
+            .attr("title", active.question)
+            .children(h.span.class("font-mono text-brand").children(`#${activeIndex + 1}`), ` · ${active.question}`),
         active === null ? "Activate a Poll to start" : `${liveCount(active, model)} responses so far`,
         active !== null
       ),
@@ -148,22 +146,22 @@ export const Overview = (
         presenter === null
           ? h.span.class("font-mono text-2xl text-subtle-foreground").children("…")
           : h.div.class("group flex min-w-0 items-center gap-1").children(
-              h.span
-                .class("min-w-0 truncate font-mono text-lg leading-8 font-medium tracking-[0.04em] text-brand")
-                .attr("title", presenter.joinCode)
-                .children(presenter.joinCode),
-              h.button
-                .class(
-                  button("ghost", "iconSm"),
-                  "shrink-0 opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
-                )
-                .attr("type", "button")
-                .attr("title", "Change the Join Code")
-                .attr("aria-label", "Change the Join Code")
-                .disabled(model.busy)
-                .on("click", () => Message.ClickedChangeJoinCode({ joinCode: presenter.joinCode }))
-                .children(Icon(h, "pencil").class("size-3.5"))
-            ),
+            h.span
+              .class("min-w-0 truncate font-mono text-lg leading-8 font-medium tracking-[0.04em] text-brand")
+              .attr("title", presenter.joinCode)
+              .children(presenter.joinCode),
+            h.button
+              .class(
+                button("ghost", "iconSm"),
+                "shrink-0 opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+              )
+              .attr("type", "button")
+              .attr("title", "Change the Join Code")
+              .attr("aria-label", "Change the Join Code")
+              .disabled(model.busy)
+              .on("click", () => Message.ClickedChangeJoinCode({ joinCode: presenter.joinCode }))
+              .children(Icon(h, "pencil").class("size-3.5"))
+          ),
         h.a
           .class("hover:text-foreground hover:underline")
           .attr("href", presentPath(presentation.id))

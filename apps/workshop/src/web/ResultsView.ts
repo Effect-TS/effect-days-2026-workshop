@@ -1,5 +1,5 @@
-import type { Html } from "effect/ui/html"
 import type { ResultsSnapshot } from "@workshop/domain"
+import type { Html } from "effect/ui/html"
 import { hiddenResults, resultsBars } from "./ResultsBars.ts"
 import { resultsCloud } from "./ResultsCloud.ts"
 
@@ -18,5 +18,5 @@ export const resultsView = <M>(
   results.hidden
     ? hiddenResults(h, results)
     : results.kind === "wordCloud"
-      ? resultsCloud(h, results, options?.onHide)
-      : resultsBars(h, results)
+    ? resultsCloud(h, results, options?.onHide)
+    : resultsBars(h, results)

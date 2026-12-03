@@ -4,7 +4,7 @@ import * as TestApp from "./TestApp.ts"
 
 describe("Managing Polls", () => {
   it.effect("a Facilitator edits a Poll's question and options", () =>
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const { makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
       const poll = yield* TestApp.addPoll(facilitator, "Tabs or spaces", ["Tabs", "Spacse"])
@@ -27,11 +27,10 @@ describe("Managing Polls", () => {
       assert.strictEqual(invalid._tag, "InvalidPoll")
       assert.deepStrictEqual(TestApp.reasonOf(invalid), { _tag: "OptionCount", min: 2, max: 10 })
       assert.deepStrictEqual(listed?.polls, [edited])
-    })
-  )
+    }))
 
   it.effect("a Poll's options are locked once it has Responses, but its question can still change", () =>
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const { makeClient, makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
       const poll = yield* TestApp.addPoll(facilitator, "Tabs or spaces", ["Tabs", "Spaces"])
@@ -61,11 +60,10 @@ describe("Managing Polls", () => {
           ["Spaces", 1]
         ]
       )
-    })
-  )
+    }))
 
   it.effect("clearing a Poll's Responses removes them and unlocks its options", () =>
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const { makeClient, makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
       const poll = yield* TestApp.addPoll(facilitator, "Rehearsal?", ["Yes", "No"])
@@ -96,11 +94,10 @@ describe("Managing Polls", () => {
         edited.options.map((option) => option.label),
         ["Yes", "No", "Maybe"]
       )
-    })
-  )
+    }))
 
   it.effect("a Facilitator deletes a Poll with its Responses", () =>
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const { makeClient, makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
       const first = yield* TestApp.addPoll(facilitator, "Keep me?", ["Yes", "No"])
@@ -128,11 +125,10 @@ describe("Managing Polls", () => {
       assert.strictEqual(results._tag, "PollNotFound")
       assert.strictEqual(snapshot.activePoll, null)
       assert.strictEqual(again._tag, "PollNotFound")
-    })
-  )
+    }))
 
   it.effect("a Facilitator reorders the Polls in a Presentation", () =>
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const { makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
       const first = yield* TestApp.addPoll(facilitator, "First", ["A", "B"])
@@ -175,11 +171,10 @@ describe("Managing Polls", () => {
         afterAdd?.polls.map((poll) => poll.id),
         [third.id, first.id, second.id, appended.id]
       )
-    })
-  )
+    }))
 
   it.effect("the Dashboard lists each Poll's status and Response count", () =>
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const { makeClient, makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
       const first = yield* TestApp.addPoll(facilitator, "First", ["A", "B"])
@@ -208,6 +203,5 @@ describe("Managing Polls", () => {
           ["Third", "draft", 0]
         ]
       )
-    })
-  )
+    }))
 })

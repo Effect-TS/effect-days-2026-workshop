@@ -1,16 +1,16 @@
-import { BrowserHost } from "effect/ui/html"
 import {
   DASHBOARD_PATH,
   EMBED_KEYS_PATH,
   JOIN_PATH,
   NEW_PRESENTATION_PARAM,
-  PollId,
   PARTICIPANTS_PATH,
+  PollId,
   PRESENTATION_PARAM,
   PresentationId
 } from "@workshop/domain"
 import { Effect, Layer } from "effect"
 import { FetchHttpClient } from "effect/http"
+import { BrowserHost } from "effect/ui/html"
 import { makeApiClient } from "./ApiClient.ts"
 import { DashboardPage } from "./DashboardPage.ts"
 import { EmbedKeysPage } from "./EmbedKeysPage.ts"
@@ -30,7 +30,7 @@ const resultsMatch = /^\/dashboard\/polls\/(\d+)\/results\/?$/.exec(location.pat
 const presentMatch = /^\/dashboard\/presentations\/(\d+)\/present\/?$/.exec(location.pathname)
 
 const Main = Layer.unwrap(
-  Effect.gen(function* () {
+  Effect.gen(function*() {
     if (location.pathname === JOIN_PATH || location.pathname === `${JOIN_PATH}/`) {
       const joinFailed = yield* joinWithCodeFromUrl
       return BrowserHost.mount(ParticipantPage, { joinFailed }, app)
@@ -118,7 +118,7 @@ function takeNewPresentationParam(): boolean {
  * failed. Without a code, the existing cookie decides. The `web.join` span
  * records why joining failed as `workshop.outcome`, never the code.
  */
-const joinWithCodeFromUrl = Effect.gen(function* () {
+const joinWithCodeFromUrl = Effect.gen(function*() {
   const code = new URLSearchParams(location.search).get("code")
   if (code === null) {
     return false

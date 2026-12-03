@@ -35,7 +35,7 @@ export class EmbedKeys extends Context.Service<
   }
 >()("workshop/EmbedKeys") {}
 
-export const make = Effect.gen(function* () {
+export const make = Effect.gen(function*() {
   const sql = yield* SqlClient.SqlClient
   const digest = yield* Digest.Digest
   const random = yield* SecureRandom.SecureRandom
@@ -66,7 +66,7 @@ export const make = Effect.gen(function* () {
       sql`SELECT id, created_at, expires_at, revoked_at FROM embed_keys WHERE secret_hash = ${secretHash}`
   })
 
-  const create = Effect.gen(function* () {
+  const create = Effect.gen(function*() {
     const secret = `ek_${Base64Url.encode(yield* random.randomBytes(32))}`
     const createdAt = yield* Clock.currentTimeMillis
     const expiresAt = createdAt + lifetimeMillis
@@ -90,7 +90,7 @@ export const make = Effect.gen(function* () {
     Effect.withSpan("EmbedKeys.list")
   )
 
-  const revoke = Effect.fn("EmbedKeys.revoke")(function* (id: EmbedKeyId) {
+  const revoke = Effect.fn("EmbedKeys.revoke")(function*(id: EmbedKeyId) {
     yield* Effect.annotateCurrentSpan(Telemetry.Attr.embedKeyId, id)
 
     const now = yield* Clock.currentTimeMillis
@@ -104,7 +104,7 @@ export const make = Effect.gen(function* () {
     return toEmbedKey(maybeRow.value)
   })
 
-  const verify = Effect.fn("EmbedKeys.verify")(function* (secret: string) {
+  const verify = Effect.fn("EmbedKeys.verify")(function*(secret: string) {
     if (secret.length === 0) {
       return Result.fail<Auth.AuthReason>("missing")
     }
@@ -141,7 +141,7 @@ export const EmbedKeysLayer = Layer.effect(EmbedKeys, make).pipe(
 const encoder = new TextEncoder()
 
 const migrations = {
-  "0001_embed_keys": Effect.gen(function* () {
+  "0001_embed_keys": Effect.gen(function*() {
     const sql = yield* SqlClient.SqlClient
     yield* sql`
       CREATE TABLE embed_keys (

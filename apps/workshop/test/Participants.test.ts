@@ -5,7 +5,7 @@ import * as TestApp from "./TestApp.ts"
 
 describe("Managing Participants", () => {
   it.effect("a Facilitator lists every Participant who responded, with their Response counts", () =>
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const { makeClient, makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
       const ada = yield* TestApp.makeParticipant(makeClient)
@@ -27,11 +27,10 @@ describe("Managing Participants", () => {
         participants.map((participant) => participant.responseCount).sort((a, b) => a - b),
         [1, 2]
       )
-    })
-  )
+    }))
 
   it.effect("removing a Participant deletes their Responses and refuses new ones", () =>
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const { makeClient, makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
       const ada = yield* TestApp.makeParticipant(makeClient)
@@ -70,11 +69,10 @@ describe("Managing Participants", () => {
       assert.strictEqual(refused._tag, "ParticipantRemoved")
       assert.strictEqual(refusedAgain._tag, "ParticipantRemoved")
       assert.strictEqual(stillCounted.response?.optionId, poll.options[1]!.id)
-    })
-  )
+    }))
 
   it.effect("removing a Participant updates the live results", () =>
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const { makeClient, makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
       const ada = yield* TestApp.makeParticipant(makeClient)
@@ -92,11 +90,10 @@ describe("Managing Participants", () => {
         messages.map((message) => message.snapshot.total),
         [1, 0]
       )
-    })
-  )
+    }))
 
   it.effect("removing a Participant who never responded is harmless", () =>
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const { makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
 
@@ -105,6 +102,5 @@ describe("Managing Participants", () => {
       const participants = yield* facilitator.listParticipants()
 
       assert.deepStrictEqual(participants, [])
-    })
-  )
+    }))
 })
