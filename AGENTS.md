@@ -6,7 +6,7 @@ Live audience polling for the Effect Days 2026 workshop: a full-stack Effect app
 
 - `packages/domain/`: shared domain models and the `HttpApi` definition (`@workshop/domain`), used by the server, the browser and the tests.
 - `apps/workshop/src/server/`: the API handlers, the Workshop room service, the stateless Worker that hosts the `HttpApi` (live updates as SSE), and the SQLite-backed `WorkshopObject` Durable Object that holds state and fans out live updates over DO RPC.
-- `apps/workshop/src/web/`: the frontend, built with Effect UI and Vite and laid out as the Effect UI guides describe: `App.ts` and `routes.ts`, `pages/` mirroring the URLs, `queries/`, `components/` and feature folders. UI tests (Stories, Scenes, Plays) sit beside their sources.
+- `apps/workshop/src/web/`: the frontend, built with Effect UI and Vite: `App.ts` and `routes.ts`, `pages/` mirroring the URLs, and no feature folders. Shared code lives in four top-level folders, `services/`, `components/`, `domain/` and `queries/`, each with an `index.ts` barrel imported through its `#` alias (`#services`, `#components`, `#domain`, `#queries`); pages have no barrel. Tests (Stories, Scenes, Plays) sit beside their sources, with shared fixtures in `testing/`.
 - `apps/workshop/test/`: integration tests that run the real API in-process against Node SQLite.
 - `apps/workshop/alchemy.run.ts`: the infrastructure, defined with Alchemy.
 

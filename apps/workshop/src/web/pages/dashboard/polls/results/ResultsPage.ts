@@ -1,20 +1,24 @@
-import { CardButton } from "#components/CardButton"
-import { matchLoadable, refreshFailure, staleText } from "#components/Loadable"
-import { ResultsView } from "#components/ResultsView"
-import { ActionFailure, actionFailureText } from "#domain/Action"
-import { LiveResults } from "#queries/LiveResults"
+import {
+  CardButton,
+  matchLoadable,
+  refreshFailure,
+  ResultsView,
+  staleText
+} from "#components"
+import { ActionFailure, actionFailureText } from "#domain"
+import { LiveResults } from "#queries"
+import {
+  ActivatePoll,
+  ApiClient,
+  ClosePoll,
+  HideEntry,
+  LiveStream,
+  RevealResults
+} from "#services"
 import { PollId, type ResultsSnapshot } from "@workshop/domain"
 import { Layer, Option, Schema } from "effect"
 import { Command, Component, UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
-import { ApiClient } from "../../../../api/services/ApiClient.ts"
-import { LiveStream } from "../../../../live/services/LiveStream.ts"
-import {
-  ActivatePoll,
-  ClosePoll,
-  HideEntry,
-  RevealResults
-} from "../../../../presentations/PollActions.ts"
 import { AppRoute } from "../../../../routes.ts"
 
 export const ResultsPageProps = Schema.Struct({ pollId: PollId })

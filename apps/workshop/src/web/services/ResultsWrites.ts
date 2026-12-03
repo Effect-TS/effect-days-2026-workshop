@@ -1,6 +1,6 @@
 import type { PollId, ResultsSnapshot } from "@workshop/domain"
 import { Context, Effect, Exit, Filter, Layer, PubSub, Stream } from "effect"
-import type { Revisioned } from "../../live/services/LiveStream.ts"
+import type { Revisioned } from "./LiveStream.ts"
 import { type AnswerChange, ResultsOverlay } from "./ResultsOverlay.ts"
 
 /**

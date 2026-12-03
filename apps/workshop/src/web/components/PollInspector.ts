@@ -1,7 +1,3 @@
-import { ActionButton } from "#components/ActionButton"
-import { Icon } from "#components/Icon"
-import { SettingSwitch } from "#components/SettingSwitch"
-import { badge, button } from "#components/Styles"
 import {
   Confirmation,
   liveCount,
@@ -10,7 +6,7 @@ import {
   percent,
   responseCountLabel,
   swapped
-} from "#domain/Presentations"
+} from "#domain"
 import type {
   Poll,
   PollId,
@@ -19,8 +15,13 @@ import type {
 } from "@workshop/domain"
 import { Array, Option } from "effect"
 import type { Html } from "effect/ui/html"
-import { AppRoute } from "../../routes.ts"
-import { KindBadge, SectionHeading, StatusPill } from "./Parts.ts"
+import { AppRoute } from "../routes.ts"
+import { ActionButton } from "./ActionButton.ts"
+import { Icon } from "./Icon.ts"
+import { KindBadge, StatusPill } from "./PollBadges.ts"
+import { SectionHeading } from "./SectionHeading.ts"
+import { SettingSwitch } from "./SettingSwitch.ts"
+import { badge, button } from "./Styles.ts"
 
 /**
  * The selected Poll in full: live results, Hidden Results, its place in the

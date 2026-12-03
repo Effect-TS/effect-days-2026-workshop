@@ -1,14 +1,9 @@
-import { ActionFailure } from "#domain/Action"
-import { Confirmation } from "#domain/Presentations"
+import { ActionFailure, Confirmation } from "#domain"
+import { ActivatePoll, ClosePoll, RevealResults } from "#services"
 import { assert, describe, it } from "@effect/vitest"
 import { Effect, Option } from "effect"
 import { Component, Router } from "effect/ui"
 import { Story } from "effect/ui/testing"
-import {
-  ActivatePoll,
-  ClosePoll,
-  RevealResults
-} from "../../presentations/PollActions.ts"
 import { AppRoute } from "../../routes.ts"
 import { issuedWith } from "../../testing/Pending.ts"
 import {

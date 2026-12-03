@@ -1,14 +1,10 @@
-import { ActionFailure } from "#domain/Action"
+import { ActionFailure } from "#domain"
+import { ClosePoll, HideEntry, RevealResults } from "#services"
 import { assert, describe, it } from "@effect/vitest"
 import type { PresenterSnapshot } from "@workshop/domain"
 import { Effect, Option } from "effect"
 import { Component } from "effect/ui"
 import { Story } from "effect/ui/testing"
-import {
-  ClosePoll,
-  HideEntry,
-  RevealResults
-} from "../../../../presentations/PollActions.ts"
 import { issuedWith } from "../../../../testing/Pending.ts"
 import {
   favourite,

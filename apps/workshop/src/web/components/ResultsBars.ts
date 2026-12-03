@@ -1,4 +1,4 @@
-import { percent } from "#domain/Presentations"
+import { percent } from "#domain"
 import type { ResultsSnapshot } from "@workshop/domain"
 import { Array } from "effect"
 import type { Html } from "effect/ui/html"

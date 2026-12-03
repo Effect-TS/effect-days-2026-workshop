@@ -1,4 +1,4 @@
-import { Theme } from "#domain/Theme"
+import { Theme } from "#domain"
 import { Effect } from "effect"
 import { Command } from "effect/ui"
 

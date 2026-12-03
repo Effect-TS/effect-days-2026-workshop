@@ -1,9 +1,21 @@
-import { matchLoadable, refreshFailure, staleText } from "#components/Loadable"
-import { ResultsView } from "#components/ResultsView"
-import { ActionFailure, actionFailureText } from "#domain/Action"
-import { encodeQrMatrix } from "#domain/QrCode"
-import { GetPresentations } from "#queries/GetPresentations"
-import { LivePresenter } from "#queries/LivePresenter"
+import {
+  matchLoadable,
+  refreshFailure,
+  ResultsView,
+  staleText
+} from "#components"
+import { ActionFailure, actionFailureText, encodeQrMatrix } from "#domain"
+import { GetPresentations, LivePresenter } from "#queries"
+import {
+  annotated,
+  ApiClient,
+  Attr,
+  ClosePoll,
+  failingWithActionFailure,
+  HideEntry,
+  LiveStream,
+  RevealResults
+} from "#services"
 import {
   joinUrl,
   PollId,
@@ -15,18 +27,7 @@ import { Array, Effect, Layer, Option, Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { Command, Component, UiSchema } from "effect/ui"
 import { Html, HtmlSubscription } from "effect/ui/html"
-import {
-  ApiClient,
-  failingWithActionFailure
-} from "../../../../api/services/ApiClient.ts"
-import { LiveStream } from "../../../../live/services/LiveStream.ts"
-import {
-  ClosePoll,
-  HideEntry,
-  RevealResults
-} from "../../../../presentations/PollActions.ts"
 import { AppRoute } from "../../../../routes.ts"
-import { annotated, Attr } from "../../../../telemetry/Spans.ts"
 
 export const PresenterPageProps = Schema.Struct({
   presentationId: PresentationId

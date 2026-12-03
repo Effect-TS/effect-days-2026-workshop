@@ -54,8 +54,8 @@ import {
   type Tracer
 } from "effect"
 import { Headers, HttpTraceContext } from "effect/http"
-import { ApiClient } from "../../api/services/ApiClient.ts"
-import { Attr, failureTag, withOutcome } from "../../telemetry/Spans.ts"
+import { ApiClient } from "./ApiClient.ts"
+import { Attr, failureTag, withOutcome } from "./Spans.ts"
 
 export class LiveStream extends Context.Service<
   LiveStream,

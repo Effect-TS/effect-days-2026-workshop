@@ -1,19 +1,20 @@
-import { ActionButton } from "#components/ActionButton"
-import { Icon, type IconName } from "#components/Icon"
-import { TextField } from "#components/TextField"
-import { type ActionFailure, actionFailureText } from "#domain/Action"
 import {
+  type ActionFailure,
+  actionFailureText,
   Confirmation,
   liveCount,
   type LiveSnapshots,
   liveStatus
-} from "#domain/Presentations"
+} from "#domain"
 import type { Presentation } from "@workshop/domain"
 import { Array, Option } from "effect"
 import { Mount, type View } from "effect/ui"
 import type { Html } from "effect/ui/html"
 import { Dismissal, Form } from "effect/ui/kit"
-import { AppRoute } from "../../routes.ts"
+import { AppRoute } from "../routes.ts"
+import { ActionButton } from "./ActionButton.ts"
+import { Icon, type IconName } from "./Icon.ts"
+import { TextField } from "./TextField.ts"
 
 /** The Presentation's title (renamed in place), its actions and its numbers at a glance. */
 export const Overview = <M>(

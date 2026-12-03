@@ -1,10 +1,10 @@
-import { ActionFailure } from "#domain/Action"
+import { ActionFailure } from "#domain"
+import { ApiClient } from "#services"
 import { assert, describe, it } from "@effect/vitest"
 import { MAX_POLL_OPTIONS, MIN_POLL_OPTIONS } from "@workshop/domain"
 import { Effect, Layer } from "effect"
 import { HttpClient } from "effect/http"
 import { makeApp } from "../../../../test/TestApp.ts"
-import { ApiClient } from "../../api/services/ApiClient.ts"
 import { AddMultipleChoicePoll, DashboardPageMessage } from "./DashboardPage.ts"
 
 describe("AddMultipleChoicePoll", () => {

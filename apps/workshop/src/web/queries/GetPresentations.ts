@@ -1,8 +1,8 @@
-import { LoadError, toLoadError } from "#domain/LoadErrors"
+import { LoadError, toLoadError } from "#domain"
+import { ApiClient } from "#services"
 import { Presentation } from "@workshop/domain"
 import { Effect, Schema } from "effect"
 import { Query } from "effect/ui"
-import { ApiClient } from "../api/services/ApiClient.ts"
 
 /** Every Presentation with its Polls in order. */
 export class GetPresentations

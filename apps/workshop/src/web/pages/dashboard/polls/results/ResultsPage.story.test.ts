@@ -1,13 +1,8 @@
-import { ActionFailure } from "#domain/Action"
+import { ActionFailure } from "#domain"
+import { ActivatePoll, ClosePoll, HideEntry, RevealResults } from "#services"
 import { assert, describe, it } from "@effect/vitest"
 import { Effect, Option } from "effect"
 import { Story } from "effect/ui/testing"
-import {
-  ActivatePoll,
-  ClosePoll,
-  HideEntry,
-  RevealResults
-} from "../../../../presentations/PollActions.ts"
 import { issuedWith } from "../../../../testing/Pending.ts"
 import { favourite, favouriteId, results } from "../../../../testing/Samples.ts"
 import { ResultsPageMessage, ResultsPageNoDeps } from "./ResultsPage.ts"

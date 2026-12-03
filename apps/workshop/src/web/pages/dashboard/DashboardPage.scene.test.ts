@@ -1,11 +1,10 @@
-import { ActionFailure } from "#domain/Action"
-import { ApiUnreachable } from "#domain/LoadErrors"
+import { ActionFailure, ApiUnreachable } from "#domain"
+import { ActivatePoll } from "#services"
 import { describe, it } from "@effect/vitest"
 import { Effect, Option } from "effect"
 import { HtmlLocator, HtmlScene } from "effect/ui/html/testing"
 import { Dialog, DialogEvents, Form, FormEvents } from "effect/ui/kit"
 import { Locator } from "effect/ui/testing"
-import { ActivatePoll } from "../../presentations/PollActions.ts"
 import { AppRoute } from "../../routes.ts"
 import { issuedWith } from "../../testing/Pending.ts"
 import {

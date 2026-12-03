@@ -1,25 +1,41 @@
-import { ActionButton } from "#components/ActionButton"
-import { AppShell } from "#components/AppShell"
-import { Icon } from "#components/Icon"
 import {
+  ActionButton,
+  AppShell,
+  button,
+  ConfirmDialog,
   failureMessage,
+  Icon,
+  JoinCodeDialog,
   matchLoadable,
+  NewPresentationDialog,
+  Overview,
+  PollFormDialog,
+  PollInspector,
+  PollTable,
   refreshFailure,
   StaleBanner
-} from "#components/Loadable"
-import { button } from "#components/Styles"
-import { ActionFailure } from "#domain/Action"
+} from "#components"
 import {
+  ActionFailure,
   Confirmation,
   currentPresentation,
   type LiveSnapshots,
   parseOptions,
   PollFilter,
   selectedPoll
-} from "#domain/Presentations"
-import { GetPresentations } from "#queries/GetPresentations"
-import { LivePresenter } from "#queries/LivePresenter"
-import { LiveResults } from "#queries/LiveResults"
+} from "#domain"
+import { GetPresentations, LivePresenter, LiveResults } from "#queries"
+import {
+  ActivatePoll,
+  annotated,
+  ApiClient,
+  Attr,
+  ClosePoll,
+  failingWithActionFailure,
+  LiveStream,
+  RevealResults,
+  ToggleTheme
+} from "#services"
 import {
   PollId,
   PollKind,
@@ -30,30 +46,10 @@ import {
 } from "@workshop/domain"
 import { Array, Effect, Layer, Option, Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
-import { Command, Component, Router, UiSchema, UiStruct } from "effect/ui"
+import { Command, Component, Router, UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
-import {
-  ApiClient,
-  failingWithActionFailure
-} from "../../api/services/ApiClient.ts"
-import { LiveStream } from "../../live/services/LiveStream.ts"
-import {
-  ConfirmDialog,
-  JoinCodeDialog,
-  NewPresentationDialog,
-  PollFormDialog
-} from "../../presentations/components/Dialogs.ts"
-import { Overview } from "../../presentations/components/Overview.ts"
-import { PollInspector } from "../../presentations/components/PollInspector.ts"
-import { PollTable } from "../../presentations/components/PollTable.ts"
-import {
-  ActivatePoll,
-  ClosePoll,
-  RevealResults
-} from "../../presentations/PollActions.ts"
+import { evolve } from "effect/ui/UiStruct"
 import { AppRoute } from "../../routes.ts"
-import { annotated, Attr } from "../../telemetry/Spans.ts"
-import { ToggleTheme } from "../../theme/ToggleTheme.ts"
 
 const DashboardRoute = AppRoute.subset(["Dashboard"])
 
@@ -523,33 +519,6 @@ const DashboardPageDef = Html.component({
   }
 })
 
-/** The last failure goes: an action starts, or the Facilitator dismissed it. */
-const cleared = { maybeFailure: Option.none() } satisfies UiStruct.EvolveFields<
-  DashboardPageModel
->
-
-const failed = (failure: ActionFailure) =>
-  ({ maybeFailure: Option.some(failure) }) satisfies UiStruct.EvolveFields<
-    DashboardPageModel
-  >
-
-const openedDialog = (dialog: DashboardDialog) =>
-  ({
-    maybeFailure: Option.none(),
-    maybeRenaming: Option.none(),
-    maybeDialog: Option.some(dialog)
-  }) satisfies UiStruct.EvolveFields<DashboardPageModel>
-
-/** The Poll form's fields changed, while it's the open dialog. */
-const evolvedPollForm = (fields: UiStruct.EvolveFields<PollForm>) =>
-  ({
-    maybeDialog: Option.map((dialog) =>
-      DashboardDialog.is("PollForm")(dialog)
-        ? UiStruct.evolve(dialog, fields)
-        : dialog
-    )
-  }) satisfies UiStruct.EvolveFields<DashboardPageModel>
-
 const emptyState = DashboardPageDef.fragment((h) =>
   h.main.class("hero-glow flex flex-1 items-center justify-center p-7")
     .children(
@@ -830,13 +799,17 @@ export const DashboardPageNoDeps = DashboardPageDef.make({
     ClickedToggleTheme: ($) => $.run(ToggleTheme.make({}).pipe(Command.asNoop)),
 
     ClickedNewPresentation: ($) =>
-      $.evolve(openedDialog(DashboardDialog.NewPresentation({ title: "" }))),
+      $.evolve({
+        maybeFailure: Option.none(),
+        maybeRenaming: Option.none(),
+        maybeDialog: Option.some(DashboardDialog.NewPresentation({ title: "" }))
+      }),
 
     UpdatedNewTitle: ($, { title }) =>
       $.evolve({
         maybeDialog: Option.map((dialog) =>
           DashboardDialog.is("NewPresentation")(dialog)
-            ? UiStruct.evolve(dialog, { title })
+            ? evolve(dialog, { title })
             : dialog
         )
       }),
@@ -849,94 +822,143 @@ export const DashboardPageNoDeps = DashboardPageDef.make({
       }),
 
     UpdatedRenameTitle: ($, { title }) =>
-      $.evolve({ maybeRenaming: Option.map(UiStruct.evolve({ title })) }),
+      $.evolve({ maybeRenaming: Option.map(evolve({ title })) }),
 
     SubmittedRenameForm: ($) =>
       Option.match($.model.maybeRenaming, {
         onNone: () => $.model,
         onSome: (renaming) =>
-          $.evolve(cleared).run(RenamePresentation.make(renaming))
+          $.evolve({ maybeFailure: Option.none() }).run(
+            RenamePresentation.make(renaming)
+          )
       }),
 
     ClickedAddPoll: ($, { kind, presentationId }) =>
-      $.evolve(openedDialog(DashboardDialog.PollForm({
-        presentationId,
-        maybePollId: Option.none(),
-        kind,
-        question: "",
-        options: "",
-        optionsLocked: false
-      }))),
+      $.evolve({
+        maybeFailure: Option.none(),
+        maybeRenaming: Option.none(),
+        maybeDialog: Option.some(DashboardDialog.PollForm({
+          presentationId,
+          maybePollId: Option.none(),
+          kind,
+          question: "",
+          options: "",
+          optionsLocked: false
+        }))
+      }),
 
     ClickedEditPoll: ($, { poll }) =>
-      $.evolve(openedDialog(DashboardDialog.PollForm({
-        presentationId: poll.presentationId,
-        maybePollId: Option.some(poll.id),
-        kind: poll.kind,
-        question: poll.question,
-        options: poll.options,
-        optionsLocked: poll.kind === "multipleChoice" && poll.responseCount > 0
-      }))),
+      $.evolve({
+        maybeFailure: Option.none(),
+        maybeRenaming: Option.none(),
+        maybeDialog: Option.some(DashboardDialog.PollForm({
+          presentationId: poll.presentationId,
+          maybePollId: Option.some(poll.id),
+          kind: poll.kind,
+          question: poll.question,
+          options: poll.options,
+          optionsLocked: poll.kind === "multipleChoice" &&
+            poll.responseCount > 0
+        }))
+      }),
 
-    PickedPollKind: ($, { kind }) => $.evolve(evolvedPollForm({ kind })),
+    PickedPollKind: ($, { kind }) =>
+      $.evolve({
+        maybeDialog: Option.map((dialog) =>
+          DashboardDialog.is("PollForm")(dialog)
+            ? evolve(dialog, { kind })
+            : dialog
+        )
+      }),
 
     UpdatedPollQuestion: ($, { question }) =>
-      $.evolve(evolvedPollForm({ question })),
+      $.evolve({
+        maybeDialog: Option.map((dialog) =>
+          DashboardDialog.is("PollForm")(dialog)
+            ? evolve(dialog, { question })
+            : dialog
+        )
+      }),
 
     UpdatedPollOptions: ($, { options }) =>
-      $.evolve(evolvedPollForm({ options })),
+      $.evolve({
+        maybeDialog: Option.map((dialog) =>
+          DashboardDialog.is("PollForm")(dialog)
+            ? evolve(dialog, { options })
+            : dialog
+        )
+      }),
 
     SubmittedDialogForm: ($) =>
       Option.match($.model.maybeDialog, {
         onNone: () => $.model,
         onSome: DashboardDialog.match({
           NewPresentation: ({ title }) =>
-            $.evolve(cleared).run(CreatePresentation.make({ title })),
+            $.evolve({ maybeFailure: Option.none() }).run(
+              CreatePresentation.make({ title })
+            ),
 
-          PollForm: (form) => $.evolve(cleared).run(pollFormCommand(form)),
+          PollForm: (form) =>
+            $.evolve({ maybeFailure: Option.none() }).run(
+              pollFormCommand(form)
+            ),
 
           Confirm: ({ confirmation }) =>
-            $.evolve(cleared).run(confirmationCommand(confirmation)),
+            $.evolve({ maybeFailure: Option.none() }).run(
+              confirmationCommand(confirmation)
+            ),
 
           JoinCode: ({ joinCode }) =>
-            $.evolve(cleared).run(ChangeJoinCode.make({ joinCode }))
+            $.evolve({ maybeFailure: Option.none() }).run(
+              ChangeJoinCode.make({ joinCode })
+            )
         })
       }),
 
     ClickedActivatePoll: ($, { pollId }) =>
-      $.evolve(cleared).run(
+      $.evolve({ maybeFailure: Option.none() }).run(
         ActivatePoll.make({ pollId }).pipe(reportingFailure)
       ),
 
     ClickedClosePoll: ($, { pollId }) =>
-      $.evolve(cleared).run(ClosePoll.make({ pollId }).pipe(reportingFailure)),
+      $.evolve({ maybeFailure: Option.none() }).run(
+        ClosePoll.make({ pollId }).pipe(reportingFailure)
+      ),
 
     ToggledHiddenResultsSwitch: ($, { hiddenResults, pollId }) =>
-      $.evolve(cleared).run(
+      $.evolve({ maybeFailure: Option.none() }).run(
         SetHiddenResults.make({ pollId, hiddenResults }).pipe(reportingFailure)
       ),
 
     ClickedRevealResults: ($, { pollId }) =>
-      $.evolve(cleared).run(
+      $.evolve({ maybeFailure: Option.none() }).run(
         RevealResults.make({ pollId }).pipe(reportingFailure)
       ),
 
     ClickedMovePoll: ($, { pollIds, presentationId }) =>
-      $.evolve(cleared).run(
+      $.evolve({ maybeFailure: Option.none() }).run(
         ReorderPolls.make({ presentationId, pollIds }).pipe(reportingFailure)
       ),
 
     ClickedDestructive: ($, { confirmation }) =>
-      $.evolve(openedDialog(DashboardDialog.Confirm({ confirmation }))),
+      $.evolve({
+        maybeFailure: Option.none(),
+        maybeRenaming: Option.none(),
+        maybeDialog: Option.some(DashboardDialog.Confirm({ confirmation }))
+      }),
 
     ClickedChangeJoinCode: ($, { joinCode }) =>
-      $.evolve(openedDialog(DashboardDialog.JoinCode({ joinCode }))),
+      $.evolve({
+        maybeFailure: Option.none(),
+        maybeRenaming: Option.none(),
+        maybeDialog: Option.some(DashboardDialog.JoinCode({ joinCode }))
+      }),
 
     UpdatedJoinCode: ($, { joinCode }) =>
       $.evolve({
         maybeDialog: Option.map((dialog) =>
           DashboardDialog.is("JoinCode")(dialog)
-            ? UiStruct.evolve(dialog, { joinCode })
+            ? evolve(dialog, { joinCode })
             : dialog
         )
       }),
@@ -947,49 +969,59 @@ export const DashboardPageNoDeps = DashboardPageDef.make({
     RequestedCloseRename: ($) =>
       $.evolve({ maybeFailure: Option.none(), maybeRenaming: Option.none() }),
 
-    ClickedDismissError: ($) => $.evolve(cleared),
+    ClickedDismissError: ($) => $.evolve({ maybeFailure: Option.none() }),
 
     SucceededCreatePresentation: ($) =>
       $.evolve({ maybeDialog: Option.none() }),
 
-    FailedCreatePresentation: ($, { failure }) => $.evolve(failed(failure)),
+    FailedCreatePresentation: ($, { failure }) =>
+      $.evolve({ maybeFailure: Option.some(failure) }),
 
     SucceededRenamePresentation: ($) =>
       $.evolve({ maybeRenaming: Option.none() }),
 
-    FailedRenamePresentation: ($, { failure }) => $.evolve(failed(failure)),
+    FailedRenamePresentation: ($, { failure }) =>
+      $.evolve({ maybeFailure: Option.some(failure) }),
 
     SucceededDeletePresentation: ($) =>
       $.evolve({ maybeDialog: Option.none() }),
 
-    FailedDeletePresentation: ($, { failure }) => $.evolve(failed(failure)),
+    FailedDeletePresentation: ($, { failure }) =>
+      $.evolve({ maybeFailure: Option.some(failure) }),
 
     SucceededAddMultipleChoicePoll: ($) =>
       $.evolve({ maybeDialog: Option.none() }),
 
-    FailedAddMultipleChoicePoll: ($, { failure }) => $.evolve(failed(failure)),
+    FailedAddMultipleChoicePoll: ($, { failure }) =>
+      $.evolve({ maybeFailure: Option.some(failure) }),
 
     SucceededAddWordCloudPoll: ($) => $.evolve({ maybeDialog: Option.none() }),
 
-    FailedAddWordCloudPoll: ($, { failure }) => $.evolve(failed(failure)),
+    FailedAddWordCloudPoll: ($, { failure }) =>
+      $.evolve({ maybeFailure: Option.some(failure) }),
 
     SucceededEditPoll: ($) => $.evolve({ maybeDialog: Option.none() }),
 
-    FailedEditPoll: ($, { failure }) => $.evolve(failed(failure)),
+    FailedEditPoll: ($, { failure }) =>
+      $.evolve({ maybeFailure: Option.some(failure) }),
 
     SucceededDeletePoll: ($) => $.evolve({ maybeDialog: Option.none() }),
 
-    FailedDeletePoll: ($, { failure }) => $.evolve(failed(failure)),
+    FailedDeletePoll: ($, { failure }) =>
+      $.evolve({ maybeFailure: Option.some(failure) }),
 
     SucceededClearResponses: ($) => $.evolve({ maybeDialog: Option.none() }),
 
-    FailedClearResponses: ($, { failure }) => $.evolve(failed(failure)),
+    FailedClearResponses: ($, { failure }) =>
+      $.evolve({ maybeFailure: Option.some(failure) }),
 
     SucceededChangeJoinCode: ($) => $.evolve({ maybeDialog: Option.none() }),
 
-    FailedChangeJoinCode: ($, { failure }) => $.evolve(failed(failure)),
+    FailedChangeJoinCode: ($, { failure }) =>
+      $.evolve({ maybeFailure: Option.some(failure) }),
 
-    FailedPollAction: ($, { failure }) => $.evolve(failed(failure))
+    FailedPollAction: ($, { failure }) =>
+      $.evolve({ maybeFailure: Option.some(failure) })
   },
   view: dashboardView
 })

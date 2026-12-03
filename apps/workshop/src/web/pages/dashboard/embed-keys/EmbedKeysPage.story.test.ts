@@ -1,4 +1,4 @@
-import { ActionFailure } from "#domain/Action"
+import { ActionFailure } from "#domain"
 import { assert, describe, it } from "@effect/vitest"
 import { Effect, Option } from "effect"
 import { Component } from "effect/ui"

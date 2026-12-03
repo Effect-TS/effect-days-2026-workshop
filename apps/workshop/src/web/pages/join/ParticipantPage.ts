@@ -1,12 +1,25 @@
-import { CardButton } from "#components/CardButton"
-import { CardTextField } from "#components/CardTextField"
-import { ChoiceToggle } from "#components/ChoiceToggle"
-import { matchLoadable, refreshFailure, staleText } from "#components/Loadable"
-import { ResultsView } from "#components/ResultsView"
-import { ActionFailure, actionFailureText } from "#domain/Action"
-import { ParticipantView } from "#domain/ParticipantView"
-import { LiveParticipant } from "#queries/LiveParticipant"
-import { LiveResults } from "#queries/LiveResults"
+import {
+  CardButton,
+  CardTextField,
+  ChoiceToggle,
+  matchLoadable,
+  refreshFailure,
+  ResultsView,
+  staleText
+} from "#components"
+import { ActionFailure, actionFailureText, ParticipantView } from "#domain"
+import { LiveParticipant, LiveResults } from "#queries"
+import {
+  annotated,
+  ApiClient,
+  Attr,
+  expectedResponse,
+  failingWithActionFailure,
+  LiveStream,
+  ParticipantWrites,
+  ResultsWrites,
+  withOutcome
+} from "#services"
 import {
   MAX_ENTRY_LENGTH,
   type ParticipantPoll,
@@ -18,19 +31,11 @@ import {
 } from "@workshop/domain"
 import { Array, Effect, Layer, Option, Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
-import { Command, Component, Router, UiSchema, UiStruct } from "effect/ui"
+import { Command, Component, Router, UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { Form } from "effect/ui/kit"
-import {
-  ApiClient,
-  failingWithActionFailure
-} from "../../api/services/ApiClient.ts"
-import { LiveStream } from "../../live/services/LiveStream.ts"
-import { ParticipantWrites } from "../../participants/services/ParticipantWrites.ts"
-import { expectedResponse } from "../../results/services/ResultsOverlay.ts"
-import { ResultsWrites } from "../../results/services/ResultsWrites.ts"
+import { evolve } from "effect/ui/UiStruct"
 import { AppRoute } from "../../routes.ts"
-import { annotated, Attr, withOutcome } from "../../telemetry/Spans.ts"
 
 const JoinRoute = AppRoute.subset(["Join"])
 
@@ -124,7 +129,7 @@ export class Respond extends Command.Service<Respond>()("join/Respond", {
         ParticipantView.is("Joined")(view) &&
           view.snapshot.activePoll?.id === pollId
           ? ParticipantView.Joined({
-            snapshot: UiStruct.evolve(view.snapshot, {
+            snapshot: evolve(view.snapshot, {
               response: expectedResponse(pollId, response)
             })
           })

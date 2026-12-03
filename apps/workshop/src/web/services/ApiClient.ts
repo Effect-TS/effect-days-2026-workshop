@@ -1,9 +1,9 @@
-import { type ActionFailure, toActionFailure } from "#domain/Action"
+import { type ActionFailure, toActionFailure } from "#domain"
 import { Api, STAND_IN_FACILITATOR_HEADER } from "@workshop/domain"
 import { Context, Effect, flow, Layer, Schedule } from "effect"
 import { HttpClient, HttpClientRequest } from "effect/http"
 import { HttpApiClient } from "effect/http-api"
-import { withOutcome } from "../../telemetry/Spans.ts"
+import { withOutcome } from "./Spans.ts"
 
 /**
  * The email the Dashboard signs in with through the stand-in Facilitator

@@ -1,5 +1,4 @@
-import { ActionFailure } from "#domain/Action"
-import { ParticipantView } from "#domain/ParticipantView"
+import { ActionFailure, ParticipantView } from "#domain"
 import { assert, describe, it } from "@effect/vitest"
 import type { ParticipantSnapshot } from "@workshop/domain"
 import { Effect, Option } from "effect"

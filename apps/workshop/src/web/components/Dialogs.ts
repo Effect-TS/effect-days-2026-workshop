@@ -1,15 +1,11 @@
-import { FormDialog } from "#components/FormDialog"
-import { Icon } from "#components/Icon"
-import { SegmentedControl } from "#components/SegmentedControl"
-import { TextAreaField } from "#components/TextAreaField"
-import { TextField } from "#components/TextField"
-import {
-  Confirmation,
-  kindLabel,
-  responseCountLabel
-} from "#domain/Presentations"
+import { Confirmation, kindLabel, responseCountLabel } from "#domain"
 import type { PollKind } from "@workshop/domain"
 import type { Html } from "effect/ui/html"
+import { FormDialog } from "./FormDialog.ts"
+import { Icon } from "./Icon.ts"
+import { SegmentedControl } from "./SegmentedControl.ts"
+import { TextAreaField } from "./TextAreaField.ts"
+import { TextField } from "./TextField.ts"
 
 /** What every dialog takes: whether its submit is disabled, and what submitting and closing send. */
 interface DialogOptions<M> {

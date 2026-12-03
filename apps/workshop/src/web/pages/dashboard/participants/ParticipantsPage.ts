@@ -1,15 +1,21 @@
-import { ActionButton } from "#components/ActionButton"
-import { AppShell } from "#components/AppShell"
-import { FormDialog } from "#components/FormDialog"
-import { Icon } from "#components/Icon"
 import {
+  ActionButton,
+  AppShell,
+  FormDialog,
+  Icon,
   matchLoadable,
   refreshFailure,
   StaleBanner
-} from "#components/Loadable"
-import { ActionFailure, actionFailureText } from "#domain/Action"
-import { GetParticipants } from "#queries/GetParticipants"
-import { GetPresentations } from "#queries/GetPresentations"
+} from "#components"
+import { ActionFailure, actionFailureText } from "#domain"
+import { GetParticipants, GetPresentations } from "#queries"
+import {
+  annotated,
+  ApiClient,
+  Attr,
+  failingWithActionFailure,
+  ToggleTheme
+} from "#services"
 import { ParticipantId, type ParticipantSummary } from "@workshop/domain"
 import {
   Array,
@@ -24,12 +30,6 @@ import {
 import { AsyncResult } from "effect/reactivity"
 import { Command, Component, Subscription, UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
-import {
-  ApiClient,
-  failingWithActionFailure
-} from "../../../api/services/ApiClient.ts"
-import { annotated, Attr } from "../../../telemetry/Spans.ts"
-import { ToggleTheme } from "../../../theme/ToggleTheme.ts"
 
 /** How often the clock ticks, so "Last active" times stay current while the page is open. */
 const CLOCK_INTERVAL = "5 seconds"

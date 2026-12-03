@@ -9,5 +9,13 @@
   },
   "references": [{ "path": "../../packages/domain" }],
   // The web app's tests, which can run the real API in-process (`test/TestApp.ts`).
-  "include": ["src/web", "src/server", "test/TestApp.ts"]
+  "include": [
+    "src/web",
+    "src/server",
+    "test/TestApp.ts",
+    "test/ResultsOverlay.test.ts",
+    "test/Routes.test.ts",
+    "test/WebLoading.test.ts",
+    "test/WebSpans.test.ts"
+  ]
 }

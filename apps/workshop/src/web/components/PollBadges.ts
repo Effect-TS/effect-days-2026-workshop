@@ -1,8 +1,8 @@
-import { Icon } from "#components/Icon"
-import { badge } from "#components/Styles"
-import { kindLabel, statusLabel } from "#domain/Presentations"
+import { kindLabel, statusLabel } from "#domain"
 import type { PollKind, PollStatus } from "@workshop/domain"
 import type { Html } from "effect/ui/html"
+import { Icon } from "./Icon.ts"
+import { badge } from "./Styles.ts"
 
 const pillBase =
   "inline-flex h-[22px] items-center gap-1.5 whitespace-nowrap rounded-sm px-2 font-mono text-[11px]"
@@ -37,9 +37,3 @@ export const KindBadge = <M>(h: Html.H<M>, kind: PollKind) =>
       Icon(h, kind === "wordCloud" ? "cloud" : "list").class("size-3.5"),
       kindLabel(kind)
     )
-
-/** A `// label` section heading in effect.website's style, with optional trailing content. */
-export const SectionHeading = <M>(h: Html.H<M>, text: string) =>
-  h.div.class("mb-3 flex items-center justify-between gap-2").children(
-    h.h3.class("eyebrow font-normal").children(text)
-  )

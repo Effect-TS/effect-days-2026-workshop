@@ -1,15 +1,20 @@
-import { ActionButton } from "#components/ActionButton"
-import { AppShell } from "#components/AppShell"
-import { Icon } from "#components/Icon"
 import {
+  ActionButton,
+  AppShell,
+  Icon,
   matchLoadable,
   refreshFailure,
-  StaleBanner
-} from "#components/Loadable"
-import { TextField } from "#components/TextField"
-import { ActionFailure, actionFailureText } from "#domain/Action"
-import { GetEmbedKeys } from "#queries/GetEmbedKeys"
-import { GetPresentations } from "#queries/GetPresentations"
+  StaleBanner,
+  TextField
+} from "#components"
+import { ActionFailure, actionFailureText } from "#domain"
+import { GetEmbedKeys, GetPresentations } from "#queries"
+import {
+  annotated,
+  ApiClient,
+  failingWithActionFailure,
+  ToggleTheme
+} from "#services"
 import { type EmbedKey, EmbedKeyId } from "@workshop/domain"
 import {
   Array,
@@ -24,12 +29,6 @@ import {
 import { AsyncResult } from "effect/reactivity"
 import { Command, Component, Subscription, UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
-import {
-  ApiClient,
-  failingWithActionFailure
-} from "../../../api/services/ApiClient.ts"
-import { annotated } from "../../../telemetry/Spans.ts"
-import { ToggleTheme } from "../../../theme/ToggleTheme.ts"
 
 /** How often the clock ticks, so a key that expires while the page is open shows as expired. */
 const CLOCK_INTERVAL = "30 seconds"

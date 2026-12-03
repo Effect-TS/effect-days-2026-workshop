@@ -5,16 +5,13 @@
  * the outcome to its own messages with `Command.match`. Every run records the
  * Poll on its span.
  */
-import { ActionFailure } from "#domain/Action"
-import { GetPresentations } from "#queries/GetPresentations"
+import { ActionFailure } from "#domain"
+import { GetPresentations } from "#queries"
 import { Poll, PollId, ResultsSnapshot } from "@workshop/domain"
 import { Effect, Schema } from "effect"
 import { Command } from "effect/ui"
-import {
-  ApiClient,
-  failingWithActionFailure
-} from "../api/services/ApiClient.ts"
-import { annotated, Attr } from "../telemetry/Spans.ts"
+import { ApiClient, failingWithActionFailure } from "./ApiClient.ts"
+import { annotated, Attr } from "./Spans.ts"
 
 export class ActivatePoll
   extends Command.Service<ActivatePoll>()("presentations/ActivatePoll", {

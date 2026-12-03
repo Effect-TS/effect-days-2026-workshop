@@ -1,12 +1,10 @@
-import { ActionFailure } from "#domain/Action"
+import { ActionFailure } from "#domain"
+import { ApiClient, ParticipantWrites, ResultsWrites } from "#services"
 import { assert, describe, it } from "@effect/vitest"
 import { MAX_ENTRY_LENGTH } from "@workshop/domain"
 import { Effect, Layer, Option } from "effect"
 import { HttpClient } from "effect/http"
 import { makeApp, TEST_JOIN_CODE } from "../../../../test/TestApp.ts"
-import { ApiClient } from "../../api/services/ApiClient.ts"
-import { ParticipantWrites } from "../../participants/services/ParticipantWrites.ts"
-import { ResultsWrites } from "../../results/services/ResultsWrites.ts"
 import {
   JoinWithCode,
   ParticipantPageMessage,

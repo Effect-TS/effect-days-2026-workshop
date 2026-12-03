@@ -1,11 +1,10 @@
-import { ActionFailure } from "#domain/Action"
-import { ApiUnreachable } from "#domain/LoadErrors"
+import { ActionFailure, ApiUnreachable } from "#domain"
+import { HideEntry } from "#services"
 import { afterAll, beforeAll, describe, it, vi } from "@effect/vitest"
 import type { PresenterSnapshot } from "@workshop/domain"
 import { Effect, Option } from "effect"
 import { HtmlLocator, HtmlScene } from "effect/ui/html/testing"
 import { Locator } from "effect/ui/testing"
-import { HideEntry } from "../../../../presentations/PollActions.ts"
 import { issuedWith } from "../../../../testing/Pending.ts"
 import {
   favourite,

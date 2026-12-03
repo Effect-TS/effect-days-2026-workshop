@@ -1,13 +1,10 @@
-import { ActionButton } from "#components/ActionButton"
-import { Icon, type IconName } from "#components/Icon"
-import { type Segment, SegmentedControl } from "#components/SegmentedControl"
 import {
   kindLabel,
   liveCount,
   type LiveSnapshots,
   liveStatus,
   type PollFilter
-} from "#domain/Presentations"
+} from "#domain"
 import type {
   Poll,
   PollId,
@@ -17,7 +14,10 @@ import type {
 } from "@workshop/domain"
 import { Array, Option } from "effect"
 import type { Html } from "effect/ui/html"
-import { StatusPill } from "./Parts.ts"
+import { ActionButton } from "./ActionButton.ts"
+import { Icon, type IconName } from "./Icon.ts"
+import { StatusPill } from "./PollBadges.ts"
+import { type Segment, SegmentedControl } from "./SegmentedControl.ts"
 
 /** What a row's button does for a Poll of each status. */
 const statusActions: Record<
