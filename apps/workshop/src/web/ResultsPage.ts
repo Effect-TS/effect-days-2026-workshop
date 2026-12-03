@@ -12,9 +12,9 @@ const Props = Schema.Struct({ pollId: PollId })
 
 const Model = Schema.Struct({
   busy: Schema.Boolean,
-  error: Schema.NullOr(Schema.String),
+  maybeError: Schema.Option(Schema.String),
   /** The newest results pushed over the live stream. */
-  live: Schema.NullOr(ResultsSnapshot)
+  maybeLive: Schema.Option(ResultsSnapshot)
 })
 type Model = typeof Model.Type
 
@@ -26,6 +26,8 @@ const Message = UiSchema.TaggedEnum({
   CompletedAction: { result: ActionResult },
   ReceivedResults: { snapshot: ResultsSnapshot }
 })
+
+const complete = (result: ActionResult) => Message.CompletedAction({ result })
 
 /**
  * The Dashboard's results page for one Poll, updating live: counts per option
@@ -42,33 +44,33 @@ export const ResultsPage = Html.component({
   }
 })
   .make({
-    init: (): Model => ({ busy: false, error: null, live: null }),
-    update: ($, message) => {
-      const complete = (result: ActionResult) => Message.CompletedAction({ result })
-      switch (message._tag) {
-        case "ClickedActivate":
-          return $.set({ ...$.model, busy: true, error: null }).run(
-            Command.map(ActivatePoll.make({ pollId: $.props.pollId }), complete)
-          )
-        case "ClickedClose":
-          return $.set({ ...$.model, busy: true, error: null }).run(
-            Command.map(ClosePoll.make({ pollId: $.props.pollId }), complete)
-          )
-        case "ClickedHide":
-          return $.set({ ...$.model, busy: true, error: null }).run(
-            Command.map(HideEntry.make({ pollId: $.props.pollId, text: message.text }), complete)
-          )
-        case "ClickedReveal":
-          return $.set({ ...$.model, busy: true, error: null }).run(
-            Command.map(RevealResults.make({ pollId: $.props.pollId }), complete)
-          )
-        case "CompletedAction":
-          return { ...$.model, busy: false, error: message.result.ok ? null : message.result.error }
-        case "ReceivedResults":
-          return LiveStream.isNewer(message.snapshot, Option.fromNullishOr($.model.live))
-            ? { ...$.model, live: message.snapshot }
-            : $.model
-      }
+    init: (): Model => ({ busy: false, maybeError: Option.none(), maybeLive: Option.none() }),
+    update: {
+      ClickedActivate: ($) =>
+        $.evolve({ busy: true, maybeError: Option.none() }).run(
+          Command.map(ActivatePoll.make({ pollId: $.props.pollId }), complete)
+        ),
+
+      ClickedClose: ($) =>
+        $.evolve({ busy: true, maybeError: Option.none() }).run(
+          Command.map(ClosePoll.make({ pollId: $.props.pollId }), complete)
+        ),
+
+      ClickedHide: ($, { text }) =>
+        $.evolve({ busy: true, maybeError: Option.none() }).run(
+          Command.map(HideEntry.make({ pollId: $.props.pollId, text }), complete)
+        ),
+
+      ClickedReveal: ($) =>
+        $.evolve({ busy: true, maybeError: Option.none() }).run(
+          Command.map(RevealResults.make({ pollId: $.props.pollId }), complete)
+        ),
+
+      CompletedAction: ($, { result }) =>
+        $.evolve({ busy: false, maybeError: result.ok ? Option.none() : Option.some(result.error) }),
+
+      ReceivedResults: ($, { snapshot }) =>
+        LiveStream.isNewer(snapshot, $.model.maybeLive) ? $.evolve({ maybeLive: Option.some(snapshot) }) : $.model
     },
     subscriptions: ({ props }) => [
       Subscription.make("live", props.pollId, (pollId) =>
@@ -111,29 +113,30 @@ export const ResultsPage = Html.component({
           )
         )
 
-      const refreshFailed = Option.getOrNull(refreshFailure(h.queries.results))
       const body = matchLoadable(h.queries.results, {
         onLoading: () => h.div.class("card").children("Loading..."),
         onFailure: (message) => h.div.class("card").attr("role", "alert").children(message),
         onValue: (maybeResults) =>
           Option.match(maybeResults, {
             onNone: () => h.div.class("card").children("That Poll doesn't exist."),
-            onSome: (results) => renderResults(LiveStream.newerOf(results, Option.fromNullishOr(model.live)))
+            onSome: (results) => renderResults(LiveStream.newerOf(results, model.maybeLive))
           })
       })
 
-      return h.div
-        .class("container")
-        .children(
-          h.header
-            .class("header")
-            .children(h.h1("Results"), h.a.attr("href", DASHBOARD_PATH).children("Back to the Dashboard")),
-          model.error !== null ? h.div.class("error").children(model.error) : null,
-          refreshFailed !== null
-            ? h.div.class("error").attr("role", "status").children(staleText(refreshFailed))
-            : null,
-          body
-        )
+      return h.div.class("container").children(
+        h.header
+          .class("header")
+          .children(h.h1("Results"), h.a.attr("href", DASHBOARD_PATH).children("Back to the Dashboard")),
+        Option.match(model.maybeError, {
+          onNone: () => null,
+          onSome: (error) => h.div.class("error").children(error)
+        }),
+        Option.match(refreshFailure(h.queries.results), {
+          onNone: () => null,
+          onSome: (message) => h.div.class("error").attr("role", "status").children(staleText(message))
+        }),
+        body
+      )
     }
   })
   .pipe(

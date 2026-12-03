@@ -7,9 +7,11 @@ import { HttpApiClient } from "effect/http-api"
 import { encodeQrMatrix } from "./QrCode.ts"
 import { withOutcome } from "./Spans.ts"
 
-const Model = Schema.Struct({
-  joinCode: Schema.NullOr(Schema.String),
-  error: Schema.NullOr(Schema.String)
+/** Locked until the parent posts a valid Embed Key; then the Join Code, or why it couldn't be loaded. */
+const Model = UiSchema.TaggedEnum({
+  Locked: {},
+  Loaded: { joinCode: Schema.String },
+  Failed: { error: Schema.String }
 })
 type Model = typeof Model.Type
 
@@ -37,13 +39,17 @@ const fromParent = (): Stream.Stream<typeof Message.Type, never, HttpClient.Http
     Effect.acquireRelease(
       Effect.sync(() => {
         const listener = (event: MessageEvent) => {
-          if (event.source !== window.parent || window.parent === window) return
-          const message = decodeMessage(event.data)
-          if (Option.isSome(message)) {
-            Queue.offerUnsafe(queue, { message: message.value, origin: event.origin })
+          if (event.source !== window.parent || window.parent === window) {
+            return
+          }
+
+          const maybeMessage = decodeMessage(event.data)
+          if (Option.isSome(maybeMessage)) {
+            Queue.offerUnsafe(queue, { message: maybeMessage.value, origin: event.origin })
           }
         }
         window.addEventListener("message", listener)
+
         return listener
       }),
       (listener) => Effect.sync(() => window.removeEventListener("message", listener))
@@ -61,6 +67,7 @@ const fromParent = (): Stream.Stream<typeof Message.Type, never, HttpClient.Http
               error._tag === "Unauthorized"
                 ? "The Embed Key is missing, expired or revoked."
                 : "The Join Code couldn't be loaded."
+
             return {
               reply: {
                 type: "workshop:result",
@@ -92,43 +99,50 @@ export const JoinEmbedPage = Html.component({
   model: Model,
   message: Message
 }).make({
-  init: (): Model => ({ joinCode: null, error: null }),
-  update: (_$, message) => {
-    switch (message._tag) {
-      case "LoadedJoinCode":
-        return { joinCode: message.joinCode, error: null }
-      case "FailedJoinCode":
-        return { joinCode: null, error: message.error }
-    }
+  init: (): Model => Model.Locked(),
+  update: {
+    LoadedJoinCode: (_$, { joinCode }) => Model.Loaded({ joinCode }),
+
+    FailedJoinCode: (_$, { error }) => Model.Failed({ error })
   },
   subscriptions: () => [Subscription.make("join-embed", "parent", fromParent)],
   view: (h, model) => {
-    if (model.joinCode === null) {
-      return h.div
-        .class("embed-join embed-join-locked")
-        .children(
-          h.div.class("embed-join-placeholder").children(location.host),
-          model.error !== null ? h.p.class("embed-error").children(model.error) : null
-        )
+    const locked = (maybeError: Option.Option<string>) =>
+      h.div.class("embed-join embed-join-locked").children(
+        h.div.class("embed-join-placeholder").children(location.host),
+        Option.match(maybeError, {
+          onNone: () => null,
+          onSome: (error) => h.p.class("embed-error").children(error)
+        })
+      )
+
+    const joinQr = (joinCode: string) => {
+      const url = joinUrl(location.origin, joinCode)
+      const qr = encodeQrMatrix(url)
+
+      return h.div.class("embed-join").children(
+        h.svg
+          .class("embed-join-qr")
+          .attrs({
+            viewBox: `0 0 ${qr.size} ${qr.size}`,
+            role: "img",
+            "aria-label": `QR code for ${url}`,
+            "shape-rendering": "crispEdges"
+          })
+          .children(
+            h.rect.attrs({ width: String(qr.size), height: String(qr.size), fill: "#ffffff" }),
+            h.path.attrs({ d: qr.cells.map(({ x, y }) => `M${x} ${y}h1v1h-1z`).join(""), fill: "#000000" })
+          ),
+        h.p.class("embed-join-url").children(url.replace(/^https?:\/\//, ""))
+      )
     }
 
-    const url = joinUrl(location.origin, model.joinCode)
-    const qr = encodeQrMatrix(url)
+    return Model.match(model, {
+      Locked: () => locked(Option.none()),
 
-    return h.div.class("embed-join").children(
-      h.svg
-        .class("embed-join-qr")
-        .attrs({
-          viewBox: `0 0 ${qr.size} ${qr.size}`,
-          role: "img",
-          "aria-label": `QR code for ${url}`,
-          "shape-rendering": "crispEdges"
-        })
-        .children(
-          h.rect.attrs({ width: String(qr.size), height: String(qr.size), fill: "#ffffff" }),
-          h.path.attrs({ d: qr.cells.map(({ x, y }) => `M${x} ${y}h1v1h-1z`).join(""), fill: "#000000" })
-        ),
-      h.p.class("embed-join-url").children(url.replace(/^https?:\/\//, ""))
-    )
+      Failed: ({ error }) => locked(Option.some(error)),
+
+      Loaded: ({ joinCode }) => joinQr(joinCode)
+    })
   }
 })

@@ -13,13 +13,13 @@ import {
 import { Effect, Layer, Option } from "effect"
 import { FetchHttpClient } from "effect/http"
 import { makeApiClient } from "./ApiClient.ts"
-import { DashboardPage } from "./DashboardPage.ts"
-import { EmbedKeysPage } from "./EmbedKeysPage.ts"
+import { DashboardPage } from "./dashboard/DashboardPage.ts"
+import { EmbedKeysPage } from "./embedKeys/EmbedKeysPage.ts"
 import { EmbedPage } from "./EmbedPage.ts"
 import { JoinEmbedPage } from "./JoinEmbedPage.ts"
-import { ParticipantPage } from "./ParticipantPage.ts"
-import { ParticipantsPage } from "./ParticipantsPage.ts"
-import { PresenterPage } from "./PresenterPage.ts"
+import { ParticipantPage } from "./participant/ParticipantPage.ts"
+import { ParticipantsPage } from "./participants/ParticipantsPage.ts"
+import { PresenterPage } from "./presenter/PresenterPage.ts"
 import { ResultsPage } from "./ResultsPage.ts"
 import { withOutcome } from "./Spans.ts"
 
@@ -78,7 +78,7 @@ const Main = Layer.unwrap(
     return BrowserHost.mount(
       DashboardPage,
       {
-        presentationId: Option.getOrNull(requestedPresentation()),
+        maybePresentationId: requestedPresentation(),
         newPresentation: takeNewPresentationParam()
       },
       app
