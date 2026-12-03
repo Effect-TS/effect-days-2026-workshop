@@ -16,7 +16,7 @@ import * as SQL from "@alchemy.run/cloudflare/D1/SQL"
 import { EMBED_PAGE_PREFIX, OTLP_PROXY_STATUS_PATH } from "@workshop/domain"
 import * as Alchemy from "alchemy"
 import * as Http from "alchemy/Http"
-import { Config, ConfigProvider, Context, Effect, Layer, Logger, Option, Scope, Stream, Tracer } from "effect"
+import { Config, ConfigProvider, Context, Effect, Layer, Option, Scope, Stream } from "effect"
 import { Headers, HttpClient, HttpClientRequest, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { ApiLayer } from "./Api.ts"
 import * as EmbedKeys from "./EmbedKeys.ts"
@@ -142,11 +142,11 @@ export default class Worker extends Cloudflare.Worker<Worker>()(
         return yield* HttpRouter.toHttpEffect(appLayer).pipe(
           Scope.provide(workerScope),
           // HttpApi handlers run with the context they were built in over the
-          // request's. Drop logger, tracer, and parent span so the first
-          // request's per-event OTLP layer isn't captured onto later requests.
-          Effect.updateContext((context: Context.Context<never>) =>
-            Context.omit(Logger.CurrentLoggers, Tracer.Tracer, Tracer.ParentSpan)(context)
-          )
+          // request's. Built lazily on the first fetch, the fiber carries that
+          // request's HttpServerRequest, EventLifetime, and per-event OTLP
+          // logger/tracer/span; build in an empty context so nothing from the
+          // first request is captured onto later requests.
+          Effect.updateContext((_: Context.Context<never>) => Context.empty())
         )
       })
     )
