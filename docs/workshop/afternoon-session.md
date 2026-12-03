@@ -28,13 +28,18 @@ Framed around three problems developers hit with coding agents in bespoke Effect
 
 Close with the layered model: types and LSP, then lint, then fast tests, then review (an AI reviewer checking changed lines against the same guides the agent reads, then a human). Anything a machine can check moves down into types or lint; prose is left for judgment calls.
 
+**Live demo (end of Lecture 1, about 7m):** a tour of the repo showing each piece from the lecture (`AGENTS.md` routing, `.repos/`, the Effect Language Service config, the oxlint preset, `pnpm check`, CI), then the `demo/lsp-bugs` branch: an agent's first draft of the [Timed Poll](./timed-poll.md) with seven bugs that plain TypeScript accepts. Show `pnpm typecheck` passing, `pnpm lint` failing on each bug, the Effect rules switched off and on, and the diagnostics CLI's `pretty`, `json` and `github-actions` output. The step-by-step script is in the speaker notes of the "Live demo" slide, the last slide before Lecture 2. The demo doesn't fit in the 15m slot yet, so Lecture 1 needs trimming or the schedule needs rebalancing.
+
 ### 14:30 to 14:45 (15m) Lecture: Architecting a service for good patterns and fast tests
 
 - Designing a concrete multi-step service for the workshop app (clean interface boundary, typed errors, swappable `Layer`s / `SqlClient`) so both humans and agents can test it in-process without mocks.
+- The service is the [Timed Poll](./timed-poll.md). The lecture should introduce its interface, its `ResultsSink` dependency and the test layer, so Exercise 1 can start straight away.
+- **Not written yet:** the deck only has this lecture's title slide.
 
 ### 14:45 to 15:05 (20m) Exercise 1: Build and test the service
 
 - Wire the service and write fast in-process tests (`TestApp` / `TestClock`) to give the agent a sub-second feedback loop.
+- Participants build the [Timed Poll](./timed-poll.md#exercise-1-build-and-test-the-service-20m) from a starter branch: the `PollTimer` live layer plus `TestClock` tests for the time limit, delivery and failure.
 
 ### 15:05 to 15:20 (15m) Lecture: Closing the runtime gap with local telemetry
 
@@ -89,7 +94,8 @@ Close with the layered model: types and LSP, then lint, then fast tests, then re
 
 ## Open decisions to finalize next
 
-- [ ] Anchor multi-step service in `apps/workshop` that runs through Exercises 1 to 4
+- [x] Anchor multi-step service in `apps/workshop` that runs through Exercises 1 to 4: the [Timed Poll](./timed-poll.md)
+- [ ] Lecture 2 content and slides
 - [ ] Local telemetry export format and agent query workflow (e.g. local JSONL/SQLite + CLI vs. local collector)
 - [ ] Specific `@effect/cluster` runtime backing for Exercise 4 (e.g. `@effect/platform-cloudflare` / SQL storage)
 - [ ] Example custom lint rule(s) to highlight alongside Effect LSP tuning in the opening lecture

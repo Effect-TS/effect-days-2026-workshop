@@ -539,6 +539,66 @@ clicks: 3
 - [click] Why it's precise: 156 diagnostics that read the error and requirement types of every Effect. Quick fixes and refactors in the editor. And a diagnostics command with JSON output for agents and tools, or github-actions annotations for CI.
 - Fast and precise: the agent hears about the mistake while the edit is still in its context, and the message tells it what to change.
 
+→ Enough slides. Let's see it in the repo.
+-->
+
+---
+
+```yaml
+class: hero
+```
+
+<div class="eyebrow">Block 1 · Live demo</div>
+<h1>Show me the<br><span class="brand">backpressure</span></h1>
+<p class="welcome-sub">The same repo you just cloned, with the guardrails switched on</p>
+<div class="welcome-meta">
+  <span class="tag brand">Demo</span>
+  <span class="tag">~7m</span>
+</div>
+
+<!--
+BEFORE THE SESSION
+- Run `pnpm install` on `demo/lsp-bugs` so tools are warm. Open the editor at the repo root, with a terminal beside it.
+- Stay on `main` until step 2.
+
+1. TOUR: what's in the repo (about 2m, on `main`)
+- `AGENTS.md`: short and routed. Point at "Effect guidance": it sends the agent to `.repos/effect/LLMS.md`, and names which `ai-docs` chapter to read for each area.
+- `.repos/`: `effect` and `alchemy-effect` as git subtrees, pinned to the installed versions. Open `.repos/effect/LLMS.md`. Read-only reference, never imported.
+- `tsconfig.base.json`: the `@effect/language-service` plugin block. `diagnostics: false` keeps the type check fast and leaves the Effect rules to lint. `effectFn` sets which fix `effectFnOpportunity` suggests. Unstable and experimental API rules are off on purpose.
+- `.oxlintrc.json`: line 3 extends the Effect strict preset (about 100 `effecttsgo/*` rules). Then the overrides, each with a comment saying why. That's the suppression rule from the lecture: every disabled check states its reason.
+- `package.json`: `pnpm check` is fmt, then lint, then typecheck. `.github/workflows/check.yml` runs the same commands in CI.
+
+2. THE BUGGY DRAFT (about 1m)
+- `git switch demo/lsp-bugs`, then open `apps/workshop/src/server/PollTimerDraft.ts`.
+- "This is an agent's first draft of the Timed Poll, the service we build in Exercise 1." Seven numbered bugs: a floating `closePoll` (the Poll never closes), try/catch inside a generator, `runPromise` inside an Effect, a typed error flattened into a global `Error`, `Layer.mergeAll` with a dependency between layers, and two style misses.
+- Show the squiggles in the editor if it's using the Effect-patched tsgo.
+
+3. PLAIN TYPESCRIPT SAYS YES (30s)
+- `pnpm typecheck`: green. Every line is valid TypeScript. "This is what the agent sees without the Effect rules."
+
+4. EFFECT SAYS NO (1m)
+- `pnpm lint`: 9 `effecttsgo(...)` errors on this file. Read two out loud:
+  - `floating-effect` on line 37: the Poll never closes. A real bug that compiles.
+  - `layer-merge-all-with-dependencies`: the same one from the "Precision backpressure" slide. The message names the fix (`Layer.provideMerge`).
+
+5. SWITCH IT OFF, SWITCH IT ON (1m)
+- In `.oxlintrc.json`, comment out the `extends` line, then run `pnpm lint`: clean. Same file, same bugs, nothing stops the agent.
+- Uncomment it, run again: 9 errors back. "One line of config is the difference between a rule in markdown and a rule that says no."
+- `git checkout .oxlintrc.json` to be safe.
+
+6. ONE ENGINE, MANY OUTPUTS (1m)
+- The diagnostics CLI. This repo turns tsconfig diagnostics off, so pass `--lspconfig` to turn them on:
+  - `pnpm exec effect-tsgo diagnostics --file $PWD/apps/workshop/src/server/PollTimerDraft.ts --format pretty --lspconfig '{"diagnostics":true}'` for humans: code frames and severities.
+  - Same with `--format json` for agents and tools: rule name, code, exact span.
+  - Same with `--format github-actions`: `::error file=...` lines that GitHub turns into inline PR annotations.
+- Severities differ from lint here (message, warning, error), because the strict lint preset raises them all to error. Add `--strict` to fail on warnings.
+
+7. OPTIONAL: HAND IT TO THE AGENT (if there's time)
+- Prompt: "Run pnpm check and fix what it reports." It reads the diagnostics, applies the named fixes and runs check again until it's green. Don't wait on it: leave it running and move on.
+
+AFTERWARDS
+- `git switch main`. Never merge `demo/lsp-bugs`.
+
 → So what does code built for this look like?
 -->
 
