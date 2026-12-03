@@ -9,7 +9,7 @@
 
 By the end of the afternoon session, participants will be able to:
 
-1. **Configure (Apply):** Replace soft markdown instructions with hard static backpressure using tuned Effect Language Service diagnostics and custom lint rules.
+1. **Configure (Apply):** Pair fast static backpressure with focused, high-signal context to keep coding agents on track.
 2. **Design (Create):** Design Effect services around clean interfaces rather than implementations.
 3. **Instrument and diagnose (Apply / Analyze):** Export local Effect spans, logs, and metrics so an agent can diagnose runtime defects that types and unit tests miss.
 4. **Build and deploy (Create / Apply):** Convert a multi-step service into a durable `@effect/workflow` and swap its in-memory engine for an `@effect/cluster` runtime layer, verifying execution through tests and activity traces.

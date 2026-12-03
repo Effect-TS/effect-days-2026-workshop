@@ -4,7 +4,14 @@
  */
 import { Schema } from "effect"
 import { HttpApi, HttpApiEndpoint, HttpApiError, HttpApiGroup, HttpApiSchema } from "effect/http-api"
-import { CreatedEmbedKey, EmbedKey, EmbedKeyAuthorization, EmbedKeyId, EmbedKeyNotFound } from "./Embed.ts"
+import {
+  CreatedEmbedKey,
+  EmbedJoinInfo,
+  EmbedKey,
+  EmbedKeyAuthorization,
+  EmbedKeyId,
+  EmbedKeyNotFound
+} from "./Embed.ts"
 import { FacilitatorAuthorization } from "./Facilitator.ts"
 import {
   LIVE_KEEP_ALIVE,
@@ -235,8 +242,13 @@ export class ResultsApi extends HttpApiGroup.make("results")
   )
   .prefix("/api/results") {}
 
-/** Embed control: an Embed activates or closes its Poll with an Embed Key as a bearer token. */
+/** Embed control: an Embed activates or closes its Poll, or reads the Join Code, with an Embed Key as a bearer token. */
 export class EmbedApi extends HttpApiGroup.make("embed")
+  .add(
+    HttpApiEndpoint.get("getJoinInfo", "/join", {
+      success: EmbedJoinInfo
+    })
+  )
   .add(
     HttpApiEndpoint.post("activatePoll", "/polls/:pollId/activate", {
       params: { pollId: PollId },

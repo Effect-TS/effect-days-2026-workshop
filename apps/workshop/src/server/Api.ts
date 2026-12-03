@@ -108,6 +108,7 @@ const EmbedApiLayer = HttpApiBuilder.group(
     const room = yield* WorkshopRoom
 
     return handlers.handleAll({
+      getJoinInfo: () => Effect.map(room.getJoinCode, (joinCode) => ({ joinCode })),
       activatePoll: ({ params }) => room.activatePoll(params.pollId),
       closePoll: ({ params }) => room.closePoll(params.pollId)
     })
