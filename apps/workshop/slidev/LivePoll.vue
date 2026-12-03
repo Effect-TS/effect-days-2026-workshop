@@ -1,10 +1,3 @@
-<!--
-  <LivePoll :poll="2" />
-
-  Shows the 2nd Poll of the deck's Presentation (chosen on the setup slide,
-  `<WorkshopSetup>`) with its live results, and makes it the Active Poll when
-  the slide is reached in the play or presenter view (ADR 0005). See README.md.
--->
 <script setup lang="ts">
 import {
   onSlideEnter,
@@ -43,16 +36,14 @@ import {
 } from "./workshopDeck"
 
 const props = defineProps<{
-  /** The Poll's position in the Presentation, counting from 1, as ordered on the Dashboard. */
+  /** 1-based, in the Presentation's Dashboard order. */
   poll: number | string
 }>()
 
-/** Activation attempts before giving up, and the wait between them. */
 const MAX_ATTEMPTS = 3
 const RETRY_MS = 1500
-/** Wait before reopening a results stream the server refused or ended for good. */
 const RECONNECT_MS = 3000
-/** A page hidden at least this long reconnects when it comes back: its stream may have died silently. */
+// A hidden page's stream may have died silently.
 const RESYNC_AFTER_HIDDEN_MS = 10_000
 
 const { $renderContext } = useSlideContext()
@@ -106,10 +97,6 @@ const words = computed(
   () => (results.value === null ? [] : cloudWords(results.value))
 )
 
-// -----------------------------------------------------------------------------
-// Activation: entering the slide in the play or presenter view
-// -----------------------------------------------------------------------------
-
 let wantActivation = false
 let attempts = 0
 let retry: ReturnType<typeof setTimeout> | undefined
@@ -149,10 +136,6 @@ async function activate() {
   if (error === null) wantActivation = false
   else retry = setTimeout(activate, RETRY_MS)
 }
-
-// -----------------------------------------------------------------------------
-// Live results: one stream while the slide is showing (or printing)
-// -----------------------------------------------------------------------------
 
 const streamUrl = computed(() =>
   appOrigin !== null && pollId.value !== null &&
@@ -215,7 +198,6 @@ function onVisibilityChange() {
   const wasHidden = hiddenAt !== null &&
     Date.now() - hiddenAt >= RESYNC_AFTER_HIDDEN_MS
   hiddenAt = null
-  // A new connection starts with the current results.
   if (wasHidden && streamUrl.value !== null) open(streamUrl.value)
 }
 
@@ -280,7 +262,6 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-/* Colors come from the deck's tokens when it defines them (see style.css), with zinc and emerald fallbacks. */
 .live-poll {
   --lp-fg: var(--fg, #fafafa);
   --lp-fg-2: var(--fg-2, #d4d4d8);

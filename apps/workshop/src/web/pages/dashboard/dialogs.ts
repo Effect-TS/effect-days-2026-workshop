@@ -10,7 +10,6 @@ import {
 } from "./definition.ts"
 import { type Segment, segmentedControl } from "./segmentedControl.ts"
 
-/** What every dialog's form sends when it's submitted and when it's closed (Escape or Cancel). */
 const frame = (busy: boolean) => ({
   busy,
   onSubmit: DashboardPageMessage.SubmittedDialogForm(),
@@ -32,7 +31,6 @@ const KINDS: ReadonlyArray<Segment> = [
   }
 ]
 
-/** The words of a confirmation: its heading, what it does, and its button. */
 const confirmationText = Confirmation.match({
   DeletePresentation: ({ title }) => ({
     title: "Delete this Presentation?",
@@ -55,7 +53,6 @@ const confirmationText = Confirmation.match({
   })
 })
 
-/** Naming a new Presentation. */
 const newPresentationDialog = DashboardPageDef.fragment((
   h,
   { busy, title }: { readonly title: string; readonly busy: boolean }
@@ -82,10 +79,6 @@ const newPresentationDialog = DashboardPageDef.fragment((
   })
 )
 
-/**
- * A Multiple Choice Poll's options, one per line. While they're locked the
- * field keeps showing them, with a note that says why they can't change.
- */
 const pollOptionsField = DashboardPageDef.fragment((
   h,
   { locked, options }: { readonly options: string; readonly locked: boolean }
@@ -120,7 +113,6 @@ const pollOptionsField = DashboardPageDef.fragment((
   })
 )
 
-/** Adding a Poll, or editing one. A Multiple Choice Poll with Responses keeps its options until they're cleared. */
 const pollFormDialog = DashboardPageDef.fragment((
   h,
   { busy, form }: { readonly form: PollForm; readonly busy: boolean }
@@ -164,7 +156,6 @@ const pollFormDialog = DashboardPageDef.fragment((
   })
 })
 
-/** Confirming a destructive action. */
 const confirmDialog = DashboardPageDef.fragment((
   h,
   { busy, confirmation }: {
@@ -187,7 +178,6 @@ const confirmDialog = DashboardPageDef.fragment((
   })
 })
 
-/** A new Join Code being typed. Saving it signs every Participant out. */
 const joinCodeDialog = DashboardPageDef.fragment((
   h,
   { busy, joinCode }: { readonly joinCode: string; readonly busy: boolean }
@@ -221,7 +211,6 @@ const joinCodeDialog = DashboardPageDef.fragment((
   })
 )
 
-/** The dialog open, as its form. */
 export const dialogView = DashboardPageDef.fragment((
   h,
   { busy, dialog }: { readonly dialog: DashboardDialog; readonly busy: boolean }

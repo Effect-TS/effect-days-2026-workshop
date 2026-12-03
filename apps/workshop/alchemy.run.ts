@@ -19,11 +19,7 @@ const StateLayer = Layer.unwrap(
 
 const DevProviders = Layer.mergeAll(Cloudflare.providers(), Docker.providers())
 
-/**
- * Docker only outside production, for the local telemetry stack
- * (`LocalTelemetry.ts`). Production never declares a Docker resource, so it
- * doesn't register the providers (CI has no Docker).
- */
+// Production skips the Docker providers: CI has no Docker.
 const ProvidersLayer = Layer.unwrap(
   Effect.map(Alchemy.Stage, (stage) =>
     stage === "prod"
@@ -43,7 +39,6 @@ export default Alchemy.Stack(
         : Alchemy.Secrets.DotEnv()
   },
   Effect.gen(function*() {
-    // Under `alchemy dev` only: the Grafana stack, and its endpoint for the Worker's env.
     const collector = yield* LocalTelemetryStack
     const worker = yield* Worker.pipe(
       Effect.provideService(LocalCollector, collector)

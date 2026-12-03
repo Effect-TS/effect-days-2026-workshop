@@ -22,16 +22,13 @@ import { Switch } from "effect/ui/kit"
 import { kindBadge, statusPill } from "./badges.ts"
 import { DashboardPageDef, DashboardPageMessage } from "./definition.ts"
 
-/** A `// label` section heading in effect.website's style. */
 const sectionHeading = DashboardPageDef.fragment((h, text: string) =>
   h.div.class("mb-3 flex items-center justify-between gap-2").children(
     h.h3.class("eyebrow font-normal").children(text)
   )
 )
 
-/** A setting that is on or off, named and explained beside its switch: the kit's `Switch`. */
 const settingSwitch = DashboardPageDef.fragment((h, options: {
-  /** Names the label's id within the component. */
   readonly name: string
   readonly label: string
   readonly description: string
@@ -72,7 +69,6 @@ const settingSwitch = DashboardPageDef.fragment((h, options: {
   )
 })
 
-/** Moves the Poll one place up or down the order. */
 const moveButton = DashboardPageDef.fragment((
   h,
   { busy, from, iconName, pollIds, presentationId, text, to }: {
@@ -99,7 +95,6 @@ const moveButton = DashboardPageDef.fragment((
     .children(icon(h, iconName).class("size-3.5"))
 )
 
-/** Closes the Active Poll, or activates (reopens) any other. */
 const statusButton = DashboardPageDef.fragment((
   h,
   { busy, poll, status }: {
@@ -130,7 +125,6 @@ const statusButton = DashboardPageDef.fragment((
   }
 })
 
-/** One destructive action in the danger zone, asking to confirm first. */
 const dangerAction = DashboardPageDef.fragment((
   h,
   { busy, confirmation, detail, text, title }: {
@@ -235,7 +229,6 @@ const multipleChoiceBody = DashboardPageDef.fragment((
   )
 })
 
-/** Bars for Multiple Choice, sized words for a Word Cloud, or a note while results are hidden. */
 const resultsBody = DashboardPageDef.fragment((
   h,
   results: ResultsSnapshot
@@ -256,7 +249,6 @@ const resultsBody = DashboardPageDef.fragment((
   }
 })
 
-/** The Poll's place in the order, question, badges and the actions it allows. */
 const inspectorHeader = DashboardPageDef.fragment((
   h,
   { busy, count, poll, presentation, status }: {
@@ -349,7 +341,6 @@ const inspectorHeader = DashboardPageDef.fragment((
   )
 })
 
-/** How many have responded, and the results as they come in. */
 const liveResults = DashboardPageDef.fragment((
   h,
   { count, maybeResults, status }: {
@@ -385,7 +376,6 @@ const liveResults = DashboardPageDef.fragment((
     )
 )
 
-/** Hiding the results from the audience, and revealing them. */
 const audienceVisibility = DashboardPageDef.fragment((
   h,
   { busy, poll }: { readonly poll: Poll; readonly busy: boolean }
@@ -429,7 +419,6 @@ const audienceVisibility = DashboardPageDef.fragment((
   )
 )
 
-/** Clearing the Poll's Responses and deleting it, each confirmed first. */
 const dangerZone = DashboardPageDef.fragment((
   h,
   { busy, count, poll }: {
@@ -474,17 +463,12 @@ const dangerZone = DashboardPageDef.fragment((
     )
 )
 
-/**
- * The selected Poll in full: live results, Hidden Results, its place in the
- * order and the destructive actions.
- */
 export const pollInspector = DashboardPageDef.fragment((
   h,
   { busy, live, poll, presentation }: {
     readonly presentation: Presentation
     readonly poll: Poll
     readonly live: LiveSnapshots
-    /** True while an action runs: the controls are disabled. */
     readonly busy: boolean
   }
 ) => {

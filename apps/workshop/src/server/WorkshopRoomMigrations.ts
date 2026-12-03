@@ -1,9 +1,4 @@
-/**
- * The Workshop room schema, migrated by `effect/sql/Migrator` when the room
- * service starts. Kept in code (not `.sql` files) so the Durable Object bundle
- * needs no file system. Add new migrations with the next number; never edit
- * one that has shipped.
- */
+// In code, not `.sql` files, so the Durable Object bundle needs no file system.
 import { Effect } from "effect"
 import { SqlClient } from "effect/sql"
 
@@ -39,10 +34,8 @@ export const migrations = {
   }),
   "0002_live_polls_and_responses": Effect.gen(function*() {
     const sql = yield* SqlClient.SqlClient
-    // Goes up with every change to a Poll's status or Responses.
     yield* sql`ALTER TABLE polls ADD COLUMN revision INTEGER NOT NULL DEFAULT 0`
     yield* sql`CREATE UNIQUE INDEX polls_one_active ON polls (status) WHERE status = 'active'`
-    // One Response per Participant per Poll: `option_id` for Multiple Choice, `text` for Word Cloud.
     yield* sql`
       CREATE TABLE responses (
         poll_id INTEGER NOT NULL REFERENCES polls (id) ON DELETE CASCADE,
@@ -56,8 +49,6 @@ export const migrations = {
   }),
   "0003_workshop_revision": Effect.gen(function*() {
     const sql = yield* SqlClient.SqlClient
-    // One counter for the whole Workshop. Every change takes the next value,
-    // and a changed Poll's revision is set to it, so revisions only go up.
     yield* sql`
       CREATE TABLE workshop_revision (
         id INTEGER PRIMARY KEY CHECK (id = 1),
@@ -73,7 +64,6 @@ export const migrations = {
   }),
   "0005_hidden_entries": Effect.gen(function*() {
     const sql = yield* SqlClient.SqlClient
-    // Word Cloud entries a Facilitator hid, by normalised text, per Poll.
     yield* sql`
       CREATE TABLE hidden_entries (
         poll_id INTEGER NOT NULL REFERENCES polls (id) ON DELETE CASCADE,
@@ -84,8 +74,7 @@ export const migrations = {
   }),
   "0006_removed_participants": Effect.gen(function*() {
     const sql = yield* SqlClient.SqlClient
-    // Participants a Facilitator removed. Their cookies stay valid until they
-    // expire, so Responses are checked against this table instead.
+    // Removed Participants' cookies stay valid until they expire.
     yield* sql`
       CREATE TABLE removed_participants (
         participant_id TEXT PRIMARY KEY,
@@ -95,9 +84,6 @@ export const migrations = {
   }),
   "0007_join_code": Effect.gen(function*() {
     const sql = yield* SqlClient.SqlClient
-    // The one Join Code. `version` goes up each time a Facilitator changes it;
-    // Participant cookies carry the version they joined with. The room service
-    // inserts the starting code (`JOIN_CODE`) when the row is missing.
     yield* sql`
       CREATE TABLE join_code (
         id INTEGER PRIMARY KEY CHECK (id = 1),

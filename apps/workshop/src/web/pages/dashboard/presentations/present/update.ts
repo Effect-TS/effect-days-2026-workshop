@@ -14,7 +14,6 @@ import {
   type PresenterPageUpdate
 } from "./definition.ts"
 
-/** The Active Poll's results in the newest Presenter snapshot. */
 const activePoll = (
   presenter: AsyncResult.AsyncResult<
     Option.Option<PresenterSnapshot>,
@@ -25,11 +24,9 @@ const activePoll = (
     Option.flatMapNullishOr((snapshot) => snapshot.activePoll)
   )
 
-/** An action starts: the last one's failure no longer applies. */
 const startedAction = ($: PresenterPageUpdate) =>
   $.evolve({ maybeFailure: Option.none() })
 
-/** Steps to the Poll after or before the one on screen, or the one last shown. */
 const stepped = PresenterPageDef.update(($, message) => {
   const direction: PresenterDirection =
     PresenterPageMessage.is("PressedNext")(message) ? "next" : "previous"

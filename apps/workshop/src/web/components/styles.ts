@@ -1,8 +1,3 @@
-/**
- * Class strings for the controls every page shares, so a button or badge
- * looks the same wherever it's drawn. Compose them with `.class(...)`.
- */
-
 export type ButtonVariant = "primary" | "outline" | "ghost" | "danger"
 export type ButtonSize = "sm" | "md" | "icon" | "iconSm"
 
@@ -30,7 +25,6 @@ export const button = (
   size: ButtonSize = "md"
 ) => `${buttonBase} ${buttonVariants[variant]} ${buttonSizes[size]}`
 
-/** A small outlined label, such as a Poll's kind. */
 export const badge =
   "inline-flex h-[22px] items-center gap-1.5 whitespace-nowrap rounded-sm border border-border-strong px-1.5 text-[11.5px] font-medium text-muted-foreground"
 

@@ -9,7 +9,6 @@ export const ResultsPageProps = Schema.Struct({ pollId: PollId })
 export type ResultsPageProps = typeof ResultsPageProps.Type
 
 export const ResultsPageModel = Schema.Struct({
-  /** Why the last Poll action failed, shown until the next one starts. */
   maybeFailure: Schema.Option(ActionFailure)
 })
 export type ResultsPageModel = typeof ResultsPageModel.Type
@@ -36,7 +35,6 @@ export const ResultsPageDef = Html.component({
   }
 })
 
-/** `$` in the page's update handlers, for the update helpers they compose. */
 export type ResultsPageUpdate = Component.Update<
   ResultsPageModel,
   ResultsPageMessage,

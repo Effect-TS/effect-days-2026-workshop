@@ -6,7 +6,6 @@ import { Effect } from "effect"
 import { Command } from "effect/ui"
 import { EmbedKeysPageMessage } from "./definition.ts"
 
-/** Creates an Embed Key. The server returns its plain secret only this once. */
 export class CreateEmbedKey
   extends Command.Service<CreateEmbedKey>()("embed-keys/CreateEmbedKey", {
     args: {},
@@ -32,7 +31,6 @@ export class CreateEmbedKey
   )
 }
 
-/** Revokes an Embed Key. A success needs nothing more: the key list refetches. */
 export class RevokeEmbedKey
   extends Command.Service<RevokeEmbedKey>()("embed-keys/RevokeEmbedKey", {
     args: { embedKeyId: EmbedKeyId },

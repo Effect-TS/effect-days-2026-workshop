@@ -1,10 +1,6 @@
 <!--
-  <JoinQr />
-
-  Shows the Workshop's live join QR code in a Slidev slide, reading the Join
-  Code with the Embed Key entered on the setup slide (`<WorkshopSetup>`). In
-  overview, preview, or print/PDF mode, or without a key, the Join Code is
-  never loaded: only the app's host shows, so a published deck can't leak it.
+  Without a key, or in overview, preview or print mode, the Join Code is never
+  loaded, so a published deck can't leak it.
 -->
 <script setup lang="ts">
 import {

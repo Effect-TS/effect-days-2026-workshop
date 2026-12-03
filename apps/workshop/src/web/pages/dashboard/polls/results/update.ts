@@ -3,7 +3,6 @@ import { Option } from "effect"
 import { reportFailure } from "./commands.ts"
 import { ResultsPageDef, type ResultsPageUpdate } from "./definition.ts"
 
-/** A Poll action starts: the last one's failure no longer applies. */
 const startedAction = ($: ResultsPageUpdate) =>
   $.evolve({ maybeFailure: Option.none() })
 

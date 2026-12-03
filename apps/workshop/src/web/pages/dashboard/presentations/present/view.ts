@@ -47,7 +47,6 @@ const joinScreen = PresenterPageDef.fragment((h, joinCode: string) => {
   )
 })
 
-/** The Active Poll's question and its results, live. */
 const pollScreen = PresenterPageDef.fragment((h, poll: ResultsSnapshot) =>
   h.div.class("presenter-poll").children(
     h.h1.class("presenter-question").children(poll.question),

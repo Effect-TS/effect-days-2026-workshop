@@ -3,13 +3,6 @@ import { ApiClient, following, LiveStream, ParticipantWrites } from "#services"
 import { Effect, Option, Stream } from "effect"
 import { Query } from "effect/ui"
 
-/**
- * The Participant View's state, following the live stream: fetched over
- * HTTP first (so a load failure or a missing cookie shows at once), then
- * every newer snapshot the server pushes, each with the snapshot `Respond`
- * got back laid over older ones (see `ParticipantWrites`). `Respond` patches
- * it optimistically.
- */
 export class LiveParticipant
   extends Query.StreamService<LiveParticipant>()("workshop/LiveParticipant", {
     args: {},

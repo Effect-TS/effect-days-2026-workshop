@@ -8,11 +8,6 @@ import { makeApp, TEST_JOIN_CODE } from "../../../../test/TestApp.ts"
 import { JoinWithCode, Respond } from "./commands.ts"
 import { ParticipantPageMessage } from "./definition.ts"
 
-/**
- * The page's Commands as the page provides them, over the real API in-process
- * (`test/TestApp.ts`) instead of the network: one device, with its own
- * cookies. Also returns a Facilitator's client, to set up Polls.
- */
 const participantDevice = Effect.gen(function*() {
   const app = yield* makeApp
   const { facilitator } = yield* app.makeFacilitatorClient()
@@ -30,7 +25,6 @@ const participantDevice = Effect.gen(function*() {
   return { facilitator, provide: Effect.provide(context) }
 })
 
-/** A Presentation with one Poll of each kind. */
 const seed = Effect.fnUntraced(
   function*(
     facilitator: Effect.Success<typeof participantDevice>["facilitator"]
@@ -102,7 +96,6 @@ describe("Respond", () => {
       const { choice, words } = yield* seed(facilitator)
       yield* provide(JoinWithCode.make({ joinCode: TEST_JOIN_CODE }).effect)
 
-      // Not active yet.
       const notActive = yield* provide(
         Effect.flip(
           Respond.make({

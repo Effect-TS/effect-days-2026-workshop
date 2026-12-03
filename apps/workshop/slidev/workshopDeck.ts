@@ -1,23 +1,7 @@
-/**
- * The deck's connection to the Workshop app, shared by `<WorkshopSetup>`,
- * `<LivePoll>` and `<JoinQr>` (ADR 0005).
- *
- * The app's URL comes from the deck's headmatter (`workshopApp:`). The Embed
- * Key and the chosen Presentation are entered once, on the setup slide, and
- * kept in this browser's localStorage per app origin, never in the deck
- * source. The presenter and audience windows share them through `storage`
- * events.
- *
- * The deck talks to the app's API directly; there are no iframes. The Embed
- * control endpoints (`/api/embed/*`) take the Embed Key as a bearer token, and
- * a Poll's live results stream (`/api/live/polls/:pollId`) is public. Both
- * answer CORS requests from any origin.
- */
 import { configs } from "@slidev/client"
 import { ref, shallowRef } from "vue"
 import { type DeckPresentation, decodePresentations } from "./deckPolls"
 
-/** The app's origin from `workshopApp:` in the headmatter, or null when it is missing or not a URL. */
 export const appOrigin: string | null = originOf(
   Reflect.get(configs, "workshopApp")
 )
@@ -29,16 +13,13 @@ export const embedKey = ref<string | null>(read(keyStorage))
 export const presentationId = ref<number | null>(
   toId(read(presentationStorage))
 )
-/** Every Presentation the Embed Key can see, or null before the first load. */
 export const presentations = shallowRef<ReadonlyArray<DeckPresentation> | null>(
   null
 )
-/** Why the last load failed, or null. */
 export const loadError = ref<string | null>(null)
 
 let loading: Promise<void> | null = null
 
-/** Reads the Presentations again. Concurrent calls share one request. */
 export function loadPresentations(): Promise<void> {
   if (appOrigin === null || embedKey.value === null) return Promise.resolve()
 
@@ -82,17 +63,14 @@ if (typeof window !== "undefined") {
   })
 }
 
-/** Where `<LivePoll>` follows a Poll's live results (Server-Sent Events, see `deckResults.ts`). */
 export function pollStreamUrl(origin: string, pollId: number): string {
   return `${origin}/api/live/polls/${pollId}`
 }
 
-/** The URL behind the join QR code, as the app builds it. */
 export function joinUrl(origin: string, joinCode: string): string {
   return `${origin}/join?code=${encodeURIComponent(joinCode)}`
 }
 
-/** Makes the Poll the Active Poll. Idempotent. Resolves to why it failed, or null. */
 export async function activatePoll(pollId: number): Promise<string | null> {
   const response = await callEmbed(`/polls/${pollId}/activate`, "POST")
   if (typeof response === "string") return response
@@ -104,7 +82,6 @@ export async function activatePoll(pollId: number): Promise<string | null> {
     : `The Poll couldn't be activated (HTTP ${response.status}).`
 }
 
-/** The Workshop's current Join Code, or why it couldn't be read. */
 export async function loadJoinCode(): Promise<
   { readonly joinCode: string } | { readonly error: string }
 > {
@@ -124,11 +101,6 @@ export async function loadJoinCode(): Promise<
     : { error: "The Workshop app answered with something unexpected." }
 }
 
-// -----------------------------------------------------------------------------
-// Helpers
-// -----------------------------------------------------------------------------
-
-/** Calls an Embed control endpoint with the Embed Key. Resolves to the response, or why there is none. */
 async function callEmbed(
   path: string,
   method: "GET" | "POST"

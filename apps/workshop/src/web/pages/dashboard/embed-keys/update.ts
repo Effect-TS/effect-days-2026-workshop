@@ -9,11 +9,9 @@ import {
   type EmbedKeysPageUpdate
 } from "./definition.ts"
 
-/** An action starts: the last one's failure no longer applies. */
 const startedAction = ($: EmbedKeysPageUpdate) =>
   $.evolve({ maybeFailure: Option.none() })
 
-/** An action failed: say why until the next one starts. */
 const failedAction = ($: EmbedKeysPageUpdate, failure: ActionFailure) =>
   $.evolve({ maybeFailure: Option.some(failure) })
 

@@ -9,11 +9,6 @@ import { button } from "./styles.ts"
 
 export type ShellSection = "presentations" | "participants" | "embedKeys"
 
-/**
- * The Facilitator pages' frame: a sidebar with the app's sections and every
- * Presentation, a top bar with breadcrumbs and the page's actions, and the
- * page itself filling the rest of the window.
- */
 export const appShell = <
   M,
   C extends View.Children<M>,
@@ -22,13 +17,10 @@ export const appShell = <
   h: Html.H<M>,
   options: {
     readonly section: ShellSection
-    /** None while loading or when the list couldn't be fetched. */
     readonly maybePresentations: Option.Option<ReadonlyArray<Presentation>>
     readonly maybeCurrentPresentationId: Option.Option<PresentationId>
-    /** The current page last, e.g. `["Presentations", "Workshop"]`. */
     readonly crumbs: ReadonlyArray<string>
     readonly onToggleTheme: M
-    /** Without it, the sidebar's "New Presentation" button goes to the Dashboard with its dialog open. */
     readonly onNewPresentation?: M | undefined
     readonly actions?: A
     readonly children: C

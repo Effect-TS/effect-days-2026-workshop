@@ -28,7 +28,6 @@ const INVALID_LINK =
 const SIGNED_OUT =
   "The Join Code has changed. Scan the QR code on the screen again."
 
-/** True when the Participant has answered the Active Poll and isn't changing their answer: the page shows results. */
 const showsResults = (
   { poll, snapshot }: {
     readonly poll: ParticipantPoll
@@ -39,11 +38,6 @@ const showsResults = (
   snapshot.response?.pollId === poll.id &&
   !Option.contains(model.maybeEditing, poll.id)
 
-/**
- * One of a Poll's options: the kit's `Toggle`, pressed while it's the
- * Participant's answer. Pressing it sends `onPress` either way, so pressing
- * the answer again sends it again.
- */
 const choiceToggle = ParticipantPageDef.fragment((
   h,
   { onPress, pressed }: {
@@ -57,17 +51,11 @@ const choiceToggle = ParticipantPageDef.fragment((
   }).class("answer-option")
 )
 
-/**
- * A text input named by a visually hidden label: the kit's `Field` and
- * `Input`. The input sits in its container's layout on its own, styled by
- * the container (`.entry-form input`).
- */
 const cardTextField = ParticipantPageDef.fragment((h, options: {
   readonly key: string
   readonly label: string
   readonly value: string
   readonly onUpdate: (value: string) => ParticipantPageMessage
-  /** The caller's `h.input`, with its own attributes. */
   readonly element: InputElement<ParticipantPageMessage>
 }) =>
   Field(h, {
@@ -189,7 +177,6 @@ const entryForm = ParticipantPageDef.fragment((h, { model, poll, snapshot }: {
   )
 })
 
-/** The Poll's results, with a note while they're hidden. */
 const answerResults = ParticipantPageDef.fragment((
   h,
   results: ResultsSnapshot
@@ -269,7 +256,6 @@ const participantView = ParticipantPageDef.fragment((h, { model, view }: {
 )
 
 export const view = ParticipantPageDef.view((h, model) => {
-  // Once this device isn't a Participant, a Response's error is moot.
   const refused = JoinAttempt.is("Refused")(model.join)
   const joined = !refused &&
     Option.isSome(

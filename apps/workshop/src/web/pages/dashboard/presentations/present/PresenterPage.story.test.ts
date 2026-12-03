@@ -22,10 +22,8 @@ import { PresenterPageNoDeps } from "./PresenterPage.ts"
 
 const offline = ActionFailure.Refused({ message: "You are offline" })
 
-/** The document's keydown listener, which holds the Presenter's shortcuts. */
 const keys = "effect/ui/html/document:\"keydown\""
 
-/** The Presenter View with `snapshot` live: the join screen unless it has an Active Poll. */
 const presenting = Effect.fnUntraced(
   function*(snapshot: PresenterSnapshot = presenter()) {
     const s = yield* Story.make(PresenterPageNoDeps, { presentationId })
@@ -62,7 +60,6 @@ describe("PresenterPage", () => {
     it.effect("step from the Poll on screen, and stop at either end", () =>
       Effect.gen(function*() {
         const s = yield* presenting(presenter({ activePoll: results() }))
-        // The live snapshot showed the first Poll.
         assert.deepStrictEqual(s.model.maybeLastShown, Option.some(favouriteId))
 
         s.subscription(keys, PresenterPageMessage.PressedPrevious())

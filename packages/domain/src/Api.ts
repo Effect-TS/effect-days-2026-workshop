@@ -1,7 +1,3 @@
-/**
- * The HTTP API definition, shared by the server, the browser frontend and the
- * test harness. Groups are split by caller.
- */
 import { Schema } from "effect"
 import {
   HttpApi,
@@ -238,12 +234,6 @@ export class FacilitatorApi extends HttpApiGroup.make("facilitator")
   .prefix("/api/facilitator")
 {}
 
-/**
- * Joining needs no Participant cookie (it sets one); every other Participant
- * endpoint is guarded by `ParticipantAuthorization`. Those endpoints also
- * answer `Unauthorized` themselves when the cookie is for an earlier Join
- * Code, which only the Workshop's state can tell.
- */
 export class ParticipantApi extends HttpApiGroup.make("participant")
   .add(
     HttpApiEndpoint.post("join", "/join", {
@@ -274,7 +264,6 @@ export class ParticipantApi extends HttpApiGroup.make("participant")
   .prefix("/api/participant")
 {}
 
-/** Public: anyone may read a Poll's results. */
 export class ResultsApi extends HttpApiGroup.make("results")
   .add(
     HttpApiEndpoint.get("getResults", "/polls/:pollId", {
@@ -287,10 +276,8 @@ export class ResultsApi extends HttpApiGroup.make("results")
 {}
 
 /**
- * Embed control: a Slidev deck lists the Presentations to bind to, reads the
- * Join Code, and activates or closes a Poll, with an Embed Key as a bearer
- * token. These endpoints answer CORS requests from any
- * origin: the Embed Key is the only credential, never a cookie.
+ * Answers CORS requests from any origin: safe only because the Embed Key
+ * bearer token is the credential, never a cookie.
  */
 export class EmbedApi extends HttpApiGroup.make("embed")
   .add(
@@ -321,12 +308,6 @@ export class EmbedApi extends HttpApiGroup.make("embed")
   .prefix(EMBED_API_PREFIX)
 {}
 
-/**
- * Live updates as Server-Sent Events, one stream per role. Each stream starts
- * with the current snapshot and then sends a new one after each relevant
- * change. Auth and not-found are answered with a plain error response before
- * any stream starts.
- */
 export class LiveApi extends HttpApiGroup.make("live")
   .add(
     HttpApiEndpoint.get("participant", "/participant", {
@@ -334,7 +315,6 @@ export class LiveApi extends HttpApiGroup.make("live")
         data: ParticipantLiveMessage,
         keepAlive: LIVE_KEEP_ALIVE
       }),
-      // Also when the Join Code changed since the Participant joined.
       error: HttpApiError.Unauthorized
     }).middleware(ParticipantAuthorization)
   )

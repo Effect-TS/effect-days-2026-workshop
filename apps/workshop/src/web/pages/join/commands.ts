@@ -16,10 +16,6 @@ import { Command } from "effect/ui"
 import { evolve } from "effect/ui/UiStruct"
 import { ParticipantPageMessage } from "./definition.ts"
 
-/**
- * Joins with `joinCode`, setting the Participant cookie. The `web.join` span
- * records why joining failed as `workshop.outcome`, never the code.
- */
 export class JoinWithCode
   extends Command.Service<JoinWithCode>()("join/JoinWithCode", {
     args: { joinCode: Schema.String },
@@ -43,20 +39,11 @@ export class JoinWithCode
   )
 }
 
-/**
- * Sets the Participant's Response to the Active Poll, failing with why it
- * didn't count. The new Response shows at once: an optimistic patch of
- * {@link LiveParticipant}, dropped if the server refuses it. Runs queue, so
- * quick changes of mind reach the server in the order they were made, and
- * the last one shows. Nothing is invalidated: the live stream brings the
- * server's snapshot, and `ParticipantWrites` covers it until then. The
- * Poll's results count the new Response at once too: `ResultsWrites` lays it
- * over {@link LiveResults} until the server's results count it.
- */
 export class Respond extends Command.Service<Respond>()("join/Respond", {
   args: { pollId: PollId, response: ResponseInput },
   success: ParticipantSnapshot,
   error: ActionFailure,
+  // Queued, so quick changes of mind reach the server in order.
   mode: "queue",
   optimistic: ({ pollId, response }) => [
     LiveParticipant.patch(
@@ -104,7 +91,6 @@ export class Respond extends Command.Service<Respond>()("join/Respond", {
   )
 }
 
-/** Runs {@link Respond}, reporting back for `pollId`. */
 export const respond = (
   { pollId, response }: {
     readonly pollId: PollId

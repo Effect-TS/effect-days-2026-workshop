@@ -1,5 +1,4 @@
 <template>
-  <!-- Official Effect combination mark, effect.website/assets/effect-logo. -->
   <svg
     class="effect-logo"
     viewBox="0 0 583 160"

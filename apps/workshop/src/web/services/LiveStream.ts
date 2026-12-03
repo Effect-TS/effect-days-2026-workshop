@@ -1,37 +1,3 @@
-/**
- * The browser side of live updates: one Server-Sent Events stream per live
- * resource (a Poll's results, a Presentation, this Participant), read through the typed `HttpApiClient` (`client.live.*`), that keeps itself
- * connected and emits every snapshot the server pushes.
- *
- * A stream is an ordinary `fetch`, so it carries the same cookies and headers
- * (`traceparent`, the stand-in Facilitator header) as every other request.
- * The server sends a keep-alive comment while it's quiet, so an idle stream
- * stays open without pings.
- *
- * A connection can also die without any error reaching the page: a hidden
- * tab that the browser froze or throttled, a laptop that slept, a network
- * change. The keep-alive comments never reach this code (the client drops
- * them), so such a stream would wait forever. Instead, a page that comes back
- * into view after `RESYNC_AFTER_HIDDEN_MS` hidden drops its streams and reconnects:
- * each new connection starts with the current snapshot.
- *
- * After any drop (a redeploy ends every stream, a network error, a refusal)
- * it reconnects with jittered exponential backoff, reset by the first
- * snapshot of the new connection. The one exception: a Participant's stream
- * that is refused as `Unauthorized` (the Join Code changed, or the cookie
- * expired) ends, since reconnecting can't help until they join again.
- *
- * The stream queries (`LiveResults`, `LivePresenter`, `LiveParticipant`)
- * start from a snapshot fetched over HTTP and follow with {@link following},
- * which drops a snapshot no newer than the last: after a reconnect one can
- * arrive older than the one fetched.
- *
- * Tracing: each connection attempt is a root `web.LiveStream.connect` span;
- * its request's client span sends the `traceparent` header, so the server
- * continues the trace. Each snapshot is a short `web.LiveStream.received`
- * span linked to the server span that pushed it. Reconnects count in
- * `workshop.web.live.reconnects`, by role.
- */
 import type {
   LiveMessage,
   ParticipantSnapshot,
@@ -60,14 +26,8 @@ import { Attr, failureTag, withOutcome } from "./Spans.ts"
 export class LiveStream extends Context.Service<
   LiveStream,
   {
-    /**
-     * This Participant's snapshots, across reconnects. Ends when the server
-     * refuses the Participant (the Join Code changed, or the cookie expired).
-     */
     readonly participant: Stream.Stream<ParticipantSnapshot>
-    /** A Poll's results, across reconnects. Never ends. */
     readonly poll: (pollId: PollId) => Stream.Stream<ResultsSnapshot>
-    /** A Presentation's Presenter snapshots, across reconnects. Never ends. */
     readonly presentation: (
       presentationId: PresentationId
     ) => Stream.Stream<PresenterSnapshot>
@@ -94,12 +54,11 @@ export class LiveStream extends Context.Service<
   )
 }
 
-/** A snapshot that carries the Workshop revision it was taken at. */
 export interface Revisioned {
   readonly revision: number
 }
 
-/** `first`, then each snapshot of `live` newer than the last one emitted: a reconnect can replay older ones. */
+/** A reconnect can replay snapshots older than the last one emitted. */
 export const following = <A extends Revisioned>(
   first: A,
   live: Stream.Stream<A>
@@ -117,16 +76,10 @@ export const following = <A extends Revisioned>(
     )
   )
 
-// -----------------------------------------------------------------------------
-// Helpers
-// -----------------------------------------------------------------------------
-
 type LiveRole = "participant" | "poll" | "presentation"
 
-/** From this many drops in a row without a snapshot, each reconnect logs a warning. */
 const WARN_AFTER_ATTEMPTS = 3
 
-/** "Full jitter" exponential backoff from half a second, capped at 15 seconds. */
 const backoff = Schedule.min([
   Schedule.exponential("500 millis"),
   Schedule.spaced("15 seconds")
@@ -134,19 +87,18 @@ const backoff = Schedule.min([
   Schedule.jittered
 )
 
-/** The server ended the stream cleanly (a redeploy): reconnect like after any other drop. */
+/** A redeploy ends every stream cleanly. */
 class LiveStreamEnded extends Data.TaggedError("LiveStreamEnded") {}
 
-/** The page came back into view after a while hidden: the connection may have died silently, so reconnect. */
+/**
+ * A frozen tab or a sleeping laptop can kill a connection without an error,
+ * and the client drops the server's keep-alive comments, so nothing would
+ * notice: a page back in view reconnects instead.
+ */
 class LiveStreamResync extends Data.TaggedError("LiveStreamResync") {}
 
-/** How long a page must stay hidden before coming back into view reconnects its streams. */
 const RESYNC_AFTER_HIDDEN_MS = 5_000
 
-/**
- * Fails with `LiveStreamResync` once the page is visible again after being
- * hidden for at least `RESYNC_AFTER_HIDDEN_MS`. Never completes outside a browser.
- */
 const resyncOnReturn: Effect.Effect<never, LiveStreamResync> = Clock.clockWith((
   clock
 ) =>
@@ -194,7 +146,6 @@ const reconnects = Metric.counter("workshop.web.live.reconnects", {
   incremental: true
 })
 
-/** Every snapshot `open` streams, reconnecting after each drop, unless the failure matches `endWhen`. */
 function follow<M extends LiveMessage, E, E2>(
   role: LiveRole,
   open: Effect.Effect<Stream.Stream<M, E>, E2>,
@@ -262,7 +213,6 @@ function follow<M extends LiveMessage, E, E2>(
   })
 }
 
-/** A link to the server span that pushed a message, from its W3C `traceparent`. */
 function senderLinks(
   traceparent: string | undefined
 ): ReadonlyArray<Tracer.SpanLink> {

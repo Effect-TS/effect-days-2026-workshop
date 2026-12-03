@@ -1,27 +1,13 @@
-/**
- * A Poll's live results as a Slidev deck reads them (ADR 0005).
- *
- * `<LivePoll>` follows `GET /api/live/polls/:pollId`, the public Server-Sent
- * Events stream the Dashboard's results page also reads. Each `message` event
- * carries `{ "_tag": "ResultsSnapshot", "snapshot": … }` as JSON: the Poll's
- * full results, starting with the current ones on every (re)connect. Keep the
- * snapshot with the highest `revision`.
- *
- * This file has no imports so it can be copied into a deck next to
- * `LivePoll.vue`.
- */
+// No imports, so it can be copied into a deck next to `LivePoll.vue`.
 
-/** A Poll's results, keeping only what the deck shows. */
 export interface DeckResults {
   readonly pollId: number
   readonly kind: "multipleChoice" | "wordCloud"
   readonly question: string
-  /** True while Hidden Results are on and not yet revealed: only `total` is sent. */
   readonly hidden: boolean
   readonly options: ReadonlyArray<
     { readonly label: string; readonly count: number }
   >
-  /** Most given first. */
   readonly entries: ReadonlyArray<
     { readonly text: string; readonly count: number }
   >
@@ -29,26 +15,20 @@ export interface DeckResults {
   readonly revision: number
 }
 
-/** One Multiple Choice option as a filled row. */
 export interface ResultRow {
-  /** "A", "B", … */
   readonly key: string
   readonly label: string
   readonly count: number
-  /** Whole percent of every Response. */
   readonly share: number
-  /** One of the most chosen options (every one, when tied), once anyone has answered. */
   readonly leading: boolean
 }
 
-/** One Word Cloud entry, sized in `em` by how often it was given. */
 export interface CloudWord {
   readonly text: string
   readonly count: number
   readonly size: number
 }
 
-/** The results in one SSE `message` event's data, or null when it isn't a results snapshot. */
 export function decodeResultsMessage(data: unknown): DeckResults | null {
   let body: unknown
   try {
@@ -60,7 +40,7 @@ export function decodeResultsMessage(data: unknown): DeckResults | null {
   return decodeResults(body.snapshot)
 }
 
-/** Whether `next` should replace `current`: snapshots after a reconnect can arrive older than the one shown. */
+/** Snapshots after a reconnect can arrive older than the one shown. */
 export function isNewer(
   next: DeckResults,
   current: DeckResults | null
@@ -69,7 +49,6 @@ export function isNewer(
     next.revision >= current.revision
 }
 
-/** The Multiple Choice options as rows, in the Poll's order. */
 export function resultRows(results: DeckResults): ReadonlyArray<ResultRow> {
   const top = Math.max(0, ...results.options.map((option) => option.count))
   return results.options.map((option, index) => ({
@@ -81,7 +60,6 @@ export function resultRows(results: DeckResults): ReadonlyArray<ResultRow> {
   }))
 }
 
-/** The Word Cloud entries, sized by count, with the most given in the middle. */
 export function cloudWords(results: DeckResults): ReadonlyArray<CloudWord> {
   const most = Math.max(1, ...results.entries.map((entry) => entry.count))
   const left: Array<CloudWord> = []
@@ -96,16 +74,10 @@ export function cloudWords(results: DeckResults): ReadonlyArray<CloudWord> {
   return [...left.reverse(), ...right]
 }
 
-/** "1 Response", "12 Responses". */
 export function responsesLabel(total: number): string {
   return `${total} ${total === 1 ? "Response" : "Responses"}`
 }
 
-// -----------------------------------------------------------------------------
-// Helpers
-// -----------------------------------------------------------------------------
-
-/** Font sizes (in `em`) of the least and most given Word Cloud entries. */
 const MIN_SIZE = 1
 const MAX_SIZE = 3.5
 

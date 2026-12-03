@@ -312,7 +312,6 @@ describe("Live updates", () => {
       )
       const stream = yield* viewer.live.poll({ params: { pollId: poll.id } })
 
-      // Reading only the first snapshot closes the stream, as a page navigating away does.
       const [first] = yield* Stream.runCollect(Stream.take(stream, 1))
       yield* TestApp.delivered
       yield* facilitator.activatePoll({ params: { pollId: poll.id } })

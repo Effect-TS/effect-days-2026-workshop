@@ -1,12 +1,3 @@
-/**
- * Embed Keys (ADR 0005): revocable secrets that let an Embed activate or
- * close its Poll. Only a SHA-256 hash of each secret is stored; the plain
- * secret is returned once, at creation. A key expires 24 hours after it was
- * created, checked with the Effect clock.
- *
- * It keeps its own table and migrations (in a separate migrations table) on
- * the same `SqlClient` as the Workshop room service.
- */
 import {
   CreatedEmbedKey,
   EmbedKey,
@@ -34,19 +25,11 @@ export const EMBED_KEY_LIFETIME = Duration.hours(24)
 export class EmbedKeys extends Context.Service<
   EmbedKeys,
   {
-    /** Creates a key that lasts {@link EMBED_KEY_LIFETIME}. The plain secret is only in this result. */
     readonly create: Effect.Effect<CreatedEmbedKey>
-    /** Every key, newest first, including expired and revoked ones. */
     readonly list: Effect.Effect<ReadonlyArray<EmbedKey>>
-    /** Stops a key working at once. Revoking a revoked key changes nothing. */
     readonly revoke: (
       id: EmbedKeyId
     ) => Effect.Effect<EmbedKey, EmbedKeyNotFound>
-    /**
-     * The key's id if `secret` is a key that exists, hasn't expired and
-     * hasn't been revoked; otherwise why not (`missing`, `unknown`,
-     * `expired` or `revoked`).
-     */
     readonly verify: (
       secret: string
     ) => Effect.Effect<Result.Result<EmbedKeyId, Auth.AuthReason>>
@@ -165,10 +148,6 @@ export const make = Effect.gen(function*() {
 export const EmbedKeysLayer = Layer.effect(EmbedKeys, make).pipe(
   Layer.provide([Digest.layerWebCrypto, SecureRandom.layerWebCrypto])
 )
-
-// -----------------------------------------------------------------------------
-// Helpers
-// -----------------------------------------------------------------------------
 
 const encoder = new TextEncoder()
 

@@ -1,30 +1,3 @@
-/**
- * Live updates (ADR 0003): one stream of snapshots per open page, for its role.
- *
- * - a Participant: their own Participant snapshot
- * - a Poll's results view (Dashboard results page, a Slidev deck): the Poll's results
- * - a Presentation's Presenter View: its Presenter snapshot
- *
- * A stream starts with the role's current snapshot and then gets a new one
- * after each relevant change. Changes (from `WorkshopRoom.onChange`) are
- * collected over `BATCH_WINDOW`, then each affected snapshot is read once and
- * pushed to every stream that wants it. Participant streams only hear about
- * the Active Poll and their own Response.
- *
- * Changing the Join Code ends every Participant stream at once (not batched):
- * the browser reconnects, is refused, and asks the Participant to join again.
- *
- * The hub lives where the Workshop's state does: inside `WorkshopObject`,
- * which serves these streams over Durable Object RPC, and in-process in the
- * tests. The Worker's `LiveStreams` (`WorkshopObjectClient.ts`) forwards to it.
- *
- * The first change of a batch schedules the flush from the request that made
- * it (`schedule`, the object's `waitUntil`), so the flush runs with that
- * request's telemetry exporters and keeps its event open until it is done.
- * The `LiveStreams.flush` span starts a trace of its own, linked to the span
- * of every change in the batch, and every message it pushes carries its
- * `traceparent`.
- */
 import {
   type JoinCodeChanged,
   type Participant,
@@ -59,37 +32,20 @@ import { identity } from "effect/Function"
 import * as Telemetry from "./Telemetry.ts"
 import { WorkshopChange, WorkshopRoom } from "./WorkshopRoom.ts"
 
-/** How long changes are collected before one round of snapshots goes out. */
 export const BATCH_WINDOW = Duration.millis(150)
 
-/**
- * How many snapshots a slow stream may fall behind before the oldest are
- * dropped. Each snapshot is complete, so only the newest one matters.
- */
+// Sliding is safe: each snapshot is complete, so only the newest matters.
 const STREAM_BUFFER = 8
 
 export class LiveStreams extends Context.Service<
   LiveStreams,
   {
-    /**
-     * A Participant's snapshots, starting with the current one. Fails before
-     * streaming if the Join Code changed since they joined. Ends when the
-     * Join Code changes.
-     */
     readonly participant: (
       participant: Participant
     ) => Effect.Effect<Stream.Stream<ParticipantLiveMessage>, JoinCodeChanged>
-    /**
-     * A Poll's results, starting with the current ones. Fails before
-     * streaming if the Poll doesn't exist. Never ends.
-     */
     readonly poll: (
       pollId: PollId
     ) => Effect.Effect<Stream.Stream<ResultsLiveMessage>, PollNotFound>
-    /**
-     * A Presentation's Presenter snapshots, starting with the current one.
-     * Fails before streaming if the Presentation doesn't exist. Never ends.
-     */
     readonly presentation: (
       presentationId: PresentationId
     ) => Effect.Effect<
@@ -101,19 +57,11 @@ export class LiveStreams extends Context.Service<
 
 export interface LiveStreamsOptions {
   readonly room: WorkshopRoom["Service"]
-  /**
-   * Runs a flush after the current request without holding up its response,
-   * keeping the request's event (and its telemetry exporters) open until it
-   * finishes.
-   */
+  // Keeps the request's event, and its telemetry exporters, open until the
+  // flush finishes.
   readonly schedule: (effect: Effect.Effect<void>) => Effect.Effect<void>
 }
 
-/**
- * Builds the hub and starts listening to the room's changes until the scope
- * closes. `WorkshopObject` builds it with the object's `waitUntil`;
- * {@link LiveStreamsLayer} with a fork into the layer's scope.
- */
 export const make = Effect.fnUntraced(
   function*({ room, schedule }: LiveStreamsOptions) {
     const participants = makeTopic<ParticipantId, ParticipantLiveMessage>()
@@ -121,12 +69,9 @@ export const make = Effect.fnUntraced(
     const presentations = makeTopic<PresentationId, PresenterLiveMessage>()
     const pending = yield* Ref.make(Option.none<Pending>())
 
-    /**
-     * Streams for one role. Opening one checks `read` succeeds now, so a missing
-     * Poll or Presentation is an error response rather than a stream. The
-     * stream itself subscribes first and then reads its first snapshot, so it
-     * misses no change in between.
-     */
+    // Reads once up front so a missing Poll or Presentation is an error
+    // response, not a stream. The stream subscribes before its first read so
+    // it misses no change in between.
     const subscriber = <A, K extends string | number, S, M, E>({
       role,
       keyAttribute,
@@ -158,7 +103,7 @@ export const make = Effect.fnUntraced(
 
               const maybeFirst = yield* Effect.option(read(subject))
               if (Option.isNone(maybeFirst)) {
-                // Deleted (or the Join Code changed) since the check: there is nothing left to follow.
+                // Deleted (or the Join Code changed) since the up-front read.
                 yield* Queue.end(queue)
 
                 return
@@ -193,7 +138,6 @@ export const make = Effect.fnUntraced(
       )
     })
 
-    /** Pushes one round of snapshots for `batch`. A failed snapshot is logged and skipped; the rest still go out. */
     const broadcast = Effect.fnUntraced(function*(batch: Pending) {
       const startedAt = yield* Clock.currentTimeMillis
       const traceparent = yield* Telemetry.currentTraceparent
@@ -217,7 +161,6 @@ export const make = Effect.fnUntraced(
         }
       }
 
-      /** Runs one snapshot read and push; an error or defect is logged and counted, never fatal to the batch. */
       const guarded = <E>(
         what: string,
         attributes: Record<string, unknown>,
@@ -276,7 +219,6 @@ export const make = Effect.fnUntraced(
                 message: resultsMessage(snapshot, traceparent)
               })
             ),
-            // The Poll was deleted in this batch: its results views have nothing new to show.
             Effect.catchTag("PollNotFound", () => Effect.void)
           )
         )
@@ -317,7 +259,8 @@ export const make = Effect.fnUntraced(
 
     const record = Effect.fnUntraced(function*(change: WorkshopChange) {
       if (WorkshopChange.$is("JoinCodeChanged")(change)) {
-        // Every Participant is signed out: end their streams now rather than in the next batch.
+        // End Participant streams now, not in the next batch: the browser
+        // reconnects and is refused.
         for (const queue of participants.all()) {
           Queue.endUnsafe(queue)
         }
@@ -376,10 +319,6 @@ export const make = Effect.fnUntraced(
   }
 )
 
-/**
- * The hub in-process, beside the room service it listens to: for the tests.
- * Flushes are forked into the layer's scope with the changing request's context.
- */
 export const LiveStreamsLayer = Layer.effect(
   LiveStreams,
   Effect.gen(function*() {
@@ -393,26 +332,19 @@ export const LiveStreamsLayer = Layer.effect(
   })
 )
 
-// -----------------------------------------------------------------------------
-// Helpers
-// -----------------------------------------------------------------------------
-
 const ROLES: ReadonlyArray<Telemetry.LiveRole> = [
   "participant",
   "poll",
   "presentation"
 ]
 
-/** The open streams for one role, by what they follow. */
 interface Topic<K, M> {
   readonly add: (key: K, queue: Queue.Queue<M, Cause.Done>) => void
   readonly remove: (key: K, queue: Queue.Queue<M, Cause.Done>) => void
   readonly get: (key: K) => Iterable<Queue.Queue<M, Cause.Done>>
   readonly has: (key: K) => boolean
   readonly keys: () => Array<K>
-  /** Every open stream. */
   readonly all: () => Array<Queue.Queue<M, Cause.Done>>
-  /** How many streams are open. */
   readonly size: () => number
 }
 
@@ -464,7 +396,6 @@ const presenterMessage = (
 ): PresenterLiveMessage =>
   PresenterLiveMessage.make({ snapshot, ...withTraceparent(traceparent) })
 
-/** A message's `traceparent` field, left out entirely when nothing is tracing. */
 const withTraceparent = (
   traceparent: string | undefined
 ) => (traceparent === undefined ? {} : { traceparent })
@@ -476,7 +407,6 @@ interface Pending {
   readonly participants: Set<ParticipantId>
   readonly polls: Set<PollId>
   readonly presentations: Set<PresentationId>
-  /** The span of each change in the batch, linked from the flush. */
   readonly links: Array<Tracer.Span>
 }
 
@@ -501,8 +431,8 @@ function addChange(pending: Pending, change: WorkshopChange): void {
         pending.presentations.add(poll.presentationId)
       }
     },
-    PollChanged: ({ poll, wasActive }) => {
-      pending.allParticipants ||= wasActive
+    PollChanged: ({ poll, notifiesParticipants }) => {
+      pending.allParticipants ||= notifiesParticipants
       pending.polls.add(poll.pollId)
       pending.presentations.add(poll.presentationId)
     },
@@ -512,7 +442,7 @@ function addChange(pending: Pending, change: WorkshopChange): void {
       pending.presentations.add(poll.presentationId)
     },
     JoinCodeChanged: () => {
-      // Participant streams were ended in `record`; every Presenter View shows the new Join Code.
+      // Participant streams were already ended in `record`.
       pending.allPresentations = true
     }
   })
@@ -534,7 +464,6 @@ function emptyStats(): Stats {
   }
 }
 
-/** Puts a flush's counts on its span and in the live metrics. */
 const report = Effect.fnUntraced(function*(
   stats: Stats,
   { open, durationMillis }: {

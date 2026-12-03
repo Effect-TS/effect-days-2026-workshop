@@ -1,7 +1,3 @@
-/**
- * Data for the web app's Stories, Scenes and Plays: what the queries would
- * have loaded. Only tests import this module.
- */
 import {
   type EmbedKey,
   EmbedKeyId,
@@ -26,7 +22,6 @@ export const wordsId = PollId.make(11)
 export const yesId = PollOptionId.make(100)
 export const noId = PollOptionId.make(101)
 
-/** A Multiple Choice Poll in the first Presentation. */
 export const favourite: Poll = {
   id: favouriteId,
   presentationId,
@@ -38,7 +33,6 @@ export const favourite: Poll = {
   resultsVisibility: "shown"
 }
 
-/** A Word Cloud Poll in the first Presentation. */
 export const words: Poll = {
   id: wordsId,
   presentationId,
@@ -106,7 +100,6 @@ export const presenter = (
   ...overrides
 })
 
-/** A Participant's snapshot with `favourite` active and no answer yet. */
 export const participantSnapshot = (
   overrides: Partial<ParticipantSnapshot> = {}
 ): ParticipantSnapshot => ({
@@ -133,7 +126,6 @@ export const participantB: ParticipantSummary = {
   lastActiveAt: 1_060_000
 }
 
-/** One minute after `participantB` was last active. */
 export const now = 1_120_000
 
 export const activeKey: EmbedKey = {

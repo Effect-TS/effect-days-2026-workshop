@@ -4,7 +4,7 @@ import { ParticipantSummary } from "@workshop/domain"
 import { Effect, Schema } from "effect"
 import { Query } from "effect/ui"
 
-/** Every Participant who has responded, most recently active first. Polled while shown, since joining and responding aren't streamed to the Dashboard. */
+/** Polled, since joining and responding aren't streamed to the Dashboard. */
 export class GetParticipants
   extends Query.Service<GetParticipants>()("workshop/GetParticipants", {
     args: {},

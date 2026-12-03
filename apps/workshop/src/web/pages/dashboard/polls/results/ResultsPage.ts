@@ -8,11 +8,6 @@ import { init } from "./init.ts"
 import { update } from "./update.ts"
 import { view } from "./view.ts"
 
-/**
- * The Dashboard's results page for one Poll, updating live: counts per option
- * or the Word Cloud (where the Facilitator can hide an entry), and the total.
- * While results are hidden it shows only the total and a Reveal button.
- */
 export const ResultsPageNoDeps = ResultsPageDef.make({ init, update, view })
 
 export const ResultsPage = ResultsPageNoDeps.pipe(

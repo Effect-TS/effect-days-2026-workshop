@@ -27,7 +27,6 @@ const inspector = HtmlLocator.role("complementary", { name: "Selected Poll" })
 const inInspector = (locator: Locator.Locator) =>
   Locator.inside(inspector, locator)
 
-/** The Dashboard with its queries loaded, inspecting the first Poll. */
 const dashboard = Effect.gen(function*() {
   const s = yield* HtmlScene.make(DashboardPageNoDeps, { route })
 

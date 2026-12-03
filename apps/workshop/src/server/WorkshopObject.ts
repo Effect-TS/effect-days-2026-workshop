@@ -1,18 +1,3 @@
-/**
- * The one SQLite-backed Durable Object that holds the whole Workshop
- * (ADR 0003). It owns only state and live fan-out:
- *
- * - the Workshop room service and Embed Keys, on the object's own SQLite
- *   storage through `@effect/sql-sqlite-do`, with real transactions; both
- *   migrate their schema each time the object starts;
- * - the `LiveStreams` hub, which pushes snapshots to every open live stream.
- *
- * Everything is exposed as typed Durable Object RPC methods, called by the
- * stateless Worker (`WorkshopObjectClient.ts`). The HTTP API, auth, static
- * assets and the OTLP relay all stay in the Worker. Domain errors are
- * declared in `errors`, so they cross RPC as real tagged error instances,
- * and each call's spans parent on the Worker span that made it.
- */
 import * as Cloudflare from "@alchemy.run/cloudflare"
 import { SqliteClient } from "@effect/sql-sqlite-do"
 import {
@@ -48,27 +33,19 @@ import * as LiveStreams from "./LiveStreams.ts"
 import * as WorkshopConfig from "./WorkshopConfig.ts"
 import { WorkshopRoom, WorkshopRoomLayer } from "./WorkshopRoom.ts"
 
-/** There is exactly one Workshop, so there is exactly one object, always addressed by this name. */
 export const WORKSHOP_OBJECT_NAME = "workshop"
 
-/** The venue is in Livorno: create the object in Western Europe. */
+// The venue is in Livorno, so place the Durable Object in western Europe.
 export const WORKSHOP_LOCATION_HINT = "weur"
 
 type Room = WorkshopRoom["Service"]
 
-/**
- * `EmbedKeys.verify`'s result as plain data: an Effect `Result` loses its
- * prototype in the structured clone RPC uses.
- */
+// An Effect `Result` loses its prototype in the structured clone RPC uses.
 export type EmbedKeyVerification =
   | { readonly ok: true; readonly embedKeyId: EmbedKeyId }
   | { readonly ok: false; readonly reason: Auth.AuthReason }
 
-/**
- * The object's RPC methods. Every value crosses RPC as structured-clone or
- * JSON data. RPC only calls methods, so the room's and Embed Keys' plain
- * Effects become zero-argument methods here.
- */
+// RPC only calls methods, so plain Effects become zero-argument methods.
 export interface WorkshopObjectShape {
   // @effect-diagnostics-next-line lazyEffect:off
   readonly listPresentations: () => Room["listPresentations"]
@@ -142,7 +119,6 @@ export class WorkshopObject
   )
 {}
 
-/** The object's implementation, provided by the Worker that hosts it. */
 export const WorkshopObjectLive = WorkshopObject.make(
   Effect.gen(function*() {
     const state = yield* Cloudflare.DurableObjectState
@@ -226,7 +202,7 @@ export const WorkshopObjectLive = WorkshopObject.make(
       } satisfies WorkshopObjectShape
     })
   }).pipe(
-    // The init Effect is the object's entry point: Alchemy reads the per-event telemetry layer from here.
+    // Alchemy reads the per-event telemetry layer from the init Effect.
     // @effect-diagnostics-next-line strictEffectProvide:off
     Effect.provide(Alchemy.Telemetry.layer(HttpTracing.EventLayer))
   )

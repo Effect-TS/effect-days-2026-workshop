@@ -1,19 +1,18 @@
 <script setup lang="ts">
-// The official Effect logomark as three separately animatable layers. The top diamond
-// and middle layer share one path in the brand asset, so they are split along their
-// seam with two clip polygons; the bottom chevron is its own path.
+// The top diamond and middle layer share one path in the brand asset, so they
+// are split along their seam with two clip polygons.
 import { useId } from "vue"
 
-// `core` is a shaded, exploded variant (layers `spread` apart) for the orbit's centre.
-const props = defineProps<
-  { state: "idle" | "land" | "draw" | "still" | "core"; spread?: number }
->()
+const props = defineProps<{
+  state: "idle" | "land" | "draw" | "still" | "explodedShaded"
+  layerGap?: number
+}>()
 const id = useId()
 const layer = (n: number) =>
-  props.state === "core"
+  props.state === "explodedShaded"
     ? {
       fill: `url(#${id}-shade-${n})`,
-      transform: `translateY(${-(props.spread ?? 0) * (n - 1)}px)`
+      transform: `translateY(${-(props.layerGap ?? 0) * (n - 1)}px)`
     }
     : undefined
 const TOP_MID =
@@ -36,7 +35,7 @@ const BOTTOM =
       <clipPath :id="`${id}-mid`">
         <polygon points="-10,47 24.7,63.85 80.5,94.5 136.3,64.1 170,47 170,170 -10,170" />
       </clipPath>
-      <template v-if="state === 'core'">
+      <template v-if="state === 'explodedShaded'">
         <linearGradient
           :id="`${id}-shade-3`"
           gradientUnits="userSpaceOnUse"

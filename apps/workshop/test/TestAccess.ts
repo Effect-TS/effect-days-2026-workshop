@@ -1,11 +1,3 @@
-/**
- * A stand-in for a Cloudflare Access team: a locally generated RS256 key pair
- * playing the team's published signing keys, and tokens shaped like the ones
- * Access issues.
- *
- * `identity` is the production Facilitator identity, wired to this team's keys
- * instead of fetching them from `https://<team domain>/cdn-cgi/access/certs`.
- */
 import { Clock, Effect, Layer, Redacted, Schema } from "effect"
 import { SecureRandom, Signature } from "effect/crypto"
 import { Jwk, Jwks, Jwt } from "effect/jose"
@@ -16,11 +8,8 @@ export const AUDIENCE = "workshop-facilitators-aud"
 
 export interface TokenOptions {
   readonly email: string
-  /** Defaults to the application audience. */
   readonly audience?: string | undefined
-  /** Seconds until the token expires (negative: already expired). Defaults to a day, like an Access session. */
   readonly expiresInSeconds?: number | undefined
-  /** Sign with a key the team never published. */
   readonly signedByStranger?: boolean | undefined
 }
 

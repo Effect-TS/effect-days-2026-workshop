@@ -8,12 +8,11 @@ import {
   type ParticipantPageUpdate
 } from "./definition.ts"
 
-/** An answer is on its way: the form closes, and the last answer's failure no longer applies. */
 const startedAnswer = ($: ParticipantPageUpdate) =>
   $.evolve({ maybeEditing: Option.none(), maybeFailure: Option.none() })
 
 export const update = ParticipantPageDef.update({
-  // Drops the code from the address bar, so reloading later reuses the cookie.
+  // Dropping the code from the URL makes a later reload reuse the cookie.
   SucceededJoinWithCode: ($) =>
     $.evolve({ join: JoinAttempt.Settled() }).run(
       Router.patchSearch(AppRoute, $.props.route, { code: undefined }).pipe(
@@ -46,7 +45,6 @@ export const update = ParticipantPageDef.update({
       maybeEntryDraft: Option.filter((draft) => draft.pollId !== pollId)
     }),
 
-  // Back to the form, where the answer the server kept shows.
   FailedRespond: ($, { failure, pollId }) =>
     $.evolve({
       maybeEditing: Option.some(pollId),

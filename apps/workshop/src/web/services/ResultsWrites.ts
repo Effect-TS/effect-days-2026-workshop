@@ -3,15 +3,6 @@ import { Context, Effect, Exit, Filter, Layer, PubSub, Stream } from "effect"
 import type { Revisioned } from "./LiveStream.ts"
 import { type AnswerChange, ResultsOverlay } from "./ResultsOverlay.ts"
 
-/**
- * This Participant's answers, laid over `LiveResults` until the server's
- * results count them (see `ResultsOverlay.ts`): the version overlay of the
- * stream-writes pattern, for counts rather than rows. `Respond` wraps each
- * write in `track`, and `follow` turns a Poll's server snapshots into the
- * ones to show, emitting again whenever a write starts or settles, so the
- * answer counts at once. One instance must back both (see the Participant
- * page).
- */
 export class ResultsWrites extends Context.Service<
   ResultsWrites,
   {

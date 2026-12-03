@@ -1,7 +1,3 @@
-/**
- * The words a person reads when the Workshop refuses a Poll or a Response:
- * the server sends each reason as data, and the web words it here.
- */
 import {
   InvalidPollReason,
   InvalidResponseReason,
@@ -26,7 +22,6 @@ export const invalidResponseText = InvalidResponseReason.match({
   EntryLength: ({ max }) => `An entry must be 1 to ${max} characters.`
 })
 
-/** What a Poll of each kind takes, for a Response of the other kind. */
 const wrongResponseKindText: globalThis.Record<PollKind, string> = {
   multipleChoice: "That isn't one of this Poll's options.",
   wordCloud: "This Poll takes a typed entry, not an option."

@@ -12,9 +12,7 @@ export const PresenterPageProps = Schema.Struct({
 export type PresenterPageProps = typeof PresenterPageProps.Type
 
 export const PresenterPageModel = Schema.Struct({
-  /** The Poll last on screen, so the right arrow from the join screen goes on from there. */
   maybeLastShown: Schema.Option(PollId),
-  /** Why the last action failed, shown in the footer until the next one starts. */
   maybeFailure: Schema.Option(ActionFailure)
 })
 export type PresenterPageModel = typeof PresenterPageModel.Type
@@ -26,7 +24,6 @@ export const PresenterPageMessage = UiSchema.TaggedEnum({
   PressedReveal: {},
   PressedFullScreen: {},
   ClickedHide: { pollId: PollId, text: Schema.String },
-  /** The live snapshot shows this Poll as the Active one. */
   ShowedPoll: { pollId: PollId },
   FailedPollAction: { failure: ActionFailure }
 })
@@ -54,7 +51,6 @@ export const PresenterPageDef = Html.component({
   }
 })
 
-/** `$` in the page's update handlers, for the update helpers they compose. */
 export type PresenterPageUpdate = Component.Update<
   PresenterPageModel,
   PresenterPageMessage,

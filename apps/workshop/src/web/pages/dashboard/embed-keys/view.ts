@@ -151,7 +151,6 @@ const failureAlert = EmbedKeysPageDef.fragment((h, failure: ActionFailure) =>
     )
 )
 
-/** The key just created, to copy before it's gone. */
 const newSecret = EmbedKeysPageDef.fragment((h, secret: string) =>
   h.div
     .class(

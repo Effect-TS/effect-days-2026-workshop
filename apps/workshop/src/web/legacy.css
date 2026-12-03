@@ -1,8 +1,4 @@
-/*
- * The pages not yet moved to Tailwind (Participant, Presenter, Results,
- * Embed). Unlayered, so these rules win over Tailwind's base layer. The
- * Dashboard and Embed Keys pages use only Tailwind utilities.
- */
+/* Unlayered, so these rules win over Tailwind's base layer. */
 
 /* Tailwind's preflight resets headings, paragraphs and lists; put back the
    browser defaults these pages were written against. :where keeps them as
@@ -392,8 +388,6 @@ a.button {
   color: #4b5563;
 }
 
-/* Presenter View: fills the screen, sized for the back of a room. */
-
 body:has(.presenter) {
   padding: 0;
 }
@@ -527,8 +521,6 @@ body:has(.presenter) {
   font-size: 4vw;
 }
 
-/* Word Cloud */
-
 .results-cloud {
   margin-bottom: 1rem;
 }
@@ -585,7 +577,6 @@ body:has(.presenter) {
   font-size: 2.2vw;
 }
 
-/* On the projector, hide buttons appear only under the mouse. */
 .presenter .cloud-hide {
   font-size: 1rem;
   visibility: hidden;

@@ -4,7 +4,6 @@ import { Presentation } from "@workshop/domain"
 import { Effect, Schema } from "effect"
 import { Query } from "effect/ui"
 
-/** Every Presentation with its Polls in order. */
 export class GetPresentations
   extends Query.Service<GetPresentations>()("workshop/GetPresentations", {
     args: {},

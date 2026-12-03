@@ -178,7 +178,6 @@ describe("Word Cloud Polls", () => {
       const results = yield* ada.results.getResults({
         params: { pollId: poll.id }
       })
-      // Giving a hidden entry again doesn't bring it back.
       yield* grace.participant.respond({
         params: { pollId: poll.id },
         payload: { text: "RUDE word" }

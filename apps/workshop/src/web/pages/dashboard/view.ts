@@ -50,7 +50,6 @@ const emptyState = DashboardPageDef.fragment((h) =>
     )
 )
 
-/** The Presentation's numbers and Polls, and the selected Poll beside them. */
 const presentationView = DashboardPageDef.fragment((
   h,
   { busy, live, model, presentation }: {
@@ -87,7 +86,6 @@ const presentationView = DashboardPageDef.fragment((
     )
 })
 
-/** The header's link to present the Presentation showing. */
 const presentLink = DashboardPageDef.fragment((
   h,
   presentation: Presentation
@@ -113,7 +111,6 @@ export const view = DashboardPageDef.view((h, model) => {
   }
   const busy = Array.some(actions, (action) => h.isRunning(action))
 
-  // A failed refetch of the Presenter snapshot shows too: the Join Code may be out of date.
   const maybeRefreshFailure = Option.orElse(
     refreshFailure(h.queries.presentations),
     () =>

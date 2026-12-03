@@ -20,15 +20,12 @@ import {
   type PollForm
 } from "./definition.ts"
 
-/** An action starts: the last one's failure no longer applies. */
 const startedAction = ($: DashboardPageUpdate) =>
   $.evolve({ maybeFailure: Option.none() })
 
-/** An action failed: say why until it's dismissed or the next one starts. */
 const failedAction = ($: DashboardPageUpdate, failure: ActionFailure) =>
   $.evolve({ maybeFailure: Option.some(failure) })
 
-/** Opens `dialog` in place of a rename, clearing the last failure. */
 const openedDialog = ($: DashboardPageUpdate, dialog: DashboardDialog) =>
   $.evolve({
     maybeFailure: Option.none(),
@@ -36,11 +33,9 @@ const openedDialog = ($: DashboardPageUpdate, dialog: DashboardDialog) =>
     maybeDialog: Option.some(dialog)
   })
 
-/** The dialog's action succeeded, so it closes. */
 const closedDialog = ($: DashboardPageUpdate) =>
   $.evolve({ maybeDialog: Option.none() })
 
-/** Changes fields of the Poll form, while it's the dialog open. */
 const editedPollForm = (
   $: DashboardPageUpdate,
   fields: EvolveFields<PollForm>

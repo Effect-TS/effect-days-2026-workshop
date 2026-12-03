@@ -1,13 +1,3 @@
-/**
- * The server side of the HTTP API. It needs the Workshop room service, Embed
- * Keys, live streams, a Facilitator identity and a Participant identity. The
- * Worker provides the first three from `WorkshopObject` over RPC; the tests
- * provide them in-process on Node SQLite.
- *
- * A Participant whose cookie is for an earlier Join Code (`JoinCodeChanged`,
- * found by the room service) is answered `Unauthorized`, like an expired
- * cookie, so the browser treats both the same way.
- */
 import {
   Api,
   CurrentFacilitator,
@@ -145,7 +135,6 @@ const EmbedApiLayer = HttpApiBuilder.group(
   })
 )
 
-/** Each live endpoint's stream; auth and not-found fail before any stream starts. */
 const LiveApiLayer = HttpApiBuilder.group(
   Api,
   "live",
@@ -163,7 +152,6 @@ const LiveApiLayer = HttpApiBuilder.group(
   })
 )
 
-/** Embed control carries the Embed Key as `Authorization: Bearer <secret>`. */
 const EmbedKeyAuthorizationLayer = Layer.effect(
   EmbedKeyAuthorization,
   Effect.gen(function*() {
@@ -240,12 +228,8 @@ const FacilitatorAuthorizationLayer = Layer.effect(
   })
 )
 
-/**
- * CORS for what a Slidev deck on another origin calls: Embed control, with
- * the Embed Key as a bearer token, and a Poll's public live results stream.
- * No cookie is involved in either, so any origin may. Every other endpoint
- * keeps the browser's same-origin default.
- */
+// Any origin may: neither the Embed endpoints nor the public live results
+// stream use a cookie.
 const DeckCorsLayer = HttpRouter.middleware(
   (httpEffect) => {
     const withEmbedCors = embedCors(httpEffect)
@@ -274,7 +258,6 @@ const liveCors = HttpMiddleware.cors({
   maxAge: 600
 })
 
-/** Every HttpApi group's handlers and middleware. */
 export const ApiLayer = Layer.mergeAll(HttpApiBuilder.layer(Api), DeckCorsLayer)
   .pipe(
     Layer.provide([
@@ -292,15 +275,6 @@ export const ApiLayer = Layer.mergeAll(HttpApiBuilder.layer(Api), DeckCorsLayer)
     Layer.provide(Digest.layerWebCrypto)
   )
 
-// -----------------------------------------------------------------------------
-// Helpers
-// -----------------------------------------------------------------------------
-
-/**
- * Checks the request at `gate` (an `Auth.<gate>` span, see
- * `Auth.authenticate`): whoever `identify` finds, and a wrapper that
- * runs the handler as that actor, or fails with `Unauthorized`.
- */
 const authorize = Effect.fnUntraced(function*<S, IE>(
   gate: Auth.AuthGate,
   identify: (
@@ -320,10 +294,6 @@ const authorize = Effect.fnUntraced(function*<S, IE>(
   return { identity, asActor: Telemetry.asActor(actorOf[gate], attributes) }
 })
 
-/**
- * Answers a Participant cookie for an earlier Join Code as `Unauthorized`, the
- * same as an expired one, recorded as a rejection by the Participant gate.
- */
 const signedOut = () =>
   Effect.andThen(
     Auth.rejected("participant", "joinCodeChanged"),

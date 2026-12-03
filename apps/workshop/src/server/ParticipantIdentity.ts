@@ -1,17 +1,3 @@
-/**
- * Anonymous Participants (ADR 0004). Joining checks the Join Code (in the
- * Workshop room service, which holds the current one) and gives the device a
- * signed, HttpOnly cookie carrying a random Participant id that lasts 24
- * hours. Nothing is stored about a Participant.
- *
- * The cookie value is
- * `<participant id>.<expires-at millis>.<Join Code version>.<HMAC-SHA256 tag>`,
- * so expiry is checked by the server (with the Effect clock), not only by the
- * browser. Checking the signature and expiry needs no state; whether the Join
- * Code version is still the current one is checked by the room service on
- * every Participant call (`JoinCodeChanged`), so changing the Join Code signs
- * every Participant out.
- */
 import {
   type InvalidJoinCode,
   JoinCodeVersion,
@@ -42,11 +28,6 @@ export const PARTICIPANT_COOKIE_LIFETIME = Duration.hours(24)
 export class ParticipantIdentity extends Context.Service<
   ParticipantIdentity,
   {
-    /**
-     * Checks the Join Code and sets a fresh Participant cookie for its
-     * current version, keeping the id of an existing one that is signed and
-     * unexpired (even if it was for an earlier Join Code).
-     */
     readonly join: (
       joinCode: string
     ) => Effect.Effect<
@@ -54,11 +35,6 @@ export class ParticipantIdentity extends Context.Service<
       InvalidJoinCode,
       HttpServerRequest.HttpServerRequest
     >
-    /**
-     * The Participant making `request`, or why not: the cookie is `missing`,
-     * `malformed`, `invalid` (tampered with or signed with another key) or
-     * `expired`.
-     */
     readonly identify: (
       request: HttpServerRequest.HttpServerRequest
     ) => Effect.Effect<Result.Result<Participant, Auth.AuthReason>>
@@ -92,8 +68,8 @@ export const make = Effect.gen(function*() {
           })
         ))
 
-      // A device that is already a Participant (scanning the QR code again, or
-      // joining again after the Join Code changed) stays the same Participant.
+      // A returning device keeps its Participant id even when its cookie is
+      // for an earlier Join Code.
       const existing = yield* identify(
         yield* HttpServerRequest.HttpServerRequest
       )
@@ -177,10 +153,6 @@ export const ParticipantIdentityLayer = Layer.effect(ParticipantIdentity, make)
     Layer.provide(Mac.layerWebCrypto),
     Layer.provide(SecureRandom.layerWebCrypto)
   )
-
-// -----------------------------------------------------------------------------
-// Helpers
-// -----------------------------------------------------------------------------
 
 const encoder = new TextEncoder()
 

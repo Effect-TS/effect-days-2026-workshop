@@ -37,7 +37,6 @@ describe("Managing Participants", () => {
 
       const participants = yield* facilitator.listParticipants()
 
-      // The Participant who joined but never responded isn't known to the server.
       assert.deepStrictEqual(
         participants.map((participant) => participant.responseCount).sort((
           a,
@@ -81,7 +80,6 @@ describe("Managing Participants", () => {
           payload: { optionId: poll.options[0]!.id }
         })
         .pipe(Effect.flip)
-      // Scanning the QR code again keeps the same Participant, so they stay removed.
       yield* grace.participant.join({
         payload: { joinCode: TestApp.TEST_JOIN_CODE }
       })

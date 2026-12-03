@@ -13,7 +13,7 @@ import {
 import { App } from "./App.ts"
 import { AppRoute } from "./routes.ts"
 
-// The Presenter's join screen shows the page's own origin.
+// The Presenter's join screen reads `location.origin`.
 beforeAll(() => {
   vi.stubGlobal("location", { origin: "http://localhost" })
 })
@@ -24,13 +24,6 @@ afterAll(() => {
 const playApp = HtmlPlay.make(App, Router.props(AppRoute))
 type AppPlay = Effect.Success<typeof playApp>
 
-/**
- * The whole app at `url`, as `main.ts` mounts it, with the platform Layers a
- * test swaps: `Router.memory` for the browser's Router, and an HTTP client
- * that reaches the real API in-process (`test/TestApp.ts`) for `fetch`. Each
- * page keeps its own Layers. `seed` sets up the Workshop first, as a
- * Facilitator, and its result goes to `body`.
- */
 const withApp = Effect.fnUntraced(function*<S, E, A, E2, R>(
   url: string,
   seed: (facilitator: ApiClient["facilitator"]) => Effect.Effect<S, E>,
@@ -60,7 +53,6 @@ const withApp = Effect.fnUntraced(function*<S, E, A, E2, R>(
   }).pipe(Effect.provide(platform))
 })
 
-/** A Presentation with one Multiple Choice Poll. */
 const seedPoll = Effect.fnUntraced(
   function*(facilitator: ApiClient["facilitator"]) {
     const presentation = yield* facilitator.createPresentation({
@@ -82,7 +74,6 @@ const nothing = () => Effect.void
 
 const currentUrl = Effect.map(Router.Router, (router) => router.location().url)
 
-/** Lets a change reach the page over its live stream, then lets the page catch up. */
 const liveUpdate = Effect.andThen(settle, TestHost.settle)
 
 describe("App", () => {
@@ -132,7 +123,6 @@ describe("App", () => {
             .toExist()
           assert.strictEqual(yield* currentUrl, "/join")
 
-          // The Facilitator activates the Poll elsewhere: it reaches the page over its live stream.
           yield* facilitator.activatePoll({
             params: { pollId: seeded.poll.id }
           })

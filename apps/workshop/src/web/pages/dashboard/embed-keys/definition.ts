@@ -6,11 +6,8 @@ import { type Component, UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
 
 export const EmbedKeysPageModel = Schema.Struct({
-  /** The plain secret of the key just created. It is shown once and gone after leaving the page. */
   maybeNewSecret: Schema.Option(Schema.String),
-  /** Why the last action failed, shown until the next one starts. */
   maybeFailure: Schema.Option(ActionFailure),
-  /** The time the clock last ticked, to tell active keys from expired ones. None until the first tick. */
   maybeNow: Schema.Option(Schema.Int)
 })
 export type EmbedKeysPageModel = typeof EmbedKeysPageModel.Type
@@ -36,7 +33,6 @@ export const EmbedKeysPageDef = Html.component({
   }
 })
 
-/** `$` in the page's update handlers, for the update helpers they compose. */
 export type EmbedKeysPageUpdate = Component.Update<
   EmbedKeysPageModel,
   EmbedKeysPageMessage,

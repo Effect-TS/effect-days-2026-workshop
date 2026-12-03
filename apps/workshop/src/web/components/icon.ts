@@ -1,7 +1,7 @@
 import { Array } from "effect"
 import type { Html } from "effect/ui/html"
 
-/** One shape of a 24×24 stroke icon (Lucide's geometry). */
+/** Lucide's icon geometry, on a 24×24 grid. */
 type Shape =
   | { readonly path: string }
   | { readonly circle: readonly [cx: number, cy: number, r: number] }
@@ -113,10 +113,6 @@ const icons = {
 
 export type IconName = keyof typeof icons
 
-/**
- * A decorative stroke icon in the text colour around it, 16px unless a
- * `size-*` class says otherwise. Chain `.class(...)` onto the result.
- */
 export const icon = <M>(h: Html.H<M>, name: IconName) =>
   h.svg
     .class("size-4 shrink-0")

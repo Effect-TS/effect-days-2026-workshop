@@ -12,7 +12,6 @@ import { statusPill } from "./badges.ts"
 import { DashboardPageDef, DashboardPageMessage } from "./definition.ts"
 import { type Segment, segmentedControl } from "./segmentedControl.ts"
 
-/** What a row's button does for a Poll of each status. */
 const statusActions: globalThis.Record<
   PollStatus,
   { readonly iconName: IconName; readonly text: string }
@@ -44,7 +43,6 @@ interface PollRow {
   readonly status: PollStatus
 }
 
-/** The button that runs the one action a Poll's status allows. */
 const statusAction = DashboardPageDef.fragment((
   h,
   { busy, poll, selected, status }: {
@@ -240,10 +238,6 @@ const pollRows = DashboardPageDef.fragment((
     )
 )
 
-/**
- * The Presentation's Polls in order, one row each. A row selects its Poll
- * for the inspector; its button runs the one action its status allows.
- */
 export const pollTable = DashboardPageDef.fragment((
   h,
   { busy, filter, live, maybeSelectedPollId, presentation }: {
@@ -251,7 +245,6 @@ export const pollTable = DashboardPageDef.fragment((
     readonly live: LiveSnapshots
     readonly filter: PollFilter
     readonly maybeSelectedPollId: Option.Option<PollId>
-    /** True while an action runs: the controls are disabled. */
     readonly busy: boolean
   }
 ) => {
