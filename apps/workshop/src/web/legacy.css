@@ -371,15 +371,24 @@ body.embed-dark {
   flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: 0.5rem;
   padding: 0.5rem;
   box-sizing: border-box;
 }
 
 .embed-join-qr {
-  width: min(100%, 100vh - 1rem);
+  width: min(100%, 100vh - 4rem);
   height: auto;
   display: block;
   border-radius: 0.75rem;
+}
+
+.embed-join-url {
+  margin: 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.9rem;
+  text-align: center;
+  overflow-wrap: anywhere;
 }
 
 .embed-join-placeholder {

@@ -152,23 +152,22 @@ class: hero
 <div class="poll-grid">
   <div class="poll-steps">
     <div class="panel poll-step">
-      <div class="panel-head"><span>01</span> Open the app</div>
-      <p>Head to <code>workshop.effect.website</code> on your phone or laptop, or scan the QR code.</p>
+      <div class="panel-head"><span>01</span> Scan to join</div>
+      <p>Scan the QR code or type the URL to join in on live polls.</p>
     </div>
     <div class="panel poll-step">
-      <div class="panel-head"><span>02</span> Join or transfer</div>
-      <p>Register with the workshop Join Code and a Display Name. Already joined this morning? Use a Transfer Code to switch devices.</p>
+      <div class="panel-head"><span>02</span> Vote live</div>
+      <p>Keep the tab open. Each poll appears on your screen when I open it.</p>
     </div>
     <div class="panel poll-step">
-      <div class="panel-head"><span>03</span> Vote &amp; inspect</div>
-      <p>We'll run live polls throughout the afternoon. This app is also the exact full-stack Effect codebase we're working in today.</p>
+      <div class="panel-head"><span>03</span> Read the code</div>
+      <p>This app is the full-stack Effect codebase we'll work in this afternoon.</p>
     </div>
   </div>
   <div class="panel poll-qr-card">
     <div class="poll-qr-embed">
       <JoinQr app="https://workshop.effect.website" theme="dark" />
     </div>
-    <div class="poll-url mono">workshop.effect.website</div>
     <span class="tag brand">Live audience polling</span>
   </div>
 </div>
@@ -180,12 +179,31 @@ class: hero
 # Environment Setup
 
 <div class="setup-grid">
+  <div class="setup-checklist">
+    <div class="setup-checklist-head mono">Before we start, check all four</div>
+    <ul class="setup-checks">
+      <li><span class="setup-check">✓</span><span>Repo cloned</span></li>
+      <li><span class="setup-check">✓</span><span>Node 24+ and pnpm, or <code>nix develop</code></span></li>
+      <li><span class="setup-check">✓</span><span><code>pnpm check</code> and <code>pnpm test</code> pass</span></li>
+      <li><span class="setup-check">✓</span><span>Coding agent open in the repo root</span></li>
+    </ul>
+  </div>
   <div class="terminal">
     <div class="terminal-bar">
       <div class="terminal-dots"><i></i><i></i><i></i></div>
       <div class="terminal-title">effect-days-2026-workshop</div>
     </div>
     <div class="terminal-body">
+      <div class="terminal-line">
+        <div class="terminal-cmd"><span>$</span>git clone https://github.com/Effect-TS/effect-days-2026-workshop</div>
+      </div>
+      <div class="terminal-line">
+        <div class="terminal-cmd"><span>$</span>cd effect-days-2026-workshop</div>
+      </div>
+      <div class="terminal-line">
+        <div class="terminal-cmd"><span>$</span>nix develop</div>
+        <div class="terminal-comment"># optional: Node + pnpm</div>
+      </div>
       <div class="terminal-line">
         <div class="terminal-cmd"><span>$</span>pnpm install</div>
         <div class="terminal-comment"># workspace deps</div>
@@ -204,20 +222,17 @@ class: hero
       </div>
     </div>
   </div>
+</div>
 
-  <div class="setup-checks">
-    <div class="panel setup-item">
-      <div class="panel-head"><span>01</span> Repo &amp; branch</div>
-      <p>Clone <code>Effect-TS/effect-days-2026-workshop</code> and confirm Node 24+ and pnpm (or <code>nix develop</code>).</p>
-    </div>
-    <div class="panel setup-item">
-      <div class="panel-head"><span>02</span> Pre-configured stack</div>
-      <p>Effect Language Service, local Cloudflare Worker + SQLite/D1 via Alchemy, and local Grafana telemetry are ready out of the box.</p>
-    </div>
-    <div class="panel setup-item">
-      <div class="panel-head"><span>03</span> Your coding agent</div>
-      <p>Have your preferred coding agent open in the repo root (Claude Code, Codex, Cursor, etc.).</p>
-    </div>
+<div class="setup-note">
+  <svg class="setup-note-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <circle cx="12" cy="12" r="10" />
+    <line x1="12" y1="16" x2="12" y2="12" />
+    <line x1="12" y1="8" x2="12.01" y2="8" />
+  </svg>
+  <div class="setup-note-text">
+    <p>The local Grafana stack runs in Docker (or OrbStack / Podman)</p>
+    <p class="setup-note-alt">No Docker? The README has a Docker-free option using <code>motel</code> by Kit Langton</p>
   </div>
 </div>
 

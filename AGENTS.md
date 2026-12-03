@@ -25,4 +25,6 @@ Before writing or changing Effect code, read `node_modules/effect/AGENTS.md` (th
 
 ## Telemetry
 
-`pnpm dev` starts a local Grafana stack; query it with `gcx` from the repo root. See `docs/agents/telemetry.md`.
+`pnpm dev` exports the app's traces, logs and metrics to one of two local backends, depending on the developer's setup:
+the Grafana stack in Docker (query it with `gcx` from the repo root) or motel, which needs no Docker (query its HTTP API
+at http://127.0.0.1:27686). Check which one is in use before querying. See `docs/agents/telemetry.md`.
