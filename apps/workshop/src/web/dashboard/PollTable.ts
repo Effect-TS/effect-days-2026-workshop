@@ -1,6 +1,6 @@
 import type { Html } from "effect/ui/html"
 import type { Poll, Presentation } from "@workshop/domain"
-import { Icon } from "../ui/Icon.ts"
+import { icon } from "../ui/Icon.ts"
 import { button } from "../ui/Styles.ts"
 import { kindLabel, liveCount, liveStatus, Message, type Model, type PollFilter } from "./Model.ts"
 import { StatusPill } from "./Parts.ts"
@@ -26,7 +26,7 @@ export const PollTable = (
     .filter(({ status }) => model.filter === "all" || status === model.filter)
 
   const statusAction = (poll: Poll, status: Poll["status"]) => {
-    const [message, icon, text] =
+    const [message, iconName, text] =
       status === "active"
         ? ([Message.ClickedClosePoll({ pollId: poll.id }), "square", "Close"] as const)
         : status === "closed"
@@ -41,7 +41,7 @@ export const PollTable = (
       .attr("type", "button")
       .disabled(model.busy)
       .on("click", () => message)
-      .children(Icon(h, icon).class("size-3.5"), text)
+      .children(icon(h, iconName).class("size-3.5"), text)
   }
 
   const row = ({
@@ -76,7 +76,7 @@ export const PollTable = (
             .on("click", () => Message.ClickedSelectPoll({ pollId: poll.id }))
             .children(poll.question),
           h.div.class("mt-0.5 flex min-w-0 items-center gap-1.5 text-xs text-subtle-foreground").children(
-            Icon(h, poll.kind === "wordCloud" ? "cloud" : "list").class(
+            icon(h, poll.kind === "wordCloud" ? "cloud" : "list").class(
               "size-3.5",
               poll.kind === "wordCloud" && "text-word-cloud"
             ),
@@ -106,8 +106,8 @@ export const PollTable = (
           )
           .children(
             poll.resultsVisibility === "hidden"
-              ? Icon(h, "eyeOff").class("size-3.5 text-hidden")
-              : Icon(h, "eye").class("size-3.5 text-border-strong")
+              ? icon(h, "eyeOff").class("size-3.5 text-hidden")
+              : icon(h, "eye").class("size-3.5 text-border-strong")
           ),
         h.td.class("w-px py-3 pr-3 text-right whitespace-nowrap").children(statusAction(poll, status))
       )
@@ -139,12 +139,12 @@ export const PollTable = (
         .class(button("outline", "sm"))
         .attr("type", "button")
         .on("click", () => Message.ClickedAddPoll({ presentationId: presentation.id, kind: "multipleChoice" }))
-        .children(Icon(h, "list").class("size-3.5"), "Multiple Choice"),
+        .children(icon(h, "list").class("size-3.5"), "Multiple Choice"),
       h.button
         .class(button("outline", "sm"))
         .attr("type", "button")
         .on("click", () => Message.ClickedAddPoll({ presentationId: presentation.id, kind: "wordCloud" }))
-        .children(Icon(h, "cloud").class("size-3.5"), "Word Cloud")
+        .children(icon(h, "cloud").class("size-3.5"), "Word Cloud")
     ),
     presentation.polls.length === 0
       ? h.div

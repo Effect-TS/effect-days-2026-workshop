@@ -1,6 +1,6 @@
 import type { Html } from "effect/ui/html"
 import type { PollKind, PollStatus } from "@workshop/domain"
-import { Icon } from "../ui/Icon.ts"
+import { icon } from "../ui/Icon.ts"
 import { badge } from "../ui/Styles.ts"
 import { kindLabel, statusLabel } from "./Model.ts"
 
@@ -23,7 +23,7 @@ export const StatusPill = <M>(h: Html.H<M>, status: PollStatus) =>
 export const KindBadge = <M>(h: Html.H<M>, kind: PollKind) =>
   h.span
     .class(badge, kind === "wordCloud" && "border-word-cloud/40 text-word-cloud")
-    .children(Icon(h, kind === "wordCloud" ? "cloud" : "list").class("size-3.5"), kindLabel(kind))
+    .children(icon(h, kind === "wordCloud" ? "cloud" : "list").class("size-3.5"), kindLabel(kind))
 
 /** A `// label` section heading in effect.website's style, with optional trailing content. */
 export const SectionHeading = <M>(h: Html.H<M>, text: string) =>

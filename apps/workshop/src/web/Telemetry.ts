@@ -43,6 +43,7 @@ export const TelemetryLayer: Layer.Layer<never> = Layer.unwrap(
         }
       }
     })
+
     return Layer.mergeAll(FlushOnPageHideLayer, RedactJoinCodeLayer).pipe(
       Layer.provideMerge(otlp),
       Layer.provide(exportGateLayer(baseUrl)),
@@ -64,8 +65,11 @@ const FlushOnPageHideLayer = Layer.effectDiscard(
       runFork(flusher.flush)
     }
     const flushIfHidden = () => {
-      if (document.visibilityState === "hidden") flush()
+      if (document.visibilityState === "hidden") {
+        flush()
+      }
     }
+
     yield* Effect.acquireRelease(
       Effect.sync(() => {
         document.addEventListener("visibilitychange", flushIfHidden)
@@ -89,6 +93,7 @@ const KeepaliveWhenHiddenLayer = Layer.effect(
   HttpClient.HttpClient,
   Effect.gen(function* () {
     const client = yield* HttpClient.HttpClient
+
     return HttpClient.transform(client, (response) =>
       Effect.suspend(() =>
         document.visibilityState === "hidden"
@@ -115,11 +120,15 @@ const exportGateLayer = (baseUrl: string) =>
       let open = false
       const reopen = yield* Latch.make(true)
       const shut = Effect.fnUntraced(function* (reason: string) {
-        if (!open) return
+        if (!open) {
+          return
+        }
+
         open = false
         yield* Effect.logInfo(`Telemetry export is off: ${reason}. Retrying in the background.`)
         yield* reopen.open
       })
+
       // Waits for a shut gate, then probes until the proxy accepts, and again after every shut.
       yield* Effect.gen(function* () {
         yield* reopen.await
@@ -128,9 +137,11 @@ const exportGateLayer = (baseUrl: string) =>
           Effect.flatMap((accepted) => (accepted ? Effect.void : Effect.fail("not yet"))),
           Effect.retry(probeSchedule)
         )
+
         open = true
         yield* Effect.logInfo(`Telemetry export is on: ${baseUrl}`)
       }).pipe(Effect.forever, Effect.forkScoped)
+
       const gate = (
         response: Effect.Effect<HttpClientResponse.HttpClientResponse, HttpClientError.HttpClientError>,
         request: HttpClientRequest.HttpClientRequest
@@ -144,6 +155,7 @@ const exportGateLayer = (baseUrl: string) =>
               Effect.catch(() => Effect.as(shut(`${baseUrl} is unreachable`), dropped(request)))
             )
           : Effect.succeed(dropped(request))
+
       return HttpClient.transform(client, gate)
     })
   )

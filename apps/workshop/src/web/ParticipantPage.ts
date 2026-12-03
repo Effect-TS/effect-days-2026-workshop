@@ -9,8 +9,9 @@ import {
   type ResponseInput,
   type ResultsSnapshot
 } from "@workshop/domain"
-import { Schema } from "effect"
+import { Option, Schema } from "effect"
 import { ParticipantLayer, Respond } from "./Commands.ts"
+import { respondFailureText } from "./InvalidInputText.ts"
 import { LiveParticipant, LiveResults, type ParticipantView } from "./Queries.ts"
 import { resultsView } from "./ResultsView.ts"
 import { latestValue, matchLoadable, refreshFailure, staleText } from "./ui/Loadable.ts"
@@ -76,7 +77,7 @@ export const ParticipantPage = Html.component({
       // Open while a Poll is active, not only once answered, so the results
       // are ready (and follow the answer optimistically) when the page shows them.
       args: ({ queries }) => {
-        const poll = joinedSnapshot(latestValue(queries.participant))?.activePoll
+        const poll = joinedSnapshot(Option.getOrNull(latestValue(queries.participant)))?.activePoll
         return poll ? { pollId: poll.id } : undefined
       }
     }
@@ -90,7 +91,7 @@ export const ParticipantPage = Html.component({
           Respond.make({ pollId, response }).pipe(
             Command.match({
               onSuccess: () => Message.SucceededRespond({ pollId }),
-              onFailure: (error) => Message.FailedRespond({ pollId, error })
+              onFailure: (error) => Message.FailedRespond({ pollId, error: respondFailureText(error) })
             })
           )
         )
@@ -187,14 +188,14 @@ export const ParticipantPage = Html.component({
                   h.p.class("notice").children("Results show here once the Facilitator reveals them.")
                 )
               : resultsView(h, results)
-        const resultsRefreshFailed = refreshFailure(h.queries.results)
+        const resultsRefreshFailed = Option.getOrNull(refreshFailure(h.queries.results))
         return h.div.class("card").children(
           h.h2(poll.question),
           h.p.class("notice").children(`Your answer: ${answerLabel(poll, snapshot) ?? ""}`),
           matchLoadable(h.queries.results, {
             onLoading: () => h.p.class("notice").children("Loading results..."),
             onFailure: (message) => h.p.class("notice").attr("role", "alert").children(message),
-            onValue: renderResults
+            onValue: (maybeResults) => renderResults(Option.getOrNull(maybeResults))
           }),
           resultsRefreshFailed !== null
             ? h.p.class("notice").attr("role", "status").children(staleText(resultsRefreshFailed))
@@ -209,12 +210,12 @@ export const ParticipantPage = Html.component({
         )
       }
 
-      const view = latestValue(h.queries.participant)
+      const view = Option.getOrNull(latestValue(h.queries.participant))
       const snapshot = joinedSnapshot(view)
       // Once this device isn't a Participant, a Response's error is moot.
       const joined = !h.props.joinFailed && snapshot !== null
 
-      const refreshFailed = refreshFailure(h.queries.participant)
+      const refreshFailed = Option.getOrNull(refreshFailure(h.queries.participant))
       const body = h.props.joinFailed
         ? invalidLink(INVALID_LINK)
         : matchLoadable(h.queries.participant, {

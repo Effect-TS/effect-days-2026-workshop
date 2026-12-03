@@ -22,11 +22,13 @@ export class ToggleTheme extends Command.Service<ToggleTheme>()("workshop/Toggle
         const root = document.documentElement
         const next: Theme = root.dataset.theme === "light" ? "dark" : "light"
         root.dataset.theme = next
+
         try {
           localStorage.setItem(STORAGE_KEY, next)
         } catch {
           // Storage can be blocked (private windows); the switch still applies to this page.
         }
+
         return next
       })
     )

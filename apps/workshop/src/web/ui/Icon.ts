@@ -71,7 +71,7 @@ export type IconName = keyof typeof icons
  * A decorative stroke icon in the text colour around it, 16px unless a
  * `size-*` class says otherwise. Chain `.class(...)` onto the result.
  */
-export const Icon = <M>(h: Html.H<M>, name: IconName) =>
+export const icon = <M>(h: Html.H<M>, name: IconName) =>
   h.svg
     .class("size-4 shrink-0")
     .attrs({
@@ -86,11 +86,13 @@ export const Icon = <M>(h: Html.H<M>, name: IconName) =>
     .children(...icons[name].map((shape: Shape) => drawShape(h, shape)))
 
 function drawShape<M>(h: Html.H<M>, shape: Shape) {
-  if ("path" in shape) return h.path.attr("d", shape.path)
-  if ("circle" in shape) {
+  if ("path" in shape) {
+    return h.path.attr("d", shape.path)
+  } else if ("circle" in shape) {
     const [cx, cy, r] = shape.circle
     return h.circle.attrs({ cx: String(cx), cy: String(cy), r: String(r) })
+  } else {
+    const [x, y, width, height, rx] = shape.rect
+    return h.rect.attrs({ x: String(x), y: String(y), width: String(width), height: String(height), rx: String(rx) })
   }
-  const [x, y, width, height, rx] = shape.rect
-  return h.rect.attrs({ x: String(x), y: String(y), width: String(width), height: String(height), rx: String(rx) })
 }

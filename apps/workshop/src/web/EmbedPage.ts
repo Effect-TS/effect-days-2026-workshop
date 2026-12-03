@@ -1,7 +1,7 @@
 import { Component, Subscription, UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { PollId, ResultsSnapshot } from "@workshop/domain"
-import { Schema, Stream } from "effect"
+import { Option, Schema, Stream } from "effect"
 import * as EmbedControl from "./EmbedControl.ts"
 import * as LiveStream from "./LiveStream.ts"
 import { resultsView } from "./ResultsView.ts"
@@ -42,7 +42,9 @@ export const EmbedPage = Html.component({
     update: ($, message) => {
       switch (message._tag) {
         case "ReceivedResults":
-          return LiveStream.isNewer(message.snapshot, $.model.live) ? { ...$.model, live: message.snapshot } : $.model
+          return LiveStream.isNewer(message.snapshot, Option.fromNullishOr($.model.live))
+            ? { ...$.model, live: message.snapshot }
+            : $.model
         case "HandledControl":
           return { ...$.model, controlError: message.error }
       }
@@ -65,14 +67,15 @@ export const EmbedPage = Html.component({
           .class("embed-results")
           .children(h.h2.class("embed-question").children(results.question), resultsView(h, results))
 
-      const refreshFailed = refreshFailure(h.queries.results)
+      const refreshFailed = Option.getOrNull(refreshFailure(h.queries.results))
       const body = matchLoadable(h.queries.results, {
         onLoading: () => h.p.class("notice").children("Loading..."),
         onFailure: (message) => h.p.class("notice").attr("role", "alert").children(message),
-        onValue: (value) =>
-          value === null
-            ? h.p.class("notice").children("That Poll doesn't exist.")
-            : renderResults(LiveStream.newest(value, model.live)!)
+        onValue: (maybeResults) =>
+          Option.match(maybeResults, {
+            onNone: () => h.p.class("notice").children("That Poll doesn't exist."),
+            onSome: (results) => renderResults(LiveStream.newerOf(results, Option.fromNullishOr(model.live)))
+          })
       })
 
       return h.div

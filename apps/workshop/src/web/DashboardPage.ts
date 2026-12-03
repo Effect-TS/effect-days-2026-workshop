@@ -1,7 +1,7 @@
 import { Command, Component, Subscription } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { PollId, presentPath, PresentationId, type Presentation, type PresenterSnapshot } from "@workshop/domain"
-import { Stream } from "effect"
+import { Option, Stream } from "effect"
 import type { AsyncResult } from "effect/reactivity"
 import {
   type ActionResult,
@@ -37,9 +37,9 @@ import { PollTable } from "./dashboard/PollTable.ts"
 import * as LiveStream from "./LiveStream.ts"
 import { GetPresentations, GetPresenter } from "./Queries.ts"
 import { ToggleTheme } from "./Theme.ts"
-import { AppShell } from "./ui/AppShell.ts"
-import { Icon } from "./ui/Icon.ts"
-import { failureMessage, latestValue, matchLoadable, StaleBanner, refreshFailure } from "./ui/Loadable.ts"
+import { appShell } from "./ui/AppShell.ts"
+import { icon } from "./ui/Icon.ts"
+import { failureMessage, latestValue, matchLoadable, refreshFailure, staleBanner } from "./ui/Loadable.ts"
 import { button } from "./ui/Styles.ts"
 
 /**
@@ -197,13 +197,16 @@ export const DashboardPage = Html.component({
             ? { ...$.model, busy: false, renaming: null }
             : { ...$.model, busy: false, error: message.result.error }
         case "ReceivedPresenter":
-          return LiveStream.isNewer(message.snapshot, sameKey($.model.presenter, message.snapshot.presentationId))
+          return LiveStream.isNewer(
+            message.snapshot,
+            Option.fromNullishOr(sameKey($.model.presenter, message.snapshot.presentationId))
+          )
             ? { ...$.model, presenter: message.snapshot }
             : $.model
         case "ReceivedPollResults":
           return $.model.inspected === null ||
             $.model.inspected.pollId !== message.snapshot.pollId ||
-            LiveStream.isNewer(message.snapshot, $.model.inspected)
+            LiveStream.isNewer(message.snapshot, Option.fromNullishOr($.model.inspected))
             ? { ...$.model, inspected: message.snapshot }
             : $.model
       }
@@ -228,7 +231,8 @@ export const DashboardPage = Html.component({
       ]
     },
     view: (h, stored) => {
-      const presentations = latestValue(h.queries.presentations)
+      const maybePresentations = latestValue(h.queries.presentations)
+      const presentations = Option.getOrNull(maybePresentations)
       const presentation = presentations === null ? null : currentPresentation(presentations, h.props.presentationId)
       // The newest Presenter snapshot, from the live stream or the refetch after a change, so the
       // Join Code and every Poll's status are current even when the stream missed a snapshot.
@@ -238,7 +242,8 @@ export const DashboardPage = Html.component({
 
       // A failed refetch of the Presenter snapshot shows too: the Join Code may be out of date.
       const refreshFailed =
-        refreshFailure(h.queries.presentations) ?? (presentation === null ? null : failureMessage(h.queries.presenter))
+        Option.getOrNull(refreshFailure(h.queries.presentations)) ??
+        (presentation === null ? null : Option.getOrNull(failureMessage(h.queries.presenter)))
 
       const main = matchLoadable(h.queries.presentations, {
         onLoading: () => h.p.class("p-7 text-subtle-foreground").children("Loading…"),
@@ -260,10 +265,10 @@ export const DashboardPage = Html.component({
       })
 
       return h.div.children(
-        AppShell(h, {
+        appShell(h, {
           section: "presentations",
-          presentations,
-          currentPresentationId: presentation?.id ?? null,
+          maybePresentations,
+          maybeCurrentPresentationId: Option.fromNullishOr(presentation?.id),
           crumbs: presentation === null ? ["Presentations"] : ["Presentations", presentation.title],
           onToggleTheme: Message.ClickedToggleTheme(),
           onNewPresentation: Message.ClickedNewPresentation(),
@@ -274,9 +279,9 @@ export const DashboardPage = Html.component({
                   h.a
                     .class(button("primary"))
                     .attr("href", presentPath(presentation.id))
-                    .children(Icon(h, "play").class("size-3.5 fill-current stroke-0"), "Present")
+                    .children(icon(h, "play").class("size-3.5 fill-current stroke-0"), "Present")
                 ],
-          children: [refreshFailed === null ? null : StaleBanner(h, refreshFailed), main]
+          children: [refreshFailed === null ? null : staleBanner(h, refreshFailed), main]
         }),
         DashboardDialog(h, model)
       )
@@ -314,7 +319,7 @@ function showing(
   presentations: AsyncResult.AsyncResult<ReadonlyArray<Presentation>, unknown>,
   requested: PresentationId | null
 ): Presentation | null {
-  const loaded = latestValue(presentations)
+  const loaded = Option.getOrNull(latestValue(presentations))
   return loaded === null ? null : currentPresentation(loaded, requested)
 }
 
@@ -326,9 +331,14 @@ function showing(
 function withPresenter(
   model: Model,
   presentation: Presentation,
-  queries: { readonly presenter: AsyncResult.AsyncResult<PresenterSnapshot | null, unknown> }
+  queries: { readonly presenter: AsyncResult.AsyncResult<Option.Option<PresenterSnapshot>, unknown> }
 ): Model {
-  const presenter = LiveStream.newest(latestValue(queries.presenter), sameKey(model.presenter, presentation.id))
+  const presenter = Option.getOrNull(
+    LiveStream.newest(
+      Option.flatten(latestValue(queries.presenter)),
+      Option.fromNullishOr(sameKey(model.presenter, presentation.id))
+    )
+  )
   return presenter === model.presenter ? model : { ...model, presenter }
 }
 
@@ -352,7 +362,7 @@ function emptyState(h: Html.H<Message>) {
         .class(button("primary"), "mt-2")
         .attr("type", "button")
         .on("click", () => Message.ClickedNewPresentation())
-        .children(Icon(h, "plus").class("size-3.5"), "New Presentation")
+        .children(icon(h, "plus").class("size-3.5"), "New Presentation")
     )
   )
 }

@@ -60,7 +60,11 @@ describe("Stale-while-revalidate rendering", () => {
     matchLoadable(result, {
       onLoading: () => "loading",
       onFailure: (message) => `failed: ${message}`,
-      onValue: (value, failure) => (failure === null ? value : `${value} (stale: ${failure})`)
+      onValue: (value, maybeFailure) =>
+        Option.match(maybeFailure, {
+          onNone: () => value,
+          onSome: (failure) => `${value} (stale: ${failure})`
+        })
     })
 
   it("shows loading, then the value", () => {
@@ -77,13 +81,13 @@ describe("Stale-while-revalidate rendering", () => {
       previousSuccess: Option.some(AsyncResult.success("loaded"))
     })
     assert.strictEqual(render(failed), `loaded (stale: ${unreachable.message})`)
-    assert.strictEqual(latestValue(failed), "loaded")
-    assert.strictEqual(refreshFailure(failed), unreachable.message)
+    assert.deepStrictEqual(latestValue(failed), Option.some("loaded"))
+    assert.deepStrictEqual(refreshFailure(failed), Option.some(unreachable.message))
   })
 
   it("keeps the last value while a refetch runs", () => {
     const refetching = AsyncResult.success<string, LoadError>("loaded", { waiting: true })
     assert.strictEqual(render(refetching), "loaded")
-    assert.isNull(refreshFailure(refetching))
+    assert.deepStrictEqual(refreshFailure(refetching), Option.none())
   })
 })

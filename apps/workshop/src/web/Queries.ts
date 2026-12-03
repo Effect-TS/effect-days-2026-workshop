@@ -5,7 +5,7 @@
  * the component watching it and blank the page, while a typed failure keeps
  * the last Success for the view (see `ui/Loadable.ts`).
  */
-import { Query } from "effect/ui"
+import { Query, UiSchema } from "effect/ui"
 import {
   EmbedKey,
   type ParticipantResponse,
@@ -17,11 +17,11 @@ import {
   PresenterSnapshot,
   ResultsSnapshot
 } from "@workshop/domain"
-import { Context, Effect, Exit, Layer, Predicate, PubSub, Schema, Stream } from "effect"
+import { Context, Effect, Exit, Filter, Layer, Option, PubSub, Schema, Stream } from "effect"
 import { makeQueryClient } from "./ApiClient.ts"
 import * as LiveStream from "./LiveStream.ts"
 import { LoadError, toLoadError } from "./LoadErrors.ts"
-import { ResultsOverlay } from "./ResultsOverlay.ts"
+import { type AnswerChange, ResultsOverlay } from "./ResultsOverlay.ts"
 
 /** Every Presentation with its Polls in order. */
 export class GetPresentations extends Query.Service<GetPresentations>()("workshop/GetPresentations", {
@@ -33,6 +33,7 @@ export class GetPresentations extends Query.Service<GetPresentations>()("worksho
   static readonly layer = this.toLayer(
     Effect.gen(function* () {
       const client = yield* makeQueryClient
+
       return () => client.facilitator.listPresentations().pipe(Effect.mapError(toLoadError("the Presentations")))
     })
   )
@@ -43,11 +44,11 @@ export class GetPresentations extends Query.Service<GetPresentations>()("worksho
  * Participant, `NotJoined` when it isn't (no cookie, or it expired), or
  * `SignedOut` once the server stops taking it (the Join Code changed).
  */
-export const ParticipantView = Schema.Union([
-  Schema.TaggedStruct("Joined", { snapshot: ParticipantSnapshot }),
-  Schema.TaggedStruct("NotJoined", {}),
-  Schema.TaggedStruct("SignedOut", {})
-])
+export const ParticipantView = UiSchema.TaggedEnum({
+  Joined: { snapshot: ParticipantSnapshot },
+  NotJoined: {},
+  SignedOut: {}
+})
 export type ParticipantView = typeof ParticipantView.Type
 
 /**
@@ -63,27 +64,35 @@ export class ParticipantWrites extends Context.Service<
     readonly record: (snapshot: ParticipantSnapshot) => void
     readonly overlay: (snapshot: ParticipantSnapshot) => ParticipantSnapshot
     /** The Response the server last said it holds for this Participant, from either source. */
-    readonly serverResponse: () => ParticipantResponse | null
+    readonly serverResponse: () => Option.Option<ParticipantResponse>
   }
 >()("workshop/ParticipantWrites") {
   static readonly layer = Layer.sync(ParticipantWrites, () => {
-    let written: ParticipantSnapshot | null = null
-    let newest: ParticipantSnapshot | null = null
+    let maybeWritten = Option.none<ParticipantSnapshot>()
+    let maybeNewest = Option.none<ParticipantSnapshot>()
+
     return ParticipantWrites.of({
       record: (snapshot) => {
-        newest = LiveStream.newest(newest, snapshot)
-        if (LiveStream.isNewer(snapshot, written)) written = snapshot
+        maybeNewest = LiveStream.newest(maybeNewest, Option.some(snapshot))
+        if (LiveStream.isNewer(snapshot, maybeWritten)) {
+          maybeWritten = Option.some(snapshot)
+        }
       },
-      serverResponse: () => newest?.response ?? null,
+      serverResponse: () => Option.flatMapNullishOr(maybeNewest, (newest) => newest.response),
       overlay: (snapshot) => {
-        newest = LiveStream.newest(newest, snapshot)
-        if (written === null) return snapshot
-        // The stream caught up: drop the record.
-        if (snapshot.revision >= written.revision) {
-          written = null
+        maybeNewest = LiveStream.newest(maybeNewest, Option.some(snapshot))
+        if (Option.isNone(maybeWritten)) {
           return snapshot
         }
-        return written
+
+        const written = maybeWritten.value
+        if (snapshot.revision >= written.revision) {
+          // The stream caught up: drop the record.
+          maybeWritten = Option.none()
+          return snapshot
+        } else {
+          return written
+        }
       }
     })
   })
@@ -104,43 +113,41 @@ export class LiveParticipant extends Query.StreamService<LiveParticipant>()("wor
       const client = yield* makeQueryClient
       const live = yield* LiveStream.LiveStream
       const writes = yield* ParticipantWrites
+
       return () =>
         Stream.unwrap(
           Effect.gen(function* () {
-            const first = yield* client.participant.getSnapshot().pipe(
-              Effect.catchTag("Unauthorized", () => Effect.succeed(null)),
+            const maybeFirst = yield* client.participant.getSnapshot().pipe(
+              Effect.asSome,
+              Effect.catchTag("Unauthorized", () => Effect.succeedNone),
               Effect.mapError(toLoadError("the current Poll"))
             )
-            if (first === null) {
-              return Stream.succeed<ParticipantView>({ _tag: "NotJoined" })
-            }
-            return Stream.make(first).pipe(
-              Stream.concat(newerThan(first, live.participant)),
-              Stream.map((snapshot): ParticipantView => ({ _tag: "Joined", snapshot: writes.overlay(snapshot) })),
-              // The live stream only ends when the server refuses this Participant.
-              // Stay open after that, so the entry isn't refetched into `NotJoined`.
-              Stream.concat(Stream.succeed<ParticipantView>({ _tag: "SignedOut" })),
-              Stream.concat(Stream.never)
-            )
+
+            return Option.match(maybeFirst, {
+              onNone: () => Stream.succeed(ParticipantView.NotJoined()),
+              onSome: (first) => followParticipant(first, { live: live.participant, writes })
+            })
           })
         )
     })
   ).pipe(Layer.provide(LiveStream.LiveStreamLayer))
 }
 
-/** One Poll's results, or `null` when the Poll doesn't exist. */
+/** One Poll's results, or none when the Poll doesn't exist. */
 export class GetResults extends Query.Service<GetResults>()("workshop/GetResults", {
   args: { pollId: PollId },
-  success: Schema.NullOr(ResultsSnapshot),
+  success: Schema.Option(ResultsSnapshot),
   error: LoadError,
   staleTime: "0 seconds"
 }) {
   static readonly layer = this.toLayer(
     Effect.gen(function* () {
       const client = yield* makeQueryClient
+
       return ({ pollId }) =>
         client.results.getResults({ params: { pollId } }).pipe(
-          Effect.catchTag("PollNotFound", () => Effect.succeed(null)),
+          Effect.asSome,
+          Effect.catchTag("PollNotFound", () => Effect.succeedNone),
           Effect.mapError(toLoadError("this Poll's results"))
         )
     })
@@ -159,9 +166,8 @@ export class ResultsWrites extends Context.Service<
   {
     readonly track: (
       pollId: PollId,
-      from: ParticipantResponse | null,
-      to: ParticipantResponse
-    ) => <A extends { readonly revision: number }, E, R>(write: Effect.Effect<A, E, R>) => Effect.Effect<A, E, R>
+      change: AnswerChange
+    ) => <A extends LiveStream.Revisioned, E, R>(write: Effect.Effect<A, E, R>) => Effect.Effect<A, E, R>
     readonly follow: (pollId: PollId, server: Stream.Stream<ResultsSnapshot>) => Stream.Stream<ResultsSnapshot>
   }
 >()("workshop/ResultsWrites") {
@@ -173,16 +179,21 @@ export class ResultsWrites extends Context.Service<
       const changedUnsafe = (pollId: PollId) => {
         PubSub.publishUnsafe(changed, pollId)
       }
+
       return ResultsWrites.of({
-        track: (pollId, from, to) => (write) =>
+        track: (pollId, change) => (write) =>
           Effect.suspend(() => {
-            const id = overlay.issue(pollId, from, to)
+            const id = overlay.issue(pollId, change)
             changedUnsafe(pollId)
+
             return write.pipe(
               Effect.onExit((exit) =>
                 Effect.sync(() => {
-                  if (Exit.isSuccess(exit)) overlay.confirm(id, exit.value.revision)
-                  else overlay.drop(id)
+                  if (Exit.isSuccess(exit)) {
+                    overlay.confirm(id, exit.value.revision)
+                  } else {
+                    overlay.drop(id)
+                  }
                   changedUnsafe(pollId)
                 })
               )
@@ -192,17 +203,14 @@ export class ResultsWrites extends Context.Service<
           Stream.merge(
             server.pipe(Stream.tap((snapshot) => Effect.sync(() => overlay.received(snapshot)))),
             Stream.fromPubSub(changed).pipe(Stream.filter((changedId) => changedId === pollId))
-          ).pipe(
-            Stream.map(() => overlay.view(pollId)),
-            Stream.filter(Predicate.isNotNull)
-          )
+          ).pipe(Stream.filterMap(Filter.fromPredicateOption(() => overlay.view(pollId))))
       })
     })
   )
 }
 
 /**
- * One Poll's results, or `null` when the Poll doesn't exist, following the
+ * One Poll's results, or none when the Poll doesn't exist, following the
  * live stream: fetched over HTTP first, then every newer snapshot the server
  * pushes, with this Participant's unconfirmed answers laid over them (see
  * {@link ResultsWrites}). The Participant View opens it as soon as a Poll is
@@ -211,7 +219,7 @@ export class ResultsWrites extends Context.Service<
  */
 export class LiveResults extends Query.StreamService<LiveResults>()("workshop/LiveResults", {
   args: { pollId: PollId },
-  success: Schema.NullOr(ResultsSnapshot),
+  success: Schema.Option(ResultsSnapshot),
   error: LoadError,
   idleTimeToLive: "30 seconds"
 }) {
@@ -220,35 +228,44 @@ export class LiveResults extends Query.StreamService<LiveResults>()("workshop/Li
       const client = yield* makeQueryClient
       const live = yield* LiveStream.LiveStream
       const writes = yield* ResultsWrites
+
       return ({ pollId }) =>
         Stream.unwrap(
           Effect.gen(function* () {
-            const first = yield* client.results.getResults({ params: { pollId } }).pipe(
-              Effect.catchTag("PollNotFound", () => Effect.succeed(null)),
+            const maybeFirst = yield* client.results.getResults({ params: { pollId } }).pipe(
+              Effect.asSome,
+              Effect.catchTag("PollNotFound", () => Effect.succeedNone),
               Effect.mapError(toLoadError("this Poll's results"))
             )
-            return first === null
-              ? Stream.make(null)
-              : writes.follow(pollId, Stream.make(first).pipe(Stream.concat(newerThan(first, live.poll(pollId)))))
+
+            return Option.match(maybeFirst, {
+              onNone: () => Stream.make(Option.none<ResultsSnapshot>()),
+              onSome: (first) =>
+                writes
+                  .follow(pollId, Stream.make(first).pipe(Stream.concat(newerThan(first, live.poll(pollId)))))
+                  .pipe(Stream.map(Option.some))
+            })
           })
         )
     })
   ).pipe(Layer.provide(LiveStream.LiveStreamLayer))
 }
 
-/** A Presentation's Presenter snapshot (Join Code and Active Poll), or `null` when the Presentation doesn't exist. */
+/** A Presentation's Presenter snapshot (Join Code and Active Poll), or none when the Presentation doesn't exist. */
 export class GetPresenter extends Query.Service<GetPresenter>()("workshop/GetPresenter", {
   args: { presentationId: PresentationId },
-  success: Schema.NullOr(PresenterSnapshot),
+  success: Schema.Option(PresenterSnapshot),
   error: LoadError,
   staleTime: "0 seconds"
 }) {
   static readonly layer = this.toLayer(
     Effect.gen(function* () {
       const client = yield* makeQueryClient
+
       return ({ presentationId }) =>
         client.facilitator.getPresenter({ params: { presentationId } }).pipe(
-          Effect.catchTag("PresentationNotFound", () => Effect.succeed(null)),
+          Effect.asSome,
+          Effect.catchTag("PresentationNotFound", () => Effect.succeedNone),
           Effect.mapError(toLoadError("this Presentation's Join Code and Active Poll"))
         )
     })
@@ -265,6 +282,7 @@ export class GetEmbedKeys extends Query.Service<GetEmbedKeys>()("workshop/GetEmb
   static readonly layer = this.toLayer(
     Effect.gen(function* () {
       const client = yield* makeQueryClient
+
       return () => client.facilitator.listEmbedKeys().pipe(Effect.mapError(toLoadError("the Embed Keys")))
     })
   )
@@ -281,21 +299,36 @@ export class GetParticipants extends Query.Service<GetParticipants>()("workshop/
   static readonly layer = this.toLayer(
     Effect.gen(function* () {
       const client = yield* makeQueryClient
+
       return () => client.facilitator.listParticipants().pipe(Effect.mapError(toLoadError("the Participants")))
     })
   )
 }
 
+/**
+ * The Participant View for a joined Participant: `first`, then every newer
+ * live snapshot, each with this Participant's unconfirmed writes laid over it.
+ */
+function followParticipant(
+  first: ParticipantSnapshot,
+  { live, writes }: { readonly live: Stream.Stream<ParticipantSnapshot>; readonly writes: ParticipantWrites["Service"] }
+): Stream.Stream<ParticipantView> {
+  return Stream.make(first).pipe(
+    Stream.concat(newerThan(first, live)),
+    Stream.map((snapshot) => ParticipantView.Joined({ snapshot: writes.overlay(snapshot) })),
+    // The live stream only ends when the server refuses this Participant.
+    // Stay open after that, so the entry isn't refetched into `NotJoined`.
+    Stream.concat(Stream.succeed(ParticipantView.SignedOut())),
+    Stream.concat(Stream.never)
+  )
+}
+
 /** The snapshots of `live` newer than `first`, and newer than each other: a reconnect can replay older ones. */
-function newerThan<A extends { readonly revision: number }>(first: A, live: Stream.Stream<A>): Stream.Stream<A> {
-  return Stream.suspend(() => {
-    let revision = first.revision
-    return live.pipe(
-      Stream.filter((snapshot) => {
-        if (snapshot.revision <= revision) return false
-        revision = snapshot.revision
-        return true
-      })
+function newerThan<A extends LiveStream.Revisioned>(first: A, live: Stream.Stream<A>): Stream.Stream<A> {
+  return live.pipe(
+    Stream.mapAccum(
+      () => first.revision,
+      (revision, snapshot) => (snapshot.revision > revision ? [snapshot.revision, [snapshot]] : [revision, []])
     )
-  })
+  )
 }

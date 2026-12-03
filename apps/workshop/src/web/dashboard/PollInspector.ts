@@ -1,6 +1,6 @@
 import type { Html } from "effect/ui/html"
 import { resultsPath, type Poll, type Presentation, type ResultsSnapshot } from "@workshop/domain"
-import { Icon } from "../ui/Icon.ts"
+import { icon } from "../ui/Icon.ts"
 import { badge, button } from "../ui/Styles.ts"
 import {
   liveCount,
@@ -30,7 +30,7 @@ export const PollInspector = (
   const results = model.inspected !== null && model.inspected.pollId === poll.id ? model.inspected : null
   const optionsLocked = poll.kind === "multipleChoice" && count > 0
 
-  const move = (to: number, icon: "arrowUp" | "arrowDown", text: string) =>
+  const move = (to: number, iconName: "arrowUp" | "arrowDown", text: string) =>
     h.button
       .class(button("ghost", "iconSm"))
       .attr("type", "button")
@@ -40,7 +40,7 @@ export const PollInspector = (
       .on("click", () =>
         Message.ClickedMovePoll({ presentationId: presentation.id, pollIds: swap(pollIds, index, to) })
       )
-      .children(Icon(h, icon).class("size-3.5"))
+      .children(icon(h, iconName).class("size-3.5"))
 
   const editPoll = Message.ClickedEditPoll({
     poll: {
@@ -60,14 +60,14 @@ export const PollInspector = (
           .attr("type", "button")
           .disabled(model.busy)
           .on("click", () => Message.ClickedClosePoll({ pollId: poll.id }))
-          .children(Icon(h, "square").class("size-3.5"), "Close Poll")
+          .children(icon(h, "square").class("size-3.5"), "Close Poll")
       : h.button
           .class(button("primary"), "flex-1")
           .attr("type", "button")
           .disabled(model.busy)
           .on("click", () => Message.ClickedActivatePoll({ pollId: poll.id }))
           .children(
-            Icon(h, status === "closed" ? "rotate" : "play").class("size-3.5"),
+            icon(h, status === "closed" ? "rotate" : "play").class("size-3.5"),
             status === "closed" ? "Reopen" : "Activate"
           )
 
@@ -103,7 +103,7 @@ export const PollInspector = (
             .attr("aria-label", "Edit Poll")
             .disabled(model.busy)
             .on("click", () => editPoll)
-            .children(Icon(h, "pencil").class("size-3.5"))
+            .children(icon(h, "pencil").class("size-3.5"))
         ),
         h.h2.class("text-base leading-snug font-semibold tracking-tight").children(poll.question),
         h.div
@@ -115,7 +115,7 @@ export const PollInspector = (
               ? h.span
                   .class(badge)
                   .attr("title", "Clear Responses to change the options")
-                  .children(Icon(h, "lock").class("size-3.5"), "Options locked")
+                  .children(icon(h, "lock").class("size-3.5"), "Options locked")
               : null
           ),
         h.div
@@ -125,7 +125,7 @@ export const PollInspector = (
             h.a
               .class(button("outline"), "flex-1")
               .attr("href", resultsPath(poll.id))
-              .children(Icon(h, "chart").class("size-3.5"), "Results page")
+              .children(icon(h, "chart").class("size-3.5"), "Results page")
           )
       ),
       h.section
@@ -192,7 +192,7 @@ export const PollInspector = (
             .attr("type", "button")
             .disabled(model.busy || poll.resultsVisibility !== "hidden")
             .on("click", () => Message.ClickedRevealResults({ pollId: poll.id }))
-            .children(Icon(h, "eye").class("size-3.5"), "Reveal")
+            .children(icon(h, "eye").class("size-3.5"), "Reveal")
         )
       ),
       h.section
@@ -226,7 +226,7 @@ function resultsBody(h: Html.H<Message>, results: ResultsSnapshot) {
       .class(
         "flex items-center gap-2 rounded-md border border-dashed border-border-strong px-3 py-2.5 text-muted-foreground"
       )
-      .children(Icon(h, "eyeOff").class("size-3.5 text-hidden"), "Results are hidden. Only the total is showing.")
+      .children(icon(h, "eyeOff").class("size-3.5 text-hidden"), "Results are hidden. Only the total is showing.")
   }
   if (results.kind === "wordCloud") {
     const most = Math.max(1, ...results.entries.map((entry) => entry.count))

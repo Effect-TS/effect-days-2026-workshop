@@ -1,13 +1,13 @@
 import { Command, Component, UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { type EmbedKey, EmbedKeyId } from "@workshop/domain"
-import { Schema } from "effect"
+import { Option, Schema } from "effect"
 import { ActionResult, CreateEmbedKey, CreatedEmbedKeyResult, RevokeEmbedKey } from "./Commands.ts"
 import { GetEmbedKeys, GetPresentations } from "./Queries.ts"
 import { Theme, ToggleTheme } from "./Theme.ts"
-import { AppShell } from "./ui/AppShell.ts"
-import { Icon } from "./ui/Icon.ts"
-import { latestValue, matchLoadable, StaleBanner, refreshFailure } from "./ui/Loadable.ts"
+import { appShell } from "./ui/AppShell.ts"
+import { icon } from "./ui/Icon.ts"
+import { latestValue, matchLoadable, refreshFailure, staleBanner } from "./ui/Loadable.ts"
 import { button, input } from "./ui/Styles.ts"
 
 const Model = Schema.Struct({
@@ -100,7 +100,7 @@ export const EmbedKeysPage = Html.component({
           )
       }
 
-      const refreshFailed = refreshFailure(h.queries.embedKeys)
+      const refreshFailed = Option.getOrNull(refreshFailure(h.queries.embedKeys))
 
       const keys = matchLoadable(h.queries.embedKeys, {
         onLoading: () => h.p.class("text-subtle-foreground").children("Loading…"),
@@ -140,10 +140,10 @@ export const EmbedKeysPage = Html.component({
                 )
       })
 
-      return AppShell(h, {
+      return appShell(h, {
         section: "embedKeys",
-        presentations: latestValue(h.queries.presentations),
-        currentPresentationId: null,
+        maybePresentations: latestValue(h.queries.presentations),
+        maybeCurrentPresentationId: Option.none(),
         crumbs: ["Embed Keys"],
         onToggleTheme: Message.ClickedToggleTheme(),
         actions: [
@@ -152,10 +152,10 @@ export const EmbedKeysPage = Html.component({
             .attr("type", "button")
             .disabled(model.busy)
             .on("click", () => Message.ClickedCreate())
-            .children(Icon(h, "plus").class("size-3.5"), "Create Embed Key")
+            .children(icon(h, "plus").class("size-3.5"), "Create Embed Key")
         ],
         children: [
-          refreshFailed === null ? null : StaleBanner(h, refreshFailed),
+          refreshFailed === null ? null : staleBanner(h, refreshFailed),
           h.main
             .class("hero-glow min-h-0 flex-1 overflow-auto px-7 pt-6 pb-10")
             .children(
@@ -178,7 +178,7 @@ export const EmbedKeysPage = Html.component({
                           "flex items-start gap-2.5 rounded-md border border-destructive/35 bg-destructive/10 px-3 py-2.5 text-muted-foreground"
                         )
                         .attr("role", "alert")
-                        .children(Icon(h, "alert").class("mt-0.5 text-destructive"), model.error),
+                        .children(icon(h, "alert").class("mt-0.5 text-destructive"), model.error),
                   model.newSecret === null
                     ? null
                     : h.div

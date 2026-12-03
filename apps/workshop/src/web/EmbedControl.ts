@@ -14,7 +14,7 @@
 import { Api, EmbedControlMessage, type EmbedControlResult, type PollId } from "@workshop/domain"
 import { Effect, Option, Queue, Schema, Stream } from "effect"
 import { HttpClient, HttpClientRequest } from "effect/http"
-import { HttpApiClient } from "effect/http-api"
+import { HttpApiClient, HttpApiError } from "effect/http-api"
 import { Attr, withOutcome } from "./Spans.ts"
 
 /** Handles every control message the parent posts, emitting each result after replying to the parent. */
@@ -23,13 +23,17 @@ export const fromParent = (pollId: PollId): Stream.Stream<EmbedControlResult, ne
     Effect.acquireRelease(
       Effect.sync(() => {
         const listener = (event: MessageEvent) => {
-          if (event.source !== window.parent || window.parent === window) return
-          const message = decodeMessage(event.data)
-          if (Option.isSome(message)) {
-            Queue.offerUnsafe(queue, { message: message.value, origin: event.origin })
+          if (event.source !== window.parent || window.parent === window) {
+            return
+          }
+
+          const maybeMessage = decodeMessage(event.data)
+          if (Option.isSome(maybeMessage)) {
+            Queue.offerUnsafe(queue, { message: maybeMessage.value, origin: event.origin })
           }
         }
         window.addEventListener("message", listener)
+
         return listener
       }),
       (listener) => Effect.sync(() => window.removeEventListener("message", listener))
@@ -48,30 +52,35 @@ export const fromParent = (pollId: PollId): Stream.Stream<EmbedControlResult, ne
 
 const decodeMessage = Schema.decodeUnknownOption(EmbedControlMessage)
 
-function control(pollId: PollId, message: EmbedControlMessage) {
+const isUnauthorized = Schema.is(HttpApiError.Unauthorized)
+
+function control(
+  pollId: PollId,
+  message: EmbedControlMessage
+): Effect.Effect<EmbedControlResult, never, HttpClient.HttpClient> {
   return Effect.gen(function* () {
     const client = yield* HttpApiClient.make(Api, {
       baseUrl: location.origin,
       transformClient: HttpClient.mapRequest(HttpClientRequest.bearerToken(message.embedKey))
     })
+
     const call =
       message.type === "workshop:activate"
         ? client.embed.activatePoll({ params: { pollId } })
         : client.embed.closePoll({ params: { pollId } })
+
     return yield* call
   }).pipe(
     withOutcome,
     Effect.match({
-      onSuccess: (): EmbedControlResult => ({ type: "workshop:result", request: message.type, ok: true }),
-      onFailure: (error): EmbedControlResult => ({
-        type: "workshop:result",
-        request: message.type,
-        ok: false,
-        error:
-          error._tag === "Unauthorized"
+      onSuccess: () => reply(message, { ok: true }),
+      onFailure: (error) =>
+        reply(message, {
+          ok: false,
+          error: isUnauthorized(error)
             ? "The Embed Key is missing, expired or revoked."
             : "The Poll couldn't be changed."
-      })
+        })
     }),
     Effect.withSpan("web.EmbedControl.control", {
       root: true,
@@ -81,4 +90,12 @@ function control(pollId: PollId, message: EmbedControlMessage) {
       }
     })
   )
+}
+
+/** The result posted back to the parent for `message`. */
+function reply(
+  message: EmbedControlMessage,
+  outcome: { readonly ok: true } | { readonly ok: false; readonly error: string }
+): EmbedControlResult {
+  return { type: "workshop:result", request: message.type, ...outcome }
 }

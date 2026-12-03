@@ -1,7 +1,7 @@
 import type { View } from "effect/ui"
 import type { Html } from "effect/ui/html"
 import { presentPath, type PresenterSnapshot, type Presentation } from "@workshop/domain"
-import { Icon, type IconName } from "../ui/Icon.ts"
+import { icon, type IconName } from "../ui/Icon.ts"
 import { button, input } from "../ui/Styles.ts"
 import { liveCount, liveStatus, Message, type Model } from "./Model.ts"
 
@@ -29,7 +29,7 @@ export const Overview = (
             .attr("title", "Rename")
             .attr("aria-label", "Rename Presentation")
             .on("click", () => Message.ClickedRename({ presentationId: presentation.id, title: presentation.title }))
-            .children(Icon(h, "pencil").class("size-3.5"))
+            .children(icon(h, "pencil").class("size-3.5"))
         )
       : h.form
           .class("flex max-w-xl items-center gap-2")
@@ -53,7 +53,7 @@ export const Overview = (
           )
 
   const stat = (
-    icon: IconName,
+    iconName: IconName,
     label: string,
     value: View.Input<Message>,
     sub: View.Input<Message>,
@@ -66,7 +66,7 @@ export const Overview = (
       .children(
         h.div
           .class("flex items-center gap-1.5 text-xs font-medium text-muted-foreground")
-          .children(Icon(h, icon).class("size-3.5", highlight ? "text-brand" : "text-subtle-foreground"), label),
+          .children(icon(h, iconName).class("size-3.5", highlight ? "text-brand" : "text-subtle-foreground"), label),
         h.div.class("mt-2").children(value),
         h.div.class("mt-0.5 truncate text-xs text-subtle-foreground").children(sub)
       )
@@ -78,14 +78,14 @@ export const Overview = (
           .class("mb-5 flex items-start gap-2.5 rounded-md border border-destructive/35 bg-destructive/10 px-3 py-2.5")
           .attr("role", "alert")
           .children(
-            Icon(h, "alert").class("mt-0.5 text-destructive"),
+            icon(h, "alert").class("mt-0.5 text-destructive"),
             h.p.class("flex-1 text-muted-foreground").children(model.error),
             h.button
               .class(button("ghost", "iconSm"))
               .attr("type", "button")
               .attr("aria-label", "Dismiss")
               .on("click", () => Message.ClickedDismissError())
-              .children(Icon(h, "x").class("size-3.5"))
+              .children(icon(h, "x").class("size-3.5"))
           ),
     h.div.class("flex flex-wrap items-end gap-4 pb-5").children(
       h.div
@@ -113,7 +113,7 @@ export const Overview = (
               pending: { action: "deletePresentation", presentationId: presentation.id, title: presentation.title }
             })
           )
-          .children(Icon(h, "trash").class("size-3.5"), "Delete")
+          .children(icon(h, "trash").class("size-3.5"), "Delete")
       )
     ),
     h.hr.class("hairline"),
@@ -162,7 +162,7 @@ export const Overview = (
                 .attr("aria-label", "Change the Join Code")
                 .disabled(model.busy)
                 .on("click", () => Message.ClickedChangeJoinCode({ joinCode: presenter.joinCode }))
-                .children(Icon(h, "pencil").class("size-3.5"))
+                .children(icon(h, "pencil").class("size-3.5"))
             ),
         h.a
           .class("hover:text-foreground hover:underline")

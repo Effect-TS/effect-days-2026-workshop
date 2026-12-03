@@ -73,9 +73,8 @@ export const PresenterPage = Html.component({
         AsyncResult.getOrElse($.queries.presentations, () => []),
         $.props.presentationId
       )
-      const snapshot = LiveStream.newest(
-        AsyncResult.getOrElse($.queries.presenter, () => null),
-        $.model.live
+      const snapshot = Option.getOrNull(
+        LiveStream.newest(Option.flatten(AsyncResult.value($.queries.presenter)), Option.fromNullishOr($.model.live))
       )
       const activePoll = snapshot?.activePoll ?? null
 
@@ -93,7 +92,7 @@ export const PresenterPage = Html.component({
           if (Option.isNone(maybeTarget)) return $.model
           const target = maybeTarget.value
           return $.set({ ...$.model, lastShown: target, error: null }).run(
-            Command.map(StepPoll.make({ direction, from, to: target }), complete)
+            Command.map(StepPoll.make({ direction, maybeFrom: Option.fromNullishOr(from), to: target }), complete)
           )
         }
         case "PressedClose":
@@ -115,7 +114,7 @@ export const PresenterPage = Html.component({
         case "CompletedAction":
           return message.result.ok ? $.model : { ...$.model, error: message.result.error }
         case "ReceivedSnapshot": {
-          if (!LiveStream.isNewer(message.snapshot, $.model.live)) return $.model
+          if (!LiveStream.isNewer(message.snapshot, Option.fromNullishOr($.model.live))) return $.model
           const shown = message.snapshot.activePoll?.pollId ?? $.model.lastShown
           return { ...$.model, live: message.snapshot, lastShown: shown }
         }
@@ -163,16 +162,16 @@ export const PresenterPage = Html.component({
         )
       }
 
-      const refreshFailed = refreshFailure(h.queries.presenter)
+      const refreshFailed = Option.getOrNull(refreshFailure(h.queries.presenter))
       const body = matchLoadable(h.queries.presenter, {
         onLoading: () => h.p.class("presenter-message").children("Loading..."),
         onFailure: (message) => h.p.class("presenter-message").attr("role", "alert").children(message),
-        onValue: (value) => {
-          if (value === null) {
+        onValue: (maybeValue) => {
+          if (Option.isNone(maybeValue)) {
             return h.p.class("presenter-message").children("That Presentation doesn't exist.")
           }
           // The newest snapshot, so a changed Join Code reaches the join screen live.
-          const snapshot = LiveStream.newest(value, model.live)!
+          const snapshot = LiveStream.newerOf(maybeValue.value, Option.fromNullishOr(model.live))
           const activePoll = snapshot.activePoll
           return activePoll === null
             ? joinScreen(snapshot.joinCode)

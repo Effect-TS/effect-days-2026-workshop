@@ -14,9 +14,12 @@ export const resultsView = <M>(
   h: Html.H<M>,
   results: ResultsSnapshot,
   options?: { readonly onHide?: (text: string) => M }
-) =>
-  results.hidden
-    ? hiddenResults(h, results)
-    : results.kind === "wordCloud"
-      ? resultsCloud(h, results, options?.onHide)
-      : resultsBars(h, results)
+) => {
+  if (results.hidden) {
+    return hiddenResults(h, results)
+  } else if (results.kind === "wordCloud") {
+    return resultsCloud(h, results, options?.onHide)
+  } else {
+    return resultsBars(h, results)
+  }
+}

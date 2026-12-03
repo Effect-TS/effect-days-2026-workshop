@@ -1,5 +1,5 @@
 import type { Html } from "effect/ui/html"
-import { Icon } from "../ui/Icon.ts"
+import { icon } from "../ui/Icon.ts"
 import { button, input, label } from "../ui/Styles.ts"
 import { type Dialog, kindLabel, Message, type Model, type PendingConfirmation, responseCountLabel } from "./Model.ts"
 
@@ -75,7 +75,7 @@ function body(h: Html.H<Message>, dialog: Dialog, model: Model) {
                     .attr("type", "button")
                     .attr("aria-pressed", `${dialog.kind === kind}`)
                     .on("click", () => Message.ChangedPollKind({ kind }))
-                    .children(Icon(h, kind === "wordCloud" ? "cloud" : "list").class("size-3.5"), kindLabel(kind))
+                    .children(icon(h, kind === "wordCloud" ? "cloud" : "list").class("size-3.5"), kindLabel(kind))
                 )
               )
           : null,
@@ -104,7 +104,7 @@ function body(h: Html.H<Message>, dialog: Dialog, model: Model) {
                 ? h.p
                     .class("flex items-center gap-1.5 text-xs text-subtle-foreground")
                     .children(
-                      Icon(h, "lock").class("size-3.5"),
+                      icon(h, "lock").class("size-3.5"),
                       "This Poll has Responses, so only its question can change until you Clear Responses."
                     )
                 : null

@@ -10,7 +10,7 @@ import {
   PRESENTATION_PARAM,
   PresentationId
 } from "@workshop/domain"
-import { Effect, Layer } from "effect"
+import { Effect, Layer, Option } from "effect"
 import { FetchHttpClient } from "effect/http"
 import { makeApiClient } from "./ApiClient.ts"
 import { DashboardPage } from "./DashboardPage.ts"
@@ -37,8 +37,10 @@ const Main = Layer.unwrap(
   Effect.gen(function* () {
     if (location.pathname === JOIN_PATH || location.pathname === `${JOIN_PATH}/`) {
       const joinFailed = yield* joinWithCodeFromUrl
+
       return BrowserHost.mount(ParticipantPage, { joinFailed }, app)
     }
+
     if (location.pathname === EMBED_JOIN_PATH || location.pathname === `${EMBED_JOIN_PATH}/`) {
       document.body.classList.add("embed-body")
       if (new URLSearchParams(location.search).get("theme") === "dark") {
@@ -46,29 +48,39 @@ const Main = Layer.unwrap(
       }
       return BrowserHost.mount(JoinEmbedPage, {}, app)
     }
+
     if (embedMatch !== null) {
       document.body.classList.add("embed-body")
       return BrowserHost.mount(EmbedPage, { pollId: PollId.make(Number(embedMatch[1])) }, app)
     }
+
     if (location.pathname === PARTICIPANTS_PATH || location.pathname === `${PARTICIPANTS_PATH}/`) {
       return BrowserHost.mount(ParticipantsPage, {}, app)
     }
+
     if (location.pathname === EMBED_KEYS_PATH || location.pathname === `${EMBED_KEYS_PATH}/`) {
       return BrowserHost.mount(EmbedKeysPage, {}, app)
     }
+
     if (resultsMatch !== null) {
       return BrowserHost.mount(ResultsPage, { pollId: PollId.make(Number(resultsMatch[1])) }, app)
     }
+
     if (presentMatch !== null) {
       return BrowserHost.mount(PresenterPage, { presentationId: PresentationId.make(Number(presentMatch[1])) }, app)
     }
+
     if (!isDashboardPath) {
       location.replace(DASHBOARD_PATH)
       return Layer.empty
     }
+
     return BrowserHost.mount(
       DashboardPage,
-      { presentationId: requestedPresentation(), newPresentation: takeNewPresentationParam() },
+      {
+        presentationId: Option.getOrNull(requestedPresentation()),
+        newPresentation: takeNewPresentationParam()
+      },
       app
     )
   })
@@ -106,9 +118,10 @@ function telemetryLayer(): Layer.Layer<never> {
 }
 
 /** The Presentation the Dashboard URL asks for (`?presentation=<id>`), if it names one. */
-function requestedPresentation(): PresentationId | null {
+function requestedPresentation(): Option.Option<PresentationId> {
   const id = Number(new URLSearchParams(location.search).get(PRESENTATION_PARAM))
-  return Number.isSafeInteger(id) && id > 0 ? PresentationId.make(id) : null
+
+  return Number.isSafeInteger(id) && id > 0 ? Option.some(PresentationId.make(id)) : Option.none()
 }
 
 /**
@@ -123,6 +136,7 @@ function takeNewPresentationParam(): boolean {
   params.delete(NEW_PRESENTATION_PARAM)
   const search = params.toString()
   history.replaceState(null, "", `${location.pathname}${search === "" ? "" : `?${search}`}${location.hash}`)
+
   return true
 }
 
@@ -138,6 +152,7 @@ const joinWithCodeFromUrl = Effect.gen(function* () {
   if (code === null) {
     return false
   }
+
   const client = yield* makeApiClient
   const joined = yield* client.participant.join({ payload: { joinCode: code } }).pipe(
     withOutcome,
@@ -145,9 +160,11 @@ const joinWithCodeFromUrl = Effect.gen(function* () {
     Effect.orElseSucceed(() => false),
     Effect.withSpan("web.join")
   )
+
   if (joined) {
     history.replaceState(null, "", JOIN_PATH)
   }
+
   return !joined
 })
 

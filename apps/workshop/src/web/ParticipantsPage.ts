@@ -1,13 +1,13 @@
 import { Command, Component, UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { ParticipantId, type ParticipantSummary } from "@workshop/domain"
-import { Schema } from "effect"
+import { Option, Schema } from "effect"
 import { ActionResult, RemoveParticipant } from "./Commands.ts"
 import { GetParticipants, GetPresentations } from "./Queries.ts"
 import { Theme, ToggleTheme } from "./Theme.ts"
-import { AppShell } from "./ui/AppShell.ts"
-import { Icon } from "./ui/Icon.ts"
-import { latestValue, matchLoadable, StaleBanner, refreshFailure } from "./ui/Loadable.ts"
+import { appShell } from "./ui/AppShell.ts"
+import { icon } from "./ui/Icon.ts"
+import { latestValue, matchLoadable, refreshFailure, staleBanner } from "./ui/Loadable.ts"
 import { button } from "./ui/Styles.ts"
 
 const Model = Schema.Struct({
@@ -114,11 +114,11 @@ export const ParticipantsPage = Html.component({
                 .on("click", () =>
                   Message.ClickedRemove({ participantId: participant.id, responseCount: participant.responseCount })
                 )
-                .children(Icon(h, "userMinus").class("size-3.5"), "Remove")
+                .children(icon(h, "userMinus").class("size-3.5"), "Remove")
             )
           )
 
-      const refreshFailed = refreshFailure(h.queries.participants)
+      const refreshFailed = Option.getOrNull(refreshFailure(h.queries.participants))
 
       const list = matchLoadable(h.queries.participants, {
         onLoading: () => h.p.class("text-subtle-foreground").children("Loading…"),
@@ -219,14 +219,14 @@ export const ParticipantsPage = Html.component({
               )
 
       return h.div.children(
-        AppShell(h, {
+        appShell(h, {
           section: "participants",
-          presentations: latestValue(h.queries.presentations),
-          currentPresentationId: null,
+          maybePresentations: latestValue(h.queries.presentations),
+          maybeCurrentPresentationId: Option.none(),
           crumbs: ["Participants"],
           onToggleTheme: Message.ClickedToggleTheme(),
           children: [
-            refreshFailed === null ? null : StaleBanner(h, refreshFailed),
+            refreshFailed === null ? null : staleBanner(h, refreshFailed),
             h.main.class("hero-glow min-h-0 flex-1 overflow-auto px-7 pt-6 pb-10").children(
               h.div.class("flex max-w-4xl flex-col gap-6").children(
                 h.div.children(
@@ -246,14 +246,14 @@ export const ParticipantsPage = Html.component({
                       )
                       .attr("role", "alert")
                       .children(
-                        Icon(h, "alert").class("mt-0.5 text-destructive"),
+                        icon(h, "alert").class("mt-0.5 text-destructive"),
                         h.p.class("flex-1 text-muted-foreground").children(model.error),
                         h.button
                           .class(button("ghost", "iconSm"))
                           .attr("type", "button")
                           .attr("aria-label", "Dismiss")
                           .on("click", () => Message.ClickedDismissError())
-                          .children(Icon(h, "x").class("size-3.5"))
+                          .children(icon(h, "x").class("size-3.5"))
                       ),
                 h.hr.class("hairline"),
                 list

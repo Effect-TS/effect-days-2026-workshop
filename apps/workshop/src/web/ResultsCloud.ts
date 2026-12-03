@@ -1,5 +1,6 @@
 import type { Html } from "effect/ui/html"
 import type { EntryResult, ResultsSnapshot } from "@workshop/domain"
+import { Array } from "effect"
 
 /** Font sizes (in `em`) of the least and most given entries. */
 const MIN_SIZE = 1
@@ -12,12 +13,14 @@ const MAX_SIZE = 3.5
  * Presenter View). Size it from the surrounding CSS.
  */
 export const resultsCloud = <M>(h: Html.H<M>, results: ResultsSnapshot, onHide?: (text: string) => M) => {
-  const most = Math.max(1, ...results.entries.map((entry) => entry.count))
+  const most = Math.max(1, ...Array.map(results.entries, (entry) => entry.count))
+
   return h.div.class("results-cloud").children(
-    results.entries.length === 0
-      ? h.p.class("cloud-empty").children("No entries yet.")
-      : h.ul.class("cloud").children(
-          ...centreOut(results.entries).map((entry) =>
+    Array.match(results.entries, {
+      onEmpty: () => h.p.class("cloud-empty").children("No entries yet."),
+      onNonEmpty: (entries) =>
+        h.ul.class("cloud").children(
+          ...Array.map(centreOut(entries), (entry) =>
             h.li
               .class("cloud-entry")
               .attr("style", `font-size: ${size(entry.count, most)}em`)
@@ -35,7 +38,8 @@ export const resultsCloud = <M>(h: Html.H<M>, results: ResultsSnapshot, onHide?:
                       .children("×")
               )
           )
-        ),
+        )
+    }),
     h.p.class("results-total").children(`${results.total} ${results.total === 1 ? "Response" : "Responses"}`)
   )
 }
@@ -45,14 +49,17 @@ export const resultsCloud = <M>(h: Html.H<M>, results: ResultsSnapshot, onHide?:
 // -----------------------------------------------------------------------------
 
 function size(count: number, most: number): number {
-  if (most <= 1) return MIN_SIZE
+  if (most <= 1) {
+    return MIN_SIZE
+  }
+
   return Math.round((MIN_SIZE + ((MAX_SIZE - MIN_SIZE) * (count - 1)) / (most - 1)) * 100) / 100
 }
 
 /** Entries come most given first; alternate them out from the middle so the biggest sit in the centre. */
 function centreOut(entries: ReadonlyArray<EntryResult>): ReadonlyArray<EntryResult> {
-  const left: Array<EntryResult> = []
-  const right: Array<EntryResult> = []
-  entries.forEach((entry, i) => (i % 2 === 0 ? right : left).push(entry))
-  return [...left.reverse(), ...right]
+  const right = Array.filter(entries, (_, i) => i % 2 === 0)
+  const left = Array.filter(entries, (_, i) => i % 2 === 1)
+
+  return Array.appendAll(Array.reverse(left), right)
 }

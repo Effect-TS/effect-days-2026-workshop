@@ -62,6 +62,7 @@ export const LiveStreamLayer = Layer.effect(
   LiveStream,
   Effect.gen(function* () {
     const client = yield* makeApiClient
+
     return LiveStream.of({
       participant: follow("participant", client.live.participant(), { endWhen: Predicate.isTagged("Unauthorized") }),
       poll: (pollId) => follow("poll", client.live.poll({ params: { pollId } })),
@@ -85,19 +86,33 @@ export const presenterSnapshots = (
 ): Stream.Stream<PresenterSnapshot, never, LiveStream> =>
   Stream.unwrap(Effect.map(Effect.service(LiveStream), (live) => live.presentation(presentationId)))
 
-/** True when `next` should replace `current`: there's nothing yet, or it has a higher revision. */
-export function isNewer<A extends { readonly revision: number }>(next: A, current: A | null | undefined): boolean {
-  return current === null || current === undefined || next.revision > current.revision
+/** A snapshot that carries the Workshop revision it was taken at. */
+export interface Revisioned {
+  readonly revision: number
 }
 
-/** The newer of two snapshots by revision. */
-export function newest<A extends { readonly revision: number }>(
-  a: A | null | undefined,
-  b: A | null | undefined
-): A | null {
-  if (a === null || a === undefined) return b ?? null
-  if (b === null || b === undefined) return a
-  return b.revision > a.revision ? b : a
+/** True when `next` should replace `maybeCurrent`: there's nothing yet, or it has a higher revision. */
+export function isNewer<A extends Revisioned>(next: A, maybeCurrent: Option.Option<A>): boolean {
+  return Option.match(maybeCurrent, {
+    onNone: () => true,
+    onSome: (current) => next.revision > current.revision
+  })
+}
+
+/** The newer of two snapshots by revision, or none when neither is there. */
+export function newest<A extends Revisioned>(maybeA: Option.Option<A>, maybeB: Option.Option<A>): Option.Option<A> {
+  return Option.match(maybeA, {
+    onNone: () => maybeB,
+    onSome: (a) => Option.some(newerOf(a, maybeB))
+  })
+}
+
+/** `snapshot`, unless `maybeOther` holds one with a higher revision. */
+export function newerOf<A extends Revisioned>(snapshot: A, maybeOther: Option.Option<A>): A {
+  return maybeOther.pipe(
+    Option.filter((other) => other.revision > snapshot.revision),
+    Option.getOrElse(() => snapshot)
+  )
 }
 
 // -----------------------------------------------------------------------------
@@ -128,21 +143,28 @@ const RESYNC_AFTER_HIDDEN_MS = 5_000
  * hidden for at least `RESYNC_AFTER_HIDDEN_MS`. Never completes outside a browser.
  */
 const resyncOnReturn: Effect.Effect<never, LiveStreamResync> = Effect.callback<never, LiveStreamResync>((resume) => {
-  if (typeof document === "undefined") return
+  if (typeof document === "undefined") {
+    return
+  }
+
   let hiddenSince = document.visibilityState === "hidden" ? Date.now() : null
   const onChange = () => {
     if (document.visibilityState === "hidden") {
       hiddenSince ??= Date.now()
       return
     }
+
     const wasHidden = hiddenSince
     hiddenSince = null
+
     if (wasHidden !== null && Date.now() - wasHidden >= RESYNC_AFTER_HIDDEN_MS) {
       document.removeEventListener("visibilitychange", onChange)
       resume(Effect.fail(new LiveStreamResync()))
     }
   }
+
   document.addEventListener("visibilitychange", onChange)
+
   return Effect.sync(() => document.removeEventListener("visibilitychange", onChange))
 })
 
@@ -158,6 +180,7 @@ function follow<M extends LiveMessage, E, E2>(
   options?: { readonly endWhen?: (error: unknown) => boolean }
 ): Stream.Stream<M["snapshot"]> {
   const endWhen = options?.endWhen ?? (() => false)
+
   return Stream.suspend(() => {
     let attempt = 0
     const connect = Effect.suspend(() =>
@@ -172,6 +195,7 @@ function follow<M extends LiveMessage, E, E2>(
     const reconnecting = Effect.fnUntraced(function* (error: unknown) {
       attempt++
       yield* Metric.update(Metric.withAttributes(reconnects, { [Attr.liveRole]: role }), 1)
+
       if (attempt >= WARN_AFTER_ATTEMPTS) {
         yield* Effect.logWarning("Live stream still reconnecting").pipe(
           Effect.annotateLogs({
@@ -182,6 +206,7 @@ function follow<M extends LiveMessage, E, E2>(
         )
       }
     })
+
     return Stream.unwrap(connect).pipe(
       Stream.tap((message) =>
         Effect.sync(() => {
@@ -212,7 +237,10 @@ function follow<M extends LiveMessage, E, E2>(
 
 /** A link to the server span that pushed a message, from its W3C `traceparent`. */
 function senderLinks(traceparent: string | undefined): ReadonlyArray<Tracer.SpanLink> {
-  if (traceparent === undefined) return []
+  if (traceparent === undefined) {
+    return []
+  }
+
   return Option.match(HttpTraceContext.w3c(Headers.fromInput({ traceparent })), {
     onNone: () => [],
     onSome: (span) => [{ span, attributes: { "workshop.link": "live.sent" } }]

@@ -3,6 +3,8 @@
  * the server sends each reason as data, and the web words it here.
  */
 import { InvalidPollReason, InvalidResponseReason, type PollKind } from "@workshop/domain"
+import { Match } from "effect"
+import type { RespondError } from "./Commands.ts"
 
 export const invalidPollText = InvalidPollReason.match({
   QuestionLength: ({ max }) => `A question must be 1 to ${max} characters.`,
@@ -25,3 +27,16 @@ const wrongResponseKindText: Record<PollKind, string> = {
   multipleChoice: "That isn't one of this Poll's options.",
   wordCloud: "This Poll takes a typed entry, not an option."
 }
+
+/** For a failure that carries nothing a person could act on. */
+export const SOMETHING_WENT_WRONG = "Something went wrong. Please try again."
+
+/** Why the Participant's answer didn't count, as the Participant View shows it. */
+export const respondFailureText = Match.typeTags<RespondError, string>()({
+  PollNotFound: ({ message }) => message,
+  PollNotActive: ({ message }) => message,
+  ParticipantRemoved: ({ message }) => message,
+  InvalidResponse: ({ reason }) => invalidResponseText(reason),
+  Unauthorized: () => "You're no longer joined. Scan the QR code on the screen again.",
+  ResponseNotDelivered: ({ cause }) => (cause instanceof Error ? cause.message : SOMETHING_WENT_WRONG)
+})
