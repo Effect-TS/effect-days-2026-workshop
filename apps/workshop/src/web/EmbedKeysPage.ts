@@ -28,8 +28,8 @@ const Message = UiSchema.TaggedEnum({
 })
 
 /**
- * Embed Keys let a Slidev deck's Embeds activate and close their Polls
- * (ADR 0005). A Facilitator creates one here, pastes it once into the
+ * Embed Keys let a Slidev deck activate and close its Polls and show the
+ * join QR code (ADR 0005). A Facilitator creates one here, pastes it once into the
  * presenting browser, and revokes it if it leaks. Keys expire after 24 hours.
  */
 export const EmbedKeysPage = Html.component({
@@ -168,7 +168,7 @@ export const EmbedKeysPage = Html.component({
                     h.p
                       .class("mt-2 max-w-2xl text-muted-foreground")
                       .children(
-                        "An Embed Key lets the Embeds in your Slidev deck make their Poll active when you reach its slide. Paste it once on the deck's setup slide, in the browser you present from. It expires after 24 hours."
+                        "An Embed Key lets your Slidev deck make a Poll active when you reach its slide, and show the join QR code. Paste it once on the deck's setup slide, in the browser you present from. It expires after 24 hours."
                       )
                   ),
                   model.error === null

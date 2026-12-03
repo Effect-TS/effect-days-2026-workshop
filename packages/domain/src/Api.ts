@@ -244,9 +244,9 @@ export class ResultsApi extends HttpApiGroup.make("results")
   .prefix("/api/results") {}
 
 /**
- * Embed control: an Embed activates or closes its Poll, or reads the Join
- * Code, and a Slidev deck lists the Presentations to bind to, with an Embed
- * Key as a bearer token. These endpoints answer CORS requests from any
+ * Embed control: a Slidev deck lists the Presentations to bind to, reads the
+ * Join Code, and activates or closes a Poll, with an Embed Key as a bearer
+ * token. These endpoints answer CORS requests from any
  * origin: the Embed Key is the only credential, never a cookie.
  */
 export class EmbedApi extends HttpApiGroup.make("embed")

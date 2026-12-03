@@ -104,7 +104,7 @@ export const EntryResult = Schema.Struct({
 export type EntryResult = typeof EntryResult.Type
 
 /**
- * A Poll's results as the Presenter View, the Embed and the Dashboard show
+ * A Poll's results as the Presenter View, a Slidev deck and the Dashboard show
  * them. `revision` goes up with every change, so clients can ignore older
  * snapshots. While `hidden` (Hidden Results on and not yet revealed) only the
  * total is sent: no per-option counts and no entries.

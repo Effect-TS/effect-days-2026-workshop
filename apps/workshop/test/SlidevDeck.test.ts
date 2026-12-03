@@ -1,6 +1,7 @@
 import { assert, describe, it } from "@effect/vitest"
 import { Effect } from "effect"
 import { decodePresentations, pollAtPosition } from "../slidev/deckPolls.ts"
+import { cloudWords, decodeResultsMessage, isNewer, resultRows } from "../slidev/deckResults.ts"
 import * as TestApp from "./TestApp.ts"
 
 describe("Slidev deck", () => {
@@ -88,4 +89,105 @@ describe("Slidev deck", () => {
       assert.isNull(facilitator.headers.get("access-control-allow-origin"))
     })
   )
+
+  it.effect("a deck on another origin follows a Poll's live results and decodes them", () =>
+    Effect.gen(function* () {
+      const { fetchRaw, makeClient, makeFacilitatorClient } = yield* TestApp.makeApp
+      const { facilitator } = yield* makeFacilitatorClient()
+      const poll = yield* TestApp.addPoll(facilitator, "Tabs or spaces?", ["Tabs", "Spaces", "Both"])
+      yield* facilitator.activatePoll({ params: { pollId: poll.id } })
+      for (const option of [poll.options[1]!, poll.options[1]!, poll.options[0]!]) {
+        const participant = yield* TestApp.makeParticipant(makeClient)
+        yield* participant.participant.respond({ params: { pollId: poll.id }, payload: { optionId: option.id } })
+      }
+      yield* TestApp.settle
+
+      // As `<LivePoll>`'s EventSource does it: a plain GET, no credentials.
+      const response = yield* fetchRaw(`/api/live/polls/${poll.id}`, {
+        headers: { origin: "https://slides.example.com", accept: "text/event-stream" }
+      })
+      const data = yield* Effect.promise(() => firstEventData(response))
+      const participantStream = yield* fetchRaw("/api/live/participant", {
+        headers: { origin: "https://slides.example.com" }
+      })
+
+      assert.strictEqual(response.status, 200)
+      assert.strictEqual(response.headers.get("access-control-allow-origin"), "*")
+      assert.include(response.headers.get("content-type") ?? "", "text/event-stream")
+      assert.isNull(participantStream.headers.get("access-control-allow-origin"))
+
+      const results = decodeResultsMessage(data)
+      assert.isNotNull(results)
+      assert.deepStrictEqual(
+        { ...results, revision: 0 },
+        {
+          pollId: poll.id,
+          kind: "multipleChoice",
+          question: "Tabs or spaces?",
+          hidden: false,
+          options: [
+            { label: "Tabs", count: 1 },
+            { label: "Spaces", count: 2 },
+            { label: "Both", count: 0 }
+          ],
+          entries: [],
+          total: 3,
+          revision: 0
+        }
+      )
+      assert.deepStrictEqual(resultRows(results), [
+        { key: "A", label: "Tabs", count: 1, share: 33, leading: false },
+        { key: "B", label: "Spaces", count: 2, share: 67, leading: true },
+        { key: "C", label: "Both", count: 0, share: 0, leading: false }
+      ])
+      assert.isTrue(isNewer({ ...results, revision: results.revision + 1 }, results))
+      assert.isFalse(isNewer({ ...results, revision: results.revision - 1 }, results))
+      assert.isNull(decodeResultsMessage("not json"))
+      assert.isNull(decodeResultsMessage(JSON.stringify({ _tag: "ParticipantSnapshot", snapshot: {} })))
+    })
+  )
+
+  it("a Word Cloud puts its most given entries in the middle, sized by count", () => {
+    const words = cloudWords({
+      pollId: 1,
+      kind: "wordCloud",
+      question: "One word?",
+      hidden: false,
+      options: [],
+      entries: [
+        { text: "effect", count: 3 },
+        { text: "types", count: 2 },
+        { text: "fibers", count: 1 }
+      ],
+      total: 6,
+      revision: 1
+    })
+
+    assert.deepStrictEqual(words, [
+      { text: "types", count: 2, size: 2.25 },
+      { text: "effect", count: 3, size: 3.5 },
+      { text: "fibers", count: 1, size: 1 }
+    ])
+  })
 })
+
+/** The `data` of the first Server-Sent Event in the response, then closes it. */
+async function firstEventData(response: Response): Promise<string> {
+  const reader = response.body!.pipeThrough(new TextDecoderStream()).getReader()
+  let text = ""
+  try {
+    while (!text.includes("\n\n")) {
+      const { done, value } = await reader.read()
+      if (done) break
+      text += value
+    }
+  } finally {
+    await reader.cancel()
+  }
+  const event = text.split("\n\n")[0] ?? ""
+  return event
+    .split("\n")
+    .filter((line) => line.startsWith("data:"))
+    .map((line) => line.slice(5).trimStart())
+    .join("\n")
+}

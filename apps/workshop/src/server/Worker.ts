@@ -12,7 +12,7 @@
  * (`OTLP_PROXY_PREFIX`), so they never reach the Durable Object.
  */
 import * as Cloudflare from "@alchemy.run/cloudflare"
-import { EMBED_PAGE_PREFIX, OTLP_PROXY_STATUS_PATH } from "@workshop/domain"
+import { OTLP_PROXY_STATUS_PATH } from "@workshop/domain"
 import * as Alchemy from "alchemy"
 import * as Http from "alchemy/Http"
 import { Config, ConfigProvider, Context, Effect, Layer, Option, Scope } from "effect"
@@ -44,9 +44,7 @@ export default class Worker extends Cloudflare.Worker<Worker>()(
       assets: {
         directory: "./dist",
         notFoundHandling: "single-page-application" as const,
-        runWorkerFirst: ["/api/*"],
-        // Embeds sit in iframes on any site (a Slidev deck); every other page keeps default framing.
-        headers: `${EMBED_PAGE_PREFIX}*\n  Content-Security-Policy: frame-ancestors *\n`
+        runWorkerFirst: ["/api/*"]
       }
     }
   }),

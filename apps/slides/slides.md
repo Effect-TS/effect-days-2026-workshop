@@ -248,7 +248,7 @@ class: hero
   </div>
   <div class="panel poll-qr-card">
     <div class="poll-qr-embed">
-      <JoinQr theme="dark" />
+      <JoinQr />
     </div>
     <span class="tag brand">Live audience polling</span>
   </div>
@@ -307,5 +307,5 @@ class: live-poll-slide
 </div>
 
 <div class="live-poll-frame">
-  <LivePoll :poll="1" theme="dark" />
+  <LivePoll :poll="1" />
 </div>
