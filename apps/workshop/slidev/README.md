@@ -1,7 +1,7 @@
 # Workshop components for Slidev
 
 - `WorkshopSetup.vue`: the deck's setup slide. Enter the Embed Key and pick the Presentation once; every other component uses them.
-- `LivePoll.vue`: shows a Poll's question and live results. When you reach the slide in the play or presenter view, it makes the Poll the Active Poll. Previews, the overview, and printing or exporting the deck never activate it. See ADR 0005.
+- `LivePoll.vue`: shows a Poll's question and live results. When you reach the slide in the play or presenter view, it makes the Poll the Active Poll. Previews, the overview, and printing or exporting the deck never activate it.
 - `JoinQr.vue`: shows the Workshop's join QR code.
 
 ## Set up a deck
