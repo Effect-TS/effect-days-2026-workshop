@@ -8,8 +8,10 @@
  * source. The presenter and audience windows share them through `storage`
  * events.
  *
- * The Presentations are read straight from `GET /api/embed/presentations`
- * with the Embed Key as a bearer token; that endpoint answers CORS requests.
+ * The deck talks to the app's API directly; there are no iframes. The Embed
+ * control endpoints (`/api/embed/*`) take the Embed Key as a bearer token, and
+ * a Poll's live results stream (`/api/live/polls/:pollId`) is public. Both
+ * answer CORS requests from any origin.
  */
 import { configs } from "@slidev/client"
 import { ref, shallowRef } from "vue"
@@ -72,9 +74,52 @@ if (typeof window !== "undefined") {
   })
 }
 
+/** Where `<LivePoll>` follows a Poll's live results (Server-Sent Events, see `deckResults.ts`). */
+export function pollStreamUrl(origin: string, pollId: number): string {
+  return `${origin}/api/live/polls/${pollId}`
+}
+
+/** The URL behind the join QR code, as the app builds it. */
+export function joinUrl(origin: string, joinCode: string): string {
+  return `${origin}/join?code=${encodeURIComponent(joinCode)}`
+}
+
+/** Makes the Poll the Active Poll. Idempotent. Resolves to why it failed, or null. */
+export async function activatePoll(pollId: number): Promise<string | null> {
+  const response = await callEmbed(`/polls/${pollId}/activate`, "POST")
+  if (typeof response === "string") return response
+  if (response.status === 404) return "The Poll is gone. Check the Presentation on the setup slide."
+  return response.ok ? null : `The Poll couldn't be activated (HTTP ${response.status}).`
+}
+
+/** The Workshop's current Join Code, or why it couldn't be read. */
+export async function loadJoinCode(): Promise<{ readonly joinCode: string } | { readonly error: string }> {
+  const response = await callEmbed("/join", "GET")
+  if (typeof response === "string") return { error: response }
+  if (!response.ok) return { error: `The Join Code couldn't be loaded (HTTP ${response.status}).` }
+  const body: unknown = await response.json().catch(() => null)
+  const joinCode: unknown = typeof body === "object" && body !== null ? Reflect.get(body, "joinCode") : undefined
+  return typeof joinCode === "string" ? { joinCode } : { error: "The Workshop app answered with something unexpected." }
+}
+
 // -----------------------------------------------------------------------------
 // Helpers
 // -----------------------------------------------------------------------------
+
+/** Calls an Embed control endpoint with the Embed Key. Resolves to the response, or why there is none. */
+async function callEmbed(path: string, method: "GET" | "POST"): Promise<Response | string> {
+  if (appOrigin === null) return "Set workshopApp in the deck's headmatter."
+  if (embedKey.value === null) return "No Embed Key yet. Enter it on the setup slide."
+  try {
+    const response = await fetch(`${appOrigin}/api/embed${path}`, {
+      method,
+      headers: { authorization: `Bearer ${embedKey.value}` }
+    })
+    return response.status === 401 ? "The Embed Key is missing, expired or revoked." : response
+  } catch {
+    return "The Workshop app couldn't be reached."
+  }
+}
 
 async function fetchPresentations(origin: string, key: string) {
   try {

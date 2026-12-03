@@ -1,12 +1,12 @@
 # Workshop components for Slidev
 
 - `WorkshopSetup.vue`: the deck's setup slide. Enter the Embed Key and pick the Presentation once; every other component uses them.
-- `LivePoll.vue`: shows a Poll's live results (its Embed). When you reach the slide in the play or presenter view, it makes the Poll the Active Poll. Previews, the overview, and printing or exporting the deck never activate it. See ADR 0005.
-- `JoinQr.vue`: shows the Workshop's live join QR code (`/embed/join`).
+- `LivePoll.vue`: shows a Poll's question and live results. When you reach the slide in the play or presenter view, it makes the Poll the Active Poll. Previews, the overview, and printing or exporting the deck never activate it. See ADR 0005.
+- `JoinQr.vue`: shows the Workshop's join QR code.
 
 ## Set up a deck
 
-1. Copy `WorkshopSetup.vue`, `LivePoll.vue`, `JoinQr.vue`, `workshopDeck.ts`, `deckPolls.ts` and `livePollActivation.ts` into the deck's `components/` folder. Slidev registers the components from there; no import is needed.
+1. Copy `WorkshopSetup.vue`, `LivePoll.vue`, `JoinQr.vue`, `workshopDeck.ts`, `deckPolls.ts`, `deckResults.ts` and `livePollActivation.ts` into the deck's `components/` folder. Slidev registers the components from there; no import is needed. Add `uqr` to the deck's dependencies: `JoinQr.vue` draws the QR code with it.
 2. Add the app's URL to the deck's headmatter:
 
    ```yaml
@@ -34,12 +34,12 @@
    ```
 
    ```md
-   <JoinQr theme="dark" />
+   <JoinQr />
    ```
 
-   Both fill their parent. Give them a full-size layout, or wrap them in a sized element.
+   Both fill their parent. Give them a full-size layout, or wrap them in a sized element. `<LivePoll>` centres the results in the space below the question.
 
-   On a dark slide, pass `theme="dark"` to either one (`<LivePoll :poll="2" theme="dark" />`). The Embed then has a transparent background and light text.
+   Both are styled for a dark slide. They take their colors from the deck's CSS variables when it defines them (`--fg`, `--fg-2`, `--muted`, `--subtle`, `--border`, `--border-strong`, `--brand`), with zinc and emerald fallbacks.
 
 ## Before the talk
 
@@ -59,8 +59,11 @@ A `<LivePoll>` needs the key to find its Poll, so a deck opened without the setu
 
 ## How it talks to the app
 
-`workshopDeck.ts` reads `GET /api/embed/presentations` directly, with the Embed Key as a bearer token; Embed control endpoints answer CORS requests from any origin. Activating a Poll and loading the Join Code still go through the Embed iframes (`postMessage`), as before.
+The deck calls the app's API directly; there are no iframes. Both kinds of endpoint answer CORS requests from any origin.
+
+- With the Embed Key as a bearer token (`workshopDeck.ts`): `GET /api/embed/presentations` lists the Presentations, `POST /api/embed/polls/:pollId/activate` makes a Poll active, and `GET /api/embed/join` reads the Join Code.
+- Public: `GET /api/live/polls/:pollId` streams a Poll's results as Server-Sent Events, starting with the current results on every connection. `<LivePoll>` follows it with an `EventSource` while its slide is showing, and reconnects when the page comes back after being hidden for a while. `deckResults.ts` decodes each event.
 
 ## Requirements
 
-Written against Slidev 53. It uses `onSlideEnter`, `onSlideLeave`, `useIsSlideActive`, `useSlideContext` (`$renderContext`), `useNav` (`isPrintMode`) and `configs` from `@slidev/client`.
+Written against Slidev 53. It uses `onSlideEnter`, `onSlideLeave`, `useIsSlideActive`, `useSlideContext` (`$renderContext`), `useNav` (`isPrintMode`) and `configs` from `@slidev/client`, and `uqr` for the QR code.

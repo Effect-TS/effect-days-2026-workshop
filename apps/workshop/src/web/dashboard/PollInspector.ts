@@ -154,7 +154,7 @@ export const PollInspector = (
               h.p.class("font-medium").attr("id", "hidden-results-label").children("Hide results"),
               h.p
                 .class("text-xs text-subtle-foreground")
-                .children("The audience and Embeds see only the total until you reveal them.")
+                .children("The audience and your slides see only the total until you reveal them.")
             ),
           h.button
             .class(

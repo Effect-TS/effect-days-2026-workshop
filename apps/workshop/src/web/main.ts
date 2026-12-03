@@ -1,7 +1,6 @@
 import { BrowserHost } from "effect/ui/html"
 import {
   DASHBOARD_PATH,
-  EMBED_JOIN_PATH,
   EMBED_KEYS_PATH,
   JOIN_PATH,
   NEW_PRESENTATION_PARAM,
@@ -15,8 +14,6 @@ import { FetchHttpClient } from "effect/http"
 import { makeApiClient } from "./ApiClient.ts"
 import { DashboardPage } from "./DashboardPage.ts"
 import { EmbedKeysPage } from "./EmbedKeysPage.ts"
-import { EmbedPage } from "./EmbedPage.ts"
-import { JoinEmbedPage } from "./JoinEmbedPage.ts"
 import { ParticipantPage } from "./ParticipantPage.ts"
 import { ParticipantsPage } from "./ParticipantsPage.ts"
 import { PresenterPage } from "./PresenterPage.ts"
@@ -30,30 +27,13 @@ const DEVTOOLS_SERVER = "http://127.0.0.1:4774"
 const app = document.getElementById("app")!
 const isDashboardPath = location.pathname === DASHBOARD_PATH || location.pathname.startsWith(`${DASHBOARD_PATH}/`)
 const resultsMatch = /^\/dashboard\/polls\/(\d+)\/results\/?$/.exec(location.pathname)
-const embedMatch = /^\/embed\/polls\/(\d+)\/?$/.exec(location.pathname)
 const presentMatch = /^\/dashboard\/presentations\/(\d+)\/present\/?$/.exec(location.pathname)
-
-/** Styles the page as an Embed; `?theme=dark` gives it a transparent background for dark slides. */
-const useEmbedBody = () => {
-  document.body.classList.add("embed-body")
-  if (new URLSearchParams(location.search).get("theme") === "dark") {
-    document.body.classList.add("embed-dark")
-  }
-}
 
 const Main = Layer.unwrap(
   Effect.gen(function* () {
     if (location.pathname === JOIN_PATH || location.pathname === `${JOIN_PATH}/`) {
       const joinFailed = yield* joinWithCodeFromUrl
       return BrowserHost.mount(ParticipantPage, { joinFailed }, app)
-    }
-    if (location.pathname === EMBED_JOIN_PATH || location.pathname === `${EMBED_JOIN_PATH}/`) {
-      useEmbedBody()
-      return BrowserHost.mount(JoinEmbedPage, {}, app)
-    }
-    if (embedMatch !== null) {
-      useEmbedBody()
-      return BrowserHost.mount(EmbedPage, { pollId: PollId.make(Number(embedMatch[1])) }, app)
     }
     if (location.pathname === PARTICIPANTS_PATH || location.pathname === `${PARTICIPANTS_PATH}/`) {
       return BrowserHost.mount(ParticipantsPage, {}, app)

@@ -2,7 +2,7 @@
  * Live updates (ADR 0003): one stream of snapshots per open page, for its role.
  *
  * - a Participant: their own Participant snapshot
- * - a Poll's results view (Dashboard results page, Embed): the Poll's results
+ * - a Poll's results view (Dashboard results page, a Slidev deck): the Poll's results
  * - a Presentation's Presenter View: its Presenter snapshot
  *
  * A stream starts with the role's current snapshot and then gets a new one

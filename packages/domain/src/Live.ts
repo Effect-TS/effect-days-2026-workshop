@@ -34,7 +34,7 @@ export const ParticipantLiveMessage = Schema.TaggedStruct("ParticipantSnapshot",
 })
 export type ParticipantLiveMessage = typeof ParticipantLiveMessage.Type
 
-/** A Poll results view's live message (Dashboard results page, Embed). */
+/** A Poll results view's live message (Dashboard results page, a Slidev deck's `<LivePoll>`). */
 export const ResultsLiveMessage = Schema.TaggedStruct("ResultsSnapshot", { snapshot: ResultsSnapshot, ...liveTrace })
 export type ResultsLiveMessage = typeof ResultsLiveMessage.Type
 
@@ -53,6 +53,12 @@ export type LiveMessage = typeof LiveMessage.Type
  * runtime don't close a quiet connection.
  */
 export const LIVE_KEEP_ALIVE = "25 seconds"
+
+/**
+ * Path prefix of a Poll's public live results stream (`LiveApi` `poll`). It
+ * answers CORS requests from any origin, so a Slidev deck can follow it.
+ */
+export const LIVE_POLLS_PREFIX = "/api/live/polls"
 
 /** Where browsers post their OTLP telemetry: `<prefix>/v1/{traces,logs,metrics}`, proxied by the Worker. */
 export const OTLP_PROXY_PREFIX = "/api/otlp"
