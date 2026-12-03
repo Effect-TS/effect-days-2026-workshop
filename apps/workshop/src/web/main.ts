@@ -3,6 +3,7 @@ import {
   DASHBOARD_PATH,
   EMBED_KEYS_PATH,
   JOIN_PATH,
+  NEW_PRESENTATION_PARAM,
   PollId,
   PARTICIPANTS_PATH,
   PRESENTATION_PARAM,
@@ -56,7 +57,11 @@ const Main = Layer.unwrap(
       location.replace(DASHBOARD_PATH)
       return Layer.empty
     }
-    return BrowserHost.mount(DashboardPage, { presentationId: requestedPresentation() }, app)
+    return BrowserHost.mount(
+      DashboardPage,
+      { presentationId: requestedPresentation(), newPresentation: takeNewPresentationParam() },
+      app
+    )
   })
 ).pipe(Layer.provide(Layer.mergeAll(FetchHttpClient.layer, devToolsLayer(), telemetryLayer())))
 
@@ -95,6 +100,21 @@ function telemetryLayer(): Layer.Layer<never> {
 function requestedPresentation(): PresentationId | null {
   const id = Number(new URLSearchParams(location.search).get(PRESENTATION_PARAM))
   return Number.isSafeInteger(id) && id > 0 ? PresentationId.make(id) : null
+}
+
+/**
+ * Whether the Dashboard URL asks for the New Presentation dialog (`?new`).
+ * Drops the parameter from the address bar, so reloading doesn't reopen it.
+ */
+function takeNewPresentationParam(): boolean {
+  const params = new URLSearchParams(location.search)
+  if (!params.has(NEW_PRESENTATION_PARAM)) {
+    return false
+  }
+  params.delete(NEW_PRESENTATION_PARAM)
+  const search = params.toString()
+  history.replaceState(null, "", `${location.pathname}${search === "" ? "" : `?${search}`}${location.hash}`)
+  return true
 }
 
 /**
