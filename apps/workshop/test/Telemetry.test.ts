@@ -121,7 +121,6 @@ describe("Telemetry", () => {
       for (const span of [first!, second!]) {
         assert.strictEqual(span.attributes.get(Attr.actor), "participant")
         assert.isString(span.attributes.get(Attr.participantId))
-        // The Poll is loaded inside the change's transaction, so its span carries the Poll's attributes.
         const transaction = childrenOf(spans, span).find((child) =>
           child.name === "sql.transaction"
         )!
@@ -176,9 +175,9 @@ describe("Telemetry", () => {
 
       assert.strictEqual(signedOut._tag, "Unauthorized")
       assert.strictEqual(expired._tag, "Unauthorized")
-      // Joining reads an existing cookie without the gate, so the first span is the missing cookie.
-      // A cookie for an earlier Join Code passes the gate (`ok`); the room service refuses it after,
-      // and the request records that reason.
+      // Joining reads an existing cookie without the gate, so the first span is
+      // the missing cookie. A cookie for an earlier Join Code passes the gate
+      // (`ok`); the room service refuses it after, on the request's span.
       assert.deepStrictEqual(authReasons(spans, "Auth.participant"), [
         "missing",
         "malformed",
@@ -425,7 +424,6 @@ const childrenOf = (
     Option.isSome(span.parent) && span.parent.value.spanId === parent.spanId
   )
 
-/** Each `gate` span's reason, or `ok`, oldest first. */
 const authReasons = (spans: ReadonlyArray<Tracer.NativeSpan>, name: string) =>
   named(spans, name).map((span) =>
     span.attributes.get(Attr.authResult) === "ok"

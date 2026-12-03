@@ -1,18 +1,3 @@
-/**
- * This Participant's own answers, laid over a Poll's live results before the
- * server's results count them. Plain state with no Effect, so it can be
- * tested on its own; `ResultsWrites` (`ResultsWrites.ts`) wraps it for the page.
- *
- * Results snapshots carry the Workshop revision of the Poll's last change,
- * and a `Respond` returns the revision its write took. So a snapshot older
- * than a confirmed write still counts the answer before it, and the overlay
- * moves this Participant's count from that answer to the latest one.
- *
- * While a write is in flight its revision isn't known yet, and a snapshot
- * that arrives then may or may not count it. The overlay holds such snapshots
- * back and keeps showing the last one that arrived before the write was sent,
- * until every write in flight settles.
- */
 import type {
   EntryResult,
   ParticipantResponse,
@@ -22,7 +7,7 @@ import type {
 } from "@workshop/domain"
 import { Array, Option, Order, pipe } from "effect"
 
-/** The Response the server will store for `response`: a Word Cloud entry normalised as the server does. */
+/** Normalises a Word Cloud entry exactly as the server does. */
 export const expectedResponse = (
   pollId: PollId,
   response: ResponseInput
@@ -35,13 +20,11 @@ export const expectedResponse = (
     }
     : { pollId, optionId: response.optionId, text: null }
 
-/** A write this overlay tracks, from `issue` until it's confirmed or dropped. */
 export interface WriteId {
   readonly pollId: PollId
   readonly id: number
 }
 
-/** One Participant's answer moving from `maybeFrom` (none: they hadn't answered) to `to`. */
 export interface AnswerChange {
   readonly maybeFrom: Option.Option<ParticipantResponse>
   readonly to: ParticipantResponse
@@ -50,18 +33,17 @@ export interface AnswerChange {
 interface Write {
   readonly id: number
   readonly to: ParticipantResponse
-  /** The Workshop revision the write took, or none while it's in flight. */
   maybeRevision: Option.Option<number>
 }
 
 interface PollState {
-  /** The answer the server held before the first write here, which older snapshots count. */
   maybeBase: Option.Option<ParticipantResponse>
-  /** Writes in the order they reached the server, failed ones removed. */
   writes: ReadonlyArray<Write>
-  /** The newest snapshot from the server. */
   maybeServer: Option.Option<ResultsSnapshot>
-  /** The newest snapshot that arrived before the oldest write in flight was sent. */
+  /**
+   * A snapshot that arrives while a write is in flight may or may not count
+   * it, so the view holds to the newest one from before that write was sent.
+   */
   maybeTrusted: Option.Option<ResultsSnapshot>
 }
 
@@ -69,7 +51,6 @@ export class ResultsOverlay {
   private readonly polls = new Map<PollId, PollState>()
   private nextId = 0
 
-  /** Records a snapshot from the server. Older ones than the newest seen are ignored. */
   received(snapshot: ResultsSnapshot): void {
     const state = this.state(snapshot.pollId)
     if (
@@ -88,10 +69,6 @@ export class ResultsOverlay {
     this.prune(state)
   }
 
-  /**
-   * Starts tracking a write of `to`, sent now. `maybeFrom` is the answer the
-   * server holds for this Participant, used when no earlier write is tracked.
-   */
   issue(pollId: PollId, { maybeFrom, to }: AnswerChange): WriteId {
     const state = this.state(pollId)
     if (Array.isReadonlyArrayEmpty(state.writes)) {
@@ -114,7 +91,6 @@ export class ResultsOverlay {
     return { pollId, id }
   }
 
-  /** The server stored the write at `revision`. */
   confirm(write: WriteId, revision: number): void {
     const state = this.polls.get(write.pollId)
     if (state === undefined) {
@@ -133,7 +109,6 @@ export class ResultsOverlay {
     this.settled(state)
   }
 
-  /** The write failed or was cancelled: the server kept what it had. */
   drop(write: WriteId): void {
     const state = this.polls.get(write.pollId)
     if (state === undefined) {
@@ -144,7 +119,6 @@ export class ResultsOverlay {
     this.settled(state)
   }
 
-  /** The results to show for a Poll, or none before the server sent any. */
   view(pollId: PollId): Option.Option<ResultsSnapshot> {
     return Option.fromNullishOr(this.polls.get(pollId)).pipe(
       Option.flatMap((state) =>
@@ -180,7 +154,6 @@ export class ResultsOverlay {
     this.prune(state)
   }
 
-  /** Forgets the writes once the server's snapshot counts them all. */
   private prune(state: PollState): void {
     const maybeServer = state.maybeServer
     if (Option.isNone(maybeServer) || inFlight(state)) {
@@ -202,14 +175,12 @@ export class ResultsOverlay {
 const inFlight = (state: PollState) =>
   Array.some(state.writes, (write) => Option.isNone(write.maybeRevision))
 
-/** Whether `snapshot` already counts `write`: the server stored it at or before the snapshot's revision. */
 const isCountedBy = (write: Write, snapshot: ResultsSnapshot) =>
   Option.exists(
     write.maybeRevision,
     (revision) => revision <= snapshot.revision
   )
 
-/** `snapshot` with this Participant's answer moved from the one it counts to the latest write's. */
 const withWrites = (
   snapshot: ResultsSnapshot,
   state: PollState
@@ -232,17 +203,12 @@ const withWrites = (
 const sameAnswer = (a: ParticipantResponse, b: ParticipantResponse) =>
   a.optionId === b.optionId && a.text === b.text
 
-/** Word Cloud entries in the server's order: most given first, then by text. */
+/** Must match the server's order: most given first, then by text. */
 const entryOrder = Order.combine(
   Order.flip(Order.mapInput(Order.Number, (entry: EntryResult) => entry.count)),
   Order.mapInput(Order.String, (entry: EntryResult) => entry.text)
 )
 
-/**
- * `results` with one Participant's answer moved from `maybeFrom` (none: they
- * hadn't answered) to `to`. Counts the server hides stay hidden, and Word
- * Cloud entries keep the server's order: most given first, then by text.
- */
 export function withResponseChanged(
   results: ResultsSnapshot,
   change: AnswerChange
@@ -273,13 +239,11 @@ export function withResponseChanged(
   }
 }
 
-/** How `change` moves the count of the answers `matches` selects: -1, 0 or +1. */
 const countChange = (
   { maybeFrom, to }: AnswerChange,
   matches: (response: ParticipantResponse) => boolean
 ) => (Option.exists(maybeFrom, matches) ? -1 : 0) + (matches(to) ? 1 : 0)
 
-/** Word Cloud entries with `change` applied: emptied entries dropped, `to`'s entry added when it's new. */
 function withEntryMoved(
   entries: ReadonlyArray<EntryResult>,
   change: AnswerChange

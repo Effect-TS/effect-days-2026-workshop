@@ -18,7 +18,6 @@ import {
   type DashboardPageModel
 } from "./definition.ts"
 
-/** The Presentation's title, with a button to rename it in place. */
 const titleHeading = DashboardPageDef.fragment((
   h,
   presentation: Presentation
@@ -42,7 +41,6 @@ const titleHeading = DashboardPageDef.fragment((
   )
 )
 
-/** Renaming the Presentation. Escape anywhere asks to stop renaming, as Cancel does. */
 const renameForm = DashboardPageDef.fragment((
   h,
   { busy, renameTitle }: {
@@ -89,7 +87,6 @@ const renameForm = DashboardPageDef.fragment((
   })
 )
 
-/** One of the numbers at a glance. */
 const stat = DashboardPageDef.fragment((
   h,
   { highlight = false, iconName, label, sub, value }: {
@@ -123,7 +120,6 @@ const stat = DashboardPageDef.fragment((
     )
 )
 
-/** Why the last action failed, until it's dismissed. */
 const failureAlert = DashboardPageDef.fragment((h, failure: ActionFailure) =>
   h.div
     .class(
@@ -145,7 +141,6 @@ const failureAlert = DashboardPageDef.fragment((h, failure: ActionFailure) =>
     )
 )
 
-/** The Join Code, with a button to change it, once the Presenter snapshot has loaded. */
 const joinCode = DashboardPageDef.fragment((
   h,
   { busy, maybePresenter }: {
@@ -182,13 +177,11 @@ const joinCode = DashboardPageDef.fragment((
   })
 )
 
-/** The Presentation's title (renamed in place), whether a Poll is live, and Delete. */
 const headline = DashboardPageDef.fragment((
   h,
   { busy, live, maybeRenameTitle, presentation }: {
     readonly presentation: Presentation
     readonly maybeRenameTitle: Option.Option<string>
-    /** True while one of its Polls is active. */
     readonly live: boolean
     readonly busy: boolean
   }
@@ -233,7 +226,6 @@ const headline = DashboardPageDef.fragment((
   )
 )
 
-/** The Presentation's numbers at a glance: its Polls, the Active one, Responses and the Join Code. */
 const stats = DashboardPageDef.fragment((
   h,
   { busy, live, presentation }: {
@@ -325,14 +317,12 @@ const stats = DashboardPageDef.fragment((
   )
 })
 
-/** The Presentation's title (renamed in place), its actions and its numbers at a glance. */
 export const overview = DashboardPageDef.fragment((
   h,
   { busy, live, model, presentation }: {
     readonly presentation: Presentation
     readonly live: LiveSnapshots
     readonly model: DashboardPageModel
-    /** True while an action runs: the controls are disabled. */
     readonly busy: boolean
   }
 ) => {

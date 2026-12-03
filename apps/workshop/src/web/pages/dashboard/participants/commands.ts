@@ -5,7 +5,6 @@ import { Effect } from "effect"
 import { Command } from "effect/ui"
 import { ParticipantsPageMessage } from "./definition.ts"
 
-/** Deletes a Participant's Responses and refuses any more from them. Results views update over their live streams. */
 export class RemoveParticipant extends Command.Service<RemoveParticipant>()(
   "participants/RemoveParticipant",
   {

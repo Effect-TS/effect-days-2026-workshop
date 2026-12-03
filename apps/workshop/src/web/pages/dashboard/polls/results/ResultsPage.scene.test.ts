@@ -51,7 +51,6 @@ describe("ResultsPage", () => {
         )
         .expect(Locator.text("Poll not found")).toExist()
         .expect(button("Activate")).toBeDisabled(false)
-        // The next action clears it.
         .click(button("Activate"))
         .expect(Locator.text("Poll not found")).toBeAbsent()
         .resolve(ActivatePoll, { ...favourite, status: "active" })

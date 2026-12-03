@@ -1,7 +1,3 @@
-/**
- * Which Presentation and Poll the Dashboard shows, and each Poll's status and
- * Response count with the live streams applied.
- */
 import {
   type Poll,
   PollId,
@@ -15,11 +11,9 @@ import {
 import { Array, Option, Schema } from "effect"
 import { UiSchema } from "effect/ui"
 
-/** Which Polls the Dashboard's table lists, by status. */
 export const PollFilter = Schema.Literals(["all", "draft", "active", "closed"])
 export type PollFilter = typeof PollFilter.Type
 
-/** A destructive action waiting for the Facilitator to confirm it. */
 export const Confirmation = UiSchema.TaggedEnum({
   DeletePresentation: { presentationId: PresentationId, title: Schema.String },
   DeletePoll: {
@@ -35,16 +29,11 @@ export const Confirmation = UiSchema.TaggedEnum({
 })
 export type Confirmation = typeof Confirmation.Type
 
-/**
- * What the live streams add to the Presentations list: the showing
- * Presentation's Presenter snapshot and the inspected Poll's results.
- */
 export interface LiveSnapshots {
   readonly maybePresenter: Option.Option<PresenterSnapshot>
   readonly maybeInspected: Option.Option<ResultsSnapshot>
 }
 
-/** The Presentation to show: the one asked for, else one with an Active Poll, else the first. */
 export const currentPresentation = (
   presentations: ReadonlyArray<Presentation>,
   maybeRequested: Option.Option<PresentationId>
@@ -63,7 +52,6 @@ export const currentPresentation = (
     Option.orElse(() => Array.head(presentations))
   )
 
-/** The Poll the inspector shows: the one picked, else the Active Poll, else the first. */
 export const selectedPoll = (
   presentation: Presentation,
   { maybePresenter, maybeSelectedPollId }: {
@@ -85,9 +73,8 @@ export const selectedPoll = (
   )
 
 /**
- * A Poll's status with the live Presenter snapshot applied: the Poll it
- * names is the Active one, and any other Poll the list still calls active
- * has since been closed (by an Embed, or another tab).
+ * Only one Poll is Active at a time, so any other Poll the list still calls
+ * active has since been closed (by an Embed, or another tab).
  */
 export const liveStatus = (
   poll: Poll,
@@ -107,7 +94,6 @@ export const liveStatus = (
     }
   )
 
-/** How many Responses a Poll has, from the newest live snapshot that covers it. */
 export const liveCount = (
   poll: Poll,
   { maybeInspected, maybePresenter }: LiveSnapshots
@@ -144,11 +130,9 @@ export const responseCountLabel = (
   count: number
 ): string => (count === 1 ? "1 Response" : `${count} Responses`)
 
-/** One label per non-blank line. The server trims and validates them. */
 export const parseOptions = (text: string): ReadonlyArray<string> =>
   Array.filter(text.split("\n"), (line) => line.trim() !== "")
 
-/** `items` with the item at `from` and the item at `to` swapped. */
 export const swapped = <A>(
   items: ReadonlyArray<A>,
   { from, to }: { readonly from: number; readonly to: number }
@@ -168,7 +152,6 @@ export const percent = (
   total: number
 ): number => (total === 0 ? 0 : Math.round((count / total) * 100))
 
-/** The Active Poll's results in `presenter`, when the Active Poll is `pollId`. */
 const activeResults = (
   presenter: PresenterSnapshot,
   pollId: PollId

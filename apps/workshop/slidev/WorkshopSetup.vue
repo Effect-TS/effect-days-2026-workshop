@@ -1,11 +1,6 @@
 <!--
-  <WorkshopSetup />
-
-  The deck's setup slide: enter the Embed Key and pick the Presentation once,
-  before the talk. Every `<LivePoll>` and `<JoinQr>` in the deck then uses
-  them. Both are kept in this browser's localStorage, never in the deck
-  source. The form shows only in the play and presenter views, so it never
-  appears in an exported PDF. See README.md.
+  The form shows only in the play and presenter views, so it never appears in
+  an exported PDF.
 -->
 <script setup lang="ts">
 import { useNav, useSlideContext } from "@slidev/client"

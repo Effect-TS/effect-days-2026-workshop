@@ -5,11 +5,11 @@ import { Html } from "effect/ui/html"
 import { ParticipantPage } from "./pages/join/ParticipantPage.ts"
 import { AppRoute } from "./routes.ts"
 
-/** Every page's title, as `index.html` sets it before the app starts. */
+// Must match the <title> in index.html.
 const TITLE = "Effect Days 2026 Workshop"
 
-// The Facilitator pages load from their own chunks, so a Participant joining
-// on a phone downloads only the Participant page. Nothing else imports them.
+// Nothing else may import the Facilitator pages, so a Participant's phone
+// downloads only the Participant page.
 const DashboardPage = Component.lazy(
   "DashboardPage",
   () =>
@@ -66,7 +66,6 @@ const AppDef = Html.component({
   message: AppMessage
 })
 
-/** What a lazy page shows while its chunk loads, or if it can't. */
 const pageFallback = AppDef.fragment((
   h,
   result: AsyncResult.AsyncResult<unknown, unknown>
@@ -80,10 +79,6 @@ const pageFallback = AppDef.fragment((
     )
 )
 
-/**
- * The root: holds the current route, follows the Router, and shows the page
- * for it. Each page provides its own Layers, so there is no `AppNoDeps`.
- */
 export const App = AppDef.make({
   init: ($) => ({ route: $.props.route }),
   update: {
@@ -97,9 +92,6 @@ export const App = AppDef.make({
     )
   ],
   head: () => [Head.title(TITLE)],
-  // Each page is keyed by its path, so another path mounts a fresh page and a
-  // search change updates it in place. The Dashboard starts over for another
-  // Presentation, as each Presentation's link once loaded the page afresh.
   view: (h, { route }) =>
     AppRoute.match(route, {
       Join: (route) =>

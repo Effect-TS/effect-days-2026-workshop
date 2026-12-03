@@ -1,21 +1,9 @@
-/**
- * The three auth gates (Participant cookie, Facilitator identity, Embed Key)
- * share one way of checking a request and recording the result. Each gate's
- * own module decides who the caller is; {@link authenticate} traces, counts
- * and logs the outcome.
- */
 import { Effect, Option, Result } from "effect"
 import { Digest } from "effect/crypto"
 import * as Telemetry from "./Telemetry.ts"
 
-/** The three auth gates: Participant cookie, Facilitator identity, Embed Key. */
 export type AuthGate = "participant" | "facilitator" | "embedKey"
 
-/**
- * Why an auth gate turned a request away. `unavailable` is a fault (the Access
- * key set), not a bad credential. `joinCodeChanged` is a Participant cookie
- * for an earlier Join Code, found after the gate by the room service.
- */
 export type AuthReason =
   | "missing"
   | "malformed"
@@ -23,16 +11,10 @@ export type AuthReason =
   | "expired"
   | "unknown"
   | "revoked"
-  | "unavailable"
+  | "checkFailed"
+  // Found by the room service after the gate has passed the cookie.
   | "joinCodeChanged"
 
-/**
- * Runs an auth gate's check in an `Auth.<gate>` span. A rejection records
- * `workshop.auth.result/reason`, counts `workshop.auth.failures` and logs a
- * Warning, and comes back as none. A failure of the check itself (the Access
- * key set can't be fetched) is a fault: the span fails, an Error is logged,
- * and the request is still turned away.
- */
 export const authenticate = <S, E, R>(
   gate: AuthGate,
   check: Effect.Effect<Result.Result<S, AuthReason>, E, R>
@@ -53,7 +35,7 @@ export const authenticate = <S, E, R>(
       Effect.logError("Authentication could not be checked", cause).pipe(
         Effect.annotateLogs({
           [Telemetry.Attr.authGate]: gate,
-          [Telemetry.Attr.authReason]: "unavailable"
+          [Telemetry.Attr.authReason]: "checkFailed"
         })
       )
     ),
@@ -64,14 +46,13 @@ export const authenticate = <S, E, R>(
       Effect.as(
         Telemetry.count(Telemetry.authFailures, {
           gate,
-          reason: "unavailable"
+          reason: "checkFailed"
         }),
         Option.none()
       )
     )
   )
 
-/** A short, stable, non-reversible id for a Facilitator: the first 12 hex digits of the email's SHA-256. */
 export const facilitatorId = (
   email: string
 ): Effect.Effect<string, never, Digest.Digest> =>
@@ -87,13 +68,8 @@ export const facilitatorId = (
       )
   )
 
-// -----------------------------------------------------------------------------
-// Helpers
-// -----------------------------------------------------------------------------
-
 const encoder = new TextEncoder()
 
-/** Records a rejected request: on the current span, in `workshop.auth.failures` and as a Warning log. */
 export const rejected = Effect.fnUntraced(
   function*(gate: AuthGate, reason: AuthReason) {
     yield* Effect.annotateCurrentSpan({

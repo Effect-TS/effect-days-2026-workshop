@@ -35,7 +35,6 @@ import { DashboardDialog, DashboardPageMessage } from "./definition.ts"
 const route = AppRoute.Dashboard()
 const offline = ActionFailure.Refused({ message: "You are offline" })
 
-/** The Dashboard once its queries have loaded, inspecting the first Poll. */
 const dashboard = Effect.gen(function*() {
   const s = yield* Story.make(DashboardPageNoDeps, { route })
 
@@ -116,7 +115,6 @@ describe("DashboardPage", () => {
           )
           .send(DashboardPageMessage.SubmittedDialogForm())
           .expectExact(CreatePresentation.make({ title: "Lightning talks" }))
-        // The dialog stays open while the Presentation is created.
         assert.isTrue(Option.isSome(s.model.maybeDialog))
 
         s.resolve(
@@ -205,7 +203,6 @@ describe("DashboardPage", () => {
               })
             })
           )
-        // A refused Poll keeps the form open, with what was typed.
         assert.isTrue(
           Option.exists(s.model.maybeDialog, DashboardDialog.is("PollForm"))
         )
@@ -446,7 +443,6 @@ describe("DashboardPage", () => {
         ] as const
         for (const [clicked, command] of cases) {
           s.send(clicked)
-          // The next action clears the last failure while it runs.
           assert.deepStrictEqual(s.model.maybeFailure, Option.none())
           s.fail(command, offline)
           assert.deepStrictEqual(s.model.maybeFailure, Option.some(offline))

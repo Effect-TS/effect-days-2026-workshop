@@ -17,7 +17,6 @@ import {
 } from "../../../../testing/Samples.ts"
 import { PresenterPageNoDeps } from "./PresenterPage.ts"
 
-// The join screen shows the page's own origin.
 beforeAll(() => {
   vi.stubGlobal("location", { origin: "https://workshop.example" })
 })

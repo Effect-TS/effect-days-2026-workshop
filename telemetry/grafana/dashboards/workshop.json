@@ -832,7 +832,7 @@
     {
       "type": "timeseries",
       "title": "Auth failures by gate and reason",
-      "description": "Requests an auth gate turned away (workshop.auth.failures). reason=unavailable is a fault (the Access key set), the rest are bad or missing credentials.",
+      "description": "Requests an auth gate turned away (workshop.auth.failures). reason=checkFailed is a fault (the Access key set could not be fetched), the rest are bad or missing credentials.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"

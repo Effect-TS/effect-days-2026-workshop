@@ -4,7 +4,6 @@ import { EmbedKey } from "@workshop/domain"
 import { Effect, Schema } from "effect"
 import { Query } from "effect/ui"
 
-/** Every Embed Key, newest first. The secrets are never listed. */
 export class GetEmbedKeys
   extends Query.Service<GetEmbedKeys>()("workshop/GetEmbedKeys", {
     args: {},

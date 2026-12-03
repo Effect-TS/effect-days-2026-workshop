@@ -16,10 +16,6 @@ const refused = ActionFailure.Refused({
   message: "This Poll isn't active anymore."
 })
 
-/**
- * The page over a Participant whose live stream stays on `snapshot`, with a
- * `Respond` that waits for `answered` and then fails or succeeds as told.
- */
 const ParticipantPageTest = (
   { answered, snapshot }: {
     readonly snapshot: ParticipantSnapshot
@@ -76,7 +72,6 @@ it.layer(
       yield* play.expect(Locator.text("Tap an option to answer.")).toExist()
 
       yield* play.click(yes)
-      // Respond is still waiting: this is its optimistic patch.
       yield* play.expect(Locator.text("Your answer: Yes")).toExist()
 
       yield* Deferred.succeed(answered, Option.none())

@@ -21,11 +21,6 @@ import { init } from "./init.ts"
 import { update } from "./update.ts"
 import { view } from "./view.ts"
 
-/**
- * The Facilitators' Dashboard: every Presentation in the sidebar, the
- * showing one's numbers and Polls in the middle, and the selected Poll's
- * live results and controls on the right.
- */
 export const DashboardPageNoDeps = DashboardPageDef.make({ init, update, view })
 
 export const DashboardPage = DashboardPageNoDeps.pipe(

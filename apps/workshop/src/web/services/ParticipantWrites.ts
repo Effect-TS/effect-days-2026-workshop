@@ -2,19 +2,15 @@ import type { ParticipantResponse, ParticipantSnapshot } from "@workshop/domain"
 import { Context, Layer, Option } from "effect"
 
 /**
- * The snapshots `Respond` got back from the server, laid over older live
- * snapshots: the version overlay of the stream-writes pattern. A `Respond`
- * patch is held only until the next live snapshot, and that one can predate
- * the write: without this, the old answer would flash back until the stream
- * caught up. One instance must back both `LiveParticipant` and `Respond`
- * (see the Participant page).
+ * `Respond`'s optimistic patch lasts only until the next live snapshot,
+ * which can predate the write: without this, the old answer would flash
+ * back until the stream caught up.
  */
 export class ParticipantWrites extends Context.Service<
   ParticipantWrites,
   {
     readonly record: (snapshot: ParticipantSnapshot) => void
     readonly overlay: (snapshot: ParticipantSnapshot) => ParticipantSnapshot
-    /** The Response the server last said it holds for this Participant, from either source. */
     readonly serverResponse: () => Option.Option<ParticipantResponse>
   }
 >()("participants/ParticipantWrites") {
@@ -54,7 +50,6 @@ export class ParticipantWrites extends Context.Service<
 
         const written = maybeWritten.value
         if (snapshot.revision >= written.revision) {
-          // The stream caught up: drop the record.
           maybeWritten = Option.none()
           return snapshot
         } else {

@@ -33,7 +33,6 @@ const wordCloud = participantSnapshot({
   }
 })
 
-/** A joined Participant with `snapshot` and the Active Poll's results loaded. */
 const participant = Effect.fnUntraced(
   function*(snapshot: ParticipantSnapshot = participantSnapshot()) {
     const s = yield* Story.make(ParticipantPageNoDeps, { route: withoutCode })
@@ -87,7 +86,6 @@ describe("ParticipantPage", () => {
         assert.deepStrictEqual(s.model.join, JoinAttempt.Settled())
         assert.deepStrictEqual(s.queryInfo[0]?.args, {})
         s.loaded("participant", ParticipantView.NotJoined())
-        // Nothing to answer, so no results.
         assert.isUndefined(s.queryInfo[1]?.args)
       }))
   })
@@ -182,7 +180,6 @@ describe("ParticipantPage", () => {
         assert.deepStrictEqual(s.model.maybeFailure, Option.some(refused))
         assert.deepStrictEqual(s.model.maybeEditing, Option.some(favouriteId))
 
-        // The next answer clears it.
         s.send(
           ParticipantPageMessage.ToggledOption({
             pollId: favouriteId,
@@ -226,7 +223,6 @@ describe("ParticipantPage", () => {
               response: { text: "typed" }
             })
           )
-          // Refused: the draft stays, to fix and send again.
           .fail(
             Respond,
             ActionFailure.InvalidResponse({

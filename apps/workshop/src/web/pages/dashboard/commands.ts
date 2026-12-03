@@ -287,11 +287,6 @@ export class SetHiddenResults
   )
 }
 
-/**
- * Replaces the Join Code, which signs every Participant out until they join
- * again with the new one. Presenter Views get the new code over their live
- * streams.
- */
 export class ChangeJoinCode
   extends Command.Service<ChangeJoinCode>()("dashboard/ChangeJoinCode", {
     args: { joinCode: Schema.String },
@@ -316,14 +311,12 @@ export class ChangeJoinCode
   )
 }
 
-/** A Poll action reports nothing when it succeeds, and why it failed when it doesn't. */
 export const reportFailure = Command.match({
   onSuccess: () => Component.noop,
   onFailure: (failure: ActionFailure) =>
     DashboardPageMessage.FailedPollAction({ failure })
 })
 
-/** The Commands that disable the Dashboard's controls while they run. */
 export const actions: ReadonlyArray<
   Command.Definition<never, unknown, false, unknown>
 > = [
@@ -343,7 +336,6 @@ export const actions: ReadonlyArray<
   RevealResults
 ]
 
-/** Saves the Poll form: edits its Poll, or adds a Poll of its kind. */
 export const pollFormCommand = (form: PollForm) =>
   Option.match(form.maybePollId, {
     onSome: (pollId) =>
@@ -365,7 +357,6 @@ export const pollFormCommand = (form: PollForm) =>
         })
   })
 
-/** What a confirmed destructive action runs. */
 export const confirmationCommand = Confirmation.match({
   DeletePresentation: ({ presentationId }) =>
     DeletePresentation.make({ presentationId }),

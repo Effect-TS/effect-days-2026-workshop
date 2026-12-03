@@ -1,10 +1,3 @@
-/**
- * The Facilitator's controls over a running Poll, issued by the Dashboard,
- * the results page and the Presenter View. Each Command succeeds with what
- * the server sent back and fails with an `ActionFailure`, so each caller maps
- * the outcome to its own messages with `Command.match`. Every run records the
- * Poll on its span.
- */
 import { ActionFailure } from "#domain"
 import { GetPresentations } from "#queries"
 import { annotated, ApiClient, Attr, failingWithActionFailure } from "#services"
@@ -75,7 +68,6 @@ export class RevealResults
   )
 }
 
-/** Leaves a Word Cloud entry out of its Poll's results. Live results views update over their live streams. */
 export class HideEntry
   extends Command.Service<HideEntry>()("presentations/HideEntry", {
     args: { pollId: PollId, text: Schema.String },

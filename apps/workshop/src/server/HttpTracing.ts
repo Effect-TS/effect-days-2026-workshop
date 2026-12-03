@@ -1,11 +1,3 @@
-/**
- * How HTTP requests are traced in the Worker: server span names, which
- * requests aren't traced, and what gets redacted. Live streams are ordinary
- * `fetch` requests, so their `traceparent` arrives as a header like any other.
- *
- * Alchemy runs `HttpMiddleware.tracer` for every request; {@link EventLayer}
- * configures it, per event, through `Alchemy.Telemetry.layer`.
- */
 import {
   Api,
   CLOUDFLARE_ACCESS_JWT_HEADER,
@@ -22,11 +14,6 @@ import {
 } from "effect/http"
 import { HttpApi } from "effect/http-api"
 
-/**
- * The per-event layer for `Alchemy.Telemetry.layer`: server spans named
- * `METHOD /route/:template`, no spans for the OTLP relay, and the sensitive
- * header and query parameter names redacted wherever they are rendered.
- */
 export const EventLayer = Layer.suspend(() =>
   Layer.mergeAll(
     Layer.succeed(HttpMiddleware.SpanNameGenerator, serverSpanName),
@@ -36,7 +23,6 @@ export const EventLayer = Layer.suspend(() =>
   )
 )
 
-/** `METHOD /route/:template` for a known route, else just the method. Never raw ids or query strings. */
 export const serverSpanName = (
   request: HttpServerRequest.HttpServerRequest
 ): string => {
@@ -46,16 +32,11 @@ export const serverSpanName = (
     : `${request.method} ${found.handler}`
 }
 
-/** True for a browser's telemetry post to the OTLP relay, which must not be traced itself. */
 export const isOtlpProxyRequest = (
   request: HttpServerRequest.HttpServerRequest
 ) =>
   request.url === OTLP_PROXY_PREFIX ||
   request.url.startsWith(`${OTLP_PROXY_PREFIX}/`)
-
-// -----------------------------------------------------------------------------
-// Helpers
-// -----------------------------------------------------------------------------
 
 const REDACTED_HEADERS: ReadonlyArray<string> = [
   "authorization",
@@ -66,9 +47,7 @@ const REDACTED_HEADERS: ReadonlyArray<string> = [
   STAND_IN_FACILITATOR_HEADER
 ]
 
-/**
- * Effect's defaults plus the Join Code link's `code`.
- */
+// Setting the names replaces Effect's defaults, so they are repeated here.
 const REDACTED_URL_PARAMS: ReadonlyArray<string> = [
   "X-Amz-Signature",
   "X-Amz-Credential",
@@ -80,7 +59,6 @@ const REDACTED_URL_PARAMS: ReadonlyArray<string> = [
   "code"
 ]
 
-/** Every traced route's template, for span names: the HttpApi endpoints, live streams included. */
 const routes = (() => {
   const router = FindMyWay.make<string>()
   HttpApi.reflect(Api, {

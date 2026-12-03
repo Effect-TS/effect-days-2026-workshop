@@ -3,16 +3,9 @@ import { Array, Result } from "effect"
 import type { Html } from "effect/ui/html"
 import { Button } from "effect/ui/kit"
 
-/** Font sizes (in `em`) of the least and most given entries. */
 const MIN_SIZE = 1
 const MAX_SIZE = 3.5
 
-/**
- * Word Cloud results: each entry sized by how often it was given, the most
- * given in the middle, then the total number of Responses. With `onHide`,
- * each entry gets a button that hides it (Dashboard results page and
- * Presenter View). Size it from the surrounding CSS.
- */
 export const resultsCloud = <M>(
   h: Html.H<M>,
   results: ResultsSnapshot,
@@ -49,10 +42,6 @@ export const resultsCloud = <M>(
   )
 }
 
-// -----------------------------------------------------------------------------
-// Helpers
-// -----------------------------------------------------------------------------
-
 function size(count: number, most: number): number {
   if (most <= 1) {
     return MIN_SIZE
@@ -63,7 +52,7 @@ function size(count: number, most: number): number {
   ) / 100
 }
 
-/** Entries come most given first; alternate them out from the middle so the biggest sit in the centre. */
+/** Expects entries most given first. */
 function centreOut(
   entries: ReadonlyArray<EntryResult>
 ): ReadonlyArray<EntryResult> {

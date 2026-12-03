@@ -172,7 +172,6 @@ describe("Hidden Results", () => {
     }))
 })
 
-/** An Active Tabs-or-spaces Poll answered Tabs once and Spaces twice. */
 const answeredPoll = Effect.fnUntraced(function*(
   facilitator: TestApp.ApiClient["facilitator"],
   makeClient: Effect.Effect<TestApp.ApiClient>

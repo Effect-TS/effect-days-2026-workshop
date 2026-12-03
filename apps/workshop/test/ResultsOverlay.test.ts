@@ -51,7 +51,6 @@ describe("Optimistic poll results", () => {
     assert.deepStrictEqual(counts(overlay.view(pollId)), [[3, 1], 4])
 
     overlay.confirm(write, 7)
-    // A snapshot from before the write still needs the overlay.
     overlay.received(choice(6, { countA: 2, countB: 2 }))
     assert.deepStrictEqual(counts(overlay.view(pollId)), [[3, 2], 5])
 
@@ -73,7 +72,6 @@ describe("Optimistic poll results", () => {
       maybeFrom: Option.none(),
       to: answerA
     })
-    // This one already counts the write: showing it with the overlay would count it twice.
     overlay.received(choice(6, { countA: 3, countB: 1 }))
     assert.deepStrictEqual(counts(overlay.view(pollId)), [[3, 1], 4])
 

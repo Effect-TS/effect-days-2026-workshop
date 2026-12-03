@@ -6,7 +6,6 @@ import { DashboardPageDef } from "./definition.ts"
 const pillBase =
   "inline-flex h-[22px] items-center gap-1.5 whitespace-nowrap rounded-sm px-2 font-mono text-[11px]"
 
-/** A Poll's status: emerald while Active, dashed while a Draft, muted once Closed. */
 export const statusPill = DashboardPageDef.fragment((h, status: PollStatus) =>
   h.span
     .class(

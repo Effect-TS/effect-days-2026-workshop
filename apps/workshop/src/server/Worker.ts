@@ -1,16 +1,3 @@
-/**
- * The stateless Cloudflare Worker. It serves the built frontend from `dist/`
- * as static assets and hosts the full HTTP API, its authentication gates and
- * the live SSE endpoints. All Workshop state lives in the one
- * `WorkshopObject` Durable Object, which the API reaches over RPC
- * (`WorkshopObjectClient.ts`).
- *
- * Telemetry: with `OTEL_EXPORTER_OTLP_ENDPOINT` bound (the local stack or
- * `.env` under `alchemy dev`; unbound, and so off, in production unless
- * configured; see `OtlpConfig.ts`), Alchemy exports each event's traces, logs
- * and metrics there. The Worker also relays the browser's OTLP posts to it
- * (`OTLP_PROXY_PREFIX`), so they never reach the Durable Object.
- */
 import * as Cloudflare from "@alchemy.run/cloudflare"
 import { OTLP_PROXY_STATUS_PATH } from "@workshop/domain"
 import * as Alchemy from "alchemy"
@@ -53,10 +40,7 @@ export default class Worker extends Cloudflare.Worker<Worker>()(
       main: import.meta.url,
       domain: WORKSHOP_DOMAIN,
       env: {
-        // True only under `alchemy dev`, where it turns on the stand-in Facilitator identity.
         ALCHEMY_DEV: Alchemy.ALCHEMY_DEV,
-        // `OTEL_EXPORTER_OTLP_ENDPOINT` (and headers) only when configured or the local stack runs:
-        // unbound means no telemetry export and no OTLP proxy.
         ...(yield* OtlpConfig.envBindings),
         OTEL_SERVICE_NAME: Config.String("OTEL_SERVICE_NAME").pipe(
           Config.withDefault("workshop")
@@ -78,9 +62,9 @@ export default class Worker extends Cloudflare.Worker<Worker>()(
         locationHint: WORKSHOP_LOCATION_HINT
       })
 
-    // Built lazily on the first request (not during deploy/plan) so `WorkerConfigProvider()`
-    // reads the real runtime bindings (e.g. `CLOUDFLARE_ACCESS_TEAM_DOMAIN` bound by
-    // `protectFacilitatorPaths` after `Worker` is declared).
+    // Built lazily on the first request, not during deploy/plan, so
+    // `WorkerConfigProvider()` reads the real runtime bindings (some are bound
+    // after `Worker` is declared).
     const getHandleApi = yield* Effect.cached(
       Effect.gen(function*() {
         const env = yield* Cloudflare.WorkerConfigProvider()
@@ -99,11 +83,9 @@ export default class Worker extends Cloudflare.Worker<Worker>()(
 
         return yield* HttpRouter.toHttpEffect(appLayer).pipe(
           Scope.provide(workerScope),
-          // HttpApi handlers run with the context they were built in over the
-          // request's. Built lazily on the first fetch, the fiber carries that
-          // request's HttpServerRequest, EventLifetime, and per-event OTLP
-          // logger/tracer/span; build in an empty context so nothing from the
-          // first request is captured onto later requests.
+          // HttpApi handlers run with the context they were built in, not the
+          // request's: build in an empty context so the first request's
+          // request, event and telemetry aren't captured for later ones.
           Effect.updateContext((_: Context.Context<never>) => Context.empty())
         )
       })
@@ -120,7 +102,7 @@ export default class Worker extends Cloudflare.Worker<Worker>()(
       })
     }
   }).pipe(
-    // The init Effect is the Worker's entry point: Alchemy reads the per-event telemetry layer from here.
+    // Alchemy reads the per-event telemetry layer from the init Effect.
     // @effect-diagnostics-next-line strictEffectProvide:off
     Effect.provide(
       Layer.mergeAll(
@@ -131,16 +113,6 @@ export default class Worker extends Cloudflare.Worker<Worker>()(
   )
 ) {}
 
-// -----------------------------------------------------------------------------
-// Helpers
-// -----------------------------------------------------------------------------
-
-/**
- * Relays a browser's OTLP post to the configured collector, and answers the
- * browser's status probe (`OTLP_PROXY_STATUS_PATH`), which gates its export.
- * Not traced (`HttpTracing.EventLayer`). With no collector configured, the
- * probe says so and posts are accepted and dropped.
- */
 function relayOtlp(request: HttpServerRequest.HttpServerRequest) {
   return Effect.gen(function*() {
     if (request.url === OTLP_PROXY_STATUS_PATH && request.method === "GET") {
@@ -163,7 +135,6 @@ function relayOtlp(request: HttpServerRequest.HttpServerRequest) {
   )
 }
 
-/** Whether the collector takes an empty trace export within two seconds. */
 function collectorAccepts(target: OtlpConfig.OtlpTarget) {
   return Effect.gen(function*() {
     const client = (yield* HttpClient.HttpClient).pipe(

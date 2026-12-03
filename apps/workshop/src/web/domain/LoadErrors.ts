@@ -1,22 +1,12 @@
-/**
- * Why a query couldn't load, as typed errors the pages can show.
- *
- * A query's fetcher maps every failure it doesn't handle itself into one of
- * these, so the query cache stores it as a Failure (keeping the last Success)
- * instead of the component dying with a defect. Each error builds its
- * user-facing `message` from its own fields.
- */
 import { Cause, Match, Schema } from "effect"
 import type { HttpClientError } from "effect/http"
 
-/** The request never got a response: the network is down, the server is unreachable, or it took too long. */
 export class ApiUnreachable extends Schema.TaggedError<
   ApiUnreachable,
   { readonly brand: unique symbol }
 >()(
   "ApiUnreachable",
   {
-    /** What was loading, as a noun phrase, e.g. "the Presentations". */
     resource: Schema.String,
     timedOut: Schema.Boolean
   }
@@ -28,7 +18,6 @@ export class ApiUnreachable extends Schema.TaggedError<
   }
 }
 
-/** The server answered with an error status. */
 export class ApiRefused
   extends Schema.TaggedError<ApiRefused, { readonly brand: unique symbol }>()(
     "ApiRefused",
@@ -49,10 +38,6 @@ export class ApiRefused
   }
 }
 
-/**
- * The response wasn't what this page expects: a deploy changed the API, or a
- * sign-in page answered instead of the API.
- */
 export class ApiResponseInvalid extends Schema.TaggedError<
   ApiResponseInvalid,
   { readonly brand: unique symbol }
@@ -67,7 +52,6 @@ export class ApiResponseInvalid extends Schema.TaggedError<
   }
 }
 
-/** Any reason a query couldn't load. */
 export const LoadError = Schema.Union([
   ApiUnreachable,
   ApiRefused,
@@ -75,12 +59,15 @@ export const LoadError = Schema.Union([
 ])
 export type LoadError = typeof LoadError.Type
 
-/** A client failure a fetcher left unhandled: transport and decoding failures, and the API's `Unauthorized`. */
 type UnhandledFailure = HttpClientError.HttpClientError | Schema.SchemaError | {
   readonly _tag: "Unauthorized"
 }
 
-/** Maps a failure loading `resource` (e.g. "the Presentations") to the {@link LoadError} that explains it. */
+/**
+ * Fetchers map unhandled failures through this so the query cache stores a
+ * Failure (keeping the last Success) instead of the component dying with a
+ * defect.
+ */
 export const toLoadError =
   (resource: string) => (error: UnhandledFailure): LoadError =>
     Match.valueTags(error, {
@@ -89,7 +76,6 @@ export const toLoadError =
       HttpClientError: ({ reason }) => fromClientFailure(reason, resource)
     })
 
-/** A transport failure or an error status, by its reason; any other reason means the response couldn't be read. */
 const fromClientFailure = (
   reason: HttpClientError.HttpClientErrorReason,
   resource: string

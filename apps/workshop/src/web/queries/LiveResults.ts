@@ -4,12 +4,6 @@ import { PollId, ResultsSnapshot } from "@workshop/domain"
 import { Effect, Option, Schema, Stream } from "effect"
 import { Query } from "effect/ui"
 
-/**
- * One Poll's results, or none when the Poll doesn't exist, following the
- * live stream: fetched over HTTP first, then every newer snapshot the server
- * pushes. Every watcher of a Poll shares one entry and one open stream.
- * Closes soon after nothing watches it.
- */
 export class LiveResults
   extends Query.StreamService<LiveResults>()("workshop/LiveResults", {
     args: { pollId: PollId },
@@ -18,7 +12,6 @@ export class LiveResults
     idleTimeToLive: "30 seconds"
   })
 {
-  /** The server's results as they are. */
   static readonly layer = this.toLayer(
     Effect.gen(function*() {
       const { queryClient } = yield* ApiClient
@@ -33,11 +26,6 @@ export class LiveResults
     })
   )
 
-  /**
-   * For a page that answers: this Participant's unconfirmed answers laid
-   * over the server's results (see `ResultsWrites`). The same `ResultsWrites`
-   * must back `Respond`.
-   */
   static readonly layerWithWrites = this.toLayer(
     Effect.gen(function*() {
       const { queryClient } = yield* ApiClient
@@ -54,7 +42,6 @@ export class LiveResults
   )
 }
 
-/** The Poll's results fetched over HTTP, or none when it doesn't exist, then its live snapshots through `overlay`. */
 function followResults(
   pollId: PollId,
   { live, overlay, queryClient }: {

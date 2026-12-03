@@ -38,7 +38,6 @@ describe("EmbedKeysPage", () => {
         )
       assert.deepStrictEqual(s.model.maybeNewSecret, Option.some("ek_secret"))
 
-      // Creating another hides the last secret while it runs.
       s.send(EmbedKeysPageMessage.ClickedCreate())
       assert.deepStrictEqual(s.model.maybeNewSecret, Option.none())
       s.resolve(
@@ -64,7 +63,6 @@ describe("EmbedKeysPage", () => {
         .fail(RevokeEmbedKey, offline)
       assert.deepStrictEqual(s.model.maybeFailure, Option.some(offline))
 
-      // The next action clears it.
       s.send(EmbedKeysPageMessage.ClickedCreate())
       assert.deepStrictEqual(s.model.maybeFailure, Option.none())
       s.resolve(

@@ -10,11 +10,6 @@ import { subscriptions } from "./subscriptions.ts"
 import { update } from "./update.ts"
 import { view } from "./view.ts"
 
-/**
- * Embed Keys let a Slidev deck activate and close its Polls and show the
- * join QR code (ADR 0005). A Facilitator creates one here, pastes it once into the
- * presenting browser, and revokes it if it leaks. Keys expire after 24 hours.
- */
 export const EmbedKeysPageNoDeps = EmbedKeysPageDef.make({
   init,
   update,

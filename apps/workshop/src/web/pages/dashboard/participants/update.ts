@@ -7,7 +7,6 @@ import {
   type ParticipantsPageUpdate
 } from "./definition.ts"
 
-/** The removal is settled or called off, so its dialog closes. */
 const closedRemoveDialog = ($: ParticipantsPageUpdate) =>
   $.evolve({ maybeConfirming: Option.none() })
 

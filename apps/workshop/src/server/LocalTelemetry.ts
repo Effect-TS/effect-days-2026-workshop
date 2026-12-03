@@ -1,28 +1,3 @@
-/**
- * The local telemetry stack `alchemy dev` starts: one `grafana/otel-lgtm`
- * container (Grafana, Loki, Tempo, Prometheus and an OpenTelemetry collector)
- * with Grafana on http://localhost:3000 and OTLP/HTTP on 127.0.0.1:4318, and
- * the Workshop dashboard provisioned from `telemetry/grafana`.
- *
- * Deploy-time only: `alchemy.run.ts` yields {@link LocalTelemetryStack}.
- *
- * - Only under `alchemy dev` on a non-production stage. A deploy never plans a
- *   Docker resource.
- * - Off, with one line saying why, when `TELEMETRY=off`, when
- *   `OTEL_EXPORTER_OTLP_ENDPOINT` points somewhere else, when there is no
- *   container runtime or it doesn't answer, or when port 3000 or 4318 belongs
- *   to another process. These are checked before the container is declared,
- *   so the Docker provider never fails the dev run.
- * - The container outlives `alchemy dev`, like a local database, and is
- *   reused by the next run. Its data lives in the `workshop-telemetry-data`
- *   volume. Both are retained: Alchemy forgets them when the stack drops the
- *   container (telemetry turned off, `alchemy destroy`) and never removes
- *   them, so turning telemetry off can't wipe its data. README "Telemetry"
- *   has the commands that stop and remove them.
- * - `Docker.Container` waits for `docker create` (which pulls the image the
- *   first time) and `docker start`, not for Grafana to be ready. The Worker
- *   doesn't depend on the container, so it starts alongside it.
- */
 import * as Docker from "@alchemy.run/docker"
 import * as Alchemy from "alchemy"
 import { Config, Data, Duration, Effect, Option, Path, Stream } from "effect"
@@ -36,14 +11,11 @@ export const IMAGE = "docker.io/grafana/otel-lgtm:0.41.2"
 export const GRAFANA_PORT = 3000
 export const OTLP_HTTP_PORT = 4318
 
-/** Where the Worker exports under `alchemy dev` when the stack runs. IPv4: the ports are published on 127.0.0.1 only. */
+// IPv4: the ports are published on 127.0.0.1 only.
 export const LOCAL_OTLP_ENDPOINT = `http://127.0.0.1:${OTLP_HTTP_PORT}`
 
-/**
- * Declares the telemetry container when it can run, and returns the OTLP
- * endpoint the Worker should export to, or none. Never fails: anything that
- * keeps the stack from running turns telemetry off with one log line.
- */
+// Everything that could stop the container is checked before it is declared,
+// so the Docker provider never fails the dev run.
 export const LocalTelemetryStack = Effect.gen(function*() {
   const decision = yield* decide
   if (Decision.$is("Silent")(decision)) {
@@ -56,6 +28,9 @@ export const LocalTelemetryStack = Effect.gen(function*() {
     return Option.none<string>()
   }
 
+  // Retained: the container and its volume outlive `alchemy dev` and Alchemy
+  // never removes them, so turning telemetry off can't wipe the data.
+  // `Docker.Container` waits for `docker start`, not for Grafana to be ready.
   yield* Docker.Container("Telemetry", {
     name: CONTAINER_NAME,
     image: IMAGE,
@@ -94,16 +69,10 @@ export const LocalTelemetryStack = Effect.gen(function*() {
   return Option.some(LOCAL_OTLP_ENDPOINT)
 })
 
-// -----------------------------------------------------------------------------
-// Helpers
-// -----------------------------------------------------------------------------
-
-/** Where the image's Grafana reads dashboard providers, and where ours finds the dashboards. */
 const PROVIDER_PATH =
   "/otel-lgtm/grafana/conf/provisioning/dashboards/workshop.yaml"
 const DASHBOARDS_PATH = "/otel-lgtm/workshop-dashboards"
 
-/** Whether to run the stack: say nothing (not `alchemy dev`), skip it with a line saying why, or run it. */
 type Decision = Data.TaggedEnum<{
   Silent: {}
   Skip: { readonly message: string }
@@ -117,7 +86,6 @@ const off = (reason: string) =>
 const TelemetrySwitch = Config.String("TELEMETRY").pipe(
   Config.withDefault("on")
 )
-/** The CLI `@alchemy.run/docker` runs: `DOCKER_BIN`, else `docker`. */
 const DockerBin = Config.String("DOCKER_BIN").pipe(Config.withDefault("docker"))
 
 const decide = Effect.gen(function*() {
@@ -199,11 +167,7 @@ type ContainerState = Data.TaggedEnum<{
 }>
 const ContainerState = Data.taggedEnum<ContainerState>()
 
-/**
- * One CLI call that both checks the runtime answers and finds our container.
- * Podman and Docker both report a missing container as "no such container"
- * (Podman also says "no such object").
- */
+// Podman may say "no such object" rather than "no such container".
 const inspectContainer = (
   bin: string
 ): Effect.Effect<
@@ -253,7 +217,6 @@ const inspectContainer = (
     )
   )
 
-/** Runs a CLI to completion and collects its exit code and output. */
 const run = Effect.fnUntraced(
   function*(bin: string, args: ReadonlyArray<string>) {
     const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
@@ -277,7 +240,6 @@ const run = Effect.fnUntraced(
   Effect.scoped
 )
 
-/** Whether something accepts TCP connections on 127.0.0.1:`port`. */
 const isListening = (port: number): Effect.Effect<boolean> =>
   Effect.callback<boolean>((resume) => {
     const socket = Net.connect({ host: "127.0.0.1", port })

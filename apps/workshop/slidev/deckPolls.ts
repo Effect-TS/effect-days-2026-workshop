@@ -1,16 +1,7 @@
-/**
- * How a Slidev deck finds its Polls (ADR 0005).
- *
- * The deck's setup slide (`<WorkshopSetup>`) binds the deck to one
- * Presentation. Each `<LivePoll :poll="n" />` then shows the nth Poll of that
- * Presentation, in the Dashboard's order, counting from 1. Reordering Polls on
- * the Dashboard changes which slide shows which Poll.
- *
- * This file has no imports so it can be copied into a deck next to
- * `LivePoll.vue`.
- */
+// No imports, so it can be copied into a deck next to `LivePoll.vue`.
+//
+// Reordering Polls on the Dashboard changes which slide shows which Poll.
 
-/** A Presentation as `GET /api/embed/presentations` returns it, keeping only what the deck reads. */
 export interface DeckPresentation {
   readonly id: number
   readonly title: string
@@ -19,7 +10,6 @@ export interface DeckPresentation {
   >
 }
 
-/** The Presentations in a `GET /api/embed/presentations` body, or null when it isn't one. */
 export function decodePresentations(
   body: unknown
 ): ReadonlyArray<DeckPresentation> | null {
@@ -35,13 +25,11 @@ export function decodePresentations(
   return presentations
 }
 
-/** Which Poll a `<LivePoll>` slide shows, or why it shows none. */
 export type PollLookup =
   | { readonly _tag: "Found"; readonly pollId: number }
   | { readonly _tag: "NoPresentation" }
   | { readonly _tag: "NoPoll"; readonly pollCount: number }
 
-/** The Poll at `position` (from 1) in the Presentation with `presentationId`. */
 export function pollAtPosition(
   presentations: ReadonlyArray<DeckPresentation>,
   presentationId: number,
@@ -57,10 +45,6 @@ export function pollAtPosition(
     ? { _tag: "NoPoll", pollCount: presentation.polls.length }
     : { _tag: "Found", pollId: poll.id }
 }
-
-// -----------------------------------------------------------------------------
-// Helpers
-// -----------------------------------------------------------------------------
 
 function decodePresentation(item: unknown): DeckPresentation | null {
   if (typeof item !== "object" || item === null) return null

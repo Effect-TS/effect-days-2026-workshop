@@ -1,20 +1,3 @@
-/**
- * Exports the browser's traces, logs and metrics as OTLP/JSON through the
- * Worker's same-origin OTLP proxy (`/api/otlp`), as service `workshop-web`.
- * Only the dev build loads this module (`main.ts`).
- *
- * - Export is gated on the proxy accepting it, and the app never waits for
- *   that. A background probe asks the proxy (`OTLP_PROXY_STATUS_PATH`, always
- *   200), retrying with a capped backoff (1 second up to 30), so a page
- *   opened before the local stack is ready starts exporting once it is. While the gate is shut,
- *   batches are dropped without a request. A failed export shuts it again and
- *   restarts the probe. Each change logs one line; nothing else is logged.
- * - Flushes when the page is hidden or unloaded. Requests sent while the page
- *   is hidden use `keepalive`, so they outlive the page.
- * - Client spans record `REDACTED` for the Join Code's `code` query parameter.
- * - Each page load is its own `service.instance.id`, so the metric series of
- *   open pages stay apart (Prometheus makes it a label).
- */
 import { OTLP_PROXY_PREFIX, OTLP_PROXY_STATUS_PATH } from "@workshop/domain"
 import { Duration, Effect, Latch, Layer, Predicate, Schedule } from "effect"
 import { SecureRandom } from "effect/crypto"
@@ -39,6 +22,7 @@ export const TelemetryLayer: Layer.Layer<never> = Layer.unwrap(
         attributes: {
           "service.namespace": "workshop",
           "deployment.environment.name": "development",
+          // One per page load, so the metric series of open pages stay apart.
           "service.instance.id": SecureRandom.uuidV4Unsafe()
         }
       }
@@ -51,11 +35,6 @@ export const TelemetryLayer: Layer.Layer<never> = Layer.unwrap(
   })
 ).pipe(Layer.provide(FetchHttpClient.layer))
 
-// -----------------------------------------------------------------------------
-// Helpers
-// -----------------------------------------------------------------------------
-
-/** Drains every signal's buffer when the page is hidden (tab switch, phone lock) or unloaded. */
 const FlushOnPageHideLayer = Layer.effectDiscard(
   Effect.gen(function*() {
     const flusher = yield* OtlpExporter.Flusher
@@ -81,9 +60,8 @@ const FlushOnPageHideLayer = Layer.effectDiscard(
 )
 
 /**
- * The exporter's client: `fetch` with `keepalive` while the page is hidden, so
- * the flush on hide still arrives when the page goes away. Browsers cap
- * keepalive bodies at 64 KiB; a bigger batch fails and is dropped.
+ * `keepalive` lets the flush on hide outlive the page. Browsers cap
+ * keepalive bodies at 64 KiB, so a bigger batch fails and is dropped.
  */
 const KeepaliveWhenHiddenLayer = Layer.effect(
   HttpClient.HttpClient,
@@ -104,16 +82,14 @@ const KeepaliveWhenHiddenLayer = Layer.effect(
   })
 )
 
-/** Records `REDACTED` for the Join Code in the `url.full` and `url.query` of client spans. */
 const RedactJoinCodeLayer = Layer.succeed(
   UrlParams.CurrentRedactedNames,
   redactedUrlParams()
 )
 
 /**
- * The exporters' client, gated on the proxy accepting exports (see the
- * module docs). Shut, it answers 204 without sending, so the exporters
- * neither retry nor warn. The probe runs in the layer's scope.
+ * Shut, the gate answers 204 without sending, so the exporters neither
+ * retry nor warn.
  */
 const exportGateLayer = (baseUrl: string) =>
   Layer.effect(
@@ -130,7 +106,6 @@ const exportGateLayer = (baseUrl: string) =>
         )
         yield* reopen.open
       })
-      // Waits for a shut gate, then probes until the proxy accepts, and again after every shut.
       yield* Effect.gen(function*() {
         yield* reopen.await
         yield* reopen.close
@@ -169,18 +144,15 @@ const exportGateLayer = (baseUrl: string) =>
     })
   )
 
-/** 1, 2, 4 ... seconds between probes, at most 30. */
 const probeSchedule = Schedule.exponential(Duration.seconds(1)).pipe(
   Schedule.modifyDelay(({ duration }) =>
     Effect.succeed(Duration.min(duration, Duration.seconds(30)))
   )
 )
 
-/** The answer for a batch the gate drops. */
 const dropped = (request: HttpClientRequest.HttpClientRequest) =>
   HttpClientResponse.fromWeb(request, new Response(null, { status: 204 }))
 
-/** Whether the proxy has a collector that takes exports (`OTLP_PROXY_STATUS_PATH`). Never traced. */
 function acceptsExports(client: HttpClient.HttpClient): Effect.Effect<boolean> {
   return client
     .pipe(HttpClient.filterStatusOk)

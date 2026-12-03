@@ -1,8 +1,3 @@
-/**
- * Checks and normalises what Facilitators and Participants send the Workshop
- * room service: titles, questions, options and Responses. Pure; the room
- * service calls these before writing.
- */
 import {
   InvalidJoinCode,
   InvalidPoll,
@@ -25,14 +20,12 @@ export const MAX_QUESTION_LENGTH = 200
 export const MAX_OPTION_LABEL_LENGTH = 60
 export const MAX_JOIN_CODE_LENGTH = 64
 
-/** A valid Response: the chosen option of a Multiple Choice Poll, or a Word Cloud entry, normalised. */
 export type ValidResponse = Data.TaggedEnum<{
   Choice: { readonly optionId: PollOptionId }
   Entry: { readonly text: string }
 }>
 export const ValidResponse = Data.taggedEnum<ValidResponse>()
 
-/** A new Join Code: 1 to {@link MAX_JOIN_CODE_LENGTH} characters with no spaces, since it goes in the join URL. */
 export function validateJoinCode(
   input: string
 ): Effect.Effect<string, InvalidJoinCode> {
@@ -85,7 +78,6 @@ export function validateQuestion(
   return Effect.succeed(question)
 }
 
-/** A Multiple Choice Poll needs 2 to 10 option labels; a Word Cloud Poll has none. */
 export function validatePoll(
   kind: PollKind,
   input: { readonly question: string; readonly options: ReadonlyArray<string> }
@@ -141,7 +133,6 @@ export function validatePoll(
   )
 }
 
-/** Checks a Response fits the Poll's kind; a Word Cloud entry comes back normalised. */
 export function validateResponse(
   poll: Poll,
   response: ResponseInput
@@ -183,7 +174,6 @@ export function validateResponse(
   )
 }
 
-/** Trims, collapses inner whitespace and lowercases a Word Cloud entry, which must then be 1 to 40 characters. */
 export function normaliseEntry(
   input: string
 ): Effect.Effect<string, InvalidResponse> {

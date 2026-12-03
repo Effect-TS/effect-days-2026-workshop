@@ -228,7 +228,6 @@ describe("Slidev deck", () => {
   })
 })
 
-/** The `data` of the first Server-Sent Event in the response, then closes it. */
 async function firstEventData(response: Response): Promise<string> {
   const reader = response.body!.pipeThrough(new TextDecoderStream()).getReader()
   let text = ""

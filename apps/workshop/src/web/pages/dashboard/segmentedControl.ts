@@ -3,7 +3,6 @@ import { Array, Option } from "effect"
 import { ToggleGroup } from "effect/ui/kit"
 import { DashboardPageDef, type DashboardPageMessage } from "./definition.ts"
 
-/** One choice of a {@link segmentedControl}, and what picking it sends. */
 export interface Segment {
   readonly value: string
   readonly text: string
@@ -11,18 +10,14 @@ export interface Segment {
   readonly onPick: DashboardPageMessage
 }
 
-/**
- * A row of choices with exactly one picked, such as a Poll's kind: the kit's
- * `ToggleGroup`, so the arrow keys move between the choices. Pressing the
- * picked choice again keeps it picked.
- */
+// The kit's `ToggleGroup` unpicks a choice pressed again; this keeps it
+// picked.
 export const segmentedControl = DashboardPageDef.fragment((h, options: {
   readonly key: string
   readonly label: string
   readonly segments: ReadonlyArray<Segment>
   readonly value: string
   readonly size: "sm" | "md"
-  /** Extra classes for the row, such as its margin. */
   readonly className?: string | undefined
 }) =>
   ToggleGroup(h, {

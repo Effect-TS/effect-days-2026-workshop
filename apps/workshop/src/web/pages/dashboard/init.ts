@@ -17,7 +17,7 @@ const modelWith = (
   maybeFailure: Option.none()
 })
 
-// `?new` opens the New Presentation dialog once: dropped from the URL, a reload doesn't reopen it.
+// Dropping `?new` from the URL keeps a reload from reopening the dialog.
 export const init = DashboardPageDef.init(($) =>
   $.props.route.search.new === true
     ? $.set(

@@ -1,13 +1,3 @@
-/**
- * The Worker's view of `WorkshopObject`: the `WorkshopRoom`, `EmbedKeys` and
- * `LiveStreams` services that `ApiLayer` needs, each call forwarded to the one
- * Workshop object over Durable Object RPC.
- *
- * Declared domain errors arrive as real tagged errors (`WorkshopObject`'s
- * `errors`). A failed call itself (the object unreachable or reset) is a
- * defect, answered with a 500. A live stream the object drops (a redeploy)
- * ends, and the browser reconnects.
- */
 import type { DurableObjectStub } from "@alchemy.run/cloudflare"
 import { Effect, Layer, Predicate, Result, Stream } from "effect"
 import { EmbedKeys } from "./EmbedKeys.ts"
@@ -17,9 +7,7 @@ import { WorkshopRoom } from "./WorkshopRoom.ts"
 
 type Stub = DurableObjectStub<WorkshopObject>
 
-/** Provides the three services, calling the object `object` returns (a fresh stub per call). */
 export const layer = (object: () => Stub) => {
-  /** Calls the object's `method`, with a failed call (not a declared error) turned into a defect. */
   const forward = <Args extends ReadonlyArray<unknown>, A, E>(
     method: (stub: Stub) => (...args: Args) => Effect.Effect<A, E>
   ): (...args: Args) => Effect.Effect<A, E> =>
@@ -29,7 +17,6 @@ export const layer = (object: () => Stub) => {
       )
     })
 
-  /** Forwards a live stream, ending it when the object drops it so the browser reconnects. */
   const forwardStream = <K, M, E>(
     method: (stub: Stub) => (key: K) => Effect.Effect<Stream.Stream<M>, E>
   ) => {
@@ -89,7 +76,6 @@ export const layer = (object: () => Stub) => {
         verifyJoinCode: forward((stub) => stub.verifyJoinCode),
         changeJoinCode: forward((stub) => stub.changeJoinCode),
         getPresenterSnapshot: forward((stub) => stub.getPresenterSnapshot),
-        // Changes happen, and are fanned out, inside the object.
         onChange: Effect.fnUntraced(function*() {
           return yield* Effect.die(
             new Error(

@@ -4,12 +4,6 @@ import { PresentationId, PresenterSnapshot } from "@workshop/domain"
 import { Effect, Option, Schema, Stream } from "effect"
 import { Query } from "effect/ui"
 
-/**
- * A Presentation's Presenter snapshot (Join Code and Active Poll), or none
- * when the Presentation doesn't exist, following the live stream: fetched
- * over HTTP first, then every newer snapshot the server pushes. The
- * Dashboard and the Presenter View share one entry per Presentation.
- */
 export class LivePresenter
   extends Query.StreamService<LivePresenter>()("workshop/LivePresenter", {
     args: { presentationId: PresentationId },

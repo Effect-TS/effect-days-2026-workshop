@@ -3,35 +3,23 @@ import type { Html } from "effect/ui/html"
 import { AlertDialog, Dialog, Form } from "effect/ui/kit"
 import { actionButton } from "./actionButton.ts"
 
-/** What a {@link formDialog}'s body gets: the dialog's parts, such as `initialFocus` and `description`. */
 export type DialogParts = Component.Headless.Parts<typeof Dialog>
 
-/**
- * A Facilitator page's modal dialog around a form, open while it's drawn:
- * the kit's `Dialog` (or `AlertDialog` to confirm a destructive action) and
- * `Form`. The caller owns whether it's open, so Escape and Cancel only ask it
- * to close with `onClose`, and a press outside asks nothing. Enter submits
- * the form, and its submit button is disabled while `busy`.
- */
 export const formDialog = <M, C extends View.Children<M>>(
   h: Html.H<M>,
   options: {
     readonly key: string
-    /** An alert dialog asks to confirm a destructive action. */
     readonly role: "dialog" | "alert"
     readonly title: string
     readonly submit: string
     readonly variant: "primary" | "danger"
-    /** Focuses the submit button when the dialog opens, instead of the first control. */
     readonly focusSubmit?: boolean | undefined
     readonly busy: boolean
     readonly onSubmit: M
     readonly onClose: M
-    /** What goes between the title and the buttons. */
     readonly body: (dialog: DialogParts) => C
   }
 ) => {
-  // The portal sits in the top layer, so its parent takes no room.
   const view = (dialog: DialogParts) =>
     h.div.class("contents").children(
       dialog.portal(h.div)?.children(

@@ -6,11 +6,6 @@ import { Effect, Option, Schema } from "effect"
 import { Command, Component } from "effect/ui"
 import { PresenterPageMessage } from "./definition.ts"
 
-/**
- * The arrows: activates `to`, the Poll after or before `maybeFrom` (the Poll
- * on screen or last shown, or none when none has been), traced as
- * `web.PresenterPage.navigate`.
- */
 export class StepPoll
   extends Command.Service<StepPoll>()("presenter/StepPoll", {
     args: {
@@ -29,7 +24,6 @@ export class StepPoll
       return ({ direction, maybeFrom, to }) =>
         client.facilitator.activatePoll({ params: { pollId: to } }).pipe(
           Effect.withSpan("web.PresenterPage.navigate", {
-            // No `from`: no Poll had been shown yet.
             attributes: {
               "workshop.presenter.direction": direction,
               ...Option.match(maybeFrom, {
@@ -46,7 +40,7 @@ export class StepPoll
   )
 }
 
-/** Puts the whole page in full screen, for projecting. Needs a key press or click just before. */
+/** Browsers allow full screen only right after a key press or click. */
 export const EnterFullScreen = Command.make(
   "workshop/EnterFullScreen",
   { args: {} },
@@ -58,7 +52,6 @@ export const EnterFullScreen = Command.make(
     )
 )
 
-/** A Poll action reports nothing when it succeeds, and why it failed when it doesn't. */
 export const reportFailure = Command.match({
   onSuccess: () => Component.noop,
   onFailure: (failure: ActionFailure) =>

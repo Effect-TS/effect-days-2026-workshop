@@ -1,22 +1,10 @@
-/**
- * Application telemetry: the attribute keys, metrics and small span, log and
- * metric helpers the server's code shares.
- *
- * Alchemy builds the OTLP exporters per event when `OTEL_EXPORTER_OTLP_ENDPOINT`
- * is bound (`OtlpConfig.ts`), so nothing here exports on its own. Without an
- * exporter every helper is cheap: spans go to Effect's native tracer and are
- * dropped. How HTTP requests are traced is in `HttpTracing.ts`, and the auth
- * gates' tracing in `Auth.ts`.
- *
- * Never record the Join Code, cookie values, Embed Key secrets, the Access
- * JWT, Facilitator emails (only `Auth.facilitatorId`), Word Cloud entry text
- * (only its length) or response bodies.
- */
+// Never record the Join Code, cookie values, Embed Key secrets, the Access
+// JWT, Facilitator emails (only `Auth.facilitatorId`), Word Cloud entry text
+// (only its length) or response bodies.
 import { Context, Effect, Metric, Option, References, Tracer } from "effect"
 import { SecureRandom } from "effect/crypto"
 import { HttpTraceContext } from "effect/http"
 
-/** Span and log attribute keys. Values are ids, enums, counts or lengths, never user content. */
 export const Attr = {
   presentationId: "workshop.presentation.id",
   pollId: "workshop.poll.id",
@@ -35,7 +23,6 @@ export const Attr = {
   authResult: "workshop.auth.result",
   authReason: "workshop.auth.reason",
   joinReturning: "workshop.join.returning",
-  /** The Join Code's version (never the code): goes up each time a Facilitator changes it. */
   joinCodeVersion: "workshop.join_code.version",
   liveRole: "workshop.live.role",
   liveBatchChanges: "workshop.live.batch.changes",
@@ -49,42 +36,34 @@ export const Attr = {
   liveBatchSnapshotFailures: "workshop.live.batch.snapshot_failures"
 } as const
 
-/** Who is acting on a request, set once by the auth gate. */
 export type Actor = "participant" | "facilitator" | "embed"
 
-/** What a live stream is for. */
 export type LiveRole = "participant" | "poll" | "presentation"
 
-/** Responses stored or refused. Labels: `poll.kind`, `outcome` (`stored` or an error tag), `replaced`. */
 export const responses = Metric.counter("workshop.responses", {
   description: "Responses stored or refused",
   incremental: true
 })
 
-/** Poll status changes. Labels: `from`, `to`, `actor`. */
 export const pollTransitions = Metric.counter("workshop.poll.transitions", {
   description: "Poll status changes",
   incremental: true
 })
 
-/** Requests an auth gate turned away. Labels: `gate`, `reason`. */
 export const authFailures = Metric.counter("workshop.auth.failures", {
   description: "Requests an auth gate turned away",
   incremental: true
 })
 
-/** Join attempts. Labels: `outcome` (`joined` or an error tag), `returning`. */
 export const joins = Metric.counter("workshop.joins", {
   description: "Join attempts",
   incremental: true
 })
 
-/** Open live streams, sampled at each broadcast. Label: `role`. */
 export const liveStreams = Metric.gauge("workshop.live.streams", {
   description: "Open live streams"
 })
 
-/** How long one broadcast (a flushed batch) took, in milliseconds. */
 export const broadcastDuration = Metric.histogram(
   "workshop.live.broadcast.duration",
   {
@@ -93,7 +72,6 @@ export const broadcastDuration = Metric.histogram(
   }
 )
 
-/** Live messages sent. Label: `role`. */
 export const broadcastMessages = Metric.counter(
   "workshop.live.broadcast.messages",
   {
@@ -102,13 +80,11 @@ export const broadcastMessages = Metric.counter(
   }
 )
 
-/** Live messages that could not be pushed (the stream had closed). Label: `role`. */
 export const sendFailures = Metric.counter("workshop.live.send.failures", {
   description: "Live messages that could not be pushed",
   incremental: true
 })
 
-/** The actor of the current request, for metric labels. Spans get it through {@link asActor}. */
 export const CurrentActor = Context.Reference<Actor | "system">(
   "workshop/Telemetry/CurrentActor",
   {
@@ -116,11 +92,6 @@ export const CurrentActor = Context.Reference<Actor | "system">(
   }
 )
 
-/**
- * Runs `self` as `actor`: annotates the current span (the request's server
- * span) and every span and log inside with the actor and its identity
- * attributes, and sets {@link CurrentActor} for metric labels.
- */
 export const asActor =
   (actor: Actor, identity: Record<string, unknown>) =>
   <A, E, R>(self: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> => {
@@ -135,7 +106,6 @@ export const asActor =
     )
   }
 
-/** The `traceparent` of the current span, or undefined when nothing is exporting it. */
 export const currentTraceparent: Effect.Effect<string | undefined> = Effect.gen(
   function*() {
     if ((yield* Tracer.Tracer) === Tracer.nativeTracer) {
@@ -150,11 +120,6 @@ export const currentTraceparent: Effect.Effect<string | undefined> = Effect.gen(
   }
 )
 
-/**
- * Cuts work handed off from a request loose from it: no inherited span
- * annotations, links, log annotations or actor. For a background task that
- * starts its own root span.
- */
 export const detached = <A, E, R>(
   self: Effect.Effect<A, E, R>
 ): Effect.Effect<A, E, R> =>
@@ -166,11 +131,10 @@ export const detached = <A, E, R>(
   )
 
 /**
- * Updates a counter or histogram with `labels` and this isolate's `isolate`
- * label. Counters live in the isolate's memory and start from zero in a new
- * one, and every event exports them without a start time, so each isolate
- * needs its own series for a backend to tell a restart from a counter that
- * didn't move. Gauges don't need it: set them with `Metric.update` directly.
+ * Adds an `isolate` label: counters live in the isolate's memory and restart
+ * from zero in a new one, and every event exports them without a start time,
+ * so each isolate needs its own series for a backend to tell a restart from a
+ * counter that didn't move.
  */
 export const record = (
   metric: Metric.Metric<number, unknown>,
@@ -182,19 +146,14 @@ export const record = (
     value
   )
 
-/** Increments `metric` by one with `labels` (see {@link record}). */
 export const count = (
   metric: Metric.Metric<number, unknown>,
   labels: Record<string, string> = {}
 ) => record(metric, 1, labels)
 
-// -----------------------------------------------------------------------------
-// Helpers
-// -----------------------------------------------------------------------------
-
 let isolate: string | undefined
 
-/** A random id for this isolate, made on first use: Workers can't generate random values at module load. */
+// Made on first use: Workers can't generate random values at module load.
 function isolateId(): string {
   isolate ??= SecureRandom.uuidV4Unsafe()
   return isolate

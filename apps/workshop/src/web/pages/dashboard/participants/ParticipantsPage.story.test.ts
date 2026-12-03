@@ -45,7 +45,6 @@ describe("ParticipantsPage", () => {
 
       s.send(ParticipantsPageMessage.SubmittedRemoveForm())
         .expectExact(RemoveParticipant.make({ participantId: participantA.id }))
-      // The dialog stays open while the removal runs.
       assert.isTrue(Option.isSome(s.model.maybeConfirming))
 
       s.resolve(

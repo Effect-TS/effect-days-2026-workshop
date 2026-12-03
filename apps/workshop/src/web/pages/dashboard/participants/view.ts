@@ -14,7 +14,6 @@ import { AsyncResult } from "effect/reactivity"
 import { RemoveParticipant } from "./commands.ts"
 import { ParticipantsPageDef, ParticipantsPageMessage } from "./definition.ts"
 
-/** The start of a Participant's random id: enough to tell people apart in a workshop-sized list. */
 const shortId = (id: string): string => id.slice(0, 8)
 
 const relativeTime = (
@@ -199,7 +198,6 @@ const removeDialog = ParticipantsPageDef.fragment((h, { busy, confirming }: {
   })
 )
 
-/** Why the last removal failed, until it's dismissed. */
 const failureAlert = ParticipantsPageDef.fragment((
   h,
   failure: ActionFailure

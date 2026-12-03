@@ -1,8 +1,3 @@
-/**
- * Why the Workshop didn't do what a person asked, kept as data. The words for
- * a failure are in `actionFailureText`, which every view that shows one
- * calls.
- */
 import {
   InvalidPoll,
   InvalidPollReason,
@@ -13,18 +8,14 @@ import { Match, Predicate, Schema } from "effect"
 import { UiSchema } from "effect/ui"
 import { invalidPollText, invalidResponseText } from "./InvalidInputText.ts"
 
-/** Why an action failed: a refused Poll or Response by its reason, any other failure by the message it came with. */
 export const ActionFailure = UiSchema.TaggedEnum({
   InvalidPoll: { reason: InvalidPollReason },
   InvalidResponse: { reason: InvalidResponseReason },
-  /** Any other refusal or failure, such as a Poll that's gone or a dropped connection. */
   Refused: { message: Schema.String },
-  /** A failure that carries nothing a person could act on. */
   Unexplained: {}
 })
 export type ActionFailure = typeof ActionFailure.Type
 
-/** The {@link ActionFailure} for a failed API call. */
 export const toActionFailure = (error: unknown): ActionFailure =>
   Match.value(error).pipe(
     Match.when(
@@ -39,7 +30,6 @@ export const toActionFailure = (error: unknown): ActionFailure =>
     Match.orElse(() => ActionFailure.Unexplained())
   )
 
-/** The words a person reads for an {@link ActionFailure}. */
 export const actionFailureText = ActionFailure.match({
   InvalidPoll: ({ reason }) => invalidPollText(reason),
   InvalidResponse: ({ reason }) => invalidResponseText(reason),

@@ -1,12 +1,3 @@
-/**
- * The Workshop room service: all Workshop logic and state (ADR 0003).
- *
- * It depends only on `SqlClient`, the Effect clock and `WorkshopConfig` (for
- * the starting Join Code), so the Durable Object hosts it on its own SQLite
- * storage and tests host it on in-memory `@effect/sql-sqlite-node`. Building
- * the layer migrates the schema and stores the starting Join Code if there is
- * none yet.
- */
 import {
   EntryResult,
   InvalidJoinCode,
@@ -72,7 +63,6 @@ import {
 export class WorkshopRoom extends Context.Service<
   WorkshopRoom,
   {
-    /** Every Presentation with its Polls in order, oldest Presentation first. */
     readonly listPresentations: Effect.Effect<ReadonlyArray<Presentation>>
     readonly createPresentation: (
       input: { readonly title: string }
@@ -84,81 +74,49 @@ export class WorkshopRoom extends Context.Service<
       Presentation,
       InvalidPresentation | PresentationNotFound
     >
-    /** Deletes a Presentation with its Polls and their Responses. */
     readonly deletePresentation: (
       presentationId: PresentationId
     ) => Effect.Effect<void, PresentationNotFound>
-    /** Appends a Multiple Choice Poll to the end of a Presentation. */
     readonly addMultipleChoicePoll: (input: {
       readonly presentationId: PresentationId
       readonly question: string
       readonly options: ReadonlyArray<string>
     }) => Effect.Effect<Poll, InvalidPoll | PresentationNotFound>
-    /** Appends a Word Cloud Poll to the end of a Presentation. */
     readonly addWordCloudPoll: (input: {
       readonly presentationId: PresentationId
       readonly question: string
     }) => Effect.Effect<Poll, InvalidPoll | PresentationNotFound>
-    /** Puts a Presentation's Polls in the given order; `pollIds` must list each of them once. */
     readonly reorderPolls: (input: {
       readonly presentationId: PresentationId
       readonly pollIds: ReadonlyArray<PollId>
     }) => Effect.Effect<Presentation, InvalidPoll | PresentationNotFound>
-    /**
-     * Changes a Poll's question and option labels. Options keep their ids by
-     * position. The options can't change while the Poll has Responses.
-     */
+    /** Options keep their ids by position. */
     readonly editPoll: (input: {
       readonly pollId: PollId
       readonly question: string
       readonly options: ReadonlyArray<string>
     }) => Effect.Effect<Poll, InvalidPoll | PollHasResponses | PollNotFound>
-    /** Deletes a Poll with its Responses. */
     readonly deletePoll: (pollId: PollId) => Effect.Effect<void, PollNotFound>
-    /**
-     * Makes a Poll the Active Poll, closing the current one in the same
-     * transaction. Reopens a Closed Poll. Activating the Active Poll changes nothing.
-     */
     readonly activatePoll: (pollId: PollId) => Effect.Effect<Poll, PollNotFound>
-    /** Stops a Poll taking Responses. Closing a Draft or Closed Poll changes nothing. */
     readonly closePoll: (pollId: PollId) => Effect.Effect<Poll, PollNotFound>
-    /** Removes every Response to a Poll and its hidden entries, which unlocks editing its options. */
     readonly clearResponses: (
       pollId: PollId
     ) => Effect.Effect<Poll, PollNotFound>
-    /**
-     * Leaves a Word Cloud entry (matched after normalising) out of the Poll's
-     * results, now and if it's given again. Returns the results after it.
-     */
     readonly hideEntry: (input: {
       readonly pollId: PollId
       readonly text: string
     }) => Effect.Effect<ResultsSnapshot, InvalidPoll | PollNotFound>
-    /**
-     * Turns Hidden Results on or off. Turning it on hides the results again
-     * even if they were revealed before.
-     */
+    /** Turning it on hides the results again even if they were revealed. */
     readonly setHiddenResults: (input: {
       readonly pollId: PollId
       readonly hiddenResults: boolean
     }) => Effect.Effect<Poll, PollNotFound>
-    /** Shows a Poll's Hidden Results to every results view. */
     readonly revealResults: (
       pollId: PollId
     ) => Effect.Effect<Poll, PollNotFound>
-    /**
-     * A Poll's status, question, total and revision, with a count per option
-     * (Multiple Choice) or per visible entry (Word Cloud). While results are
-     * hidden, only the total.
-     */
     readonly getResults: (
       pollId: PollId
     ) => Effect.Effect<ResultsSnapshot, PollNotFound>
-    /**
-     * Sets this Participant's Response to the Active Poll, replacing any
-     * earlier one (an upsert). Word Cloud entries are normalised first.
-     * Returns the Participant snapshot after it.
-     */
     readonly respond: (input: {
       readonly participant: Participant
       readonly pollId: PollId
@@ -171,58 +129,32 @@ export class WorkshopRoom extends Context.Service<
       | ParticipantRemoved
       | JoinCodeChanged
     >
-    /** Every Participant who has a Response, most recently active first. */
     readonly listParticipants: Effect.Effect<ReadonlyArray<ParticipantSummary>>
-    /**
-     * Deletes every Response from this Participant and refuses their Responses
-     * from now on, even while their cookie is still valid. Removing a
-     * Participant twice, or one who never responded, is harmless.
-     */
+    /** Refuses their Responses from now on, even while their cookie is valid. */
     readonly removeParticipant: (
       participantId: ParticipantId
     ) => Effect.Effect<void>
-    /**
-     * The Active Poll (no results), if any, and this Participant's own
-     * Response to it. Fails if the Join Code changed since they joined.
-     */
     readonly getParticipantSnapshot: (
       participant: Participant
     ) => Effect.Effect<ParticipantSnapshot, JoinCodeChanged>
-    /**
-     * {@link getParticipantSnapshot} for many Participants at once, reading
-     * the Active Poll once rather than per Participant. It doesn't check the
-     * Join Code: live streams are ended when it changes.
-     */
+    /** Doesn't check the Join Code: live streams are ended when it changes. */
     readonly getParticipantSnapshots: (
       participantIds: Iterable<ParticipantId>
     ) => Effect.Effect<ReadonlyMap<ParticipantId, ParticipantSnapshot>>
-    /** The Workshop's current Join Code. */
     readonly getJoinCode: Effect.Effect<string>
-    /**
-     * Checks a Join Code a device sent, in constant time, and returns its
-     * version for the device's Participant cookie.
-     */
     readonly verifyJoinCode: (
       joinCode: string
     ) => Effect.Effect<JoinCodeVersion, InvalidJoinCode>
-    /**
-     * Replaces the Join Code and bumps its version, which signs every
-     * Participant out: they must join again with the new code. Their
-     * Responses stay. Setting the same code again still signs them out.
-     */
+    /** Signs every Participant out, even when the code is the same. */
     readonly changeJoinCode: (
       joinCode: string
     ) => Effect.Effect<void, InvalidJoinCode>
-    /** The Join Code, and the Active Poll's results if the Active Poll belongs to this Presentation. */
     readonly getPresenterSnapshot: (
       presentationId: PresentationId
     ) => Effect.Effect<PresenterSnapshot, PresentationNotFound>
     /**
-     * Calls `listener` with every committed change that can alter a
-     * snapshot, until the scope closes. It runs in the fiber that made the
-     * change, right after the commit, so it sees that request's context
-     * (its span, its event). A listener's failure is logged, never the
-     * change's.
+     * The listener runs in the fiber that made the change, right after the
+     * commit, so it sees that request's context (its span, its event).
      */
     readonly onChange: (
       listener: (change: WorkshopChange) => Effect.Effect<void>
@@ -230,27 +162,21 @@ export class WorkshopRoom extends Context.Service<
   }
 >()("workshop/WorkshopRoom") {}
 
-/** Which Poll a change touched, and the Presentation it belongs to. */
 export interface PollRef {
   readonly pollId: PollId
   readonly presentationId: PresentationId
 }
 
-/** A committed change that can alter a snapshot, passed to `WorkshopRoom.onChange` listeners. */
 export type WorkshopChange = Data.TaggedEnum<{
-  /** The Active Poll changed: these Polls were activated or closed. */
   ActivePollChanged: { readonly polls: ReadonlyArray<PollRef> }
-  /** A Participant set or changed their Response to a Poll. */
   ResponseChanged: {
     readonly poll: PollRef
     readonly participantId: ParticipantId
   }
-  /**
-   * A Poll's question, options, Responses or Hidden Results changed, or it was deleted.
-   * `wasActive` means Participants see the change too.
-   */
-  PollChanged: { readonly poll: PollRef; readonly wasActive: boolean }
-  /** A Facilitator changed the Join Code: every Participant is signed out, and every Presenter View shows the new one. */
+  PollChanged: {
+    readonly poll: PollRef
+    readonly notifiesParticipants: boolean
+  }
   JoinCodeChanged: {}
 }>
 export const WorkshopChange = Data.taggedEnum<WorkshopChange>()
@@ -284,7 +210,7 @@ export const make = Effect.gen(function*() {
     publish(
       WorkshopChange.PollChanged({
         poll: { pollId: poll.id, presentationId: poll.presentationId },
-        wasActive: poll.status === "active"
+        notifiesParticipants: poll.status === "active"
       })
     )
 
@@ -293,15 +219,14 @@ export const make = Effect.gen(function*() {
     publish(
       WorkshopChange.PollChanged({
         poll: { pollId: poll.id, presentationId: poll.presentationId },
-        wasActive: false
+        notifiesParticipants: false
       })
     )
 
-  /** Runs a change in one SQLite transaction; a SQL failure is a defect. */
   const transaction = <A, E, R>(self: Effect.Effect<A, E, R>) =>
     sql.withTransaction(self).pipe(Effect.catchTag("SqlError", Effect.die))
 
-  /** Takes the next Workshop revision. Call it inside the change's transaction. */
+  /** Call it inside the change's transaction. */
   const nextRevision = sql<{ readonly revision: number }>`
     UPDATE workshop_revision SET revision = revision + 1 WHERE id = 1 RETURNING revision
   `.pipe(
@@ -339,7 +264,6 @@ export const make = Effect.gen(function*() {
     Effect.orDie
   )
 
-  /** Fails unless `participant` joined with the current Join Code. */
   const checkJoinCode = Effect.fnUntraced(function*(participant: Participant) {
     const { version } = yield* currentJoinCode
     if (participant.joinCodeVersion !== version) {
@@ -524,7 +448,7 @@ export const make = Effect.gen(function*() {
         yield* publish(
           WorkshopChange.PollChanged({
             poll: { pollId: PollId.make(maybeActive.value.id), presentationId },
-            wasActive: true
+            notifiesParticipants: true
           })
         )
       }
@@ -667,7 +591,6 @@ export const make = Effect.gen(function*() {
     `
   })
 
-  /** What every Participant snapshot shares: the revision and the Active Poll, read once. */
   const loadParticipantView = Effect.gen(function*() {
     const revision = yield* currentRevision
 
@@ -869,7 +792,6 @@ export const make = Effect.gen(function*() {
     }
   )
 
-  /** Counts a Poll status change in `workshop.poll.transitions`. */
   const recordTransition = Effect.fnUntraced(
     function*(from: PollStatus, to: PollStatus) {
       const actor = yield* Telemetry.CurrentActor
@@ -1041,7 +963,6 @@ export const make = Effect.gen(function*() {
     }
   )
 
-  /** Only hidden results can be revealed: revealing shown or already revealed results changes nothing. */
   const revealResults = Effect.fn("WorkshopRoom.revealResults")(
     function*(pollId: PollId) {
       const { poll, revealed } = yield* Effect.gen(function*() {
@@ -1283,7 +1204,6 @@ export const make = Effect.gen(function*() {
         "workshop.participant.removed_responses",
         changed.length
       )
-      // The Active Poll's change also reaches the removed Participant, whose Response is gone.
       yield* Effect.forEach(changed, publishPollChanged, { discard: true })
     }
   )
@@ -1354,10 +1274,6 @@ export const WorkshopRoomLayer = Layer.effect(WorkshopRoom, make).pipe(
   Layer.provide(Digest.layerWebCrypto)
 )
 
-// -----------------------------------------------------------------------------
-// Helpers
-// -----------------------------------------------------------------------------
-
 const PresentationRow = Schema.Struct({
   id: Schema.Int,
   title: Schema.String
@@ -1398,7 +1314,6 @@ function toPoll(
   })
 }
 
-/** Stored as two flags; Hidden Results off means shown, whatever the revealed flag says. */
 function toResultsVisibility(row: typeof PollRow.Type): ResultsVisibility {
   if (row.hidden_results === 0) {
     return "shown"
@@ -1407,7 +1322,6 @@ function toResultsVisibility(row: typeof PollRow.Type): ResultsVisibility {
   }
 }
 
-/** A valid Response as its `responses` columns: an option id or an entry, the other null. */
 function toResponseColumns(response: ValidResponse): {
   readonly optionId: number | null
   readonly text: string | null

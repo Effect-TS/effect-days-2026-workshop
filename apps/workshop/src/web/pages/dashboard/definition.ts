@@ -26,22 +26,17 @@ type DashboardRoute = typeof DashboardRoute.Type
 export const DashboardPageProps = Schema.Struct({ route: DashboardRoute })
 export type DashboardPageProps = typeof DashboardPageProps.Type
 
-/** The one dialog that can be open. */
 export const DashboardDialog = UiSchema.TaggedEnum({
   NewPresentation: { title: Schema.String },
   PollForm: {
     presentationId: PresentationId,
-    /** None when adding a Poll. */
     maybePollId: Schema.Option(PollId),
     kind: PollKind,
     question: Schema.String,
-    /** One option label per line. */
     options: Schema.String,
-    /** A Multiple Choice Poll with Responses keeps its options until they're cleared. */
     optionsLocked: Schema.Boolean
   },
   Confirm: { confirmation: Confirmation },
-  /** A new Join Code being typed. Saving it signs every Participant out. */
   JoinCode: { joinCode: Schema.String }
 })
 export type DashboardDialog = typeof DashboardDialog.Type
@@ -49,15 +44,12 @@ export type DashboardDialog = typeof DashboardDialog.Type
 export type PollForm = typeof DashboardDialog.cases.PollForm.Type
 
 export const DashboardPageModel = Schema.Struct({
-  /** The Poll the inspector shows; none picks the Active Poll, else the first. */
   maybeSelectedPollId: Schema.Option(PollId),
   filter: PollFilter,
-  /** The title being typed while renaming the Presentation. */
   maybeRenaming: Schema.Option(
     Schema.Struct({ presentationId: PresentationId, title: Schema.String })
   ),
   maybeDialog: Schema.Option(DashboardDialog),
-  /** Why the last action failed, shown until it's dismissed or the next one starts. */
   maybeFailure: Schema.Option(ActionFailure)
 })
 export type DashboardPageModel = typeof DashboardPageModel.Type
@@ -122,7 +114,6 @@ export const DashboardPageMessage = UiSchema.TaggedEnum({
 })
 export type DashboardPageMessage = typeof DashboardPageMessage.Type
 
-/** The Presentation showing, once the list has loaded. A failed refetch keeps the last list. */
 export const showing = (
   presentations: AsyncResult.AsyncResult<ReadonlyArray<Presentation>, unknown>,
   route: DashboardRoute
@@ -136,7 +127,6 @@ export const showing = (
       )
   )
 
-/** The latest snapshot a stream query holds: none before it loads, or when its subject doesn't exist. */
 export const latestSnapshot = <A extends PresenterSnapshot | ResultsSnapshot>(
   result: AsyncResult.AsyncResult<Option.Option<A>, unknown>
 ): Option.Option<A> => Option.flatten(AsyncResult.value(result))
@@ -173,7 +163,6 @@ export const DashboardPageDef = Html.component({
   }
 })
 
-/** `$` in the Dashboard's update handlers, for the update helpers they compose. */
 export type DashboardPageUpdate = Component.Update<
   DashboardPageModel,
   DashboardPageMessage,

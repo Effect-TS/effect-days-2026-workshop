@@ -79,7 +79,6 @@ class InvalidJoinCode
   extends Data.TaggedError("InvalidJoinCode")<{ readonly message: string }>
 {}
 
-/** A tracer that keeps every span it starts. */
 function recordingTracer() {
   const spans: Array<Tracer.NativeSpan> = []
   const tracer = Tracer.make({

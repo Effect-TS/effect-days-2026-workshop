@@ -81,8 +81,8 @@ describe("ParticipantPage", () => {
             response: { optionId: yesId }
           })
         )
-        // A Scene doesn't run Respond's optimistic patch: the test writes what it
-        // patches in (the patch itself runs in ParticipantPage.play.test.ts).
+        // A Scene doesn't run Respond's optimistic patch, so the test loads the
+        // patched snapshot itself.
         .loaded("participant", ParticipantView.Joined({ snapshot: answered }), {
           patched: true
         })

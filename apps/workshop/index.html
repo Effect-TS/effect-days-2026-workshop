@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Effect Days 2026 Workshop</title>
     <script>
-      // The theme the Facilitator chose last (ToggleTheme.ts), applied before the
-      // first paint. Dark when nothing is stored, as on effect.website.
+      // Runs before the first paint so the stored theme doesn't flash. Same key
+      // as ToggleTheme.ts.
       try {
         var theme = localStorage.getItem("workshop.theme")
         if (theme === "light" || theme === "dark") {

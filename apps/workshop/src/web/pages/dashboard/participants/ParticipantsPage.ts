@@ -10,11 +10,6 @@ import { subscriptions } from "./subscriptions.ts"
 import { update } from "./update.ts"
 import { view } from "./view.ts"
 
-/**
- * The Participants who have responded, listed by their anonymous ids (ADR
- * 0004: nothing else is stored about them). Removing one deletes their
- * Responses and refuses any more from that device.
- */
 export const ParticipantsPageNoDeps = ParticipantsPageDef.make({
   init,
   update,

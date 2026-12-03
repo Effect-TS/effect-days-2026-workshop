@@ -1,11 +1,3 @@
-/**
- * Decides whether a request comes from a Facilitator (ADR 0004).
- *
- * In production Cloudflare Access signs the Facilitator in and adds a signed
- * JWT to each request; `CloudflareAccessIdentityLayer` verifies it. In local dev and
- * tests there is no Access in front of the app, so `StandInIdentityLayer` trusts a
- * plain header carrying an email instead.
- */
 import {
   CLOUDFLARE_ACCESS_JWT_HEADER,
   Facilitator,
@@ -20,11 +12,6 @@ import type * as Auth from "./Auth.ts"
 export class FacilitatorIdentity extends Context.Service<
   FacilitatorIdentity,
   {
-    /**
-     * The Facilitator making `request`, or why not. Fails only when the
-     * identity can't be checked at all (the Access signing keys can't be
-     * fetched): a fault, not a bad token.
-     */
     readonly identify: (
       request: HttpServerRequest.HttpServerRequest
     ) => Effect.Effect<
@@ -34,13 +21,7 @@ export class FacilitatorIdentity extends Context.Service<
   }
 >()("workshop/FacilitatorIdentity") {}
 
-/**
- * The Facilitator identity chosen by config. Cloudflare Access, configured by
- * `CLOUDFLARE_ACCESS_TEAM_DOMAIN` and `CLOUDFLARE_ACCESS_AUD`, unless
- * `ALCHEMY_DEV` is true, which only `alchemy dev` sets.
- * Missing Access config is a defect: the API stays closed rather than letting
- * anyone in.
- */
+// Only `alchemy dev` sets `ALCHEMY_DEV`; the stand-in trusts a plain header.
 export const FacilitatorIdentityLayer = Layer.unwrap(
   Effect.gen(function*() {
     const standIn = yield* Config.Boolean("ALCHEMY_DEV").pipe(
@@ -75,7 +56,6 @@ export const FacilitatorIdentityLayer = Layer.unwrap(
   })
 ).pipe(Layer.orDie)
 
-/** Trusts `STAND_IN_FACILITATOR_HEADER`. For local dev and tests only. */
 export const StandInIdentityLayer = Layer.succeed(
   FacilitatorIdentity,
   FacilitatorIdentity.of({
@@ -94,17 +74,10 @@ export const StandInIdentityLayer = Layer.succeed(
 )
 
 export interface CloudflareAccessOptions {
-  /** The Access team domain, e.g. `effect-days.cloudflareaccess.com`. */
   readonly teamDomain: string
-  /** The audience (AUD) tag of the Facilitators' Access application. */
   readonly audience: string
 }
 
-/**
- * Verifies the JWT Cloudflare Access adds in `CLOUDFLARE_ACCESS_JWT_HEADER`
- * against the team's signing keys (`Jwks`) and the application audience, and
- * reads the Facilitator's email from it. Anything else is not a Facilitator.
- */
 export const CloudflareAccessIdentityLayer = (
   options: CloudflareAccessOptions
 ) =>
@@ -130,7 +103,6 @@ export const CloudflareAccessIdentityLayer = (
             Effect.map(({ claims }) =>
               Result.succeed(Facilitator.make({ email: claims.email }))
             ),
-            // A key set that can't be fetched stays a failure: a fault, not a bad token.
             Effect.catchIf(
               (error) => !isKeySetUnavailable(error),
               (error) => Effect.succeed(Result.fail(rejectionReason(error)))
@@ -142,12 +114,11 @@ export const CloudflareAccessIdentityLayer = (
     })
   )
 
-/** The claims of an Access application token this app relies on. */
 const AccessClaims = Schema.Struct({
   email: Schema.NonEmptyString
 })
 
-/** Why Access's token was refused, for telemetry only: every reason gets the same `Unauthorized`. */
+/** For telemetry only: every reason answers the same `Unauthorized`. */
 function rejectionReason(error: Jwt.JwtError): Auth.AuthReason {
   if (!JoseError.isJoseError(error)) {
     return "invalid"
@@ -161,7 +132,6 @@ function rejectionReason(error: Jwt.JwtError): Auth.AuthReason {
       "ClaimValidationFailed",
       (reason) => (reason.reason === "expired" ? "expired" : "invalid")
     ),
-    // Every other reason is a token that didn't verify.
     Match.orElse(() => "invalid")
   )
 }

@@ -16,29 +16,19 @@ const JoinRoute = AppRoute.subset(["Join"])
 export const ParticipantPageProps = Schema.Struct({ route: JoinRoute })
 export type ParticipantPageProps = typeof ParticipantPageProps.Type
 
-/**
- * Joining with the Join Code from the URL (`/join?code=<Join Code>`), which
- * sets the Participant cookie. Without a code the existing cookie decides.
- */
 export const JoinAttempt = UiSchema.TaggedEnum({
-  /** The code is being sent. */
   Joining: {},
-  /** No code, or the code was taken: the cookie decides. */
   Settled: {},
-  /** The code was wrong, or the request failed. */
   Refused: {}
 })
 export type JoinAttempt = typeof JoinAttempt.Type
 
 export const ParticipantPageModel = Schema.Struct({
   join: JoinAttempt,
-  /** The Word Cloud entry being typed, and the Poll it's for. None shows the saved entry. */
   maybeEntryDraft: Schema.Option(
     Schema.Struct({ pollId: PollId, text: Schema.String })
   ),
-  /** The Poll whose answer form the Participant reopened to change their Response. */
   maybeEditing: Schema.Option(PollId),
-  /** Why the last answer didn't count. */
   maybeFailure: Schema.Option(ActionFailure)
 })
 export type ParticipantPageModel = typeof ParticipantPageModel.Type
@@ -55,7 +45,6 @@ export const ParticipantPageMessage = UiSchema.TaggedEnum({
 })
 export type ParticipantPageMessage = typeof ParticipantPageMessage.Type
 
-/** The Participant's snapshot while they're joined. */
 export const joinedSnapshot = (
   view: ParticipantView
 ): Option.Option<ParticipantSnapshot> =>
@@ -91,7 +80,6 @@ export const ParticipantPageDef = Html.component({
   }
 })
 
-/** `$` in the page's update handlers, for the update helpers they compose. */
 export type ParticipantPageUpdate = Component.Update<
   ParticipantPageModel,
   ParticipantPageMessage,
