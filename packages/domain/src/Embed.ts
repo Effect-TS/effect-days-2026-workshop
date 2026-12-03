@@ -7,7 +7,6 @@
  */
 import { Schema } from "effect"
 import { HttpApiError, HttpApiMiddleware } from "effect/http-api"
-import type { PollId } from "./Polling.ts"
 
 export const EmbedKeyId = Schema.Int.pipe(Schema.brand("EmbedKeyId"))
 export type EmbedKeyId = typeof EmbedKeyId.Type
@@ -34,23 +33,14 @@ export class EmbedKeyNotFound extends Schema.TaggedError<EmbedKeyNotFound, { rea
   { httpApiStatus: 404 }
 ) {}
 
+/** Path prefix of the Embed control endpoints, the only API endpoints that answer cross-origin requests. */
+export const EMBED_API_PREFIX = "/api/embed"
+
 /** Fails with `Unauthorized` unless the request carries a valid Embed Key as a bearer token. */
 export class EmbedKeyAuthorization extends HttpApiMiddleware.Service<EmbedKeyAuthorization>()(
   "workshop/EmbedKeyAuthorization",
   { error: HttpApiError.Unauthorized }
 ) {}
-
-/**
- * The `<LivePoll>` Slidev component (`apps/workshop/slidev/LivePoll.vue`) for
- * a Poll, ready to paste into a slide. `appUrl` is the app's origin.
- */
-export const livePollSnippet = (appUrl: string, pollId: PollId) => `<LivePoll app="${appUrl}" :poll="${pollId}" />`
-
-/**
- * The `<JoinQr>` Slidev component (`apps/workshop/slidev/JoinQr.vue`) for the
- * Workshop's join QR code, ready to paste into a slide. `appUrl` is the app's origin.
- */
-export const joinQrSnippet = (appUrl: string) => `<JoinQr app="${appUrl}" />`
 
 /** The Workshop's current Join Code, returned to an Embed carrying a valid Embed Key. */
 export const EmbedJoinInfo = Schema.Struct({

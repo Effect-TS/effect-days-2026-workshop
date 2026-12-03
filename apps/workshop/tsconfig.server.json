@@ -17,5 +17,7 @@
     "alchemy.run.ts",
     "vitest.config.ts",
     "vite.config.ts"
-  ]
+  ],
+  // Built by Slidev with Vue, which this app doesn't depend on.
+  "exclude": ["slidev/workshopDeck.ts"]
 }

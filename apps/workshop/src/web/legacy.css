@@ -437,20 +437,6 @@ body.embed-dark {
   font-family: ui-monospace, monospace;
 }
 
-.live-poll-snippet {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  margin-top: 0.5rem;
-  font-size: 0.875rem;
-}
-
-.live-poll-snippet .snippet {
-  flex: 1;
-  min-width: 0;
-  font-family: ui-monospace, monospace;
-}
-
 a.button {
   display: inline-block;
   text-decoration: none;

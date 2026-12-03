@@ -11,7 +11,6 @@ import {
   AddWordCloudPoll,
   ClearResponses,
   ClosePoll,
-  CopyToClipboard,
   CreatePresentation,
   DeletePoll,
   DeletePresentation,
@@ -70,7 +69,6 @@ export const DashboardPage = Html.component({
       filter: "all",
       renaming: null,
       dialog: $.props.newPresentation ? { _tag: "NewPresentation", title: "" } : null,
-      copiedSnippet: null,
       busy: false,
       error: null,
       presenter: null,
@@ -86,9 +84,7 @@ export const DashboardPage = Html.component({
 
       switch (message._tag) {
         case "ClickedSelectPoll":
-          return message.pollId === $.model.selectedPollId
-            ? $.model
-            : { ...$.model, selectedPollId: message.pollId, copiedSnippet: null }
+          return message.pollId === $.model.selectedPollId ? $.model : { ...$.model, selectedPollId: message.pollId }
         case "ClickedFilter":
           return { ...$.model, filter: message.filter }
         case "ClickedToggleTheme":
@@ -188,16 +184,6 @@ export const DashboardPage = Html.component({
             : $.model
         case "ClickedCancel":
           return { ...$.model, renaming: null, dialog: null, error: null }
-        case "ClickedCopySnippet":
-          return $.run(
-            Command.map(CopyToClipboard.make({ text: message.text }), (copied) =>
-              Message.CompletedCopySnippet({ pollId: message.pollId, copied })
-            )
-          )
-        case "CompletedCopySnippet":
-          return message.copied
-            ? { ...$.model, error: null, copiedSnippet: message.pollId }
-            : { ...$.model, error: "Couldn't copy. Select the snippet and copy it by hand." }
         case "ClickedDismissError":
           return { ...$.model, error: null }
         case "CompletedPollAction":
@@ -314,7 +300,6 @@ export const DashboardPage = Html.component({
       ChangeJoinCode.layer,
       SetHiddenResults.layer,
       RevealResults.layer,
-      CopyToClipboard.layer,
       ToggleTheme.layer,
       LiveStream.LiveStreamLayer
     ])
