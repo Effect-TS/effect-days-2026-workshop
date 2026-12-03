@@ -14,6 +14,9 @@ export const PRESENTATION_PARAM = "presentation"
 export const presentationPath = (presentationId: PresentationId) =>
   `${DASHBOARD_PATH}?${PRESENTATION_PARAM}=${presentationId}`
 
+/** The Dashboard page listing Participants. */
+export const PARTICIPANTS_PATH = `${DASHBOARD_PATH}/participants`
+
 /** The Dashboard page for Embed Keys. */
 export const EMBED_KEYS_PATH = `${DASHBOARD_PATH}/embed-keys`
 

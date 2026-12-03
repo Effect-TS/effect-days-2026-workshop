@@ -3,6 +3,7 @@ import type { Html } from "effect/ui/html"
 import {
   DASHBOARD_PATH,
   EMBED_KEYS_PATH,
+  PARTICIPANTS_PATH,
   presentationPath,
   type Presentation,
   type PresentationId
@@ -10,7 +11,7 @@ import {
 import { Icon } from "./Icon.ts"
 import { button } from "./Styles.ts"
 
-export type ShellSection = "presentations" | "embedKeys"
+export type ShellSection = "presentations" | "participants" | "embedKeys"
 
 /**
  * The Facilitator pages' frame: a sidebar with the app's sections and every
@@ -33,7 +34,7 @@ export const AppShell = <M, C extends View.Children<M>, A extends View.Children<
     readonly children: C
   }
 ) => {
-  const navLink = (href: string, icon: "presentation" | "key", text: string, active: boolean) =>
+  const navLink = (href: string, icon: "presentation" | "users" | "key", text: string, active: boolean) =>
     h.a
       .attr("href", href)
       .attr("aria-current", active ? "page" : undefined)
@@ -112,6 +113,7 @@ export const AppShell = <M, C extends View.Children<M>, A extends View.Children<
             .class("flex flex-col gap-px px-2.5 pt-3 pb-1")
             .children(
               navLink(DASHBOARD_PATH, "presentation", "Presentations", options.section === "presentations"),
+              navLink(PARTICIPANTS_PATH, "users", "Participants", options.section === "participants"),
               navLink(EMBED_KEYS_PATH, "key", "Embed Keys", options.section === "embedKeys")
             ),
           h.div

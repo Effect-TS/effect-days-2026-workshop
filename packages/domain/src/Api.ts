@@ -17,7 +17,10 @@ import {
   InvalidJoinCode,
   InvalidResponse,
   ParticipantAuthorization,
+  ParticipantId,
+  ParticipantRemoved,
   ParticipantSnapshot,
+  ParticipantSummary,
   ResponseInput,
   PollNotActive
 } from "./Participant.ts"
@@ -157,6 +160,16 @@ export class FacilitatorApi extends HttpApiGroup.make("facilitator")
     })
   )
   .add(
+    HttpApiEndpoint.get("listParticipants", "/participants", {
+      success: Schema.Array(ParticipantSummary)
+    })
+  )
+  .add(
+    HttpApiEndpoint.delete("removeParticipant", "/participants/:participantId", {
+      params: { participantId: ParticipantId }
+    })
+  )
+  .add(
     HttpApiEndpoint.get("listEmbedKeys", "/embed-keys", {
       success: Schema.Array(EmbedKey)
     })
@@ -197,7 +210,7 @@ export class ParticipantApi extends HttpApiGroup.make("participant")
       params: { pollId: PollId },
       payload: ResponseInput,
       success: ParticipantSnapshot,
-      error: [PollNotFound, PollNotActive, InvalidResponse]
+      error: [PollNotFound, PollNotActive, InvalidResponse, ParticipantRemoved]
     }).middleware(ParticipantAuthorization)
   )
   .prefix("/api/participant") {}

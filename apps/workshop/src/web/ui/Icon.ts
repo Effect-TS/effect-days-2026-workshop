@@ -56,6 +56,12 @@ const icons = {
     }
   ],
   trash: [{ path: "M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" }],
+  users: [
+    { path: "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" },
+    { circle: [9, 7, 4] },
+    { path: "M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" }
+  ],
+  userMinus: [{ path: "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" }, { circle: [9, 7, 4] }, { path: "M22 11h-6" }],
   x: [{ path: "M18 6 6 18M6 6l12 12" }]
 } satisfies Record<string, ReadonlyArray<Shape>>
 

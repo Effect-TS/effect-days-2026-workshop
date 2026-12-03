@@ -42,6 +42,7 @@ export const layer = (object: () => Stub) => {
 
   const listPresentations = forward((stub) => stub.listPresentations)
   const getParticipantSnapshots = forward((stub) => stub.getParticipantSnapshots)
+  const listParticipants = forward((stub) => stub.listParticipants)
   const createEmbedKey = forward((stub) => stub.createEmbedKey)
   const listEmbedKeys = forward((stub) => stub.listEmbedKeys)
   const verifyEmbedKey = forward((stub) => stub.verifyEmbedKey)
@@ -67,6 +68,8 @@ export const layer = (object: () => Stub) => {
         revealResults: forward((stub) => stub.revealResults),
         getResults: forward((stub) => stub.getResults),
         respond: forward((stub) => stub.respond),
+        listParticipants: Effect.suspend(listParticipants),
+        removeParticipant: forward((stub) => stub.removeParticipant),
         getParticipantSnapshot: forward((stub) => stub.getParticipantSnapshot),
         // Structured clone takes arrays and Maps, not any iterable.
         getParticipantSnapshots: Effect.fnUntraced(function* (participantIds) {

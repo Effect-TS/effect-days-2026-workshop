@@ -4,6 +4,7 @@ import {
   EMBED_KEYS_PATH,
   JOIN_PATH,
   PollId,
+  PARTICIPANTS_PATH,
   PRESENTATION_PARAM,
   PresentationId
 } from "@workshop/domain"
@@ -14,6 +15,7 @@ import { DashboardPage } from "./DashboardPage.ts"
 import { EmbedKeysPage } from "./EmbedKeysPage.ts"
 import { EmbedPage } from "./EmbedPage.ts"
 import { ParticipantPage } from "./ParticipantPage.ts"
+import { ParticipantsPage } from "./ParticipantsPage.ts"
 import { PresenterPage } from "./PresenterPage.ts"
 import { ResultsPage } from "./ResultsPage.ts"
 import { withOutcome } from "./Spans.ts"
@@ -37,6 +39,9 @@ const Main = Layer.unwrap(
     if (embedMatch !== null) {
       document.body.classList.add("embed-body")
       return BrowserHost.mount(EmbedPage, { pollId: PollId.make(Number(embedMatch[1])) }, app)
+    }
+    if (location.pathname === PARTICIPANTS_PATH || location.pathname === `${PARTICIPANTS_PATH}/`) {
+      return BrowserHost.mount(ParticipantsPage, {}, app)
     }
     if (location.pathname === EMBED_KEYS_PATH || location.pathname === `${EMBED_KEYS_PATH}/`) {
       return BrowserHost.mount(EmbedKeysPage, {}, app)
