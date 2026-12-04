@@ -1,9 +1,19 @@
 # Effect Days 2026 workshop: afternoon session
 
+Session plan for presenters and contributors working on "Agent-Ready Effect", the afternoon workshop.
+
 - **Host:** Max
 - **Time:** 14:15 to 17:30 (2h 45m active time across two blocks, with a 30m break)
 - **Theme:** Setting up an Effect environment with proper guardrails so coding agents build robust, production-grade systems by default.
 - **Bridge from morning:** Turns John De Goes's morning session on architectural thinking and software quality principles in Effect into automated backpressure and feedback loops for agents, using one multi-step service across the entire afternoon.
+
+## Files in this folder
+
+- [timed-poll.md](./timed-poll.md): Specification for the Timed Poll service built across Exercises 1 to 4.
+- [branches.md](./branches.md): Demo and exercise branches, their bases, and expected check results.
+- [lectures/3-telemetry.md](./lectures/3-telemetry.md): Slide-by-slide outline, visuals, and design decisions for Lecture 3.
+- [exercises/1-timed-poll.md](./exercises/1-timed-poll.md): Participant handout for Exercise 1.
+- [exercises/2-telemetry.md](./exercises/2-telemetry.md): Participant handout for Exercise 2.
 
 ## Learning objectives
 
@@ -47,17 +57,19 @@ Close with the layered model: types and LSP, then lint, then fast tests, then re
 - Wire the service and write fast in-process tests (`TestApp` / `TestClock`) to give the agent a sub-second feedback loop.
 - Participants build the [Timed Poll](./timed-poll.md#exercise-1-build-and-test-the-service-20m) on `exercise/1-timed-poll`. The branch fails typecheck until they implement `PollTimer.layer`; then they add a logging `ResultsSink` and fill in five `it.todo` tests.
 - The deck has a kickoff title slide, an instructions slide with the commands, files and what "done" looks like for each step, and a discussion slide for the last 5 minutes: four prompts (the contract, the seams, time, the bonus) and a teaser for Exercise 2.
+- Participant handout: [exercises/1-timed-poll.md](./exercises/1-timed-poll.md).
 
 ### 15:05 to 15:20 (15m) Lecture: Closing the runtime gap
 
 - Where static checks and unit tests stop.
 - Instrumenting Effect services (spans, domain attributes, structured logs, metrics) so the telemetry is useful to an agent, not just to a person reading a dashboard: queryable locally while developing, and in production when that's where the bug is.
-- Slide-by-slide outline, visuals and the handoff into Exercise 2: [telemetry-lecture.md](./telemetry-lecture.md).
+- Slide-by-slide outline, visuals and the handoff into Exercise 2: [lectures/3-telemetry.md](./lectures/3-telemetry.md).
 
 ### 15:20 to 15:40 (20m) Exercise 2: Runtime telemetry in the agent loop
 
 - Instrument the service and have the agent use local telemetry to diagnose a runtime bug.
 - The trace also surfaces a durability flaw in the naive multi-step v1 service (partial failure or duplicate side effects on retry).
+- Participant handout: [exercises/2-telemetry.md](./exercises/2-telemetry.md).
 
 ### 15:40 to 15:45 (5m) Cliffhanger into break
 
@@ -106,6 +118,6 @@ Close with the layered model: types and LSP, then lint, then fast tests, then re
 - [x] Lecture 2 content and slides (first draft)
 - [x] Track the demo and exercise branches in [branches.md](./branches.md)
 - [x] Exercise 1 starter branch (`exercise/1-timed-poll`) and reference solution (`exercise/1-timed-poll-solution`)
-- [x] Local telemetry export format and agent query workflow: the Grafana stack only, which needs a container runtime (`docker` on `PATH` or `DOCKER_BIN`). Without one, attendees send telemetry to a hosted OTLP backend. See [telemetry-lecture.md](./telemetry-lecture.md#decisions).
+- [x] Local telemetry export format and agent query workflow: the Grafana stack only, which needs a container runtime (`docker` on `PATH` or `DOCKER_BIN`). Without one, attendees send telemetry to a hosted OTLP backend. See [lectures/3-telemetry.md](./lectures/3-telemetry.md#decisions).
 - [ ] Specific `@effect/cluster` runtime backing for Exercise 4 (e.g. `@effect/platform-cloudflare` / SQL storage)
 - [ ] Example custom lint rule(s) to highlight alongside Effect LSP tuning in the opening lecture

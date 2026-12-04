@@ -1,6 +1,6 @@
 # Lecture 3: Closing the runtime gap
 
-The telemetry lecture of the [afternoon session](./afternoon-session.md) (15:05 to 15:20, 15m), and the setup for Exercise 2. Status: slides 0 to 11 are drafted in the deck (see [As built](#as-built)); Exercise 2 is not built yet.
+The telemetry lecture of the [afternoon session](../README.md) (15:05 to 15:20, 15m), and the setup for Exercise 2. Status: slides 0 to 11 are drafted in the deck (see [As built](#as-built)); Exercise 2 is not built yet.
 
 **Thesis:** a trace explains _why_ one run went wrong; a metric shows _that_ something is wrong, including work that never finished. Effect gives you a good span hierarchy almost for free, as long as you name spans at the right boundaries, give background work its own root and carry the trace across every network hop.
 
@@ -274,7 +274,7 @@ Settled on 2026-12-04 with a throwaway spike: the Exercise 1 solution under `pnp
 
 - Why: Alchemy builds the exporters for each event and flushes them when the event's scope closes. `state.waitUntil` holds that scope open until the work settles; a bare fork doesn't, so its telemetry has nowhere to go.
 - Consequences: the Exercise 2 starter wires the timer with `state.waitUntil`, and exercises use short durations so the telemetry arrives quickly. The forked-fiber behaviour becomes a point on slide 4, and slide 7 now says the whole Durable Object side of an evicted run is lost.
-- Settles the Timed Poll's open question "who runs the timer" ([timed-poll.md](./timed-poll.md)).
+- Settles the Timed Poll's open question "who runs the timer" ([timed-poll.md](../timed-poll.md)).
 
 ### Eviction trigger: `state.abort()` behind a dev-only route
 
