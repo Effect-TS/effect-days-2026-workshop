@@ -3,7 +3,11 @@ import { DASHBOARD_PATH } from "@workshop/domain"
 import * as Alchemy from "alchemy"
 import { Config, Effect } from "effect"
 
-export const WORKSHOP_DOMAIN = "workshop.effect.website"
+/**
+ * The custom domain production serves from, e.g. `workshop.effect.website`.
+ * Production reads it from Infisical; `alchemy dev` doesn't need it.
+ */
+export const WorkshopDomain = Config.String("WORKSHOP_DOMAIN")
 
 export const FACILITATOR_PATHS = [
   DASHBOARD_PATH,
@@ -33,16 +37,17 @@ export const OneTimePin = Cloudflare.Access.IdentityProvider.lookup({
 export const FacilitatorAccess = Cloudflare.Access.Application(
   "FacilitatorAccess",
   Effect.gen(function*() {
-    const emails = yield* FacilitatorEmails.pipe(Effect.orDie)
+    const emails = yield* FacilitatorEmails
+    const domain = yield* WorkshopDomain
     const destinations = FACILITATOR_PATHS.map((path) => ({
       type: "public" as const,
-      uri: `${WORKSHOP_DOMAIN}${path}`
+      uri: `${domain}${path}`
     }))
 
     return {
       type: "self_hosted" as const,
       name: "Workshop Facilitators",
-      domain: `${WORKSHOP_DOMAIN}${FACILITATOR_PATHS[0]}`,
+      domain: `${domain}${FACILITATOR_PATHS[0]}`,
       destinations,
       sessionDuration: SESSION_DURATION,
       allowedIdps: [OneTimePin.identityProviderId],
@@ -56,7 +61,7 @@ export const FacilitatorAccess = Cloudflare.Access.Application(
         }
       ]
     }
-  })
+  }).pipe(Effect.orDie)
 )
 
 export const protectFacilitatorPaths = Effect.fnUntraced(

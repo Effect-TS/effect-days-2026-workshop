@@ -19,7 +19,7 @@ import {
   HttpServerResponse
 } from "effect/http"
 import { ApiLayer } from "./Api.ts"
-import { WORKSHOP_DOMAIN } from "./FacilitatorAccess.ts"
+import { WorkshopDomain } from "./FacilitatorAccess.ts"
 import * as FacilitatorIdentity from "./FacilitatorIdentity.ts"
 import * as HttpTracing from "./HttpTracing.ts"
 import * as OtlpConfig from "./OtlpConfig.ts"
@@ -36,9 +36,11 @@ import * as WorkshopObjectClient from "./WorkshopObjectClient.ts"
 export default class Worker extends Cloudflare.Worker<Worker>()(
   "Worker",
   Effect.gen(function*() {
+    // No custom domain under `alchemy dev`, where WORKSHOP_DOMAIN is unset.
+    const domain = yield* Config.option(WorkshopDomain).pipe(Effect.orDie)
     return {
       main: import.meta.url,
-      domain: WORKSHOP_DOMAIN,
+      domain: Option.getOrNull(domain),
       env: {
         ALCHEMY_DEV: Alchemy.ALCHEMY_DEV,
         ...(yield* OtlpConfig.envBindings),

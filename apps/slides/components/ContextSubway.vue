@@ -31,9 +31,9 @@ const lines: ReadonlyArray<Line> = [
       [1080, 40]
     ],
     stops: [
-      { at: [420, 40], label: ".repos/effect/LLMS.md" },
-      { at: [700, 40], label: "packages/*" },
-      { at: [960, 40], label: "ai-docs/" }
+      { at: [420, 40], label: "docs/agents/effect-guidance.md" },
+      { at: [700, 40], label: ".repos/effect/LLMS.md" },
+      { at: [960, 40], label: "packages/*" }
     ]
   },
   {
@@ -45,8 +45,8 @@ const lines: ReadonlyArray<Line> = [
       [1080, 110]
     ],
     stops: [
-      { at: [420, 110], label: "90_ui/index.md" },
-      { at: [700, 110], label: "01_basics · 02_composition" },
+      { at: [420, 110], label: "docs/architecture/web-app.md" },
+      { at: [700, 110], label: "90_ui: index · basics" },
       { at: [960, 110], label: "one chapter" }
     ]
   },
@@ -58,7 +58,7 @@ const lines: ReadonlyArray<Line> = [
       [1080, 180]
     ],
     stops: [
-      { at: [420, 180], label: "alchemy.run.ts" },
+      { at: [420, 180], label: "effect-guidance.md#alchemy" },
       { at: [700, 180], label: ".repos/alchemy-effect" },
       { at: [960, 180], label: "examples/" }
     ]
@@ -158,7 +158,7 @@ const riding = (i: number) => live && props.step === i + 1
           text-anchor="middle"
           class="cs-hub-sub"
         >
-          58 lines
+          32 lines
         </text>
       </g>
     </svg>

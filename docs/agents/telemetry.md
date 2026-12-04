@@ -1,7 +1,7 @@
 # Telemetry queries
 
 The server exports as service `workshop`, the dev browser build as `workshop-web`. `pnpm dev` sends their telemetry to
-a local Grafana stack, `grafana/otel-lgtm` in container `workshop-telemetry` (README "Telemetry"). Query it with `gcx`
+a local Grafana stack, `grafana/otel-lgtm` in container `workshop-telemetry` ([setup](../development/telemetry.md)). Query it with `gcx`
 as below.
 
 If `apps/workshop/.env` sets `OTEL_EXPORTER_OTLP_ENDPOINT`, the stack isn't started and telemetry goes to that hosted

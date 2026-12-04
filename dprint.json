@@ -49,7 +49,7 @@
     ".repos",
     ".agents",
     ".scratch",
-    "docs/mockups",
+    "docs/design/mockups",
     "scripts/stack-chains.mjs",
     "**/.*",
     "!.gcx.yaml",
