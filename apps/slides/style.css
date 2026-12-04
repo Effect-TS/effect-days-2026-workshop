@@ -548,7 +548,7 @@
   gap: 16px;
   text-align: center;
 }
-.poll-qr-embed {
+.poll-qr-code {
   width: 280px;
   height: 290px;
 }
@@ -809,10 +809,10 @@
   /* Every description wraps at the width of the first column (5fr of 25fr, after the two 28px gaps). */
   max-width: calc((100cqw - 56px) * 5 / 25);
   font-size: 15px;
-  line-height: 1.4;
+  line-height: 1.35;
 }
 
-/* Live poll slides (class: live-poll-slide): the embed fills the space below the title */
+/* Live poll slides (class: live-poll-slide): the <LivePoll> fills the space below the title */
 .frame.live-poll-slide .frame-body {
   display: flex;
   flex-direction: column;
@@ -853,4 +853,166 @@
 }
 .frame.hero.problem .welcome-sub {
   max-width: 980px;
+}
+
+/* Code slides (class: code): tighter frame and smaller title so ~23 lines of code fit */
+.frame.code .frame-body {
+  padding: 26px 72px 22px;
+}
+.frame.code h1 {
+  font-size: 44px;
+  margin: 10px 0 18px;
+}
+.frame .slidev-code-wrapper {
+  margin: 0;
+}
+/* Slidev's .slidev-code rule sets these with !important from its variables, so size
+   code blocks by setting the variables, never font-size on the block itself. */
+.frame {
+  --slidev-code-font-family: "JetBrains Mono", monospace;
+  --slidev-code-font-size: 15px;
+  --slidev-code-line-height: 1.35;
+  --slidev-code-padding: 16px 24px;
+}
+.frame pre.slidev-code {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--card) !important;
+}
+.frame pre.slidev-code code {
+  font-size: inherit;
+  font-family: inherit;
+  line-height: inherit;
+}
+/* Code slides with few lines (class: code code-lg): read from the back of the room.
+   At 22px, keep each step to ~15 lines and ~76 characters. */
+.frame.code-lg {
+  --slidev-code-font-size: 22px;
+  --slidev-code-line-height: 1.35;
+  --slidev-code-padding: 22px 32px;
+}
+.code-note {
+  margin-top: 16px !important;
+  font-size: 20px !important;
+}
+
+.ex-steps code {
+  white-space: nowrap;
+}
+
+/* Exercise instructions: steps on the left, commands on the right */
+.ex-start {
+  display: grid;
+  grid-template-columns: 1fr 1.05fr;
+  gap: 32px;
+  align-items: start;
+}
+.ex-term .slidev-code-wrapper {
+  margin: 0 !important;
+}
+.ex-term {
+  --slidev-code-font-size: 17px;
+  --slidev-code-line-height: 1.45;
+  --slidev-code-padding: 20px 24px;
+}
+.ex-steps {
+  list-style: none;
+  counter-reset: step;
+  margin: 0 !important;
+  padding: 0 !important;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.ex-steps li {
+  counter-increment: step;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0 !important;
+  padding: 16px 20px 16px 62px;
+  line-height: 1.3;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--card) 60%, transparent);
+}
+.ex-steps li::before {
+  content: "0" counter(step);
+  position: absolute;
+  left: 20px;
+  top: 16px;
+  line-height: 1.3;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--brand);
+}
+.ex-steps b {
+  font-size: 21px;
+  color: var(--fg);
+}
+.ex-steps .mono {
+  font-size: 15px !important;
+}
+.ex-steps em {
+  font-style: normal;
+  font-size: 17px;
+  color: var(--fg-2);
+}
+.ex-given {
+  margin: 20px 4px 0 !important;
+  color: var(--fg-2);
+}
+/* The bonus step looks like the others; only its label stands out. */
+.bonus-tag {
+  display: inline-block;
+  padding: 1px 9px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--brand) 18%, transparent);
+  color: var(--brand);
+  font-style: normal;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  vertical-align: 1px;
+}
+.ex-steps .bonus-tag {
+  margin-right: 6px;
+  font-size: 15px;
+  text-transform: uppercase;
+}
+.ex-given p,
+.ex-given li {
+  margin: 0 !important;
+  font-size: 19px !important;
+  line-height: 1.5 !important;
+  color: var(--fg-2);
+}
+.ex-given ul {
+  margin: 6px 0 0 !important;
+  padding-left: 22px !important;
+  list-style: disc;
+}
+/* Exercise discussion: a 2 x 2 grid of prompts */
+.ex-discuss {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 16px;
+}
+.ex-discuss .panel {
+  padding: 22px 26px;
+}
+.ex-discuss p {
+  margin-top: 10px !important;
+  font-size: 21px !important;
+  line-height: 1.45 !important;
+  color: var(--fg-2);
+}
+.ex-discuss code {
+  white-space: nowrap;
+}
+.ex-teaser {
+  margin-top: 22px !important;
+  font-size: 20px !important;
+  color: var(--muted);
 }

@@ -10,8 +10,7 @@
   "dependencies": {
     "@slidev/cli": "^53.2.1",
     "@slidev/theme-default": "latest",
-    "@workshop/slidev-addon": "link:../workshop/slidev",
-    "uqr": "catalog:",
+    "@workshop/slidev-addon": "workspace:*",
     "vue": "^3.5.33"
   }
 }

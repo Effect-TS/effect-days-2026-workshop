@@ -1,7 +1,7 @@
 import type { DurableObjectStub } from "@alchemy.run/cloudflare"
-import { Effect, Layer, Predicate, Result, Stream } from "effect"
-import { EmbedKeys } from "./EmbedKeys.ts"
+import { Effect, Layer, Predicate, Stream } from "effect"
 import { LiveStreams } from "./LiveStreams.ts"
+import { PresenterTokens } from "./PresenterTokens.ts"
 import type { WorkshopObject } from "./WorkshopObject.ts"
 import { WorkshopRoom } from "./WorkshopRoom.ts"
 
@@ -40,9 +40,8 @@ export const layer = (object: () => Stub) => {
   )
   const listParticipants = forward((stub) => stub.listParticipants)
   const getJoinCode = forward((stub) => stub.getJoinCode)
-  const createEmbedKey = forward((stub) => stub.createEmbedKey)
-  const listEmbedKeys = forward((stub) => stub.listEmbedKeys)
-  const verifyEmbedKey = forward((stub) => stub.verifyEmbedKey)
+  const createPresenterToken = forward((stub) => stub.createPresenterToken)
+  const listPresenterTokens = forward((stub) => stub.listPresenterTokens)
 
   return Layer.mergeAll(
     Layer.succeed(
@@ -86,18 +85,12 @@ export const layer = (object: () => Stub) => {
       })
     ),
     Layer.succeed(
-      EmbedKeys,
-      EmbedKeys.of({
-        create: Effect.suspend(createEmbedKey),
-        list: Effect.suspend(listEmbedKeys),
-        revoke: forward((stub) => stub.revokeEmbedKey),
-        verify: Effect.fnUntraced(function*(secret) {
-          const verification = yield* verifyEmbedKey(secret)
-
-          return verification.ok
-            ? Result.succeed(verification.embedKeyId)
-            : Result.fail(verification.reason)
-        })
+      PresenterTokens,
+      PresenterTokens.of({
+        create: Effect.suspend(createPresenterToken),
+        list: Effect.suspend(listPresenterTokens),
+        revoke: forward((stub) => stub.revokePresenterToken),
+        verify: forward((stub) => stub.verifyPresenterToken)
       })
     ),
     Layer.succeed(

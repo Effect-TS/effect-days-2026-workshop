@@ -7,16 +7,16 @@ Live audience polling for the Effect Days 2026 workshop: a full-stack Effect app
 - `packages/domain/`: shared domain models and the `HttpApi` definition (`@workshop/domain`), used by the server, the browser and the tests.
 - `apps/workshop/src/server/`: the API handlers, the Workshop room service, the stateless Worker that hosts the `HttpApi` (live updates as SSE), and the SQLite-backed `WorkshopObject` Durable Object that holds state and fans out live updates over DO RPC.
 - `apps/workshop/src/web/`: the frontend, built with Effect UI and Vite. See [Web app structure](#web-app-structure).
-- `apps/workshop/test/`: integration tests that run the real API in-process against Node SQLite. `TestApp.ts` is the harness.
-- `apps/workshop/slidev/`: Vue components that let a Slidev deck show live Polls. Decks copy them into their own `components/` folder (see its `README.md`).
-- `apps/slides/`: the workshop's Slidev deck. `apps/slides/components/` holds copies of the `apps/workshop/slidev/` files; when you change one, copy it to the other so they stay identical.
+- `apps/workshop/test/`: integration tests that run the real API in-process against Node SQLite. `TestApp.ts` is the harness, exported as `@workshop/app/TestApp` for other packages' tests.
+- `packages/slidev-addon/`: a Slidev addon (`@workshop/slidev-addon`) whose Vue components let a deck show live Polls. Its tests run the deck's requests against the real API through `TestApp`. See its `README.md`.
+- `apps/slides/`: the workshop's Slidev deck. It depends on `@workshop/slidev-addon` and lists it under `addons:` in `slides.md`.
 - `apps/workshop/alchemy.run.ts`: the infrastructure, defined with Alchemy.
 
 ## Web app structure
 
 - `App.ts` and `routes.ts` at the root, and `pages/` mirroring the URLs. There are no feature folders.
 - Shared code lives in five top-level folders: `commands/` (Commands several pages run), `services/`, `components/`, `domain/` and `queries/`. Each has an `index.ts` barrel, imported through its alias from `apps/workshop/package.json`: `#commands`, `#services`, `#components`, `#domain`, `#queries`, plus `#routes` for `routes.ts`. Pages have no barrel, and these folders never import each other in a cycle.
-- A component or page that has grown large gets a folder with one file per role (`definition.ts`, `init.ts`, `commands.ts`, `update.ts`, `subscriptions.ts`, `view.ts`) and a file named for it that only assembles them, as `pages/dashboard/` does. View pieces only it uses are fragments of its definition, named in lowerCamelCase.
+- A component or page stays in one file until its non-view roles pass about 150 lines or the file passes about 500. Then it gets a folder with one file per role (`definition.ts`, `init.ts`, `commands.ts`, `update.ts`, `subscriptions.ts`, `view.ts`) and a file named for it that only assembles them, as `pages/dashboard/` does. View pieces only it uses are fragments of its definition, named in lowerCamelCase.
 - Tests (Stories, Scenes, Plays) sit beside their sources, with shared fixtures in `testing/`.
 
 ## Commands
@@ -31,6 +31,10 @@ Run from the repo root with pnpm.
 ## Migrations
 
 The Workshop room schema lives in `apps/workshop/src/server/WorkshopRoomMigrations.ts`. To change it, add a new entry numbered after the last one. Never edit an entry that has been deployed.
+
+## Workshop branches
+
+The demo and exercise branches (`demo/lsp-bugs`, `exercise/*`) sit on top of the main line and are never merged. `docs/workshop/branches.md` lists each one with its base, its contents and the exact results its checks should give. When a change touches code those branches build on, rebase them and re-check them as that file describes.
 
 ## Effect guidance
 

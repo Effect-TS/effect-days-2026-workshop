@@ -17,7 +17,7 @@ import {
 import { Mac, SecureRandom } from "effect/crypto"
 import { Base64Url } from "effect/encoding"
 import { HttpEffect, HttpServerRequest, HttpServerResponse } from "effect/http"
-import type * as Auth from "./Auth.ts"
+import { AuthRejected } from "./Auth.ts"
 import * as Telemetry from "./Telemetry.ts"
 import { WorkshopConfig } from "./WorkshopConfig.ts"
 import { WorkshopRoom } from "./WorkshopRoom.ts"
@@ -37,7 +37,7 @@ export class ParticipantIdentity extends Context.Service<
     >
     readonly identify: (
       request: HttpServerRequest.HttpServerRequest
-    ) => Effect.Effect<Result.Result<Participant, Auth.AuthReason>>
+    ) => Effect.Effect<Participant, AuthRejected>
   }
 >()("workshop/ParticipantIdentity") {}
 
@@ -70,12 +70,12 @@ export const make = Effect.gen(function*() {
 
       // A returning device keeps its Participant id even when its cookie is
       // for an earlier Join Code.
-      const existing = yield* identify(
-        yield* HttpServerRequest.HttpServerRequest
+      const existing = yield* Effect.option(
+        identify(yield* HttpServerRequest.HttpServerRequest)
       )
-      const returning = Result.isSuccess(existing)
+      const returning = Option.isSome(existing)
       const participantId = returning
-        ? existing.success.id
+        ? existing.value.id
         : ParticipantId.make(yield* random.uuidV4())
 
       yield* Effect.annotateCurrentSpan({
@@ -111,38 +111,36 @@ export const make = Effect.gen(function*() {
     function*(request: HttpServerRequest.HttpServerRequest) {
       const cookie = request.cookies[PARTICIPANT_COOKIE]
       if (cookie === undefined || cookie.length === 0) {
-        return Result.fail<Auth.AuthReason>("missing")
+        return yield* new AuthRejected({ reason: "missing" })
       }
 
       const maybeParsed = parseCookie(cookie)
       if (Option.isNone(maybeParsed)) {
-        return Result.fail<Auth.AuthReason>("malformed")
+        return yield* new AuthRejected({ reason: "malformed" })
       }
 
       const { participantId, expiresAt, joinCodeVersion, tag } =
         maybeParsed.value
-      if (
-        !(yield* mac.verify(
+      const verified = yield* mac
+        .verify(
           key,
           tag,
           encoder.encode(`${participantId}.${expiresAt}.${joinCodeVersion}`)
-        ))
-      ) {
-        return Result.fail<Auth.AuthReason>("invalid")
+        )
+        .pipe(Effect.orDie)
+      if (!verified) {
+        return yield* new AuthRejected({ reason: "invalid" })
       }
 
       if ((yield* Clock.currentTimeMillis) >= expiresAt) {
-        return Result.fail<Auth.AuthReason>("expired")
+        return yield* new AuthRejected({ reason: "expired" })
       }
 
-      return Result.succeed(
-        Participant.make({
-          id: ParticipantId.make(participantId),
-          joinCodeVersion: JoinCodeVersion.make(joinCodeVersion)
-        })
-      )
-    },
-    Effect.orDie
+      return Participant.make({
+        id: ParticipantId.make(participantId),
+        joinCodeVersion: JoinCodeVersion.make(joinCodeVersion)
+      })
+    }
   )
 
   return ParticipantIdentity.of({ join, identify })

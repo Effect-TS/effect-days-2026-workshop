@@ -1,5 +1,5 @@
 export * from "./Api.ts"
-export * from "./Embed.ts"
+export * from "./Deck.ts"
 export * from "./Facilitator.ts"
 export * from "./Live.ts"
 export * from "./PagePaths.ts"

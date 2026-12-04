@@ -29,11 +29,11 @@ import {
 import { HttpApiClient } from "effect/http-api"
 import { TestClock } from "effect/testing"
 import { ApiLayer } from "../src/server/Api.ts"
-import * as EmbedKeys from "../src/server/EmbedKeys.ts"
 import * as FacilitatorIdentity from "../src/server/FacilitatorIdentity.ts"
 import * as HttpTracing from "../src/server/HttpTracing.ts"
 import { BATCH_WINDOW, LiveStreamsLayer } from "../src/server/LiveStreams.ts"
 import * as ParticipantIdentity from "../src/server/ParticipantIdentity.ts"
+import * as PresenterTokens from "../src/server/PresenterTokens.ts"
 import { WorkshopConfig } from "../src/server/WorkshopConfig.ts"
 import * as WorkshopRoom from "../src/server/WorkshopRoom.ts"
 
@@ -55,7 +55,7 @@ export interface AppOptions {
 export interface ClientOptions {
   readonly facilitatorEmail?: string | undefined
   readonly accessJwt?: string | undefined
-  readonly embedKey?: string | undefined
+  readonly presenterToken?: string | undefined
 }
 
 export const makeAppWith = Effect.fnUntraced(
@@ -78,7 +78,7 @@ export const makeAppWith = Effect.fnUntraced(
         Layer.provide([
           LiveStreamsLayer,
           ParticipantIdentity.ParticipantIdentityLayer,
-          EmbedKeys.EmbedKeysLayer
+          PresenterTokens.PresenterTokensLayer
         ]),
         Layer.provide(roomLayer),
         Layer.provide(SqliteClient.layer({ filename: ":memory:" })),
@@ -134,8 +134,11 @@ export const makeAppWith = Effect.fnUntraced(
             request.headers.set(CLOUDFLARE_ACCESS_JWT_HEADER, options.accessJwt)
           }
 
-          if (options?.embedKey !== undefined) {
-            request.headers.set("authorization", `Bearer ${options.embedKey}`)
+          if (options?.presenterToken !== undefined) {
+            request.headers.set(
+              "authorization",
+              `Bearer ${options.presenterToken}`
+            )
           }
 
           const response = await handle(request)
@@ -169,7 +172,8 @@ export const makeAppWith = Effect.fnUntraced(
         makeClient({ facilitatorEmail: email }),
       fetchRaw,
       makeAccessClient: (jwt: string) => makeClient({ accessJwt: jwt }),
-      makeEmbedClient: (embedKey: string) => makeClient({ embedKey }),
+      makeDeckClient: (presenterToken: string) =>
+        makeClient({ presenterToken }),
       makeBrowserHttpClient: makeHttpClient()
     }
   }

@@ -1,7 +1,6 @@
 import { assert, describe, it } from "@effect/vitest"
 import {
   DASHBOARD_PATH,
-  EMBED_KEYS_PATH,
   JOIN_PATH,
   joinUrl,
   NEW_PRESENTATION_PATH,
@@ -9,6 +8,7 @@ import {
   PollId,
   PresentationId,
   presentationPath,
+  PRESENTER_TOKENS_PATH,
   presentPath,
   resultsPath
 } from "@workshop/domain"
@@ -24,7 +24,7 @@ describe("Routes", () => {
   it("print the page paths the server and the decks use", () => {
     assert.strictEqual(AppRoute.Dashboard.href(), DASHBOARD_PATH)
     assert.strictEqual(AppRoute.Participants.href(), PARTICIPANTS_PATH)
-    assert.strictEqual(AppRoute.EmbedKeys.href(), EMBED_KEYS_PATH)
+    assert.strictEqual(AppRoute.PresenterTokens.href(), PRESENTER_TOKENS_PATH)
     assert.strictEqual(AppRoute.Join.href(), JOIN_PATH)
     assert.strictEqual(
       AppRoute.Dashboard.href({ search: { presentation: presentationId } }),

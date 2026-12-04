@@ -3,6 +3,9 @@
   "private": true,
   "type": "module",
   "sideEffects": ["*.css"],
+  "exports": {
+    "./TestApp": "./test/TestApp.ts"
+  },
   "imports": {
     "#commands": "./src/web/commands/index.ts",
     "#components": "./src/web/components/index.ts",

@@ -1,5 +1,9 @@
 {
   "extends": "./tsconfig.base.json",
   "files": [],
-  "references": [{ "path": "./packages/domain" }, { "path": "./apps/workshop" }]
+  "references": [
+    { "path": "./packages/domain" },
+    { "path": "./packages/slidev-addon" },
+    { "path": "./apps/workshop" }
+  ]
 }

@@ -35,9 +35,11 @@ const wordCloud = participantSnapshot({
 
 const participant = Effect.fnUntraced(
   function*(snapshot: ParticipantSnapshot = participantSnapshot()) {
-    const s = yield* Story.make(ParticipantPageNoDeps, { route: withoutCode })
+    const story = yield* Story.make(ParticipantPageNoDeps, {
+      route: withoutCode
+    })
 
-    return s.loaded("participant", joined(snapshot))
+    return story.loaded("participant", joined(snapshot))
       .loaded(
         "results",
         Option.some(results({ pollId: snapshot.activePoll?.id ?? favouriteId }))
@@ -49,61 +51,70 @@ describe("ParticipantPage", () => {
   describe("joining", () => {
     it.effect("joins with the code from the URL before reading the Participant, then drops the code", () =>
       Effect.gen(function*() {
-        const s = yield* Story.make(ParticipantPageNoDeps, { route: withCode })
-        assert.deepStrictEqual(s.model.join, JoinAttempt.Joining())
-        s.expectExact(JoinWithCode.make({ joinCode: "effect-days" }))
-        assert.isUndefined(s.queryInfo[0]?.args)
+        const story = yield* Story.make(ParticipantPageNoDeps, {
+          route: withCode
+        })
+        assert.deepStrictEqual(story.model.join, JoinAttempt.Joining())
+        story.expectExact(JoinWithCode.make({ joinCode: "effect-days" }))
+        assert.isUndefined(story.queryInfo[0]?.args)
 
-        s.resolve(JoinWithCode, ParticipantPageMessage.SucceededJoinWithCode())
+        story.resolve(
+          JoinWithCode,
+          ParticipantPageMessage.SucceededJoinWithCode()
+        )
           .expectExact(Router.PatchSearch)
         assert.deepStrictEqual(
-          s.pending[0]?.command.args,
+          story.pending[0]?.command.args,
           Router.patchSearch(AppRoute, withCode, { code: undefined }).args
         )
-        assert.deepStrictEqual(s.model.join, JoinAttempt.Settled())
-        assert.deepStrictEqual(s.queryInfo[0]?.args, {})
+        assert.deepStrictEqual(story.model.join, JoinAttempt.Settled())
+        assert.deepStrictEqual(story.queryInfo[0]?.args, {})
 
-        s.resolve(Router.PatchSearch, "navigated")
+        story.resolve(Router.PatchSearch, "navigated")
           .loaded("participant", joined())
           .keepPending("results")
       }))
 
     it.effect("refuses a wrong code and never reads the Participant", () =>
       Effect.gen(function*() {
-        const s = yield* Story.make(ParticipantPageNoDeps, { route: withCode })
-        s.resolve(JoinWithCode, ParticipantPageMessage.FailedJoinWithCode())
+        const story = yield* Story.make(ParticipantPageNoDeps, {
+          route: withCode
+        })
+        story.resolve(JoinWithCode, ParticipantPageMessage.FailedJoinWithCode())
           .expectNone()
-        assert.deepStrictEqual(s.model.join, JoinAttempt.Refused())
-        assert.isUndefined(s.queryInfo[0]?.args)
+        assert.deepStrictEqual(story.model.join, JoinAttempt.Refused())
+        assert.isUndefined(story.queryInfo[0]?.args)
       }))
 
     it.effect("without a code, lets the cookie decide", () =>
       Effect.gen(function*() {
-        const s = yield* Story.make(ParticipantPageNoDeps, {
+        const story = yield* Story.make(ParticipantPageNoDeps, {
           route: withoutCode
         })
-        s.expectNone()
-        assert.deepStrictEqual(s.model.join, JoinAttempt.Settled())
-        assert.deepStrictEqual(s.queryInfo[0]?.args, {})
-        s.loaded("participant", ParticipantView.NotJoined())
-        assert.isUndefined(s.queryInfo[1]?.args)
+        story.expectNone()
+        assert.deepStrictEqual(story.model.join, JoinAttempt.Settled())
+        assert.deepStrictEqual(story.queryInfo[0]?.args, {})
+        story.loaded("participant", ParticipantView.NotJoined())
+        assert.isUndefined(story.queryInfo[1]?.args)
       }))
   })
 
   describe("answering", () => {
     it.effect("opens the Active Poll's results as soon as the Poll is active", () =>
       Effect.gen(function*() {
-        const s = yield* Story.make(ParticipantPageNoDeps, {
+        const story = yield* Story.make(ParticipantPageNoDeps, {
           route: withoutCode
         })
-        s.loaded("participant", joined()).keepPending("results")
-        assert.deepStrictEqual(s.queryInfo[1]?.args, { pollId: favouriteId })
+        story.loaded("participant", joined()).keepPending("results")
+        assert.deepStrictEqual(story.queryInfo[1]?.args, {
+          pollId: favouriteId
+        })
       }))
 
     it.effect("sends the option picked", () =>
       Effect.gen(function*() {
-        const s = yield* participant()
-        s.send(
+        const story = yield* participant()
+        story.send(
           ParticipantPageMessage.ToggledOption({
             pollId: favouriteId,
             optionId: yesId
@@ -123,13 +134,13 @@ describe("ParticipantPage", () => {
               revision: 6
             })
           )
-        assert.deepStrictEqual(s.model.maybeFailure, Option.none())
+        assert.deepStrictEqual(story.model.maybeFailure, Option.none())
       }))
 
     it.effect("sends quick changes of mind in order", () =>
       Effect.gen(function*() {
-        const s = yield* participant()
-        s.send(
+        const story = yield* participant()
+        story.send(
           ParticipantPageMessage.ToggledOption({
             pollId: favouriteId,
             optionId: yesId
@@ -142,14 +153,16 @@ describe("ParticipantPage", () => {
             })
           )
         assert.deepStrictEqual(
-          s.pending.map((pending) => [pending.status, pending.command.args]),
+          story.pending.map((
+            pending
+          ) => [pending.status, pending.command.args]),
           [
             ["running", { pollId: favouriteId, response: { optionId: yesId } }],
             ["queued", { pollId: favouriteId, response: { optionId: noId } }]
           ]
         )
 
-        s.resolve(
+        story.resolve(
           Respond,
           participantSnapshot({
             response: { pollId: favouriteId, optionId: yesId, text: null }
@@ -166,29 +179,32 @@ describe("ParticipantPage", () => {
 
     it.effect("goes back to the form with why an answer was refused", () =>
       Effect.gen(function*() {
-        const s = yield* participant()
+        const story = yield* participant()
         const refused = ActionFailure.Refused({
           message: "This Poll isn't active anymore."
         })
-        s.send(
+        story.send(
           ParticipantPageMessage.ToggledOption({
             pollId: favouriteId,
             optionId: yesId
           })
         )
           .fail(Respond, refused)
-        assert.deepStrictEqual(s.model.maybeFailure, Option.some(refused))
-        assert.deepStrictEqual(s.model.maybeEditing, Option.some(favouriteId))
+        assert.deepStrictEqual(story.model.maybeFailure, Option.some(refused))
+        assert.deepStrictEqual(
+          story.model.maybeEditing,
+          Option.some(favouriteId)
+        )
 
-        s.send(
+        story.send(
           ParticipantPageMessage.ToggledOption({
             pollId: favouriteId,
             optionId: noId
           })
         )
-        assert.deepStrictEqual(s.model.maybeFailure, Option.none())
-        assert.deepStrictEqual(s.model.maybeEditing, Option.none())
-        s.resolve(
+        assert.deepStrictEqual(story.model.maybeFailure, Option.none())
+        assert.deepStrictEqual(story.model.maybeEditing, Option.none())
+        story.resolve(
           Respond,
           participantSnapshot({
             response: { pollId: favouriteId, optionId: noId, text: null }
@@ -198,19 +214,19 @@ describe("ParticipantPage", () => {
 
     it.effect("keeps a Word Cloud draft until it's sent", () =>
       Effect.gen(function*() {
-        const s = yield* participant(wordCloud)
-        s.send(
+        const story = yield* participant(wordCloud)
+        story.send(
           ParticipantPageMessage.UpdatedEntry({
             pollId: wordsId,
             text: "typed"
           })
         )
         assert.deepStrictEqual(
-          s.model.maybeEntryDraft,
+          story.model.maybeEntryDraft,
           Option.some({ pollId: wordsId, text: "typed" })
         )
 
-        s.send(
+        story.send(
           ParticipantPageMessage.SubmittedEntryForm({
             pollId: wordsId,
             text: "typed"
@@ -230,11 +246,11 @@ describe("ParticipantPage", () => {
             })
           )
         assert.deepStrictEqual(
-          s.model.maybeEntryDraft,
+          story.model.maybeEntryDraft,
           Option.some({ pollId: wordsId, text: "typed" })
         )
 
-        s.send(
+        story.send(
           ParticipantPageMessage.SubmittedEntryForm({
             pollId: wordsId,
             text: "typed"
@@ -244,18 +260,21 @@ describe("ParticipantPage", () => {
             ...wordCloud,
             response: { pollId: wordsId, optionId: null, text: "typed" }
           })
-        assert.deepStrictEqual(s.model.maybeEntryDraft, Option.none())
+        assert.deepStrictEqual(story.model.maybeEntryDraft, Option.none())
       }))
 
     it.effect("reopens the form to change an answer", () =>
       Effect.gen(function*() {
-        const s = yield* participant(participantSnapshot({
+        const story = yield* participant(participantSnapshot({
           response: { pollId: favouriteId, optionId: yesId, text: null }
         }))
-        s.send(
+        story.send(
           ParticipantPageMessage.ClickedChangeAnswer({ pollId: favouriteId })
         ).expectNone()
-        assert.deepStrictEqual(s.model.maybeEditing, Option.some(favouriteId))
+        assert.deepStrictEqual(
+          story.model.maybeEditing,
+          Option.some(favouriteId)
+        )
       }))
   })
 })

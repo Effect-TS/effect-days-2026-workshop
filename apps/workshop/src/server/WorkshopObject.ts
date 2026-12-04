@@ -1,10 +1,7 @@
 import * as Cloudflare from "@alchemy.run/cloudflare"
 import { SqliteClient } from "@effect/sql-sqlite-do"
 import {
-  type CreatedEmbedKey,
-  type EmbedKey,
-  type EmbedKeyId,
-  EmbedKeyNotFound,
+  type CreatedPresenterToken,
   InvalidJoinCode,
   InvalidPoll,
   InvalidPresentation,
@@ -22,28 +19,28 @@ import {
   type PresentationId,
   PresentationNotFound,
   type PresenterLiveMessage,
+  type PresenterToken,
+  type PresenterTokenId,
+  PresenterTokenNotFound,
   type ResultsLiveMessage
 } from "@workshop/domain"
 import * as Alchemy from "alchemy"
-import { Context, Effect, Layer, Result, Scope, type Stream } from "effect"
-import type * as Auth from "./Auth.ts"
-import { EmbedKeys, EmbedKeysLayer } from "./EmbedKeys.ts"
+import { Context, Effect, Layer, Scope, type Stream } from "effect"
+import { AuthRejected } from "./Auth.ts"
 import * as HttpTracing from "./HttpTracing.ts"
 import * as LiveStreams from "./LiveStreams.ts"
+import { PresenterTokens, PresenterTokensLayer } from "./PresenterTokens.ts"
 import * as WorkshopConfig from "./WorkshopConfig.ts"
 import { WorkshopRoom, WorkshopRoomLayer } from "./WorkshopRoom.ts"
 
-export const WORKSHOP_OBJECT_NAME = "workshop"
+// Renaming it starts an empty Durable Object; the old one's data is left
+// behind, unreachable.
+export const WORKSHOP_OBJECT_NAME = "workshop-room"
 
 // The venue is in Livorno, so place the Durable Object in western Europe.
 export const WORKSHOP_LOCATION_HINT = "weur"
 
 type Room = WorkshopRoom["Service"]
-
-// An Effect `Result` loses its prototype in the structured clone RPC uses.
-export type EmbedKeyVerification =
-  | { readonly ok: true; readonly embedKeyId: EmbedKeyId }
-  | { readonly ok: false; readonly reason: Auth.AuthReason }
 
 // RPC only calls methods, so plain Effects become zero-argument methods.
 export interface WorkshopObjectShape {
@@ -78,15 +75,17 @@ export interface WorkshopObjectShape {
   readonly changeJoinCode: Room["changeJoinCode"]
   readonly getPresenterSnapshot: Room["getPresenterSnapshot"]
   // @effect-diagnostics-next-line lazyEffect:off
-  readonly createEmbedKey: () => Effect.Effect<CreatedEmbedKey>
+  readonly createPresenterToken: () => Effect.Effect<CreatedPresenterToken>
   // @effect-diagnostics-next-line lazyEffect:off
-  readonly listEmbedKeys: () => Effect.Effect<ReadonlyArray<EmbedKey>>
-  readonly revokeEmbedKey: (
-    id: EmbedKeyId
-  ) => Effect.Effect<EmbedKey, EmbedKeyNotFound>
-  readonly verifyEmbedKey: (
+  readonly listPresenterTokens: () => Effect.Effect<
+    ReadonlyArray<PresenterToken>
+  >
+  readonly revokePresenterToken: (
+    id: PresenterTokenId
+  ) => Effect.Effect<PresenterToken, PresenterTokenNotFound>
+  readonly verifyPresenterToken: (
     secret: string
-  ) => Effect.Effect<EmbedKeyVerification>
+  ) => Effect.Effect<PresenterTokenId, AuthRejected>
   readonly subscribeParticipant: (
     participant: Participant
   ) => Effect.Effect<Stream.Stream<ParticipantLiveMessage>, JoinCodeChanged>
@@ -113,7 +112,8 @@ export class WorkshopObject
         ParticipantRemoved,
         InvalidJoinCode,
         JoinCodeChanged,
-        EmbedKeyNotFound
+        PresenterTokenNotFound,
+        AuthRejected
       ]
     }
   )
@@ -133,7 +133,7 @@ export const WorkshopObjectLive = WorkshopObject.make(
       // as long as the in-memory instance does, so they get a scope of their own.
       const instanceScope = yield* Scope.make()
       const services = yield* Layer.buildWithScope(
-        Layer.mergeAll(WorkshopRoomLayer, EmbedKeysLayer).pipe(
+        Layer.mergeAll(WorkshopRoomLayer, PresenterTokensLayer).pipe(
           // `storage` (not just `storage.sql`) gives the client real transactions.
           Layer.provide(SqliteClient.layer({ storage: state.raw.storage })),
           Layer.provide(Layer.succeed(WorkshopConfig.WorkshopConfig, config))
@@ -141,7 +141,7 @@ export const WorkshopObjectLive = WorkshopObject.make(
         instanceScope
       )
       const room = Context.get(services, WorkshopRoom)
-      const embedKeys = Context.get(services, EmbedKeys)
+      const presenterTokens = Context.get(services, PresenterTokens)
       const live = yield* LiveStreams.make({
         room,
         // Flushes start from the RPC call that made the change, which is where
@@ -179,23 +179,10 @@ export const WorkshopObjectLive = WorkshopObject.make(
         verifyJoinCode: room.verifyJoinCode,
         changeJoinCode: room.changeJoinCode,
         getPresenterSnapshot: room.getPresenterSnapshot,
-        createEmbedKey: () => embedKeys.create,
-        listEmbedKeys: () => embedKeys.list,
-        revokeEmbedKey: embedKeys.revoke,
-        verifyEmbedKey: (secret) =>
-          Effect.map(
-            embedKeys.verify(secret),
-            Result.match({
-              onSuccess: (embedKeyId): EmbedKeyVerification => ({
-                ok: true,
-                embedKeyId
-              }),
-              onFailure: (reason): EmbedKeyVerification => ({
-                ok: false,
-                reason
-              })
-            })
-          ),
+        createPresenterToken: () => presenterTokens.create,
+        listPresenterTokens: () => presenterTokens.list,
+        revokePresenterToken: presenterTokens.revoke,
+        verifyPresenterToken: presenterTokens.verify,
         subscribeParticipant: live.participant,
         subscribePoll: live.poll,
         subscribePresentation: live.presentation

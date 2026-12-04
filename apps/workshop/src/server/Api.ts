@@ -2,22 +2,22 @@ import {
   Api,
   CurrentFacilitator,
   CurrentParticipant,
-  EMBED_API_PREFIX,
-  EmbedKeyAuthorization,
+  DECK_API_PREFIX,
   type Facilitator,
   FacilitatorAuthorization,
   LIVE_POLLS_PREFIX,
-  ParticipantAuthorization
+  ParticipantAuthorization,
+  PresenterTokenAuthorization
 } from "@workshop/domain"
-import { Effect, Layer, Option, Result } from "effect"
+import { Effect, Layer } from "effect"
 import { Digest } from "effect/crypto"
 import { HttpMiddleware, HttpRouter, HttpServerRequest } from "effect/http"
 import { HttpApiBuilder, HttpApiError } from "effect/http-api"
 import * as Auth from "./Auth.ts"
-import { EmbedKeys } from "./EmbedKeys.ts"
 import { FacilitatorIdentity } from "./FacilitatorIdentity.ts"
 import { LiveStreams } from "./LiveStreams.ts"
 import { ParticipantIdentity } from "./ParticipantIdentity.ts"
+import { PresenterTokens } from "./PresenterTokens.ts"
 import * as Telemetry from "./Telemetry.ts"
 import { WorkshopRoom } from "./WorkshopRoom.ts"
 
@@ -26,7 +26,7 @@ const FacilitatorApiLayer = HttpApiBuilder.group(
   "facilitator",
   Effect.fnUntraced(function*(handlers) {
     const room = yield* WorkshopRoom
-    const embedKeys = yield* EmbedKeys
+    const presenterTokens = yield* PresenterTokens
 
     return handlers.handleAll({
       listPresentations: () => room.listPresentations,
@@ -73,9 +73,10 @@ const FacilitatorApiLayer = HttpApiBuilder.group(
       listParticipants: () => room.listParticipants,
       removeParticipant: ({ params }) =>
         room.removeParticipant(params.participantId),
-      listEmbedKeys: () => embedKeys.list,
-      createEmbedKey: () => embedKeys.create,
-      revokeEmbedKey: ({ params }) => embedKeys.revoke(params.embedKeyId)
+      listPresenterTokens: () => presenterTokens.list,
+      createPresenterToken: () => presenterTokens.create,
+      revokePresenterToken: ({ params }) =>
+        presenterTokens.revoke(params.presenterTokenId)
     })
   })
 )
@@ -119,9 +120,9 @@ const ResultsApiLayer = HttpApiBuilder.group(
   })
 )
 
-const EmbedApiLayer = HttpApiBuilder.group(
+const DeckApiLayer = HttpApiBuilder.group(
   Api,
-  "embed",
+  "deck",
   Effect.fnUntraced(function*(handlers) {
     const room = yield* WorkshopRoom
 
@@ -152,29 +153,30 @@ const LiveApiLayer = HttpApiBuilder.group(
   })
 )
 
-const EmbedKeyAuthorizationLayer = Layer.effect(
-  EmbedKeyAuthorization,
+const PresenterTokenAuthorizationLayer = Layer.effect(
+  PresenterTokenAuthorization,
   Effect.gen(function*() {
-    const embedKeys = yield* EmbedKeys
+    const presenterTokens = yield* PresenterTokens
     const verify = (request: HttpServerRequest.HttpServerRequest) => {
       const authorization = request.headers.authorization
       if (authorization === undefined || authorization.length === 0) {
-        return Effect.succeed(Result.fail<Auth.AuthReason>("missing"))
+        return Effect.fail(new Auth.AuthRejected({ reason: "missing" }))
       }
 
       const match = /^Bearer\s+(\S+)$/i.exec(authorization)
 
       return match === null
-        ? Effect.succeed(Result.fail<Auth.AuthReason>("malformed"))
-        : embedKeys.verify(match[1]!)
+        ? Effect.fail(new Auth.AuthRejected({ reason: "malformed" }))
+        : presenterTokens.verify(match[1]!)
     }
 
-    return EmbedKeyAuthorization.of((httpEffect) =>
+    return PresenterTokenAuthorization.of((httpEffect) =>
       Effect.flatMap(
-        authorize("embedKey", verify, (embedKeyId) =>
-          Effect.succeed({ [Telemetry.Attr.embedKeyId]: embedKeyId })),
-        ({ asActor }) =>
-          asActor(httpEffect)
+        authorize("presenterToken", verify, (presenterTokenId) =>
+          Effect.succeed({
+            [Telemetry.Attr.presenterTokenId]: presenterTokenId
+          })),
+        ({ asActor }) => asActor(httpEffect)
       )
     )
   })
@@ -228,17 +230,17 @@ const FacilitatorAuthorizationLayer = Layer.effect(
   })
 )
 
-// Any origin may: neither the Embed endpoints nor the public live results
+// Any origin may: neither the deck endpoints nor the public live results
 // stream use a cookie.
 const DeckCorsLayer = HttpRouter.middleware(
   (httpEffect) => {
-    const withEmbedCors = embedCors(httpEffect)
+    const withDeckCors = deckCors(httpEffect)
     const withLiveCors = liveCors(httpEffect)
     return Effect.flatMap(
       HttpServerRequest.HttpServerRequest,
       (request) =>
-        request.url.startsWith(`${EMBED_API_PREFIX}/`)
-          ? withEmbedCors
+        request.url.startsWith(`${DECK_API_PREFIX}/`)
+          ? withDeckCors
           : request.url.startsWith(`${LIVE_POLLS_PREFIX}/`)
           ? withLiveCors
           : httpEffect
@@ -247,7 +249,7 @@ const DeckCorsLayer = HttpRouter.middleware(
   { global: true }
 )
 
-const embedCors = HttpMiddleware.cors({
+const deckCors = HttpMiddleware.cors({
   allowedMethods: ["GET", "POST"],
   allowedHeaders: ["authorization"],
   maxAge: 600
@@ -264,13 +266,13 @@ export const ApiLayer = Layer.mergeAll(HttpApiBuilder.layer(Api), DeckCorsLayer)
       FacilitatorApiLayer,
       ParticipantApiLayer,
       ResultsApiLayer,
-      EmbedApiLayer,
+      DeckApiLayer,
       LiveApiLayer
     ]),
     Layer.provide([
       FacilitatorAuthorizationLayer,
       ParticipantAuthorizationLayer,
-      EmbedKeyAuthorizationLayer
+      PresenterTokenAuthorizationLayer
     ]),
     Layer.provide(Digest.layerWebCrypto)
   )
@@ -279,16 +281,11 @@ const authorize = Effect.fnUntraced(function*<S, IE>(
   gate: Auth.AuthGate,
   identify: (
     request: HttpServerRequest.HttpServerRequest
-  ) => Effect.Effect<Result.Result<S, Auth.AuthReason>, IE>,
+  ) => Effect.Effect<S, Auth.AuthRejected | IE>,
   identityAttributes: (identity: S) => Effect.Effect<Record<string, unknown>>
 ) {
   const request = yield* HttpServerRequest.HttpServerRequest
-  const maybeIdentity = yield* Auth.authenticate(gate, identify(request))
-  if (Option.isNone(maybeIdentity)) {
-    return yield* new HttpApiError.Unauthorized()
-  }
-
-  const identity = maybeIdentity.value
+  const identity = yield* Auth.authenticate(gate, identify(request))
   const attributes = yield* identityAttributes(identity)
 
   return { identity, asActor: Telemetry.asActor(actorOf[gate], attributes) }
@@ -303,5 +300,5 @@ const signedOut = () =>
 const actorOf: Record<Auth.AuthGate, Telemetry.Actor> = {
   participant: "participant",
   facilitator: "facilitator",
-  embedKey: "embed"
+  presenterToken: "deck"
 }

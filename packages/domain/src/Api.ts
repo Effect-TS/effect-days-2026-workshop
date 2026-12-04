@@ -7,14 +7,14 @@ import {
   HttpApiSchema
 } from "effect/http-api"
 import {
-  CreatedEmbedKey,
-  EMBED_API_PREFIX,
-  EmbedJoinInfo,
-  EmbedKey,
-  EmbedKeyAuthorization,
-  EmbedKeyId,
-  EmbedKeyNotFound
-} from "./Embed.ts"
+  CreatedPresenterToken,
+  DECK_API_PREFIX,
+  DeckJoinInfo,
+  PresenterToken,
+  PresenterTokenAuthorization,
+  PresenterTokenId,
+  PresenterTokenNotFound
+} from "./Deck.ts"
 import { FacilitatorAuthorization } from "./Facilitator.ts"
 import {
   LIVE_KEEP_ALIVE,
@@ -214,21 +214,25 @@ export class FacilitatorApi extends HttpApiGroup.make("facilitator")
     )
   )
   .add(
-    HttpApiEndpoint.get("listEmbedKeys", "/embed-keys", {
-      success: Schema.Array(EmbedKey)
+    HttpApiEndpoint.get("listPresenterTokens", "/presenter-tokens", {
+      success: Schema.Array(PresenterToken)
     })
   )
   .add(
-    HttpApiEndpoint.post("createEmbedKey", "/embed-keys", {
-      success: CreatedEmbedKey
+    HttpApiEndpoint.post("createPresenterToken", "/presenter-tokens", {
+      success: CreatedPresenterToken
     })
   )
   .add(
-    HttpApiEndpoint.post("revokeEmbedKey", "/embed-keys/:embedKeyId/revoke", {
-      params: { embedKeyId: EmbedKeyId },
-      success: EmbedKey,
-      error: EmbedKeyNotFound
-    })
+    HttpApiEndpoint.post(
+      "revokePresenterToken",
+      "/presenter-tokens/:presenterTokenId/revoke",
+      {
+        params: { presenterTokenId: PresenterTokenId },
+        success: PresenterToken,
+        error: PresenterTokenNotFound
+      }
+    )
   )
   .middleware(FacilitatorAuthorization)
   .prefix("/api/facilitator")
@@ -276,13 +280,13 @@ export class ResultsApi extends HttpApiGroup.make("results")
 {}
 
 /**
- * Answers CORS requests from any origin: safe only because the Embed Key
+ * Answers CORS requests from any origin: safe only because the Presenter Token
  * bearer token is the credential, never a cookie.
  */
-export class EmbedApi extends HttpApiGroup.make("embed")
+export class DeckApi extends HttpApiGroup.make("deck")
   .add(
     HttpApiEndpoint.get("getJoinInfo", "/join", {
-      success: EmbedJoinInfo
+      success: DeckJoinInfo
     })
   )
   .add(
@@ -304,8 +308,8 @@ export class EmbedApi extends HttpApiGroup.make("embed")
       error: PollNotFound
     })
   )
-  .middleware(EmbedKeyAuthorization)
-  .prefix(EMBED_API_PREFIX)
+  .middleware(PresenterTokenAuthorization)
+  .prefix(DECK_API_PREFIX)
 {}
 
 export class LiveApi extends HttpApiGroup.make("live")
@@ -345,6 +349,6 @@ export class Api extends HttpApi.make("workshop")
   .add(FacilitatorApi)
   .add(ParticipantApi)
   .add(ResultsApi)
-  .add(EmbedApi)
+  .add(DeckApi)
   .add(LiveApi)
 {}
