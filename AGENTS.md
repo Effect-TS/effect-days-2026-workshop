@@ -30,7 +30,7 @@ Run from the repo root with pnpm.
 
 ## Migrations
 
-The Workshop room schema lives in `apps/workshop/src/server/WorkshopRoomMigrations.ts`. To change it, add a new entry numbered after the last one. Never edit an entry that has been deployed.
+The schema lives in `apps/workshop/src/server/migrations/`, one file per concern (Polls, Responses, Participants, Presenter Tokens), and `WorkshopRoom` runs them when the Durable Object starts. While the app is in rapid development, keep them minimal: change the file that owns a table instead of adding a migration, and give a new concern its own file. Then bump the version in `WORKSHOP_OBJECT_NAME` (`WorkshopObject.ts`), so the next deploy, and the next `pnpm dev`, start an empty Durable Object. That drops all prod data, which is fine for now.
 
 ## Workshop branches
 

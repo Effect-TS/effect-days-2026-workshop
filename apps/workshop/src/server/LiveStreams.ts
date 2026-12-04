@@ -271,9 +271,8 @@ export const make = Effect.fnUntraced(
           Queue.endUnsafe(queue)
         }
       }
-      // End these before the caller returns. A later insert can reuse the
-      // row id inside the batch window, and a flush that reads by id would
-      // hand the old stream the new row.
+      // End these now, not in the next batch: the browser reconnects and is
+      // refused.
       if (WorkshopChange.$is("PollDeleted")(change)) {
         polls.drop(change.poll.pollId)
       }
@@ -480,11 +479,8 @@ function addChange(pending: Pending, change: WorkshopChange): void {
       // Participant streams were already ended in `record`.
       pending.allPresentations = true
     },
-    PresentationDeleted: ({ presentationId, pollIds }) => {
-      pending.presentations.add(presentationId)
-      for (const pollId of pollIds) {
-        pending.polls.add(pollId)
-      }
+    PresentationDeleted: () => {
+      // Its Presenter and results streams were already ended in `record`.
     }
   })
 }

@@ -47,9 +47,9 @@ import {
 } from "effect"
 import { Digest, Mac } from "effect/crypto"
 import { Migrator, SqlClient, SqlSchema } from "effect/sql"
+import { migrations } from "./migrations/index.ts"
 import * as Telemetry from "./Telemetry.ts"
 import { WorkshopConfig } from "./WorkshopConfig.ts"
-import { migrations } from "./WorkshopRoomMigrations.ts"
 import {
   normaliseEntry,
   validateJoinCode,
@@ -455,8 +455,8 @@ export const make = Effect.gen(function*() {
         }
       }).pipe(transaction)
 
-      // Every open Presenter stream and results stream has to hear about the
-      // deletion, including a Presentation that held no Polls.
+      // Ends its Presenter stream and its Polls' results streams, even when it
+      // held no Polls.
       yield* publish(
         WorkshopChange.PresentationDeleted({ presentationId, pollIds })
       )
@@ -807,8 +807,6 @@ export const make = Effect.gen(function*() {
         return poll
       }).pipe(transaction)
 
-      // End results subscribers now. The flush is 150ms later, and SQLite
-      // can reuse this id for a new Poll before then.
       yield* publish(
         WorkshopChange.PollDeleted({
           poll: { pollId: deleted.id, presentationId: deleted.presentationId },

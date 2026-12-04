@@ -178,9 +178,10 @@ Formats, lints and type-checks the whole workspace.
 
 ## Migrations
 
-The Workshop room schema lives in `apps/workshop/src/server/WorkshopRoomMigrations.ts` and is applied by
-`effect/sql/Migrator` each time the Durable Object starts. Add a new entry numbered after the last one; never edit one
-that has been deployed.
+The schema lives in `apps/workshop/src/server/migrations/`, one file per concern, and is applied by `effect/sql/Migrator`
+each time the Durable Object starts. During rapid development, change the file that owns a table rather than adding a
+migration, then bump the version in `WORKSHOP_OBJECT_NAME` (`WorkshopObject.ts`) so the next deploy starts an empty
+Durable Object. That drops all existing data.
 
 ## Vendored source
 

@@ -444,7 +444,7 @@ describe("Live updates", () => {
       )
     }))
 
-  it.effect("deleting a Poll ends its results stream when the next Poll reuses that id before the flush", () =>
+  it.effect("a Poll added right after another is deleted gets a new id, and the deleted Poll's stream ends", () =>
     Effect.gen(function*() {
       const { makeClient, makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()
@@ -461,14 +461,14 @@ describe("Live updates", () => {
       yield* TestApp.delivered
 
       yield* facilitator.deletePoll({ params: { pollId: poll.id } })
-      const reused = yield* TestApp.addPoll(
+      const next = yield* TestApp.addPoll(
         facilitator,
         "A different question?",
         ["Yes", "No"]
       )
       yield* TestApp.settle
 
-      assert.strictEqual(reused.id, poll.id)
+      assert.notStrictEqual(next.id, poll.id)
       assert.deepStrictEqual(
         {
           ended: reading.pollUnsafe() !== undefined,

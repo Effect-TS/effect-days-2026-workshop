@@ -7,7 +7,7 @@ import {
 import { Clock, Context, Duration, Effect, Layer, Option, Schema } from "effect"
 import { Digest, SecureRandom } from "effect/crypto"
 import { Base64Url } from "effect/encoding"
-import { Migrator, SqlClient, SqlSchema } from "effect/sql"
+import { SqlClient, SqlSchema } from "effect/sql"
 import { AuthRejected } from "./Auth.ts"
 import * as Telemetry from "./Telemetry.ts"
 
@@ -27,18 +27,12 @@ export class PresenterTokens extends Context.Service<
   }
 >()("workshop/PresenterTokens") {}
 
+// `WorkshopRoom` runs the migrations, `presenter_tokens` included.
 export const make = Effect.gen(function*() {
   const sql = yield* SqlClient.SqlClient
   const digest = yield* Digest.Digest
   const random = yield* SecureRandom.SecureRandom
   const lifetimeMillis = Duration.toMillis(PRESENTER_TOKEN_LIFETIME)
-
-  yield* Migrator.make({})({
-    loader: Migrator.fromRecord(migrations),
-    table: "presenter_token_migrations"
-  }).pipe(
-    Effect.orDie
-  )
 
   const hash = (secret: string) =>
     digest.digestHex(Digest.sha256, encoder.encode(secret))
@@ -143,21 +137,6 @@ export const PresenterTokensLayer = Layer.effect(PresenterTokens, make).pipe(
 )
 
 const encoder = new TextEncoder()
-
-const migrations = {
-  "0001_presenter_tokens": Effect.gen(function*() {
-    const sql = yield* SqlClient.SqlClient
-    yield* sql`
-      CREATE TABLE presenter_tokens (
-        id INTEGER PRIMARY KEY,
-        secret_hash TEXT NOT NULL UNIQUE,
-        created_at INTEGER NOT NULL,
-        expires_at INTEGER NOT NULL,
-        revoked_at INTEGER
-      )
-    `
-  })
-}
 
 const PresenterTokenRow = Schema.Struct({
   id: Schema.Int,

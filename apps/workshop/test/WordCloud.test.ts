@@ -271,7 +271,7 @@ describe("Word Cloud Polls", () => {
           })
         }
 
-        // SQLite hands the deleted Poll's id to the next one.
+        // AUTOINCREMENT never hands the deleted Poll's id to the next one.
         const second = yield* addWordCloudPoll(
           facilitator,
           "One word for Effect?"
@@ -286,7 +286,7 @@ describe("Word Cloud Polls", () => {
           params: { pollId: second.id }
         })
 
-        assert.strictEqual(second.id, first.id)
+        assert.notStrictEqual(second.id, first.id)
         assert.deepStrictEqual(TestApp.entriesOf(results), [{
           text: "effect",
           count: 1
