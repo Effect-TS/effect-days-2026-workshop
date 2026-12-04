@@ -4,7 +4,7 @@ For maintainers deploying the production stack, managing production secrets, or 
 
 ## Production stage
 
-The `--stage prod` stage (configured in `apps/workshop/alchemy.run.ts`) stores Alchemy state on Cloudflare (`Cloudflare.state()`), loads secrets from Infisical (`effect-days-2026-workshop-x6rz`, environment `prod`), and attaches the custom domain `workshop.effect.website`.
+The `--stage prod` stage (configured in `apps/workshop/alchemy.run.ts`) stores Alchemy state on Cloudflare (`Cloudflare.state()`), loads secrets from Infisical (`effect-days-2026-workshop-x6rz`, environment `prod`), and attaches the custom domain named by `WORKSHOP_DOMAIN` (`workshop.effect.website`).
 
 ## Cloudflare Access and Infisical secrets
 
@@ -18,6 +18,7 @@ Configure these secrets in Infisical (`effect-days-2026-workshop-x6rz` / `prod`)
 - `PARTICIPANT_COOKIE_KEY`: secret key used to sign Participant cookies.
 - `FACILITATOR_EMAILS`: the two Facilitators' email addresses, comma separated.
 - `CLOUDFLARE_ACCESS_TEAM_DOMAIN`: the Zero Trust team domain, e.g. `<team>.cloudflareaccess.com`.
+- `WORKSHOP_DOMAIN`: the custom domain the Worker serves and Cloudflare Access protects, e.g. `workshop.effect.website`. `alchemy dev` doesn't use it.
 
 The Cloudflare API token needs Access edit permissions (applications and policies, identity providers) in addition to Workers permissions.
 
