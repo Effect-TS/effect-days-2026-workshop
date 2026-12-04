@@ -11,8 +11,8 @@ It is a full-stack Effect app in `apps/workshop` with shared domain models in `p
 - `apps/workshop/src/web/`: the frontend, built with Effect UI and Vite, served by the Worker as static assets.
 - `apps/workshop/alchemy.run.ts`: the infrastructure (Worker and Durable Object), defined with Alchemy.
 
-The Workshop room service only depends on Effect's `SqlClient`, so the same code runs on Durable Object SQLite
-(`@effect/sql-sqlite-do`) and on Node SQLite in the tests.
+The Workshop room service and its repositories only depend on Effect's `SqlClient`, so the same code runs on Durable
+Object SQLite (`@effect/sql-sqlite-do`) and on Node SQLite in the tests.
 
 ## Requirements
 

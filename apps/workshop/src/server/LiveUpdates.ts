@@ -30,8 +30,9 @@ import {
   Stream,
   type Tracer
 } from "effect"
+import { WorkshopChange } from "./RoomChanges.ts"
 import * as Telemetry from "./Telemetry.ts"
-import { WorkshopChange, WorkshopRoom } from "./WorkshopRoom.ts"
+import { WorkshopRoom } from "./WorkshopRoom.ts"
 
 export const BATCH_WINDOW = Duration.millis(150)
 

@@ -17,7 +17,6 @@ import {
   Stream,
   Tracer
 } from "effect"
-import { Digest } from "effect/crypto"
 import {
   FetchHttpClient,
   HttpClient,
@@ -63,10 +62,10 @@ export const makeAppWith = Effect.fnUntraced(
       ? WorkshopRoom.WorkshopRoomLayer
       : Layer.effect(
         WorkshopRoom.WorkshopRoom,
-        Effect.map(WorkshopRoom.make, appOptions.room)
-      ).pipe(
-        Layer.provide(Digest.layerWebCrypto)
-      )
+        Effect.gen(function*() {
+          return appOptions.room!(yield* WorkshopRoom.WorkshopRoom)
+        })
+      ).pipe(Layer.provide(WorkshopRoom.WorkshopRoomLayer))
     const tracer = appOptions?.spans === undefined
       ? undefined
       : recordingTracer(appOptions.spans)
