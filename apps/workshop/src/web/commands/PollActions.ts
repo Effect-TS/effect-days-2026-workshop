@@ -6,7 +6,7 @@ import { Effect, Schema } from "effect"
 import { Command } from "effect/ui"
 
 export class ActivatePoll
-  extends Command.Service<ActivatePoll>()("presentations/ActivatePoll", {
+  extends Command.Service<ActivatePoll>()("web.ActivatePoll", {
     args: { pollId: PollId },
     success: Poll,
     error: ActionFailure,
@@ -25,14 +25,12 @@ export class ActivatePoll
   )
 }
 
-export class ClosePoll
-  extends Command.Service<ClosePoll>()("presentations/ClosePoll", {
-    args: { pollId: PollId },
-    success: Poll,
-    error: ActionFailure,
-    invalidates: () => [GetPresentations]
-  })
-{
+export class ClosePoll extends Command.Service<ClosePoll>()("web.ClosePoll", {
+  args: { pollId: PollId },
+  success: Poll,
+  error: ActionFailure,
+  invalidates: () => [GetPresentations]
+}) {
   static readonly layer = this.toLayer(
     Effect.gen(function*() {
       const { client } = yield* ApiClient
@@ -46,7 +44,7 @@ export class ClosePoll
 }
 
 export class RevealResults
-  extends Command.Service<RevealResults>()("presentations/RevealResults", {
+  extends Command.Service<RevealResults>()("web.RevealResults", {
     args: { pollId: PollId },
     success: Poll,
     error: ActionFailure,
@@ -65,13 +63,11 @@ export class RevealResults
   )
 }
 
-export class HideEntry
-  extends Command.Service<HideEntry>()("presentations/HideEntry", {
-    args: { pollId: PollId, text: Schema.String },
-    success: ResultsSnapshot,
-    error: ActionFailure
-  })
-{
+export class HideEntry extends Command.Service<HideEntry>()("web.HideEntry", {
+  args: { pollId: PollId, text: Schema.String },
+  success: ResultsSnapshot,
+  error: ActionFailure
+}) {
   static readonly layer = this.toLayer(
     Effect.gen(function*() {
       const { client } = yield* ApiClient

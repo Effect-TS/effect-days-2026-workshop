@@ -17,7 +17,7 @@ import { evolve } from "effect/ui/UiStruct"
 import { ParticipantPageMessage } from "./definition.ts"
 
 export class JoinWithCode
-  extends Command.Service<JoinWithCode>()("join/JoinWithCode", {
+  extends Command.Service<JoinWithCode>()("web.JoinWithCode", {
     args: { joinCode: Schema.String },
     success: ParticipantPageMessage
   })
@@ -34,14 +34,13 @@ export class JoinWithCode
             Effect.match({
               onSuccess: () => ParticipantPageMessage.SucceededJoinWithCode(),
               onFailure: () => ParticipantPageMessage.FailedJoinWithCode()
-            }),
-            Effect.withSpan("web.join")
+            })
           )
     })
   )
 }
 
-export class Respond extends Command.Service<Respond>()("join/Respond", {
+export class Respond extends Command.Service<Respond>()("web.Respond", {
   args: { pollId: PollId, response: ResponseInput },
   success: ParticipantSnapshot,
   error: ActionFailure,

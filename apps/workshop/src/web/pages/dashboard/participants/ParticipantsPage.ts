@@ -75,7 +75,7 @@ const init = ParticipantsPageDef.init(() => ({
 }))
 
 export class RemoveParticipant extends Command.Service<RemoveParticipant>()(
-  "participants/RemoveParticipant",
+  "web.RemoveParticipant",
   {
     args: { participantId: ParticipantId },
     success: ParticipantsPageMessage,

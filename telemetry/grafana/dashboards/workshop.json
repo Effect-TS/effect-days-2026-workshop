@@ -652,7 +652,7 @@
     {
       "type": "timeseries",
       "title": "Requests by route",
-      "description": "Requests per second at the Worker, by route template (Tempo TraceQL metrics over the Worker's server spans: the Durable Object's copy has http.route set and is left out, so nothing counts twice).",
+      "description": "Requests per second at the Worker, by route (Tempo TraceQL metrics over the Worker's server spans, which are named `METHOD /route/:template`).",
       "datasource": {
         "type": "tempo",
         "uid": "tempo"
@@ -666,7 +666,7 @@
           },
           "refId": "A",
           "queryType": "traceql",
-          "query": "{ kind = server && span.http.route = nil } | rate() by (name)",
+          "query": "{ resource.service.name = \"workshop\" && kind = server } | rate() by (name)",
           "metricsQueryType": "range",
           "limit": 20,
           "tableType": "traces"
@@ -726,7 +726,7 @@
           },
           "refId": "A",
           "queryType": "traceql",
-          "query": "{ kind = server && span.http.route = nil && span.http.response.status_code >= 400 } | rate() by (name, span.http.response.status_code)",
+          "query": "{ resource.service.name = \"workshop\" && kind = server && span.http.response.status_code >= 400 } | rate() by (name, span.http.response.status_code)",
           "metricsQueryType": "range",
           "limit": 20,
           "tableType": "traces"
@@ -786,7 +786,7 @@
           },
           "refId": "A",
           "queryType": "traceql",
-          "query": "{ kind = server && span.http.route = nil } | quantile_over_time(duration, .95) by (name)",
+          "query": "{ resource.service.name = \"workshop\" && kind = server } | quantile_over_time(duration, .95) by (name)",
           "metricsQueryType": "range",
           "limit": 20,
           "tableType": "traces"

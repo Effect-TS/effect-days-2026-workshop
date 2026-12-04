@@ -8,6 +8,22 @@ If `apps/workshop/.env` sets `OTEL_EXPORTER_OTLP_ENDPOINT`, the stack isn't star
 backend instead; query it with that platform's own tools. The `pnpm dev` output says, in one line, when the stack is
 skipped and why.
 
+## Span names
+
+Follow these when adding a span, so a TraceQL `name` filter finds every span of one kind:
+
+| Where                          | Name                                                       | Examples                                                        |
+| ------------------------------ | ---------------------------------------------------------- | --------------------------------------------------------------- |
+| Server operation               | `Owner.operation`                                          | `WorkshopRoom.respond`, `LiveUpdates.flush`, `Auth.participant` |
+| HTTP, server and browser alike | `METHOD /route/:template`                                  | `PUT /api/participant/polls/:pollId/response`                   |
+| Browser Query or Command       | `web.Name`: its key, which Effect UI uses as the span name | `web.LiveResults`, `web.Respond`                                |
+| Other browser operation        | `web.Owner.operation`                                      | `web.LiveStream.connect`                                        |
+
+Server spans are named in `src/server/HttpTracing.ts` from the API's route templates, so no id ends up in a name. A
+path the API doesn't serve keeps the method alone (`GET`). Put a Command's details on its own span with `annotated`
+instead of opening a span inside it. `sqlite`, `BEGIN`, `COMMIT` and `sql.transaction` come from Effect SQL and keep
+its names. The `/api/otlp` relay isn't traced.
+
 ## Grafana stack
 
 Run `gcx` from the repository root so it reads `.gcx.yaml` (context `lgtm-local`, datasources `prometheus`, `loki`,

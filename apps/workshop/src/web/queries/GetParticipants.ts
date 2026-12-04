@@ -6,7 +6,7 @@ import { Query } from "effect/ui"
 
 /** Polled, since joining and responding aren't streamed to the Dashboard. */
 export class GetParticipants
-  extends Query.Service<GetParticipants>()("workshop/GetParticipants", {
+  extends Query.Service<GetParticipants>()("web.GetParticipants", {
     args: {},
     success: Schema.Array(ParticipantSummary),
     error: LoadError,

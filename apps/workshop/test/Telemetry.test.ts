@@ -13,7 +13,10 @@ import { Base64Url } from "effect/encoding"
 import { HttpServerRequest } from "effect/http"
 import { Jwk, Jwt } from "effect/jose"
 import { TestClock } from "effect/testing"
-import { isOtlpProxyRequest } from "../src/server/HttpTracing.ts"
+import {
+  isOtlpProxyRequest,
+  serverSpanName
+} from "../src/server/HttpTracing.ts"
 import { PARTICIPANT_COOKIE } from "../src/server/ParticipantIdentity.ts"
 import { Attr } from "../src/server/Telemetry.ts"
 import * as TestAccess from "./TestAccess.ts"
@@ -43,10 +46,32 @@ describe("Telemetry", () => {
       const routes = servers.map(routeOf)
       assert.include(routes, "/api/participant/polls/:pollId/response")
       assert.include(routes, "/api/facilitator/polls/:pollId/activate")
+      assert.include(
+        servers.map((span) => span.name),
+        "PUT /api/participant/polls/:pollId/response"
+      )
       assert.isFalse(
         servers.some((span) => span.name.includes(String(poll.id)))
       )
     }))
+
+  it("names a server span by its method and route template", () => {
+    assert.strictEqual(
+      serverSpanName(requestTo("/api/live/polls/12?x=1")),
+      "GET /api/live/polls/:pollId"
+    )
+    assert.strictEqual(serverSpanName(requestTo("/api/nope")), "GET")
+    assert.strictEqual(
+      serverSpanName(
+        HttpServerRequest.fromWeb(
+          new Request("http://localhost/api/deck/polls/3/activate", {
+            method: "OPTIONS"
+          })
+        )
+      ),
+      "OPTIONS /api/deck/polls/:pollId/activate"
+    )
+  })
 
   it("spots relay posts", () => {
     assert.isTrue(isOtlpProxyRequest(requestTo("/api/otlp/v1/traces")))
