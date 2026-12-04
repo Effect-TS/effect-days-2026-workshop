@@ -76,7 +76,7 @@ describe("Presenter Tokens", () => {
       )
     }))
 
-  it.effect("a revoked Presenter Token stops working at once, and other keys keep working", () =>
+  it.effect("a revoked Presenter Token stops working at once, and other tokens keep working", () =>
     Effect.gen(function*() {
       const { makeEmbedClient, makeFacilitatorClient } = yield* TestApp.makeApp
       const { facilitator } = yield* makeFacilitatorClient()

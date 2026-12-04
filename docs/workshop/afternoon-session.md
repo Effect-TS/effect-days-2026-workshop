@@ -34,23 +34,24 @@ Close with the layered model: types and LSP, then lint, then fast tests, then re
 
 - Designing a concrete multi-step service for the workshop app (clean interface boundary, typed errors, swappable `Layer`s / `SqlClient`) so both humans and agents can test it in-process without mocks.
 - The service is the [Timed Poll](./timed-poll.md). The lecture introduces its interface, its errors and its `ResultsSink` dependency, so Exercise 1 can start straight away.
+- Opens with two sequence diagrams: today's flow, where a Facilitator has to come back and close a Poll by hand, then the Timed Poll that takes over that job.
 - Thesis: a service's type is its contract, and every dependency in it is a seam you can swap. Three concepts, each one a skill Exercise 1 needs:
-  1. **The contract:** `PollTimerShape` and `ResultsSink` as `Context.Service`s with nothing in `R` (what it returns), and branded `Schema.TaggedError`s for failures a caller can act on (how it fails).
-  2. **Requirements live in the layer:** `PresenterTokens` from the app: dependencies resolved once in `make`, each method an `Effect.fn`, the layer providing its own dependencies.
-  3. **Swap the seams:** the `TestApp` harness (real middle, fake edges) and `TestClock` (time is a seam too), shown as a fast-forward scrubber over the Presenter Token's 24-hour lifetime rather than code.
+  1. **The contract:** `PollTimerShape` and `ResultsSink` as `Context.Service`s with nothing in `R`. Their tagged errors are covered in the speaker notes, not on a slide of their own. A second slide uses `PollTimer` from a Facilitator endpoint before anything implements it: `R` records the requirement, and the compiler only asks for a layer where the effect is run.
+  2. **Requirements live in the layer:** a small generic `Signup` example, not app code: the dependencies move out of the method's `R` into the layer constructor, and the layer's type carries them instead.
+  3. **Swap the seams:** the `TestApp` harness (real middle, fake edges), shown as a plugboard where the production edges unplug and the test edges plug into the same sockets, and `TestClock` (time is a seam too), shown as a fast-forward scrubber over the Presenter Token's 24-hour lifetime rather than code.
 - The trace slide moved to open Lecture 3.
 - The slides show the Timed Poll's interface and errors (they're on the starter branch) but never its implementation or tests: those are the exercise. Implementation and test patterns come from code already in the app.
 
 ### 14:45 to 15:05 (20m) Exercise 1: Build and test the service
 
 - Wire the service and write fast in-process tests (`TestApp` / `TestClock`) to give the agent a sub-second feedback loop.
-- Participants build the [Timed Poll](./timed-poll.md#exercise-1-build-and-test-the-service-20m) from a starter branch: the `PollTimer` live layer plus `TestClock` tests for the time limit, delivery and failure.
-- The deck has a kickoff slide for it. Its notes have a TODO: name the starter branch once it exists.
+- Participants build the [Timed Poll](./timed-poll.md#exercise-1-build-and-test-the-service-20m) on `exercise/1-timed-poll`. The branch fails typecheck until they implement `PollTimer.layer`; then they add a logging `ResultsSink` and fill in five `it.todo` tests.
+- The deck has a kickoff title slide, an instructions slide with the commands, files and what "done" looks like for each step, and a discussion slide for the last 5 minutes: four prompts (the contract, the seams, time, the bonus) and a teaser for Exercise 2.
 
-### 15:05 to 15:20 (15m) Lecture: Closing the runtime gap with local telemetry
+### 15:05 to 15:20 (15m) Lecture: Closing the runtime gap
 
 - Where static checks and unit tests stop.
-- Instrumenting Effect services (spans, domain attributes, structured logs, metrics) and exporting locally so an agent can query runtime behavior.
+- Instrumenting Effect services (spans, domain attributes, structured logs, metrics) so the telemetry is useful to an agent, not just to a person reading a dashboard: queryable locally while developing, and in production when that's where the bug is.
 
 ### 15:20 to 15:40 (20m) Exercise 2: Runtime telemetry in the agent loop
 
@@ -102,7 +103,8 @@ Close with the layered model: types and LSP, then lint, then fast tests, then re
 
 - [x] Anchor multi-step service in `apps/workshop` that runs through Exercises 1 to 4: the [Timed Poll](./timed-poll.md)
 - [x] Lecture 2 content and slides (first draft)
-- [ ] Exercise 1 starter branch and reference solution
+- [x] Track the demo and exercise branches in [branches.md](./branches.md)
+- [x] Exercise 1 starter branch (`exercise/1-timed-poll`) and reference solution (`exercise/1-timed-poll-solution`)
 - [ ] Local telemetry export format and agent query workflow (e.g. local JSONL/SQLite + CLI vs. local collector)
 - [ ] Specific `@effect/cluster` runtime backing for Exercise 4 (e.g. `@effect/platform-cloudflare` / SQL storage)
 - [ ] Example custom lint rule(s) to highlight alongside Effect LSP tuning in the opening lecture

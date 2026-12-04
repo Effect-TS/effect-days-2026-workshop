@@ -1,6 +1,6 @@
 # The Timed Poll: the afternoon's multi-step service
 
-The service that runs through Exercises 1 to 4 of the [afternoon session](./afternoon-session.md). Status: agreed direction, not built yet.
+The service that runs through Exercises 1 to 4 of the [afternoon session](./afternoon-session.md). Status: Exercise 1 is built on `exercise/1-timed-poll`.
 
 A Facilitator starts a Poll with a time limit, and the service runs every step that follows:
 
@@ -51,30 +51,37 @@ class ResultsSink extends Context.Service<
 
 ## Exercise 1: build and test the service (20m)
 
-**Provided on a starter branch:**
+**Branches:** `exercise/1-timed-poll` is the starter. `exercise/1-timed-poll-solution` is the reference solution, one commit on top of it. [branches.md](./branches.md) lists what each should pass and fail, and how to update them.
 
-- The interface and the `ResultsDeliveryFailed` error.
-- A `ResultsSink` test layer that records each delivery in a `Ref` and can be set to fail the first N calls.
-- One failing test as the target.
+**On the starter branch:**
 
-**Built by participants with their agent:**
+- `src/server/PollTimer.ts`: `PollTimerShape` and the `PollTimer` service, with no layer. A comment says what the layer should do.
+- `src/server/ResultsSink.ts`: `ResultsDeliveryFailed`, `ResultsSinkShape` and the `ResultsSink` service, with a comment asking for `layerLogger`.
+- `test/RecordingResultsSink.ts`: a `ResultsSink` for tests that records each delivery in `DeliveredResults` and can fail the first N calls.
+- `test/PollTimer.test.ts`: one real test (the Poll is still active at 59 seconds and closed at 60) and five `it.todo` tests.
 
-- The `PollTimer` live layer, on `WorkshopRoom` and `ResultsSink`, with a retry `Schedule` on delivery.
-- Tests through `TestApp` and `TestClock`:
-  - The Poll is still active just before the time limit and closed just after it.
-  - The sink receives the final snapshot.
-  - A missing Poll fails with `PollNotFound`.
-  - A sink that fails once still gets exactly one delivery. This passes in v1 and breaks in Exercise 2.
-- A clean `pnpm check`, which puts the guardrails from Lecture 1 to work.
+The test uses `PollTimer.layer`, which doesn't exist yet, so `pnpm check` fails on the branch (lint reports `"layer" not found in imported namespace`, and typecheck that property `layer` does not exist) and the test fails.
+
+**Participants, in order:**
+
+1. Implement `layer` in `PollTimer.ts`: resolve `WorkshopRoom` and `ResultsSink` in the layer constructor, and have `run` activate, sleep, close, take the results and deliver them with a retry. Done when `pnpm check` and the PollTimer test pass.
+2. Add `layerLogger`, a `ResultsSink` that sends nothing anywhere: `deliver` logs one line with the Poll's id and question, the count for each option and the total. It uses `Effect.log`, so the line goes to whichever Loggers are configured (the console by default, and local telemetry under `pnpm dev`), and it never fails.
+3. Write the five `it.todo` tests:
+   - The sink receives the final results when the Poll closes.
+   - Nothing is delivered before the time limit.
+   - A missing Poll fails with `PollNotFound`.
+   - A sink that fails twice still gets exactly one delivery. This passes in v1 and breaks in Exercise 2.
+   - A sink that never recovers fails with `ResultsDeliveryFailed`.
+4. Bonus, design only: how would you build `layerWebHook`, a sink that POSTs the results to a webhook? Slack, Discord and a generic URL each want a different payload, so would a `WebHook` service sit behind the sink with one layer per target, or something else? Where do the URL and secret come from, which HTTP failures become `ResultsDeliveryFailed`, and how would you test it without a network? The questions are in a comment at the end of `ResultsSink.ts`.
 
 **Stretch goals:**
 
 - A Facilitator endpoint, `startTimedPoll`, in the domain `Api`.
-- A real webhook `ResultsSink` built on `HttpClient`.
+- Build the `layerWebHook` design from step 4 on `HttpClient`.
 
 ## Open questions
 
 - [ ] **The sink:** a generic webhook (simplest) or a Slack or Discord post (more fun to watch live).
 - [ ] **Who runs the timer:** in v1, `run` could fork the wait into the Durable Object's scope, as `LiveStreams` does with `schedule`. That makes the eviction flaw real, but needs a small change in `WorkshopObject`, which the starter branch could include.
-- [ ] **The starting point:** a `TODO` stub of the live layer, to keep the build inside 15 minutes, or only the interface.
+- [x] **The starting point:** only the interfaces, with comments saying what to build. The missing layer is what breaks typecheck.
 - [ ] **Timing:** run the exercise with an agent against the reference solution to check it fits in 15 minutes.

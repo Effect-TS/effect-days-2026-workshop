@@ -11,10 +11,15 @@ const live = ["slide", "presenter"].includes($renderContext.value) &&
   !$nav.value.isPrintMode &&
   !new URLSearchParams(location.search).has("print")
 
-// Seconds. Close, snapshot and delivery all land in the last second and a half.
-const TOTAL = 61.4
-const SLEEP = { start: 0.02, end: 60.02 }
-const ticks = [0, 15, 30, 45, 60]
+// Not to scale: at real scale the 60-second sleep would squeeze every other span into a
+// sliver. Each bar has a hand-placed position (x) and width (w), as a percentage of the
+// lane; the real durations are in the labels, and the axis breaks across the sleep.
+const SLEEP = { x: 15, w: 22 }
+const ticks = [
+  { x: 0, label: "0 s" },
+  { x: 40, label: "60.0 s" },
+  { x: 100, label: "61.4 s" }
+]
 
 const colors = {
   PollTimer: "var(--brand)",
@@ -29,8 +34,8 @@ const spans = [
     name: "PollTimer.run",
     service: "PollTimer",
     depth: 0,
-    start: 0,
-    end: 61.38,
+    x: 0,
+    w: 100,
     duration: "61.4 s"
   },
   {
@@ -38,8 +43,8 @@ const spans = [
     name: "WorkshopRoom.activatePoll",
     service: "WorkshopRoom",
     depth: 1,
-    start: 0.002,
-    end: 0.018,
+    x: 1,
+    w: 12,
     duration: "16 ms"
   },
   {
@@ -47,8 +52,8 @@ const spans = [
     name: "WorkshopRoom.closePoll",
     service: "WorkshopRoom",
     depth: 1,
-    start: 60.02,
-    end: 60.035,
+    x: 40,
+    w: 10,
     duration: "15 ms"
   },
   {
@@ -56,8 +61,8 @@ const spans = [
     name: "WorkshopRoom.getResults",
     service: "WorkshopRoom",
     depth: 1,
-    start: 60.036,
-    end: 60.044,
+    x: 51,
+    w: 8,
     duration: "8 ms"
   },
   {
@@ -65,8 +70,8 @@ const spans = [
     name: "ResultsSink.deliver",
     service: "ResultsSink",
     depth: 1,
-    start: 60.045,
-    end: 60.23,
+    x: 72,
+    w: 12,
     duration: "185 ms",
     error: "ResultsDeliveryFailed"
   },
@@ -75,102 +80,99 @@ const spans = [
     name: "ResultsSink.deliver",
     service: "ResultsSink",
     depth: 1,
-    start: 61.23,
-    end: 61.37,
+    x: 89,
+    w: 11,
     duration: "140 ms",
     note: "retry 1"
   }
 ] as const
 
-const pct = (seconds: number) => `${(seconds / TOTAL) * 100}%`
-const width = (span: (typeof spans)[number]) =>
-  `max(6px, ${((span.end - span.start) / TOTAL) * 100}%)`
+const pct = (n: number) => `${n}%`
 const color = (span: (typeof spans)[number]) =>
   "error" in span ? colors.error : colors[span.service]
-// Bars near the right edge carry their labels on the left.
-const labelLeft = (span: (typeof spans)[number]) =>
-  span.depth > 0 && span.start / TOTAL > 0.5
+// The error and retry tags sit to the left of their bars; durations sit inside.
+const tag = (span: (typeof spans)[number]) =>
+  "error" in span ? `✕ ${span.error}` : "note" in span ? span.note : undefined
 </script>
 
 <template>
-  <div class="tw" :class="{ still: !live }">
-    <header class="tw-head">
-      <div class="tw-title mono">
-        <span class="tw-dot" :style="{ background: colors.PollTimer }"></span>
-        PollTimer.run
-      </div>
-      <div class="tw-attrs mono">
-        <span>service.name <b>workshop</b></span>
-        <span>workshop.poll.id <b>7</b></span>
-        <span><b>6</b> spans</span>
-        <span class="tw-total"><b>61.4 s</b></span>
-      </div>
-    </header>
-
-    <div class="tw-grid">
-      <div class="tw-axis-spacer"></div>
-      <div class="tw-axis mono">
-        <span
-          v-for="t in ticks"
-          :key="t"
-          class="tw-tick"
-          :style="{ left: pct(t) }"
-        >{{ t }}s</span>
-      </div>
-
-      <template v-for="(span, i) in spans" :key="i">
-        <div
-          class="tw-name mono"
-          :class="{ shown: step >= span.at, child: span.depth > 0 }"
-        >
-          <i class="tw-guide" v-if="span.depth > 0"></i>
-          <span class="tw-dot" :style="{ background: color(span) }"></span>
-          {{ span.name }}
+  <div class="tw-wrap">
+    <div class="tw" :class="{ still: !live }">
+      <header class="tw-head">
+        <div class="tw-title mono">
+          <span class="tw-dot" :style="{ background: colors.PollTimer }"></span>
+          PollTimer.run
         </div>
-        <div class="tw-lane" :class="{ shown: step >= span.at }">
-          <i
+        <div class="tw-attrs mono">
+          <span>service.name <b>workshop</b></span>
+          <span>workshop.poll.id <b>7</b></span>
+          <span><b>6</b> spans</span>
+          <span class="tw-total"><b>61.4 s</b></span>
+        </div>
+      </header>
+
+      <div class="tw-grid">
+        <div class="tw-axis-spacer"></div>
+        <div class="tw-axis mono">
+          <span
             v-for="t in ticks"
-            :key="t"
-            class="tw-grid-line"
-            :style="{ left: pct(t) }"
-          ></i>
-          <div
-            class="tw-bar"
-            :class="{ error: 'error' in span }"
-            :style="{ left: pct(span.start), width: width(span), background: color(span) }"
-          >
-            <span
-              class="tw-label mono"
-              :class="{ left: labelLeft(span), inside: span.depth === 0 }"
-            >
-              <template v-if="'error' in span">
-                <b class="tw-err">✕ {{ span.error }}</b> ·
-              </template>
-              <template v-if="'note' in span">
-                <b class="tw-note">{{ span.note }}</b> ·
-              </template>
-              {{ span.duration }}
-            </span>
-          </div>
+            :key="t.x"
+            class="tw-tick"
+            :style="{ left: pct(t.x) }"
+          >{{ t.label }}</span>
+          <span
+            class="tw-break"
+            :style="{ left: pct(SLEEP.x + SLEEP.w / 2) }"
+          >≈</span>
         </div>
-      </template>
 
-      <div
-        class="tw-sleep"
-        :class="{ shown: step >= 2 }"
-        :style="{
-          left: `calc(var(--pad) + var(--names) + var(--lane) * ${
-            SLEEP.start / TOTAL
-          })`,
-          width: `calc(var(--lane) * ${(SLEEP.end - SLEEP.start) / TOTAL})`
-        }"
-      >
-        <div class="tw-sleep-label mono">
-          <b>Effect.sleep("60 seconds")</b>
-          <span>the Clock waits · no span, just a gap</span>
+        <template v-for="(span, i) in spans" :key="i">
+          <div
+            class="tw-name mono"
+            :class="{ shown: step >= span.at, child: span.depth > 0 }"
+          >
+            <i class="tw-guide" v-if="span.depth > 0"></i>
+            <span class="tw-dot" :style="{ background: color(span) }"></span>
+            {{ span.name }}
+          </div>
+          <div class="tw-lane" :class="{ shown: step >= span.at }">
+            <i
+              v-for="t in ticks"
+              :key="t.x"
+              class="tw-grid-line"
+              :style="{ left: pct(t.x) }"
+            ></i>
+            <div
+              class="tw-bar"
+              :class="{ error: 'error' in span }"
+              :style="{ left: pct(span.x), width: pct(span.w), background: color(span) }"
+            >
+              <span class="tw-dur mono">{{ span.duration }}</span>
+              <span
+                v-if="tag(span)"
+                class="tw-tag mono"
+                :class="{ error: 'error' in span }"
+              >{{ tag(span) }}</span>
+            </div>
+          </div>
+        </template>
+
+        <div
+          class="tw-sleep"
+          :class="{ shown: step >= 2 }"
+          :style="{
+            left: `calc(var(--pad) + var(--names) + var(--lane) * ${SLEEP.x / 100})`,
+            width: `calc(var(--lane) * ${SLEEP.w / 100})`
+          }"
+        >
+          <div class="tw-sleep-label mono">
+            <b>Effect.sleep</b>
+            <span>60 s · no span</span>
+          </div>
         </div>
       </div>
     </div>
+    <p class="tw-scale mono">Spans not to scale</p>
   </div>
 </template>
 
@@ -224,6 +226,12 @@ const labelLeft = (span: (typeof spans)[number]) =>
 .tw-attrs .tw-total b {
   color: var(--brand);
 }
+.tw-scale {
+  margin: 10px 4px 0 !important;
+  text-align: right;
+  font-size: 14px !important;
+  color: #fbbf24 !important;
+}
 .tw-grid {
   /* The lanes' width: the grid minus its side padding, the names column and the room
      kept on the right for labels. */
@@ -244,12 +252,26 @@ const labelLeft = (span: (typeof spans)[number]) =>
 .tw-tick {
   position: absolute;
   bottom: 6px;
+  white-space: nowrap;
   transform: translateX(-50%);
   font-size: 12px;
   color: var(--subtle);
 }
 .tw-tick:first-child {
   transform: none;
+}
+.tw-tick:nth-child(3) {
+  transform: translateX(-100%);
+}
+.tw-break {
+  position: absolute;
+  bottom: -9px;
+  transform: translateX(-50%);
+  padding: 0 6px;
+  font-size: 15px;
+  font-weight: 700;
+  color: #fbbf24;
+  background: var(--card);
 }
 .tw-name {
   position: relative;
@@ -300,9 +322,9 @@ const labelLeft = (span: (typeof spans)[number]) =>
 }
 .tw-bar {
   position: absolute;
-  top: calc(var(--row) / 2 - 11px);
-  height: 22px;
-  border-radius: 4px;
+  top: calc(var(--row) / 2 - 14px);
+  height: 28px;
+  border-radius: 6px;
   transform-origin: left;
   transform: scaleX(0);
   transition: transform 0.6s cubic-bezier(0.65, 0, 0.35, 1);
@@ -313,34 +335,28 @@ const labelLeft = (span: (typeof spans)[number]) =>
 .tw-bar.error {
   box-shadow: 0 0 0 3px color-mix(in srgb, #f87171 25%, transparent);
 }
-.tw-label {
+.tw-dur {
   position: absolute;
-  left: calc(100% + 10px);
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 13px;
+  font-weight: 700;
+  color: #0b0b0c;
+  white-space: nowrap;
+}
+.tw-tag {
+  position: absolute;
+  right: calc(100% + 10px);
   top: 50%;
   transform: translateY(-50%);
   white-space: nowrap;
-  padding: 2px 6px;
-  border-radius: 4px;
   font-size: 14px;
-  color: var(--muted);
-  background: color-mix(in srgb, var(--card) 92%, transparent);
-}
-.tw-label.left {
-  left: auto;
-  right: calc(100% + 10px);
-}
-.tw-label.inside {
-  left: auto;
-  right: 12px;
-  background: none;
-  color: #052e1c;
-  font-weight: 600;
-}
-.tw-err {
-  color: #f87171;
-}
-.tw-note {
+  font-weight: 700;
   color: #f472b6;
+}
+.tw-tag.error {
+  color: #f87171;
 }
 .tw-sleep {
   position: absolute;
@@ -367,13 +383,14 @@ const labelLeft = (span: (typeof spans)[number]) =>
   flex-direction: column;
   align-items: center;
   gap: 4px;
-  padding: 10px 16px;
+  padding: 8px 12px;
+  white-space: nowrap;
   border: 1px solid color-mix(in srgb, #fbbf24 40%, transparent);
   border-radius: 10px;
   background: var(--bg);
 }
 .tw-sleep-label b {
-  font-size: 16px;
+  font-size: 15px;
   color: #fbbf24;
 }
 .tw-sleep-label span {

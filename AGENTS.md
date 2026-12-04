@@ -32,6 +32,10 @@ Run from the repo root with pnpm.
 
 The Workshop room schema lives in `apps/workshop/src/server/WorkshopRoomMigrations.ts`. To change it, add a new entry numbered after the last one. Never edit an entry that has been deployed.
 
+## Workshop branches
+
+The demo and exercise branches (`demo/lsp-bugs`, `exercise/*`) sit on top of the main line and are never merged. `docs/workshop/branches.md` lists each one with its base, its contents and the exact results its checks should give. When a change touches code those branches build on, rebase them and re-check them as that file describes.
+
 ## Effect guidance
 
 Before writing or changing Effect code, read `.repos/effect/LLMS.md` and follow it. For any API you are unsure of, read its source, tests and examples in `.repos/effect/` (`packages/effect`, `packages/platform`, `packages/sql`, `packages/ui`, `ai-docs/`) instead of guessing or searching the web. For infrastructure in `alchemy.run.ts`, read `.repos/alchemy-effect/` (`packages/cloudflare`, `examples/`).

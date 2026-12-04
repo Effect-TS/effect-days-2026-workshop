@@ -88,14 +88,19 @@ const marks = [0, 6, 12, 18, 24]
 </template>
 
 <style scoped>
+/* One colour per meaning on a neutral base: amber is virtual time (the TestClock),
+   green is valid, red is refused. Everything else stays zinc. */
 .sc {
+  --time: #fbbf24;
+  --ok: var(--brand);
+  --bad: #f87171;
   margin-top: 20px;
 }
 .sc.still * {
   transition: none !important;
 }
 .sc-player {
-  padding: 22px 28px 40px;
+  padding: 22px 28px 34px;
   border: 1px solid var(--border);
   border-radius: 14px;
   background: color-mix(in srgb, var(--card) 70%, transparent);
@@ -104,7 +109,7 @@ const marks = [0, 6, 12, 18, 24]
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 26px;
+  margin-bottom: 24px;
 }
 .sc-now {
   display: flex;
@@ -115,8 +120,8 @@ const marks = [0, 6, 12, 18, 24]
 }
 .sc-now b {
   font-size: 34px;
-  color: #fbbf24;
   font-weight: 600;
+  color: var(--time);
 }
 .sc-buttons {
   display: flex;
@@ -124,23 +129,23 @@ const marks = [0, 6, 12, 18, 24]
 }
 .sc-btn {
   padding: 8px 14px;
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--border);
   border-radius: 8px;
   font-size: 15px;
   color: var(--subtle);
   transition: all 0.3s ease;
 }
 .sc-btn.on {
-  color: var(--bg);
-  background: #fbbf24;
-  border-color: #fbbf24;
-  font-weight: 600;
+  color: var(--time);
+  border-color: color-mix(in srgb, var(--time) 55%, transparent);
+  background: color-mix(in srgb, var(--time) 10%, transparent);
 }
 .sc-track {
   position: relative;
-  height: 44px;
-  border-radius: 8px;
-  background: var(--border);
+  height: 48px;
+  border-radius: 10px;
+  background: var(--bg);
+  box-shadow: inset 0 0 0 1px var(--border);
 }
 .sc-life,
 .sc-dead {
@@ -149,9 +154,8 @@ const marks = [0, 6, 12, 18, 24]
   bottom: 0;
   display: flex;
   align-items: center;
-  padding-left: 16px;
-  font-size: 18px;
-  font-weight: 600;
+  padding-left: 18px;
+  font-size: 17px;
 }
 /* The global .mono class mutes text; the bar labels take the bar's colour instead. */
 .sc-life span,
@@ -162,29 +166,25 @@ const marks = [0, 6, 12, 18, 24]
 }
 .sc-life {
   left: 0;
-  border-radius: 8px 0 0 8px;
-  background: color-mix(in srgb, var(--brand) 85%, transparent);
-  color: #022c22;
+  border-radius: 10px 0 0 10px;
+  background: color-mix(in srgb, var(--ok) 16%, transparent);
+  color: var(--fg);
 }
 .sc-dead {
   right: 0;
-  border-radius: 0 8px 8px 0;
-  background: repeating-linear-gradient(
-    135deg,
-    color-mix(in srgb, #f87171 22%, transparent) 0 8px,
-    transparent 8px 16px
-  );
-  color: #fca5a5;
+  border-radius: 0 10px 10px 0;
+  background: color-mix(in srgb, var(--bad) 12%, transparent);
+  color: var(--bad);
 }
 .sc-head {
   position: absolute;
-  top: -10px;
-  bottom: -10px;
-  width: 4px;
-  margin-left: -2px;
+  top: -8px;
+  bottom: -8px;
+  width: 3px;
+  margin-left: -1.5px;
   border-radius: 2px;
-  background: #fbbf24;
-  box-shadow: 0 0 16px #fbbf24;
+  background: var(--time);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--time) 70%, transparent);
   transition: left 1.4s cubic-bezier(0.6, 0, 0.2, 1);
 }
 .sc-marks {
@@ -205,16 +205,17 @@ const marks = [0, 6, 12, 18, 24]
   display: flex;
   flex-direction: column;
   gap: 8px;
-  margin-top: 20px;
+  margin-top: 18px;
 }
 .sc-row {
   display: grid;
   grid-template-columns: 90px 1fr auto;
   align-items: center;
-  padding: 10px 18px;
+  padding: 9px 12px 9px 18px;
   border: 1px solid var(--border);
   border-radius: 10px;
   font-size: 17px;
+  background: color-mix(in srgb, var(--card) 50%, transparent);
   opacity: 0;
   transform: translateY(6px);
   transition: opacity 0.4s ease 1.2s, transform 0.4s ease 1.2s;
@@ -224,19 +225,24 @@ const marks = [0, 6, 12, 18, 24]
   transform: none;
 }
 .sc-t {
-  color: #fbbf24;
+  color: var(--muted);
 }
 .sc-req {
-  color: var(--fg-2);
+  color: var(--fg);
 }
 .sc-res {
-  color: var(--brand);
+  padding: 3px 10px;
+  border-radius: 6px;
+  font-size: 15px;
+  color: var(--ok);
+  background: color-mix(in srgb, var(--ok) 12%, transparent);
 }
 .sc-row.bad {
-  border-color: color-mix(in srgb, #f87171 45%, transparent);
+  border-color: color-mix(in srgb, var(--bad) 40%, transparent);
 }
 .sc-row.bad .sc-res {
-  color: #f87171;
+  color: var(--bad);
+  background: color-mix(in srgb, var(--bad) 12%, transparent);
 }
 .sc-foot {
   margin-top: 14px;
