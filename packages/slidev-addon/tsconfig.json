@@ -1,0 +1,13 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "types": ["node"],
+    "tsBuildInfoFile": "node_modules/.tsbuildinfo/slidev-addon.tsbuildinfo"
+  },
+  "references": [{ "path": "../domain" }],
+  "include": ["components", "test"],
+  // Built by Slidev with Vue, which the type check doesn't install.
+  "exclude": ["components/workshopDeck.ts"]
+}

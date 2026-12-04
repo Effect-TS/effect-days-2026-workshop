@@ -1,17 +1,14 @@
 import { assert, describe, it } from "@effect/vitest"
+import * as TestApp from "@workshop/app/TestApp"
 import { Effect } from "effect"
-import {
-  decodePresentations,
-  pollAtPosition
-} from "../slidev/components/deckPolls.ts"
+import { decodePresentations, pollAtPosition } from "../components/deckPolls.ts"
 import {
   cloudWords,
   decodeResultsMessage,
   isNewer,
   resultRows,
   statusLabel
-} from "../slidev/components/deckResults.ts"
-import * as TestApp from "./TestApp.ts"
+} from "../components/deckResults.ts"
 
 describe("Slidev deck", () => {
   it.effect("a deck lists the Presentations with its Presenter Token and finds each Poll by position", () =>

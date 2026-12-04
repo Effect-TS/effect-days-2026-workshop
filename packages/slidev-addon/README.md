@@ -8,7 +8,7 @@
 ## Set up a deck
 
 1. Add the components to the deck. This folder is a Slidev addon, and Slidev registers every component in its `components/` folder; no import is needed.
-   - A deck in this repo, like `apps/slides`, links the addon as a dependency (`"@workshop/slidev-addon": "link:../workshop/slidev"`) and lists it in its headmatter:
+   - A deck in this repo, like `apps/slides`, adds the addon as a dependency (`"@workshop/slidev-addon": "workspace:*"`) and lists it in its headmatter:
 
      ```yaml
      ---
@@ -17,9 +17,7 @@
      ---
      ```
 
-   - A deck elsewhere can copy the files in `components/` into its own `components/` folder instead.
-
-   Add `uqr` to the deck's dependencies: `JoinQr.vue` draws the QR code with it.
+   - A deck elsewhere can copy the files in `components/` into its own `components/` folder instead, and add `uqr` to its dependencies: `JoinQr.vue` draws the QR code with it. The addon package brings `uqr` itself.
 2. Add the app's URL to the deck's headmatter:
 
    ```yaml

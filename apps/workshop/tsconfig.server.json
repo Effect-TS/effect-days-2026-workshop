@@ -9,15 +9,12 @@
   "references": [{ "path": "../../packages/domain" }],
   "include": [
     "src/server",
-    "slidev",
     "test",
     "alchemy.run.ts",
     "vitest.config.ts",
     "vite.config.ts"
   ],
   "exclude": [
-    // Built by Slidev with Vue, which this app doesn't depend on.
-    "slidev/components/workshopDeck.ts",
     // Type-checked by `tsconfig.web-test.json`.
     "test/ResultsOverlay.test.ts",
     "test/Routes.test.ts",
