@@ -4,20 +4,11 @@ import {
   PresenterTokenId,
   PresenterTokenNotFound
 } from "@workshop/domain"
-import {
-  Clock,
-  Context,
-  Duration,
-  Effect,
-  Layer,
-  Option,
-  Result,
-  Schema
-} from "effect"
+import { Clock, Context, Duration, Effect, Layer, Option, Schema } from "effect"
 import { Digest, SecureRandom } from "effect/crypto"
 import { Base64Url } from "effect/encoding"
 import { Migrator, SqlClient, SqlSchema } from "effect/sql"
-import type * as Auth from "./Auth.ts"
+import { AuthRejected } from "./Auth.ts"
 import * as Telemetry from "./Telemetry.ts"
 
 export const PRESENTER_TOKEN_LIFETIME = Duration.hours(24)
@@ -32,7 +23,7 @@ export class PresenterTokens extends Context.Service<
     ) => Effect.Effect<PresenterToken, PresenterTokenNotFound>
     readonly verify: (
       secret: string
-    ) => Effect.Effect<Result.Result<PresenterTokenId, Auth.AuthReason>>
+    ) => Effect.Effect<PresenterTokenId, AuthRejected>
   }
 >()("workshop/PresenterTokens") {}
 
@@ -123,25 +114,25 @@ export const make = Effect.gen(function*() {
 
   const verify = Effect.fn("PresenterTokens.verify")(function*(secret: string) {
     if (secret.length === 0) {
-      return Result.fail<Auth.AuthReason>("missing")
+      return yield* new AuthRejected({ reason: "missing" })
     }
 
     const maybeRow = yield* findByHash(yield* hash(secret)).pipe(Effect.orDie)
     if (Option.isNone(maybeRow)) {
-      return Result.fail<Auth.AuthReason>("unknown")
+      return yield* new AuthRejected({ reason: "unknown" })
     }
 
     const row = maybeRow.value
     yield* Effect.annotateCurrentSpan(Telemetry.Attr.presenterTokenId, row.id)
     if (row.revoked_at !== null) {
-      return Result.fail<Auth.AuthReason>("revoked")
+      return yield* new AuthRejected({ reason: "revoked" })
     }
 
     if ((yield* Clock.currentTimeMillis) >= row.expires_at) {
-      return Result.fail<Auth.AuthReason>("expired")
+      return yield* new AuthRejected({ reason: "expired" })
     }
 
-    return Result.succeed(PresenterTokenId.make(row.id))
+    return PresenterTokenId.make(row.id)
   })
 
   return PresenterTokens.of({ create, list, revoke, verify })

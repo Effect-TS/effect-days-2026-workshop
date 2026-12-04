@@ -1,36 +1,51 @@
-import { Effect, Option, Result } from "effect"
+import { Effect, Option, Schema } from "effect"
 import { Digest } from "effect/crypto"
+import { HttpApiError } from "effect/http-api"
 import * as Telemetry from "./Telemetry.ts"
 
 export type AuthGate = "participant" | "facilitator" | "presenterToken"
 
-export type AuthReason =
-  | "missing"
-  | "malformed"
-  | "invalid"
-  | "expired"
-  | "unknown"
-  | "revoked"
-  | "checkFailed"
+export const AuthReason = Schema.Literals([
+  "missing",
+  "malformed",
+  "invalid",
+  "expired",
+  "unknown",
+  "revoked",
+  "checkFailed",
   // Found by the room service after the gate has passed the cookie.
-  | "joinCodeChanged"
+  "joinCodeChanged"
+])
+export type AuthReason = typeof AuthReason.Type
 
+/**
+ * An expected rejection, such as a missing or expired credential. Any other
+ * failure of an identity check means it couldn't be checked (`checkFailed`).
+ * Declared with a schema so it can cross Durable Object RPC.
+ */
+export class AuthRejected extends Schema.TaggedError<
+  AuthRejected,
+  { readonly brand: unique symbol }
+>()("AuthRejected", { reason: AuthReason }) {}
+
+const isAuthRejected = Schema.is(AuthRejected)
+
+/** Every rejection, expected or not, answers the same `Unauthorized`. */
 export const authenticate = <S, E, R>(
   gate: AuthGate,
-  check: Effect.Effect<Result.Result<S, AuthReason>, E, R>
-): Effect.Effect<Option.Option<S>, never, R> =>
-  Effect.gen(function*() {
-    const result = yield* check
-    if (Result.isSuccess(result)) {
-      yield* Effect.annotateCurrentSpan(Telemetry.Attr.authResult, "ok")
-
-      return Option.some(result.success)
-    }
-
-    yield* rejected(gate, result.failure)
-
-    return Option.none<S>()
-  }).pipe(
+  check: Effect.Effect<S, AuthRejected | E, R>
+): Effect.Effect<S, HttpApiError.Unauthorized, R> =>
+  check.pipe(
+    Effect.tap(() =>
+      Effect.annotateCurrentSpan(Telemetry.Attr.authResult, "ok")
+    ),
+    // Fail only after the span ends, so a rejection leaves it ok: only a check
+    // that couldn't run marks it as an error.
+    Effect.asSome,
+    Effect.catchIf(
+      isAuthRejected,
+      (error) => Effect.as(rejected(gate, error.reason), Option.none<S>())
+    ),
     Effect.tapError((cause) =>
       Effect.logError("Authentication could not be checked", cause).pipe(
         Effect.annotateLogs({
@@ -48,8 +63,14 @@ export const authenticate = <S, E, R>(
           gate,
           reason: "checkFailed"
         }),
-        Option.none()
+        Option.none<S>()
       )
+    ),
+    Effect.flatMap(
+      Option.match({
+        onNone: () => Effect.fail(new HttpApiError.Unauthorized()),
+        onSome: Effect.succeed
+      })
     )
   )
 

@@ -9,7 +9,7 @@ import {
   ParticipantAuthorization,
   PresenterTokenAuthorization
 } from "@workshop/domain"
-import { Effect, Layer, Option, Result } from "effect"
+import { Effect, Layer } from "effect"
 import { Digest } from "effect/crypto"
 import { HttpMiddleware, HttpRouter, HttpServerRequest } from "effect/http"
 import { HttpApiBuilder, HttpApiError } from "effect/http-api"
@@ -160,13 +160,13 @@ const PresenterTokenAuthorizationLayer = Layer.effect(
     const verify = (request: HttpServerRequest.HttpServerRequest) => {
       const authorization = request.headers.authorization
       if (authorization === undefined || authorization.length === 0) {
-        return Effect.succeed(Result.fail<Auth.AuthReason>("missing"))
+        return Effect.fail(new Auth.AuthRejected({ reason: "missing" }))
       }
 
       const match = /^Bearer\s+(\S+)$/i.exec(authorization)
 
       return match === null
-        ? Effect.succeed(Result.fail<Auth.AuthReason>("malformed"))
+        ? Effect.fail(new Auth.AuthRejected({ reason: "malformed" }))
         : presenterTokens.verify(match[1]!)
     }
 
@@ -281,16 +281,11 @@ const authorize = Effect.fnUntraced(function*<S, IE>(
   gate: Auth.AuthGate,
   identify: (
     request: HttpServerRequest.HttpServerRequest
-  ) => Effect.Effect<Result.Result<S, Auth.AuthReason>, IE>,
+  ) => Effect.Effect<S, Auth.AuthRejected | IE>,
   identityAttributes: (identity: S) => Effect.Effect<Record<string, unknown>>
 ) {
   const request = yield* HttpServerRequest.HttpServerRequest
-  const maybeIdentity = yield* Auth.authenticate(gate, identify(request))
-  if (Option.isNone(maybeIdentity)) {
-    return yield* new HttpApiError.Unauthorized()
-  }
-
-  const identity = maybeIdentity.value
+  const identity = yield* Auth.authenticate(gate, identify(request))
   const attributes = yield* identityAttributes(identity)
 
   return { identity, asActor: Telemetry.asActor(actorOf[gate], attributes) }
