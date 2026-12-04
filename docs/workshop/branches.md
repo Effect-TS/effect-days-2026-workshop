@@ -7,7 +7,7 @@ All of these branches are pushed to `origin` and track it. After a rebase, push 
 ## Branch stack
 
 ```
-main line (t3/propose-first-exercise until PR #37 merges; the branches sit on c6dcea1)
+main line (t3/separate-web-server-apps until its PR merges; the branches sit on its tip)
 ├── demo/lsp-bugs
 └── exercise/1-timed-poll
     └── exercise/1-timed-poll-solution
@@ -37,7 +37,7 @@ Each branch is a single commit on top of its parent. Keep it that way: it makes 
 | `pnpm lint`      | 7 errors, one or more per bug, including `floating-effect` on bug 5                      |
 | `pnpm test`      | 3 failures, all from bug 5: two in `PresenterTokens.test.ts`, one in `Telemetry.test.ts` |
 
-**Depends on it:** the Live demo slide's notes quote the bugs, the line of bug 5 (127) and the error counts. Update them when a rebase moves a line or changes a count.
+**Depends on it:** the Live demo slide's notes quote the bugs, the line of bug 5 (117) and the error counts. Update them when a rebase moves a line or changes a count.
 
 ## `exercise/1-timed-poll`
 
