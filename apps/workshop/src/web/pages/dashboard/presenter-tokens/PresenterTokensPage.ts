@@ -9,9 +9,9 @@ import {
   textField
 } from "#components"
 import { ActionFailure, actionFailureText } from "#domain"
-import { GetEmbedKeys, GetPresentations } from "#queries"
+import { GetPresentations, GetPresenterTokens } from "#queries"
 import { annotated, ApiClient, failingWithActionFailure } from "#services"
-import { type EmbedKey, EmbedKeyId } from "@workshop/domain"
+import { type PresenterToken, PresenterTokenId } from "@workshop/domain"
 import {
   Array,
   Clock,
@@ -26,57 +26,60 @@ import { AsyncResult } from "effect/reactivity"
 import { Command, Component, Subscription, UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
 
-export const EmbedKeysPageModel = Schema.Struct({
+export const PresenterTokensPageModel = Schema.Struct({
   maybeNewSecret: Schema.Option(Schema.String),
   maybeFailure: Schema.Option(ActionFailure),
   maybeNow: Schema.Option(Schema.Int)
 })
-export type EmbedKeysPageModel = typeof EmbedKeysPageModel.Type
+export type PresenterTokensPageModel = typeof PresenterTokensPageModel.Type
 
-export const EmbedKeysPageMessage = UiSchema.TaggedEnum({
+export const PresenterTokensPageMessage = UiSchema.TaggedEnum({
   ClickedCreate: {},
-  ClickedRevoke: { embedKeyId: EmbedKeyId },
+  ClickedRevoke: { presenterTokenId: PresenterTokenId },
   ClickedToggleTheme: {},
   TickedClock: { now: Schema.Int },
-  SucceededCreateEmbedKey: { secret: Schema.String },
-  FailedCreateEmbedKey: { failure: ActionFailure },
-  FailedRevokeEmbedKey: { failure: ActionFailure }
+  SucceededCreatePresenterToken: { secret: Schema.String },
+  FailedCreatePresenterToken: { failure: ActionFailure },
+  FailedRevokePresenterToken: { failure: ActionFailure }
 })
-export type EmbedKeysPageMessage = typeof EmbedKeysPageMessage.Type
+export type PresenterTokensPageMessage = typeof PresenterTokensPageMessage.Type
 
-export const EmbedKeysPageDef = Html.component({
-  name: "EmbedKeysPage",
-  model: EmbedKeysPageModel,
-  message: EmbedKeysPageMessage,
+export const PresenterTokensPageDef = Html.component({
+  name: "PresenterTokensPage",
+  model: PresenterTokensPageModel,
+  message: PresenterTokensPageMessage,
   queries: {
-    embedKeys: { query: GetEmbedKeys, args: () => ({}) },
+    presenterTokens: { query: GetPresenterTokens, args: () => ({}) },
     presentations: { query: GetPresentations, args: () => ({}) }
   }
 })
 
-export type EmbedKeysPageUpdate = Component.Update<
-  EmbedKeysPageModel,
-  EmbedKeysPageMessage,
+export type PresenterTokensPageUpdate = Component.Update<
+  PresenterTokensPageModel,
+  PresenterTokensPageMessage,
   never,
   {},
   {
-    readonly embedKeys: Component.QueryOne<typeof GetEmbedKeys>
+    readonly presenterTokens: Component.QueryOne<typeof GetPresenterTokens>
     readonly presentations: Component.QueryOne<typeof GetPresentations>
   }
 >
 
-const init = EmbedKeysPageDef.init(() => ({
+const init = PresenterTokensPageDef.init(() => ({
   maybeNewSecret: Option.none(),
   maybeFailure: Option.none(),
   maybeNow: Option.none()
 }))
 
-export class CreateEmbedKey
-  extends Command.Service<CreateEmbedKey>()("embed-keys/CreateEmbedKey", {
-    args: {},
-    success: EmbedKeysPageMessage,
-    invalidates: () => [GetEmbedKeys]
-  })
+export class CreatePresenterToken
+  extends Command.Service<CreatePresenterToken>()(
+    "presenter-tokens/CreatePresenterToken",
+    {
+      args: {},
+      success: PresenterTokensPageMessage,
+      invalidates: () => [GetPresenterTokens]
+    }
+  )
 {
   static readonly layer = this.toLayer(
     Effect.gen(function*() {
@@ -84,61 +87,68 @@ export class CreateEmbedKey
 
       return () =>
         client.facilitator
-          .createEmbedKey()
+          .createPresenterToken()
           .pipe(
             failingWithActionFailure,
             Effect.match({
               onSuccess: ({ secret }) =>
-                EmbedKeysPageMessage.SucceededCreateEmbedKey({ secret }),
+                PresenterTokensPageMessage.SucceededCreatePresenterToken({
+                  secret
+                }),
               onFailure: (failure) =>
-                EmbedKeysPageMessage.FailedCreateEmbedKey({ failure })
+                PresenterTokensPageMessage.FailedCreatePresenterToken({
+                  failure
+                })
             })
           )
     })
   )
 }
 
-export class RevokeEmbedKey
-  extends Command.Service<RevokeEmbedKey>()("embed-keys/RevokeEmbedKey", {
-    args: { embedKeyId: EmbedKeyId },
-    error: ActionFailure,
-    invalidates: () => [GetEmbedKeys]
-  })
+export class RevokePresenterToken
+  extends Command.Service<RevokePresenterToken>()(
+    "presenter-tokens/RevokePresenterToken",
+    {
+      args: { presenterTokenId: PresenterTokenId },
+      error: ActionFailure,
+      invalidates: () => [GetPresenterTokens]
+    }
+  )
 {
   static readonly layer = this.toLayer(
     Effect.gen(function*() {
       const { client } = yield* ApiClient
 
-      return ({ embedKeyId }) =>
+      return ({ presenterTokenId }) =>
         client.facilitator
-          .revokeEmbedKey({ params: { embedKeyId } })
+          .revokePresenterToken({ params: { presenterTokenId } })
           .pipe(
             failingWithActionFailure,
-            annotated({ "workshop.embed_key.id": embedKeyId })
+            annotated({ "workshop.presenter_token.id": presenterTokenId })
           )
     })
   )
 }
 
-const startedAction = ($: EmbedKeysPageUpdate) =>
+const startedAction = ($: PresenterTokensPageUpdate) =>
   $.evolve({ maybeFailure: Option.none() })
 
-const failedAction = ($: EmbedKeysPageUpdate, failure: ActionFailure) =>
+const failedAction = ($: PresenterTokensPageUpdate, failure: ActionFailure) =>
   $.evolve({ maybeFailure: Option.some(failure) })
 
-const update = EmbedKeysPageDef.update({
+const update = PresenterTokensPageDef.update({
   ClickedCreate: ($) =>
     startedAction($)
       .evolve({ maybeNewSecret: Option.none() })
-      .run(CreateEmbedKey.make({})),
+      .run(CreatePresenterToken.make({})),
 
-  ClickedRevoke: ($, { embedKeyId }) =>
+  ClickedRevoke: ($, { presenterTokenId }) =>
     startedAction($).run(
-      RevokeEmbedKey.make({ embedKeyId }).pipe(
+      RevokePresenterToken.make({ presenterTokenId }).pipe(
         Command.match({
           onSuccess: () => Component.noop,
           onFailure: (failure) =>
-            EmbedKeysPageMessage.FailedRevokeEmbedKey({ failure })
+            PresenterTokensPageMessage.FailedRevokePresenterToken({ failure })
         })
       )
     ),
@@ -147,34 +157,34 @@ const update = EmbedKeysPageDef.update({
 
   TickedClock: ($, { now }) => $.evolve({ maybeNow: Option.some(now) }),
 
-  SucceededCreateEmbedKey: ($, { secret }) =>
+  SucceededCreatePresenterToken: ($, { secret }) =>
     $.evolve({ maybeNewSecret: Option.some(secret) }),
 
-  FailedCreateEmbedKey: ($, { failure }) => failedAction($, failure),
+  FailedCreatePresenterToken: ($, { failure }) => failedAction($, failure),
 
-  FailedRevokeEmbedKey: ($, { failure }) => failedAction($, failure)
+  FailedRevokePresenterToken: ($, { failure }) => failedAction($, failure)
 })
 
 const CLOCK_INTERVAL = "30 seconds"
 
-const subscriptions = EmbedKeysPageDef.subscriptions(() => [
+const subscriptions = PresenterTokensPageDef.subscriptions(() => [
   Subscription.make(
     "clock",
     Stream.fromEffectSchedule(
       Clock.currentTimeMillis,
       Schedule.spaced(CLOCK_INTERVAL)
     ).pipe(
-      Stream.map((now) => EmbedKeysPageMessage.TickedClock({ now }))
+      Stream.map((now) => PresenterTokensPageMessage.TickedClock({ now }))
     )
   )
 ])
 
-type EmbedKeyStatus = "Active" | "Expired" | "Revoked"
+type PresenterTokenStatus = "Active" | "Expired" | "Revoked"
 
-const embedKeyStatus = (
-  key: EmbedKey,
+const presenterTokenStatus = (
+  key: PresenterToken,
   { now }: { readonly now: number }
-): EmbedKeyStatus => {
+): PresenterTokenStatus => {
   if (key.revokedAt !== null) {
     return "Revoked"
   } else if (now < key.expiresAt) {
@@ -190,56 +200,61 @@ const formatTime = (millis: number): string =>
     timeStyle: "short"
   })
 
-const keyRow = EmbedKeysPageDef.fragment((h, key: EmbedKey, { busy, now }: {
-  readonly now: number
-  readonly busy: boolean
-}) => {
-  const status = embedKeyStatus(key, { now })
+const keyRow = PresenterTokensPageDef.fragment(
+  (h, key: PresenterToken, { busy, now }: {
+    readonly now: number
+    readonly busy: boolean
+  }) => {
+    const status = presenterTokenStatus(key, { now })
 
-  return h.tr
-    .key(String(key.id))
-    .class("border-b border-border last:border-b-0")
-    .children(
-      h.td
-        .class("py-3 pr-3 pl-4")
-        .children(
-          h.span
-            .class(
-              "inline-flex h-[22px] items-center gap-1.5 rounded-sm px-2 font-mono text-[11px]",
-              status === "Active"
-                ? "bg-brand/15 text-brand"
-                : "bg-muted text-subtle-foreground"
-            )
-            .children(h.span.class("size-1.5 rounded-full bg-current"), status)
-        ),
-      h.td
-        .class("py-3 pr-3 font-mono text-xs text-muted-foreground")
-        .children(`#${key.id}`),
-      h.td
-        .class("py-3 pr-3 text-muted-foreground")
-        .children(formatTime(key.createdAt)),
-      h.td
-        .class("py-3 pr-3 text-muted-foreground")
-        .children(formatTime(key.expiresAt)),
-      h.td
-        .class("w-px py-3 pr-3 text-right whitespace-nowrap")
-        .children(
-          status === "Active" &&
-            actionButton(h, {
-              variant: "danger",
-              size: "sm",
-              disabled: busy,
-              onPress: EmbedKeysPageMessage.ClickedRevoke({
-                embedKeyId: key.id
-              })
-            }).children("Revoke")
-        )
-    )
-})
+    return h.tr
+      .key(String(key.id))
+      .class("border-b border-border last:border-b-0")
+      .children(
+        h.td
+          .class("py-3 pr-3 pl-4")
+          .children(
+            h.span
+              .class(
+                "inline-flex h-[22px] items-center gap-1.5 rounded-sm px-2 font-mono text-[11px]",
+                status === "Active"
+                  ? "bg-brand/15 text-brand"
+                  : "bg-muted text-subtle-foreground"
+              )
+              .children(
+                h.span.class("size-1.5 rounded-full bg-current"),
+                status
+              )
+          ),
+        h.td
+          .class("py-3 pr-3 font-mono text-xs text-muted-foreground")
+          .children(`#${key.id}`),
+        h.td
+          .class("py-3 pr-3 text-muted-foreground")
+          .children(formatTime(key.createdAt)),
+        h.td
+          .class("py-3 pr-3 text-muted-foreground")
+          .children(formatTime(key.expiresAt)),
+        h.td
+          .class("w-px py-3 pr-3 text-right whitespace-nowrap")
+          .children(
+            status === "Active" &&
+              actionButton(h, {
+                variant: "danger",
+                size: "sm",
+                disabled: busy,
+                onPress: PresenterTokensPageMessage.ClickedRevoke({
+                  presenterTokenId: key.id
+                })
+              }).children("Revoke")
+          )
+      )
+  }
+)
 
-const keysTable = EmbedKeysPageDef.fragment((
+const keysTable = PresenterTokensPageDef.fragment((
   h,
-  keys: ReadonlyArray<EmbedKey>,
+  keys: ReadonlyArray<PresenterToken>,
   context: {
     readonly now: number
     readonly busy: boolean
@@ -288,23 +303,26 @@ const keysTable = EmbedKeysPageDef.fragment((
     )
 )
 
-const intro = EmbedKeysPageDef.fragment((h) =>
+const intro = PresenterTokensPageDef.fragment((h) =>
   h.div.children(
     h.p
       .class("eyebrow mb-2")
       .children("slidev"),
     h.h1
       .class("text-[26px] leading-tight font-semibold tracking-tight")
-      .children("Embed Keys"),
+      .children("Presenter Tokens"),
     h.p
       .class("mt-2 max-w-2xl text-muted-foreground")
       .children(
-        "An Embed Key lets your Slidev deck make a Poll active when you reach its slide, and show the join QR code. Paste it once on the deck's setup slide, in the browser you present from. It expires after 24 hours."
+        "A Presenter Token lets your Slidev deck make a Poll active when you reach its slide, and show the join QR code. Paste it once on the deck's setup slide, in the browser you present from. It expires after 24 hours."
       )
   )
 )
 
-const failureAlert = EmbedKeysPageDef.fragment((h, failure: ActionFailure) =>
+const failureAlert = PresenterTokensPageDef.fragment((
+  h,
+  failure: ActionFailure
+) =>
   h.div
     .class(
       "flex items-start gap-2.5 rounded-md border border-destructive/35 bg-destructive/10 px-3 py-2.5 text-muted-foreground"
@@ -316,7 +334,7 @@ const failureAlert = EmbedKeysPageDef.fragment((h, failure: ActionFailure) =>
     )
 )
 
-const newSecret = EmbedKeysPageDef.fragment((h, secret: string) =>
+const newSecret = PresenterTokensPageDef.fragment((h, secret: string) =>
   h.div
     .class(
       "flex flex-col gap-2 rounded-lg border border-brand/40 bg-brand/10 p-4"
@@ -327,7 +345,7 @@ const newSecret = EmbedKeysPageDef.fragment((h, secret: string) =>
         .children("Copy this key now. It won't be shown again."),
       textField(h, {
         key: "newSecret",
-        label: "New Embed Key",
+        label: "New Presenter Token",
         hiddenLabel: true,
         value: secret,
         element: h.input.class("font-mono")
@@ -335,10 +353,11 @@ const newSecret = EmbedKeysPageDef.fragment((h, secret: string) =>
     )
 )
 
-const view = EmbedKeysPageDef.view((h, model) => {
-  const busy = h.isRunning(CreateEmbedKey) || h.isRunning(RevokeEmbedKey)
+const view = PresenterTokensPageDef.view((h, model) => {
+  const busy = h.isRunning(CreatePresenterToken) ||
+    h.isRunning(RevokePresenterToken)
 
-  const keys = matchLoadable(h.queries.embedKeys, {
+  const keys = matchLoadable(h.queries.presenterTokens, {
     onLoading: () =>
       h.p
         .class("text-subtle-foreground")
@@ -355,7 +374,7 @@ const view = EmbedKeysPageDef.view((h, model) => {
             .class(
               "rounded-lg border border-dashed border-border-strong px-6 py-10 text-center text-muted-foreground"
             )
-            .children("No Embed Keys yet."),
+            .children("No Presenter Tokens yet."),
         onNonEmpty: (keys) =>
           Option.match(model.maybeNow, {
             onNone: () =>
@@ -368,21 +387,21 @@ const view = EmbedKeysPageDef.view((h, model) => {
   })
 
   return appShell(h, {
-    section: "embedKeys",
+    section: "presenterTokens",
     maybePresentations: AsyncResult.value(h.queries.presentations),
     maybeCurrentPresentationId: Option.none(),
-    crumbs: ["Embed Keys"],
-    onToggleTheme: EmbedKeysPageMessage.ClickedToggleTheme(),
+    crumbs: ["Presenter Tokens"],
+    onToggleTheme: PresenterTokensPageMessage.ClickedToggleTheme(),
     actions: [
       actionButton(h, {
         variant: "primary",
         disabled: busy,
-        onPress: EmbedKeysPageMessage.ClickedCreate()
+        onPress: PresenterTokensPageMessage.ClickedCreate()
       })
-        .children(icon(h, "plus").class("size-3.5"), "Create Embed Key")
+        .children(icon(h, "plus").class("size-3.5"), "Create Presenter Token")
     ],
     children: [
-      staleBanner(h, refreshFailure(h.queries.embedKeys)),
+      staleBanner(h, refreshFailure(h.queries.presenterTokens)),
       h.main
         .class("hero-glow min-h-0 flex-1 overflow-auto px-7 pt-6 pb-10")
         .children(
@@ -409,20 +428,20 @@ const view = EmbedKeysPageDef.view((h, model) => {
   })
 })
 
-export const EmbedKeysPageNoDeps = EmbedKeysPageDef.make({
+export const PresenterTokensPageNoDeps = PresenterTokensPageDef.make({
   init,
   update,
   subscriptions,
   view
 })
 
-export const EmbedKeysPage = EmbedKeysPageNoDeps.pipe(
+export const PresenterTokensPage = PresenterTokensPageNoDeps.pipe(
   Component.provide(
     Layer.mergeAll(
-      GetEmbedKeys.layer,
+      GetPresenterTokens.layer,
       GetPresentations.layer,
-      CreateEmbedKey.layer,
-      RevokeEmbedKey.layer,
+      CreatePresenterToken.layer,
+      RevokePresenterToken.layer,
       ToggleTheme.layer
     ).pipe(Layer.provide(ApiClient.layer))
   )

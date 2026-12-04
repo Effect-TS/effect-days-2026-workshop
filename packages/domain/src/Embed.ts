@@ -1,37 +1,39 @@
 import { Schema } from "effect"
 import { HttpApiError, HttpApiMiddleware } from "effect/http-api"
 
-export const EmbedKeyId = Schema.Int.pipe(Schema.brand("EmbedKeyId"))
-export type EmbedKeyId = typeof EmbedKeyId.Type
+export const PresenterTokenId = Schema.Int.pipe(
+  Schema.brand("PresenterTokenId")
+)
+export type PresenterTokenId = typeof PresenterTokenId.Type
 
-export const EmbedKey = Schema.Struct({
-  id: EmbedKeyId,
+export const PresenterToken = Schema.Struct({
+  id: PresenterTokenId,
   createdAt: Schema.Int,
   expiresAt: Schema.Int,
   revokedAt: Schema.NullOr(Schema.Int)
 })
-export type EmbedKey = typeof EmbedKey.Type
+export type PresenterToken = typeof PresenterToken.Type
 
-export const CreatedEmbedKey = Schema.Struct({
-  embedKey: EmbedKey,
+export const CreatedPresenterToken = Schema.Struct({
+  presenterToken: PresenterToken,
   secret: Schema.String
 })
-export type CreatedEmbedKey = typeof CreatedEmbedKey.Type
+export type CreatedPresenterToken = typeof CreatedPresenterToken.Type
 
-export class EmbedKeyNotFound extends Schema.TaggedError<
-  EmbedKeyNotFound,
+export class PresenterTokenNotFound extends Schema.TaggedError<
+  PresenterTokenNotFound,
   { readonly brand: unique symbol }
 >()(
-  "EmbedKeyNotFound",
+  "PresenterTokenNotFound",
   { message: Schema.String },
   { httpApiStatus: 404 }
 ) {}
 
 export const EMBED_API_PREFIX = "/api/embed"
 
-export class EmbedKeyAuthorization
-  extends HttpApiMiddleware.Service<EmbedKeyAuthorization>()(
-    "workshop/EmbedKeyAuthorization",
+export class PresenterTokenAuthorization
+  extends HttpApiMiddleware.Service<PresenterTokenAuthorization>()(
+    "workshop/PresenterTokenAuthorization",
     { error: HttpApiError.Unauthorized }
   )
 {}

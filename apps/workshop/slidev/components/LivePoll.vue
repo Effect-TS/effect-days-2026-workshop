@@ -28,12 +28,12 @@ import {
   activatePoll,
   appOrigin,
   closePoll,
-  embedKey,
   loadError,
   loadPresentations,
   pollStreamUrl,
   presentationId,
   presentations,
+  presenterToken,
   setPollStatus
 } from "./workshopDeck"
 
@@ -72,8 +72,8 @@ const pollId = computed(
 )
 const notice = computed(() => {
   if (appOrigin === null) return "Set workshopApp in the deck's headmatter."
-  if (embedKey.value === null) {
-    return "No Embed Key yet. Enter it on the setup slide."
+  if (presenterToken.value === null) {
+    return "No Presenter Token yet. Enter it on the setup slide."
   }
   if (loadError.value !== null) return loadError.value
   if (presentationId.value === null) {

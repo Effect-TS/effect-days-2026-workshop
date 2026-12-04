@@ -3,21 +3,21 @@ import {
   CurrentFacilitator,
   CurrentParticipant,
   EMBED_API_PREFIX,
-  EmbedKeyAuthorization,
   type Facilitator,
   FacilitatorAuthorization,
   LIVE_POLLS_PREFIX,
-  ParticipantAuthorization
+  ParticipantAuthorization,
+  PresenterTokenAuthorization
 } from "@workshop/domain"
 import { Effect, Layer, Option, Result } from "effect"
 import { Digest } from "effect/crypto"
 import { HttpMiddleware, HttpRouter, HttpServerRequest } from "effect/http"
 import { HttpApiBuilder, HttpApiError } from "effect/http-api"
 import * as Auth from "./Auth.ts"
-import { EmbedKeys } from "./EmbedKeys.ts"
 import { FacilitatorIdentity } from "./FacilitatorIdentity.ts"
 import { LiveStreams } from "./LiveStreams.ts"
 import { ParticipantIdentity } from "./ParticipantIdentity.ts"
+import { PresenterTokens } from "./PresenterTokens.ts"
 import * as Telemetry from "./Telemetry.ts"
 import { WorkshopRoom } from "./WorkshopRoom.ts"
 
@@ -26,7 +26,7 @@ const FacilitatorApiLayer = HttpApiBuilder.group(
   "facilitator",
   Effect.fnUntraced(function*(handlers) {
     const room = yield* WorkshopRoom
-    const embedKeys = yield* EmbedKeys
+    const presenterTokens = yield* PresenterTokens
 
     return handlers.handleAll({
       listPresentations: () => room.listPresentations,
@@ -73,9 +73,10 @@ const FacilitatorApiLayer = HttpApiBuilder.group(
       listParticipants: () => room.listParticipants,
       removeParticipant: ({ params }) =>
         room.removeParticipant(params.participantId),
-      listEmbedKeys: () => embedKeys.list,
-      createEmbedKey: () => embedKeys.create,
-      revokeEmbedKey: ({ params }) => embedKeys.revoke(params.embedKeyId)
+      listPresenterTokens: () => presenterTokens.list,
+      createPresenterToken: () => presenterTokens.create,
+      revokePresenterToken: ({ params }) =>
+        presenterTokens.revoke(params.presenterTokenId)
     })
   })
 )
@@ -152,10 +153,10 @@ const LiveApiLayer = HttpApiBuilder.group(
   })
 )
 
-const EmbedKeyAuthorizationLayer = Layer.effect(
-  EmbedKeyAuthorization,
+const PresenterTokenAuthorizationLayer = Layer.effect(
+  PresenterTokenAuthorization,
   Effect.gen(function*() {
-    const embedKeys = yield* EmbedKeys
+    const presenterTokens = yield* PresenterTokens
     const verify = (request: HttpServerRequest.HttpServerRequest) => {
       const authorization = request.headers.authorization
       if (authorization === undefined || authorization.length === 0) {
@@ -166,15 +167,16 @@ const EmbedKeyAuthorizationLayer = Layer.effect(
 
       return match === null
         ? Effect.succeed(Result.fail<Auth.AuthReason>("malformed"))
-        : embedKeys.verify(match[1]!)
+        : presenterTokens.verify(match[1]!)
     }
 
-    return EmbedKeyAuthorization.of((httpEffect) =>
+    return PresenterTokenAuthorization.of((httpEffect) =>
       Effect.flatMap(
-        authorize("embedKey", verify, (embedKeyId) =>
-          Effect.succeed({ [Telemetry.Attr.embedKeyId]: embedKeyId })),
-        ({ asActor }) =>
-          asActor(httpEffect)
+        authorize("presenterToken", verify, (presenterTokenId) =>
+          Effect.succeed({
+            [Telemetry.Attr.presenterTokenId]: presenterTokenId
+          })),
+        ({ asActor }) => asActor(httpEffect)
       )
     )
   })
@@ -270,7 +272,7 @@ export const ApiLayer = Layer.mergeAll(HttpApiBuilder.layer(Api), DeckCorsLayer)
     Layer.provide([
       FacilitatorAuthorizationLayer,
       ParticipantAuthorizationLayer,
-      EmbedKeyAuthorizationLayer
+      PresenterTokenAuthorizationLayer
     ]),
     Layer.provide(Digest.layerWebCrypto)
   )
@@ -303,5 +305,5 @@ const signedOut = () =>
 const actorOf: Record<Auth.AuthGate, Telemetry.Actor> = {
   participant: "participant",
   facilitator: "facilitator",
-  embedKey: "embed"
+  presenterToken: "embed"
 }

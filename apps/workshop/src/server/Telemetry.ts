@@ -1,4 +1,4 @@
-// Never record the Join Code, cookie values, Embed Key secrets, the Access
+// Never record the Join Code, cookie values, Presenter Token secrets, the Access
 // JWT, Facilitator emails (only `Auth.facilitatorId`), Word Cloud entry text
 // (only its length) or response bodies.
 import { Context, Effect, Metric, Option, References, Tracer } from "effect"
@@ -15,7 +15,7 @@ export const Attr = {
   actor: "workshop.actor",
   participantId: "workshop.participant.id",
   facilitatorId: "workshop.facilitator.id",
-  embedKeyId: "workshop.embed_key.id",
+  presenterTokenId: "workshop.presenter_token.id",
   responseKind: "workshop.response.kind",
   responseReplaced: "workshop.response.replaced",
   entryLength: "workshop.entry.length",

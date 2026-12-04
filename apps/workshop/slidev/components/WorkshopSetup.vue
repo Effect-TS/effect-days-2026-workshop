@@ -9,13 +9,13 @@ import { shouldActivatePoll } from "./livePollActivation"
 import {
   appOrigin,
   choosePresentation,
-  embedKey,
-  forgetKey,
+  forgetToken,
   loadError,
   loadPresentations,
   presentationId,
   presentations,
-  saveKey
+  presenterToken,
+  saveToken
 } from "./workshopDeck"
 
 const { $renderContext } = useSlideContext()
@@ -35,7 +35,7 @@ const chosen = computed(() =>
 function submitKey() {
   const key = draft.value.trim()
   if (key === "") return
-  saveKey(key)
+  saveToken(key)
   draft.value = ""
 }
 
@@ -51,9 +51,9 @@ onMounted(() => {
     </p>
     <template v-else-if="live">
       <section>
-        <h3>Embed Key</h3>
+        <h3>Presenter Token</h3>
         <form
-          v-if="embedKey === null"
+          v-if="presenterToken === null"
           class="setup-row"
           @submit.prevent="submitKey"
         >
@@ -61,19 +61,19 @@ onMounted(() => {
             v-model="draft"
             type="password"
             autocomplete="off"
-            placeholder="ek_…"
-            aria-label="Embed Key"
+            placeholder="pt_…"
+            aria-label="Presenter Token"
           />
           <button type="submit">Save</button>
         </form>
         <div v-else class="setup-row">
           <span>Saved for {{ appOrigin }}</span>
-          <button type="button" @click="forgetKey">Change</button>
+          <button type="button" @click="forgetToken">Change</button>
         </div>
         <p v-if="loadError !== null" class="setup-error">{{ loadError }}</p>
       </section>
 
-      <section v-if="embedKey !== null && presentations !== null">
+      <section v-if="presenterToken !== null && presentations !== null">
         <h3>Presentation</h3>
         <p v-if="presentations.length === 0">
           No Presentations yet. Create one on the Dashboard.

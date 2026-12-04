@@ -14,7 +14,7 @@ export const presentationPath = (presentationId: PresentationId) =>
 
 export const PARTICIPANTS_PATH = `${DASHBOARD_PATH}/participants`
 
-export const EMBED_KEYS_PATH = `${DASHBOARD_PATH}/embed-keys`
+export const PRESENTER_TOKENS_PATH = `${DASHBOARD_PATH}/presenter-tokens`
 
 export const presentPath = (presentationId: PresentationId) =>
   `${DASHBOARD_PATH}/presentations/${presentationId}/present`

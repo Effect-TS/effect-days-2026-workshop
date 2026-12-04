@@ -7,7 +7,7 @@ import { actionButton } from "./actionButton.ts"
 import { icon } from "./icon.ts"
 import { button } from "./styles.ts"
 
-export type ShellSection = "presentations" | "participants" | "embedKeys"
+export type ShellSection = "presentations" | "participants" | "presenterTokens"
 
 export const appShell = <
   M,
@@ -164,10 +164,10 @@ export const appShell = <
                 active: options.section === "participants"
               }),
               navLink({
-                href: AppRoute.EmbedKeys.href(),
+                href: AppRoute.PresenterTokens.href(),
                 iconName: "key",
-                text: "Embed Keys",
-                active: options.section === "embedKeys"
+                text: "Presenter Tokens",
+                active: options.section === "presenterTokens"
               })
             ),
           h.div

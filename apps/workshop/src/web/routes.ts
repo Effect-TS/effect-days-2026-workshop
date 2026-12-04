@@ -28,7 +28,7 @@ export const AppRoute = Route.union(
       }
     }),
     Participants: Route.make("/dashboard/participants"),
-    EmbedKeys: Route.make("/dashboard/embed-keys"),
+    PresenterTokens: Route.make("/dashboard/presenter-tokens"),
     Results: Route.make("/dashboard/polls/:pollId/results", {
       params: { pollId: PollId }
     }),

@@ -1,6 +1,4 @@
 import {
-  type EmbedKey,
-  EmbedKeyId,
   ParticipantId,
   type ParticipantSnapshot,
   type ParticipantSummary,
@@ -10,6 +8,8 @@ import {
   type Presentation,
   PresentationId,
   type PresenterSnapshot,
+  type PresenterToken,
+  PresenterTokenId,
   type ResultsSnapshot
 } from "@workshop/domain"
 
@@ -128,15 +128,15 @@ export const participantB: ParticipantSummary = {
 
 export const now = 1_120_000
 
-export const activeKey: EmbedKey = {
-  id: EmbedKeyId.make(7),
+export const activeKey: PresenterToken = {
+  id: PresenterTokenId.make(7),
   createdAt: now - 60_000,
   expiresAt: now + 24 * 60 * 60_000,
   revokedAt: null
 }
 
-export const revokedKey: EmbedKey = {
-  id: EmbedKeyId.make(6),
+export const revokedKey: PresenterToken = {
+  id: PresenterTokenId.make(6),
   createdAt: now - 120_000,
   expiresAt: now + 24 * 60 * 60_000,
   revokedAt: now - 30_000

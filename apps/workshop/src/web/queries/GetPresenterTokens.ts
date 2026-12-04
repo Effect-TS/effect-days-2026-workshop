@@ -1,13 +1,13 @@
 import { LoadError, toLoadError } from "#domain"
 import { ApiClient } from "#services"
-import { EmbedKey } from "@workshop/domain"
+import { PresenterToken } from "@workshop/domain"
 import { Effect, Schema } from "effect"
 import { Query } from "effect/ui"
 
-export class GetEmbedKeys
-  extends Query.Service<GetEmbedKeys>()("workshop/GetEmbedKeys", {
+export class GetPresenterTokens
+  extends Query.Service<GetPresenterTokens>()("workshop/GetPresenterTokens", {
     args: {},
-    success: Schema.Array(EmbedKey),
+    success: Schema.Array(PresenterToken),
     error: LoadError,
     staleTime: "10 seconds"
   })
@@ -18,8 +18,8 @@ export class GetEmbedKeys
 
       return () =>
         queryClient.facilitator
-          .listEmbedKeys()
-          .pipe(Effect.mapError(toLoadError("the Embed Keys")))
+          .listPresenterTokens()
+          .pipe(Effect.mapError(toLoadError("the Presenter Tokens")))
     })
   )
 }

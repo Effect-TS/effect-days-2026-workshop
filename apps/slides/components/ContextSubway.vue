@@ -1,8 +1,8 @@
 <script setup lang="ts">
-// Solution 2: routed context. AGENTS.md as a transit map: a short hub file whose lines
-// lead to the guide or source for each area of the repo (the routes are the ones this
-// repo's AGENTS.md names). Each click opens one line and a train rides it to the end,
-// so the agent loads one stop, not the whole map.
+// Solution 2: progressive disclosure. AGENTS.md as a transit map: a short hub file whose
+// lines lead, stop by stop, to the guide or source for each area of the repo (the routes
+// and stops are the ones this repo's AGENTS.md names). Each click opens one line and a
+// train rides it to the end, so the agent loads one route, not the whole map.
 import { useSlideContext } from "@slidev/client"
 
 const props = defineProps<{ step: number }>()
@@ -11,7 +11,7 @@ const live = ["slide", "presenter"].includes($renderContext.value) &&
   !$nav.value.isPrintMode &&
   !new URLSearchParams(location.search).has("print")
 
-const HUB = { x: 120, y: 160 }
+const HUB = { x: 120, y: 180 }
 
 interface Line {
   readonly name: string
@@ -26,47 +26,62 @@ const lines: ReadonlyArray<Line> = [
     name: "Effect code",
     color: "#34d399",
     points: [
-      [120, 160],
-      [230, 50],
-      [1080, 50]
+      [120, 180],
+      [260, 40],
+      [1080, 40]
     ],
     stops: [
-      { at: [420, 50], label: ".repos/effect/LLMS.md" },
-      { at: [700, 50], label: "packages/effect" },
-      { at: [960, 50], label: "ai-docs/" }
+      { at: [420, 40], label: ".repos/effect/LLMS.md" },
+      { at: [700, 40], label: "packages/*" },
+      { at: [960, 40], label: "ai-docs/" }
+    ]
+  },
+  {
+    name: "Web app",
+    color: "#a78bfa",
+    points: [
+      [120, 180],
+      [190, 110],
+      [1080, 110]
+    ],
+    stops: [
+      { at: [420, 110], label: "90_ui/index.md" },
+      { at: [700, 110], label: "01_basics · 02_composition" },
+      { at: [960, 110], label: "one chapter" }
     ]
   },
   {
     name: "Infrastructure",
     color: "#60a5fa",
     points: [
-      [120, 160],
-      [1080, 160]
+      [120, 180],
+      [1080, 180]
     ],
     stops: [
-      { at: [420, 160], label: "alchemy.run.ts" },
-      { at: [700, 160], label: ".repos/alchemy-effect" },
-      { at: [960, 160], label: "examples/" }
+      { at: [420, 180], label: "alchemy.run.ts" },
+      { at: [700, 180], label: ".repos/alchemy-effect" },
+      { at: [960, 180], label: "examples/" }
     ]
   },
   {
-    name: "Telemetry",
+    name: "Running app",
     color: "#fbbf24",
     points: [
-      [120, 160],
-      [230, 270],
-      [860, 270]
+      [120, 180],
+      [200, 260],
+      [860, 260]
     ],
     stops: [
-      { at: [420, 270], label: "docs/agents/telemetry.md" },
-      { at: [740, 270], label: "gcx · motel :27686" }
+      { at: [420, 260], label: "docs/agents/telemetry.md" },
+      { at: [630, 260], label: "gcx · motel" },
+      { at: [810, 260], label: "effect-ui MCP" }
     ]
   },
   {
     name: "Before handing back",
     color: "#f472b6",
     points: [
-      [120, 160],
+      [120, 180],
       [120, 340],
       [700, 340]
     ],
@@ -143,7 +158,7 @@ const riding = (i: number) => live && props.step === i + 1
           text-anchor="middle"
           class="cs-hub-sub"
         >
-          37 lines
+          58 lines
         </text>
       </g>
     </svg>
@@ -241,7 +256,7 @@ const riding = (i: number) => live && props.step === i + 1
 .cs-legend {
   position: absolute;
   right: 0;
-  top: 220px;
+  top: 200px;
   display: flex;
   flex-direction: column;
   gap: 10px;

@@ -352,7 +352,7 @@ body {
   color: #374151;
 }
 
-.embed-keys {
+.presenter-tokens {
   list-style: none;
   padding: 0;
   margin: 0;
@@ -361,18 +361,18 @@ body {
   gap: 0.6rem;
 }
 
-.embed-key {
+.presenter-token {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 0.75rem;
 }
 
-.embed-key-secret {
+.presenter-token-secret {
   margin-top: 1rem;
 }
 
-.embed-key-secret .secret {
+.presenter-token-secret .secret {
   width: 100%;
   font-family: ui-monospace, monospace;
 }
