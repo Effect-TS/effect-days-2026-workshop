@@ -4,7 +4,7 @@ import { Effect, Option, Stream } from "effect"
 import { Query } from "effect/ui"
 
 export class LiveParticipant
-  extends Query.StreamService<LiveParticipant>()("workshop/LiveParticipant", {
+  extends Query.StreamService<LiveParticipant>()("web.LiveParticipant", {
     args: {},
     success: ParticipantView,
     error: LoadError

@@ -128,6 +128,9 @@ function relayOtlp(request: HttpServerRequest.HttpServerRequest) {
     }
     return yield* Alchemy.Telemetry.relay()
   }).pipe(
+    // Forwarding telemetry must not make more of it: each batch would
+    // otherwise export its own `POST` trace.
+    Effect.withTracerEnabled(false),
     Effect.provideServiceEffect(
       ConfigProvider.ConfigProvider,
       Cloudflare.WorkerConfigProvider()

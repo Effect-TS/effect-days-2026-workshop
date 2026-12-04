@@ -53,7 +53,7 @@ const ParticipantPageTest = (
 const yes = HtmlLocator.role("button", { name: "Yes" })
 
 it.layer(
-  Router.memory({ routes: AppRoute, url: "/join" }).pipe(
+  Router.memory({ routes: AppRoute, url: "/poll" }).pipe(
     Layer.provideMerge(TestHost.layer())
   ),
   {
@@ -67,12 +67,15 @@ it.layer(
       >()
       const play = yield* HtmlPlay.make(
         ParticipantPageTest({ snapshot: participantSnapshot(), answered }),
-        { route: AppRoute.Join() }
+        { route: AppRoute.Poll() }
       )
       yield* play.expect(Locator.text("Tap an option to answer.")).toExist()
 
       yield* play.click(yes)
-      yield* play.expect(Locator.text("Your answer: Yes")).toExist()
+      yield* play.expect(HtmlLocator.role("button", { name: "Change answer" }))
+        .toExist()
+      yield* play.expect(Locator.text("Your answer", { exact: true }))
+        .toExist()
 
       yield* Deferred.succeed(answered, Option.none())
       yield* play.expect(Locator.text(refused.message)).toExist()

@@ -50,6 +50,11 @@ so they must scan the new QR code to join again; their Responses stay. Changing 
 
 The Worker reloads when server code changes. After changing frontend code, stop and run `pnpm dev` again.
 
+The Durable Object starts empty. With `pnpm dev` running, `pnpm seed` (in another terminal) adds a Presentation of
+multiple choice and Word Cloud Polls, two with hidden results and two unanswered, plus 47 made-up Participants who
+answer the rest. It prints links to the Dashboard, the presenter screen and the join page. Running it again replaces
+the seeded Presentation. Set `WORKSHOP_URL` to seed an app on another address.
+
 ## Deploy to Cloudflare
 
 Production (`--stage prod`) stores Alchemy state on Cloudflare (`Cloudflare.state()`), loads secrets from Infisical

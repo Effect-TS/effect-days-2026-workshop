@@ -6,7 +6,7 @@ import { Command } from "effect/ui"
 const STORAGE_KEY = "workshop.theme"
 
 export class ToggleTheme extends Command.Service<ToggleTheme>()(
-  "theme/ToggleTheme",
+  "web.ToggleTheme",
   { args: {}, success: Theme }
 ) {
   static readonly layer = this.toLayer(() =>

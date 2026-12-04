@@ -9,6 +9,7 @@
   "references": [{ "path": "../../packages/domain" }],
   "include": [
     "src/server",
+    "scripts",
     "test",
     "alchemy.run.ts",
     "vitest.config.ts",

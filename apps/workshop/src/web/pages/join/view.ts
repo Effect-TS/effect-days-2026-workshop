@@ -1,20 +1,21 @@
-import {
-  cardButton,
-  matchLoadable,
-  refreshFailure,
-  resultsView,
-  staleText
-} from "#components"
+import { matchLoadable, refreshFailure, staleText } from "#components"
 import { actionFailureText, ParticipantView } from "#domain"
 import {
   MAX_ENTRY_LENGTH,
   type ParticipantPoll,
-  type ParticipantSnapshot,
-  type ResultsSnapshot
+  type ParticipantSnapshot
 } from "@workshop/domain"
 import { Array, Option } from "effect"
 import { AsyncResult } from "effect/reactivity"
-import { Field, Form, Input, type InputElement, Toggle } from "effect/ui/kit"
+import {
+  Button,
+  Field,
+  Form,
+  Input,
+  type InputElement,
+  Toggle
+} from "effect/ui/kit"
+import { cardClass, noteClass, questionClass } from "./card.ts"
 import {
   JoinAttempt,
   joinedSnapshot,
@@ -22,11 +23,17 @@ import {
   ParticipantPageMessage,
   type ParticipantPageModel
 } from "./definition.ts"
+import { resultsCard } from "./results.ts"
 
 const INVALID_LINK =
   "This link isn't valid. Scan the QR code on the screen again."
 const SIGNED_OUT =
   "The Join Code has changed. Scan the QR code on the screen again."
+
+const errorClass =
+  "mb-3 rounded-xl border border-destructive/35 bg-destructive/10 px-3.5 py-3 text-[14px] text-destructive"
+const buttonBase =
+  "w-full cursor-pointer rounded-xl border p-[13px] text-[15px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-default disabled:opacity-45"
 
 const showsResults = (
   { poll, snapshot }: {
@@ -38,9 +45,13 @@ const showsResults = (
   snapshot.response?.pollId === poll.id &&
   !Option.contains(model.maybeEditing, poll.id)
 
+const optionKey = (index: number): string => String.fromCharCode(65 + index)
+
 const choiceToggle = ParticipantPageDef.fragment((
   h,
-  { onPress, pressed }: {
+  { index, label, onPress, pressed }: {
+    readonly index: number
+    readonly label: string
     readonly pressed: boolean
     readonly onPress: ParticipantPageMessage
   }
@@ -48,10 +59,41 @@ const choiceToggle = ParticipantPageDef.fragment((
   Toggle(h, {
     props: { pressed },
     onToggle: () => onPress
-  }).class("answer-option")
+  })
+    .class(
+      "group flex w-full cursor-pointer items-center gap-3 rounded-xl border border-border-strong bg-transparent px-3.5 py-[13px] text-left text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring data-pressed:border-brand data-pressed:bg-brand/10"
+    )
+    .children(
+      h.span
+        .attr("aria-hidden", "true")
+        .class(
+          "grid size-[26px] shrink-0 place-items-center rounded-[7px] border border-border-strong font-mono text-[12px] text-muted-foreground transition-colors group-data-pressed:border-brand group-data-pressed:bg-brand group-data-pressed:font-bold group-data-pressed:text-zinc-900"
+        )
+        .children(optionKey(index)),
+      h.span
+        .class("min-w-0 flex-1 text-[15.5px] font-medium")
+        .children(label),
+      h.span
+        .attr("aria-hidden", "true")
+        .class(
+          "grid size-5 shrink-0 place-items-center rounded-full border-2 border-border-strong transition-colors group-data-pressed:border-brand group-data-pressed:bg-brand"
+        )
+        .children(
+          h.span.class(
+            "hidden size-2 rounded-full bg-background group-data-pressed:block"
+          )
+        )
+    )
 )
 
-const cardTextField = ParticipantPageDef.fragment((h, options: {
+const primaryButton = ParticipantPageDef.fragment((h) =>
+  Button(h, { props: { type: "submit" } }).class(
+    buttonBase,
+    "border-foreground bg-foreground text-background hover:opacity-90"
+  )
+)
+
+const entryField = ParticipantPageDef.fragment((h, options: {
   readonly key: string
   readonly label: string
   readonly value: string
@@ -62,35 +104,33 @@ const cardTextField = ParticipantPageDef.fragment((h, options: {
     key: options.key,
     view: (field) =>
       field.root(h.div.class("contents")).children(
-        field.label(h.label.class("visually-hidden")).children(options.label),
+        field.label(h.label.class("sr-only")).children(options.label),
         Input(h, {
           element: field.control(options.element),
           props: { value: options.value },
           onUpdate: ({ value }) => options.onUpdate(value)
-        }).attr("type", "text")
+        })
+          .attr("type", "text")
+          .class(
+            "w-full rounded-xl border border-border-strong bg-transparent p-3.5 text-[17px] text-foreground transition-colors placeholder:text-subtle-foreground focus:border-brand focus:ring-3 focus:ring-brand/22 focus:outline-none"
+          )
       )
   })
 )
 
-const invalidLink = ParticipantPageDef.fragment((h, notice: string) =>
+const messageCard = ParticipantPageDef.fragment((
+  h,
+  { heading, text }: { readonly heading: string; readonly text: string }
+) =>
   h.div
-    .class("card")
+    .class(cardClass)
     .children(
-      h.h2("Can't join"),
+      h.h2
+        .class(questionClass)
+        .children(heading),
       h.p
-        .class("notice")
-        .children(notice)
-    )
-)
-
-const waiting = ParticipantPageDef.fragment((h) =>
-  h.div
-    .class("card waiting")
-    .children(
-      h.h2("You're in"),
-      h.p
-        .class("notice")
-        .children("Waiting for the next Poll. Keep this page open.")
+        .class("text-[15px] text-muted-foreground")
+        .children(text)
     )
 )
 
@@ -102,37 +142,34 @@ const optionsForm = ParticipantPageDef.fragment((h, { poll, snapshot }: {
     Option.filter((response) => response.pollId === poll.id),
     Option.flatMapNullishOr((response) => response.optionId)
   )
-  const maybeChosenLabel = Option.flatMap(
-    maybeChosen,
-    (chosen) => Array.findFirst(poll.options, (option) => option.id === chosen)
-  ).pipe(Option.map((option) => option.label))
 
   return h.div
-    .class("card")
+    .class(cardClass)
     .children(
-      h.h2(poll.question),
+      h.h2
+        .class(questionClass)
+        .children(poll.question),
       h.div
-        .class("answer-options")
+        .class("flex flex-col gap-2.5")
         .children(
-          Array.map(poll.options, (option) =>
+          Array.map(poll.options, (option, index) =>
             choiceToggle(h, {
+              index,
+              label: option.label,
               pressed: Option.contains(maybeChosen, option.id),
               onPress: ParticipantPageMessage.ToggledOption({
                 pollId: poll.id,
                 optionId: option.id
               })
-            }).children(option.label))
+            }))
         ),
-      Option.match(maybeChosenLabel, {
-        onNone: () =>
-          h.p
-            .class("notice")
-            .children("Tap an option to answer."),
-        onSome: (label) =>
-          h.p
-            .class("notice")
-            .children(`Your answer: ${label}. Tap another option to change it.`)
-      })
+      h.p
+        .class("mt-3.5", noteClass)
+        .children(
+          Option.isNone(maybeChosen)
+            ? "Tap an option to answer."
+            : "Tap another option to change your answer."
+        )
     )
 })
 
@@ -155,15 +192,17 @@ const entryForm = ParticipantPageDef.fragment((h, { model, poll, snapshot }: {
   )
 
   return h.div
-    .class("card")
+    .class(cardClass)
     .children(
-      h.h2(poll.question),
+      h.h2
+        .class(questionClass)
+        .children(poll.question),
       Form(h, {
         onEmit: () =>
           ParticipantPageMessage.SubmittedEntryForm({ pollId: poll.id, text }),
         view: (form) =>
-          form.root(h.form.class("entry-form")).children(
-            cardTextField(h, {
+          form.root(h.form).children(
+            entryField(h, {
               key: "entry",
               label: "Your answer",
               value: text,
@@ -177,93 +216,25 @@ const entryForm = ParticipantPageDef.fragment((h, { model, poll, snapshot }: {
                 .attr("autocomplete", "off")
                 .attr("placeholder", "Type a short answer")
             }),
-            cardButton(h, { variant: "primary", type: "submit" }).children(
+            h.div
+              .class(
+                "mt-2 mb-4 flex items-center justify-between gap-3 text-[12px] text-subtle-foreground"
+              )
+              .children(
+                h.span.children("One word or a short phrase"),
+                h.span
+                  .class("font-mono tabular-nums")
+                  .children(`${text.length}/${MAX_ENTRY_LENGTH}`)
+              ),
+            primaryButton(h).children(
               Option.isNone(maybeSaved) ? "Send" : "Update"
             )
           )
       }),
-      Option.match(maybeSaved, {
-        onNone: () =>
-          h.p
-            .class("notice")
-            .children(`Up to ${MAX_ENTRY_LENGTH} characters.`),
-        onSome: (saved) =>
-          h.p
-            .class("notice")
-            .children(`Your answer: ${saved}.`)
-      })
-    )
-})
-
-const answerResults = ParticipantPageDef.fragment((
-  h,
-  results: ResultsSnapshot
-) =>
-  results.hidden
-    ? h.div.children(
-      resultsView(h, results),
-      h.p
-        .class("notice")
-        .children("Results show here once the Facilitator reveals them.")
-    )
-    : resultsView(h, results)
-)
-
-const resultsCard = ParticipantPageDef.fragment((h, { poll, snapshot }: {
-  readonly poll: ParticipantPoll
-  readonly snapshot: ParticipantSnapshot
-}) => {
-  const answerLabel = poll.kind === "wordCloud"
-    ? snapshot.response?.text
-    : Array.findFirst(
-      poll.options,
-      (option) => option.id === snapshot.response?.optionId
-    ).pipe(
-      Option.map((option) => option.label),
-      Option.getOrUndefined
-    )
-  const maybeRefreshFailure = refreshFailure(h.queries.results)
-
-  return h.div
-    .class("card")
-    .children(
-      h.h2(poll.question),
-      h.p
-        .class("notice")
-        .children(`Your answer: ${answerLabel ?? ""}`),
-      matchLoadable(h.queries.results, {
-        onLoading: () =>
-          h.p
-            .class("notice")
-            .children("Loading results..."),
-        onFailure: (message) =>
-          h.p
-            .class("notice")
-            .attr("role", "alert")
-            .children(message),
-        onValue: Option.match({
-          onNone: () =>
-            h.p
-              .class("notice")
-              .children("This Poll's results aren't available."),
-          onSome: (results) => answerResults(h, results)
-        })
-      }),
-      Option.isSome(maybeRefreshFailure) &&
+      Option.isSome(maybeSaved) &&
         h.p
-          .class("notice")
-          .attr("role", "status")
-          .children(staleText(maybeRefreshFailure.value)),
-      h.div
-        .class("actions")
-        .children(
-          cardButton(h, {
-            variant: "secondary",
-            onPress: ParticipantPageMessage.ClickedChangeAnswer({
-              pollId: poll.id
-            })
-          }).children("Change answer")
-        )
+          .class("mt-3.5", noteClass)
+          .children("Sent. Edit it and press Update to change it.")
     )
 })
 
@@ -272,11 +243,17 @@ const participantView = ParticipantPageDef.fragment((h, { model, view }: {
   readonly model: ParticipantPageModel
 }) =>
   ParticipantView.match(view, {
-    SignedOut: () => invalidLink(h, SIGNED_OUT),
-    NotJoined: () => invalidLink(h, INVALID_LINK),
+    SignedOut: () =>
+      messageCard(h, { heading: "Can't join", text: SIGNED_OUT }),
+    NotJoined: () =>
+      messageCard(h, { heading: "Can't join", text: INVALID_LINK }),
     Joined: ({ snapshot }) =>
       Option.match(Option.fromNullishOr(snapshot.activePoll), {
-        onNone: () => waiting(h),
+        onNone: () =>
+          messageCard(h, {
+            heading: "You're in",
+            text: "Waiting for the next Poll. Keep this page open."
+          }),
         onSome: (poll) => {
           if (showsResults({ poll, snapshot }, model)) {
             return resultsCard(h, { poll, snapshot })
@@ -290,14 +267,37 @@ const participantView = ParticipantPageDef.fragment((h, { model, view }: {
   })
 )
 
+const pageHeader = ParticipantPageDef.fragment((h, live: boolean) =>
+  h.header
+    .class("mb-4 flex items-center justify-between gap-3")
+    .children(
+      h.h1
+        .class(
+          "flex items-center gap-2 text-[13px] font-medium text-muted-foreground"
+        )
+        .children(
+          live
+            ? [h.span.class("live-dot"), "Live poll"]
+            : ["Effect Days Workshop"]
+        ),
+      h.span
+        .class("font-mono text-[11.5px] text-subtle-foreground")
+        .children("effect days")
+    )
+)
+
 export const view = ParticipantPageDef.view((h, model) => {
   const refused = JoinAttempt.is("Refused")(model.join)
-  const joined = !refused &&
-    Option.isSome(
-      AsyncResult.value(h.queries.participant).pipe(
-        Option.flatMap(joinedSnapshot)
-      )
+  const maybeSnapshot = refused
+    ? Option.none()
+    : AsyncResult.value(h.queries.participant).pipe(
+      Option.flatMap(joinedSnapshot)
     )
+  const joined = Option.isSome(maybeSnapshot)
+  const live = Option.exists(
+    maybeSnapshot,
+    (snapshot) => snapshot.activePoll != null
+  )
   const maybeFailure = Option.filter(model.maybeFailure, () => joined)
   const maybeRefreshFailure = Option.filter(
     refreshFailure(h.queries.participant),
@@ -305,35 +305,39 @@ export const view = ParticipantPageDef.view((h, model) => {
   )
 
   const body = refused
-    ? invalidLink(h, INVALID_LINK)
+    ? messageCard(h, { heading: "Can't join", text: INVALID_LINK })
     : matchLoadable(h.queries.participant, {
       onLoading: () =>
         h.div
-          .class("card")
+          .class(cardClass, "text-muted-foreground")
           .children("Loading..."),
       onFailure: (message) =>
         h.div
-          .class("card")
+          .class(cardClass, "text-destructive")
           .attr("role", "alert")
           .children(message),
       onValue: (view) => participantView(h, { view, model })
     })
 
   return h.div
-    .class("container")
+    .class(
+      "participant min-h-dvh bg-background font-sans leading-normal text-foreground antialiased"
+    )
     .children(
-      h.header
-        .class("header")
-        .children(h.h1("Effect Days Workshop")),
-      Option.isSome(maybeFailure) &&
-        h.div
-          .class("error")
-          .children(actionFailureText(maybeFailure.value)),
-      Option.isSome(maybeRefreshFailure) &&
-        h.div
-          .class("error")
-          .attr("role", "status")
-          .children(staleText(maybeRefreshFailure.value)),
-      body
+      h.div
+        .class("mx-auto max-w-md px-[17px] pt-4 pb-8")
+        .children(
+          pageHeader(h, live),
+          Option.isSome(maybeFailure) &&
+            h.div
+              .class(errorClass)
+              .children(actionFailureText(maybeFailure.value)),
+          Option.isSome(maybeRefreshFailure) &&
+            h.div
+              .class(errorClass)
+              .attr("role", "status")
+              .children(staleText(maybeRefreshFailure.value)),
+          body
+        )
     )
 })

@@ -113,7 +113,7 @@ describe("App", () => {
         ).toExist()
       })))
 
-  it.effect("joins with ?code, drops the code from the URL, and follows the Active Poll live", () =>
+  it.effect("joins with ?code, moves to /poll, and follows the Active Poll live", () =>
     withApp(
       `/join?code=${TEST_JOIN_CODE}`,
       seedPoll,
@@ -121,7 +121,7 @@ describe("App", () => {
         Effect.gen(function*() {
           yield* play.expect(HtmlLocator.role("heading", { name: "You're in" }))
             .toExist()
-          assert.strictEqual(yield* currentUrl, "/join")
+          assert.strictEqual(yield* currentUrl, "/poll")
 
           yield* facilitator.activatePoll({
             params: { pollId: seeded.poll.id }
@@ -132,9 +132,11 @@ describe("App", () => {
           ).toExist()
 
           yield* play.click(HtmlLocator.role("button", { name: "Yes" }))
-          yield* play.expect(Locator.text("Your answer: Yes")).toExist()
+          yield* play.expect(
+            HtmlLocator.role("button", { name: "Change answer" })
+          ).toExist()
           yield* liveUpdate
-          yield* play.expect(Locator.text("1 Response")).toExist()
+          yield* play.expect(Locator.text("1 response")).toExist()
         })
     ))
 
@@ -156,7 +158,9 @@ describe("App", () => {
             params: { presentationId: seeded.presentation.id }
           })
         )
-        yield* play.expect(Locator.text("Join on your phone")).toExist()
+        yield* play.expect(
+          HtmlLocator.role("heading", { name: "Scan to join" })
+        ).toExist()
 
         yield* play.press("ArrowRight")
         yield* liveUpdate

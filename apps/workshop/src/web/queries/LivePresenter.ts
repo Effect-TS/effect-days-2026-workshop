@@ -5,7 +5,7 @@ import { Effect, Option, Schema, Stream } from "effect"
 import { Query } from "effect/ui"
 
 export class LivePresenter
-  extends Query.StreamService<LivePresenter>()("workshop/LivePresenter", {
+  extends Query.StreamService<LivePresenter>()("web.LivePresenter", {
     args: { presentationId: PresentationId },
     success: Schema.Option(PresenterSnapshot),
     error: LoadError,

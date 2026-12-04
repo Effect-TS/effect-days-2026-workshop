@@ -167,13 +167,6 @@ body {
   font-size: 0.95rem;
 }
 
-.notice {
-  margin-top: 1rem;
-  margin-bottom: 0;
-  font-size: 0.875rem;
-  color: #6b7280;
-}
-
 .transfer-code {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-size: 2rem;
@@ -252,31 +245,6 @@ body {
   align-items: center;
   gap: 0.75rem;
   margin: 0.5rem 0 1rem;
-}
-
-.answer-options {
-  display: flex;
-  flex-direction: column;
-  gap: 0.6rem;
-  margin-bottom: 1rem;
-}
-
-.answer-option {
-  padding: 0.9rem 1rem;
-  border: 2px solid #d1d5db;
-  background: #ffffff;
-  color: #111827;
-  border-radius: 0.75rem;
-  font: inherit;
-  font-size: 1.05rem;
-  text-align: left;
-  cursor: pointer;
-}
-
-.answer-option[data-pressed] {
-  border-color: #111827;
-  background: #111827;
-  color: #ffffff;
 }
 
 .results {
@@ -397,8 +365,14 @@ body:has(.presenter) {
   inset: 0;
   display: flex;
   flex-direction: column;
-  background: #ffffff;
+  background: var(--background);
+  color: var(--foreground);
+  color-scheme: light;
   padding: 4vh 5vw 2vh;
+}
+
+[data-theme="dark"] .presenter {
+  color-scheme: dark;
 }
 
 .presenter > :first-child {
@@ -408,39 +382,56 @@ body:has(.presenter) {
 
 .presenter-message {
   font-size: 3vw;
-  color: #6b7280;
+  color: var(--muted-foreground);
 }
 
 .presenter-join {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 5vw;
-}
-
-.presenter-join-text {
-  flex: 1;
-  min-width: 0;
+  gap: 3vh;
 }
 
 .presenter-join-lead {
-  margin: 0 0 2vh;
+  margin: 0;
   font-size: 4vw;
   font-weight: 700;
 }
 
-.presenter-join-url {
-  margin: 0;
-  font-size: 3vw;
-  font-weight: 600;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  overflow-wrap: anywhere;
+/* The QR takes whatever height the heading and URL leave. */
+.presenter-qr {
+  flex: 1;
+  min-height: 0;
+  width: auto;
+  max-width: 100%;
+  aspect-ratio: 1;
 }
 
-.presenter-qr {
-  height: min(80vh, 45vw);
-  width: auto;
-  aspect-ratio: 1;
+/* One line at any slide size: the font shrinks with the URL's length (0.6em is about one mono glyph). */
+.presenter-join-url {
+  margin: 0;
+  max-width: 100%;
+  white-space: nowrap;
+  font-size: min(3vw, 4.5vh, calc(88vw / (var(--url-chars) * 0.6)));
+  font-weight: 600;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.presenter-join-host {
+  color: var(--foreground);
+}
+
+.presenter-join-path {
+  color: var(--muted-foreground);
+}
+
+.presenter-join-code {
+  color: var(--brand);
+}
+
+/* The code stays dark on white in both themes: some scanners can't read inverted codes. */
+[data-theme="dark"] .presenter-qr {
+  filter: drop-shadow(0 0 4vh var(--glow));
 }
 
 .presenter-poll {
@@ -469,6 +460,11 @@ body:has(.presenter) {
 .presenter .result-bar {
   height: 6vh;
   border-radius: 0.75vh;
+  background: var(--muted);
+}
+
+.presenter .result-fill {
+  background: var(--brand);
 }
 
 .presenter .result-count {
@@ -477,6 +473,7 @@ body:has(.presenter) {
 
 .presenter .results-total {
   font-size: 2.2vw;
+  color: var(--muted-foreground);
 }
 
 .presenter-footer {
@@ -485,16 +482,38 @@ body:has(.presenter) {
   align-items: center;
   gap: 1.5rem;
   font-size: 0.85rem;
-  color: #9ca3af;
+  color: var(--subtle-foreground);
 }
 
 .presenter-footer a {
   color: inherit;
 }
 
+.presenter-theme {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.35rem;
+  border: 1px solid var(--border);
+  border-radius: 0.375rem;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.presenter-theme:hover {
+  border-color: var(--border-strong);
+  color: var(--foreground);
+}
+
+.presenter-theme:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+
 .presenter-error {
   margin-right: auto;
-  color: #991b1b;
+  color: var(--destructive);
 }
 
 .hidden-results {
@@ -575,11 +594,27 @@ body:has(.presenter) {
 
 .presenter .cloud-empty {
   font-size: 2.2vw;
+  color: var(--muted-foreground);
+}
+
+.presenter .cloud-entry {
+  color: var(--foreground);
+}
+
+.presenter .cloud-entry:nth-child(3n+2) {
+  color: var(--muted-foreground);
+}
+
+.presenter .cloud-entry:nth-child(3n) {
+  color: var(--subtle-foreground);
 }
 
 .presenter .cloud-hide {
   font-size: 1rem;
   visibility: hidden;
+  border-color: color-mix(in oklab, var(--destructive) 35%, transparent);
+  background: var(--background);
+  color: var(--destructive);
 }
 
 .presenter .cloud-entry:hover .cloud-hide,
@@ -593,27 +628,4 @@ body:has(.presenter) {
   border-radius: 999px;
   background: #ede9fe;
   color: #5b21b6;
-}
-
-.entry-form {
-  display: flex;
-  gap: 0.5rem;
-}
-
-.entry-form input {
-  flex: 1;
-  min-width: 0;
-  font-size: 1.125rem;
-  padding: 0.6rem 0.75rem;
-  border: 1px solid #d1d5db;
-  border-radius: 0.5rem;
-}
-
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
 }

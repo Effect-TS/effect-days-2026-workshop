@@ -24,5 +24,8 @@ export const resultsPath = (pollId: PollId) =>
 
 export const JOIN_PATH = "/join"
 
+/** Where a Participant answers Polls once joined. */
+export const POLL_PATH = "/poll"
+
 export const joinUrl = (appUrl: string, joinCode: string) =>
   `${appUrl}${JOIN_PATH}?code=${encodeURIComponent(joinCode)}`

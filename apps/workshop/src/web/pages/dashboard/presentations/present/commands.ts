@@ -6,17 +6,15 @@ import { Effect, Option, Schema } from "effect"
 import { Command, Component } from "effect/ui"
 import { PresenterPageMessage } from "./definition.ts"
 
-export class StepPoll
-  extends Command.Service<StepPoll>()("presenter/StepPoll", {
-    args: {
-      direction: Schema.Literals(["next", "previous"]),
-      maybeFrom: Schema.Option(PollId),
-      to: PollId
-    },
-    error: ActionFailure,
-    invalidates: () => [GetPresentations]
-  })
-{
+export class StepPoll extends Command.Service<StepPoll>()("web.StepPoll", {
+  args: {
+    direction: Schema.Literals(["next", "previous"]),
+    maybeFrom: Schema.Option(PollId),
+    to: PollId
+  },
+  error: ActionFailure,
+  invalidates: () => [GetPresentations]
+}) {
   static readonly layer = this.toLayer(
     Effect.gen(function*() {
       const { client } = yield* ApiClient
@@ -25,18 +23,17 @@ export class StepPoll
         client.facilitator
           .activatePoll({ params: { pollId: to } })
           .pipe(
-            Effect.withSpan("web.PresenterPage.navigate", {
-              attributes: {
-                "workshop.presenter.direction": direction,
-                ...Option.match(maybeFrom, {
-                  onNone: () => ({}),
-                  onSome: (from) => ({ "workshop.presenter.from": from })
-                }),
-                "workshop.presenter.to": to
-              }
-            }),
             failingWithActionFailure,
-            annotated({ [Attr.pollId]: to })
+            // On the Command's own `web.StepPoll` span.
+            annotated({
+              [Attr.pollId]: to,
+              "workshop.presenter.direction": direction,
+              ...Option.match(maybeFrom, {
+                onNone: () => ({}),
+                onSome: (from) => ({ "workshop.presenter.from": from })
+              }),
+              "workshop.presenter.to": to
+            })
           )
     })
   )
@@ -44,7 +41,7 @@ export class StepPoll
 
 /** Browsers allow full screen only right after a key press or click. */
 export const EnterFullScreen = Command.make(
-  "workshop/EnterFullScreen",
+  "web.EnterFullScreen",
   { args: {} },
   () =>
     Effect.promise(() =>

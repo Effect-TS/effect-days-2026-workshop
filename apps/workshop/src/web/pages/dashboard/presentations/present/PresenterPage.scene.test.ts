@@ -40,13 +40,16 @@ describe("PresenterPage", () => {
     Effect.gen(function*() {
       const scene = yield* presenting()
       const url = "https://workshop.example/join?code=effect-days"
-      scene.expect(Locator.text("Join on your phone")).toExist()
-        .expect(Locator.text(url)).toExist()
+      scene.expect(HtmlLocator.role("heading", { name: "Scan to join" }))
+        .toExist()
+        .expect(Locator.text("workshop.example/join?code=effect-days"))
+        .toExist()
+        .expect(Locator.text("effect-days")).toExist()
         .expect(HtmlLocator.role("img", { name: `QR code for ${url}` }))
         .toExist()
         .expect(
           Locator.text(
-            "← → Poll · J join screen · R reveal results · F full screen"
+            "← → Poll · J join screen · R reveal results · F full screen · T theme"
           )
         ).toExist()
     }))
@@ -56,7 +59,8 @@ describe("PresenterPage", () => {
       const scene = yield* presenting(presenter({ activePoll: results() }))
       scene.expect(HtmlLocator.role("heading", { name: favourite.question }))
         .toExist()
-        .expect(Locator.text("Join on your phone")).toBeAbsent()
+        .expect(HtmlLocator.role("heading", { name: "Scan to join" }))
+        .toBeAbsent()
     }))
 
   it.effect("hides a Word Cloud entry when its × is clicked, and shows why that failed", () =>
@@ -87,7 +91,7 @@ describe("PresenterPage", () => {
       })
       const scene = yield* presenting()
       scene.loadFailed("presenter", unreachable)
-        .expect(Locator.text("Join on your phone")).toExist()
+        .expect(HtmlLocator.role("heading", { name: "Scan to join" })).toExist()
         .expect(HtmlLocator.role("status")).toHaveText(
           `${unreachable.message} Showing what last loaded.`
         )

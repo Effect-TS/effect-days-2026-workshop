@@ -8,7 +8,7 @@ import { Command, Component } from "effect/ui"
 import { DashboardPageMessage, type PollForm } from "./definition.ts"
 
 export class CreatePresentation extends Command.Service<CreatePresentation>()(
-  "dashboard/CreatePresentation",
+  "web.CreatePresentation",
   {
     args: { title: Schema.String },
     success: DashboardPageMessage,
@@ -36,7 +36,7 @@ export class CreatePresentation extends Command.Service<CreatePresentation>()(
 }
 
 export class RenamePresentation extends Command.Service<RenamePresentation>()(
-  "dashboard/RenamePresentation",
+  "web.RenamePresentation",
   {
     args: { presentationId: PresentationId, title: Schema.String },
     success: DashboardPageMessage,
@@ -68,7 +68,7 @@ export class RenamePresentation extends Command.Service<RenamePresentation>()(
 }
 
 export class DeletePresentation extends Command.Service<DeletePresentation>()(
-  "dashboard/DeletePresentation",
+  "web.DeletePresentation",
   {
     args: { presentationId: PresentationId },
     success: DashboardPageMessage,
@@ -98,7 +98,7 @@ export class DeletePresentation extends Command.Service<DeletePresentation>()(
 
 export class AddMultipleChoicePoll
   extends Command.Service<AddMultipleChoicePoll>()(
-    "dashboard/AddMultipleChoicePoll",
+    "web.AddMultipleChoicePoll",
     {
       args: {
         presentationId: PresentationId,
@@ -138,7 +138,7 @@ export class AddMultipleChoicePoll
 }
 
 export class AddWordCloudPoll
-  extends Command.Service<AddWordCloudPoll>()("dashboard/AddWordCloudPoll", {
+  extends Command.Service<AddWordCloudPoll>()("web.AddWordCloudPoll", {
     args: { presentationId: PresentationId, question: Schema.String },
     success: DashboardPageMessage,
     invalidates: () => [GetPresentations]
@@ -170,17 +170,15 @@ export class AddWordCloudPoll
   )
 }
 
-export class EditPoll
-  extends Command.Service<EditPoll>()("dashboard/EditPoll", {
-    args: {
-      pollId: PollId,
-      question: Schema.String,
-      options: Schema.Array(Schema.String)
-    },
-    success: DashboardPageMessage,
-    invalidates: () => [GetPresentations]
-  })
-{
+export class EditPoll extends Command.Service<EditPoll>()("web.EditPoll", {
+  args: {
+    pollId: PollId,
+    question: Schema.String,
+    options: Schema.Array(Schema.String)
+  },
+  success: DashboardPageMessage,
+  invalidates: () => [GetPresentations]
+}) {
   static readonly layer = this.toLayer(
     Effect.gen(function*() {
       const { client } = yield* ApiClient
@@ -205,7 +203,7 @@ export class EditPoll
 }
 
 export class DeletePoll
-  extends Command.Service<DeletePoll>()("dashboard/DeletePoll", {
+  extends Command.Service<DeletePoll>()("web.DeletePoll", {
     args: { pollId: PollId },
     success: DashboardPageMessage,
     invalidates: () => [GetPresentations]
@@ -232,7 +230,7 @@ export class DeletePoll
 }
 
 export class ReorderPolls
-  extends Command.Service<ReorderPolls>()("dashboard/ReorderPolls", {
+  extends Command.Service<ReorderPolls>()("web.ReorderPolls", {
     args: { presentationId: PresentationId, pollIds: Schema.Array(PollId) },
     error: ActionFailure,
     invalidates: () => [GetPresentations]
@@ -257,7 +255,7 @@ export class ReorderPolls
 }
 
 export class ClearResponses
-  extends Command.Service<ClearResponses>()("dashboard/ClearResponses", {
+  extends Command.Service<ClearResponses>()("web.ClearResponses", {
     args: { pollId: PollId },
     success: DashboardPageMessage,
     invalidates: () => [GetPresentations]
@@ -284,7 +282,7 @@ export class ClearResponses
 }
 
 export class SetHiddenResults
-  extends Command.Service<SetHiddenResults>()("dashboard/SetHiddenResults", {
+  extends Command.Service<SetHiddenResults>()("web.SetHiddenResults", {
     args: { pollId: PollId, hiddenResults: Schema.Boolean },
     error: ActionFailure,
     invalidates: () => [GetPresentations]
@@ -306,7 +304,7 @@ export class SetHiddenResults
 }
 
 export class ChangeJoinCode
-  extends Command.Service<ChangeJoinCode>()("dashboard/ChangeJoinCode", {
+  extends Command.Service<ChangeJoinCode>()("web.ChangeJoinCode", {
     args: { joinCode: Schema.String },
     success: DashboardPageMessage
   })

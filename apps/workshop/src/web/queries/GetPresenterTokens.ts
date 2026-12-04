@@ -5,7 +5,7 @@ import { Effect, Schema } from "effect"
 import { Query } from "effect/ui"
 
 export class GetPresenterTokens
-  extends Query.Service<GetPresenterTokens>()("workshop/GetPresenterTokens", {
+  extends Query.Service<GetPresenterTokens>()("web.GetPresenterTokens", {
     args: {},
     success: Schema.Array(PresenterToken),
     error: LoadError,
