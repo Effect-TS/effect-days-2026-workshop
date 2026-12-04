@@ -585,7 +585,7 @@ BEFORE THE SESSION
 - `pnpm lint`: 7 `effecttsgo(...)` errors, all in `PresenterTokens.ts`. Read two out loud:
   - `floating-effect` on line 127: the revoke never happens.
   - `global-error-in-effect-failure`: the message says what to do instead (a tagged error, with the original as its `cause`).
-- Aside: `pnpm test` also fails on bug 5 (two `PresenterTokens` tests). Lint got there first, in a few seconds, and named the line. That's the layered model: catch it at the cheapest layer.
+- Aside: `pnpm test` also fails on bug 5 (three tests that revoke a token). Lint got there first, in a few seconds, and named the line. That's the layered model: catch it at the cheapest layer.
 
 5. SWITCH IT OFF, SWITCH IT ON (1m)
 - In `.oxlintrc.json`, comment out the `extends` line, then run `pnpm lint`: clean. Same file, same bugs, nothing stops the agent.

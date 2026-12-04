@@ -2,12 +2,12 @@
 
 The workshop uses branches that sit on top of the main line and are never merged: a demo branch with planted bugs, and a starter and solution branch for each exercise. When the code they build on changes (a rename, a new migration, a change to `WorkshopRoom`), rebase them and check that each one still fails or passes exactly as described here. The slides and docs listed for each branch depend on that.
 
-None of these branches is pushed yet. Once they are, push updates with `git push --force-with-lease`.
+All of these branches are pushed to `origin` and track it. After a rebase, push them with `git push --force-with-lease`.
 
 ## Branch stack
 
 ```
-main line (currently 9231b5e on t3/propose-first-exercise)
+main line (t3/propose-first-exercise until PR #37 merges; the branches sit on c6dcea1)
 ├── demo/lsp-bugs
 └── exercise/1-timed-poll
     └── exercise/1-timed-poll-solution
@@ -31,11 +31,11 @@ Each branch is a single commit on top of its parent. Keep it that way: it makes 
 
 **Expected results:**
 
-| Command          | Result                                                              |
-| ---------------- | ------------------------------------------------------------------- |
-| `pnpm typecheck` | Passes                                                              |
-| `pnpm lint`      | 7 errors, one or more per bug, including `floating-effect` on bug 5 |
-| `pnpm test`      | 2 failures, both in `PresenterTokens.test.ts`, from bug 5           |
+| Command          | Result                                                                                   |
+| ---------------- | ---------------------------------------------------------------------------------------- |
+| `pnpm typecheck` | Passes                                                                                   |
+| `pnpm lint`      | 7 errors, one or more per bug, including `floating-effect` on bug 5                      |
+| `pnpm test`      | 3 failures, all from bug 5: two in `PresenterTokens.test.ts`, one in `Telemetry.test.ts` |
 
 **Depends on it:** the Live demo slide's notes quote the bugs, the line of bug 5 (127) and the error counts. Update them when a rebase moves a line or changes a count.
 
