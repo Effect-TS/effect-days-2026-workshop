@@ -18,7 +18,7 @@
           packages = with pkgs; [
             nodejs_latest
             pnpm
-            # Grafana CLI for the local telemetry stack (README "Telemetry").
+            # Grafana CLI for the local telemetry stack (docs/development/telemetry.md).
             gcx
           ];
         };

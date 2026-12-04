@@ -82,6 +82,6 @@ The test uses `PollTimer.layer`, which doesn't exist yet, so `pnpm check` fails 
 ## Open questions
 
 - [ ] **The sink:** a generic webhook (simplest) or a Slack or Discord post (more fun to watch live).
-- [x] **Who runs the timer:** the Durable Object runs `run` with `state.waitUntil`, as `LiveUpdates` does through `schedule`; the Exercise 2 starter adds it to `WorkshopObject`. A bare `Effect.forkDetach` would lose the timer's telemetry, and `state.abort()` behind a dev-only route makes the eviction flaw real. Evidence in [telemetry-lecture.md](./lectures/3-telemetry.md#decisions).
+- [x] **Who runs the timer:** the Durable Object runs `run` with `state.waitUntil`, as `LiveUpdates` does through `schedule`; the Exercise 2 starter adds it to `WorkshopObject`. A bare `Effect.forkDetach` would lose the timer's telemetry, and `state.abort()` behind a dev-only route makes the eviction flaw real. Evidence in [lectures/3-telemetry.md](./lectures/3-telemetry.md#decisions).
 - [x] **The starting point:** only the interfaces, with comments saying what to build. The missing layer is what breaks typecheck.
 - [ ] **Timing:** run the exercise with an agent against the reference solution to check it fits in 15 minutes.
