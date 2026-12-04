@@ -338,8 +338,6 @@ class: hero
 <p class="welcome-sub">Why agents drift, and what keeps them on track</p>
 <div class="welcome-meta">
   <span class="tag brand">Lecture</span>
-  <span class="tag">14:15 – 14:30</span>
-  <span class="tag">15m</span>
 </div>
 
 <!--
@@ -555,7 +553,6 @@ class: hero
 <p class="welcome-sub">The same repo you just cloned, with the guardrails switched on</p>
 <div class="welcome-meta">
   <span class="tag brand">Demo</span>
-  <span class="tag">~5m</span>
 </div>
 
 <!--
@@ -622,8 +619,6 @@ class: hero
 <p class="welcome-sub">Services an agent can test, trace and swap, without mocks</p>
 <div class="welcome-meta">
   <span class="tag brand">Lecture</span>
-  <span class="tag">14:30 – 14:45</span>
-  <span class="tag">15m</span>
 </div>
 
 <!--
@@ -924,8 +919,6 @@ class: hero
 <p class="welcome-sub">Put contracts, layers and TestClock to work on a real service</p>
 <div class="welcome-meta">
   <span class="tag brand">Exercise</span>
-  <span class="tag">14:45 – 15:05</span>
-  <span class="tag">20m</span>
 </div>
 
 <!--
@@ -1060,8 +1053,6 @@ class: hero
 <p class="welcome-sub">Telemetry your agent can actually use, locally and in production</p>
 <div class="welcome-meta">
   <span class="tag brand">Lecture</span>
-  <span class="tag">15:05 – 15:20</span>
-  <span class="tag">15m</span>
 </div>
 
 <!--
@@ -1129,4 +1120,8 @@ src: ./pages/telemetry/10-labels-vs-attributes.md
 
 ---
 src: ./pages/telemetry/11-agent-loop.md
+---
+
+---
+src: ./pages/telemetry/12-exercise-2.md
 ---

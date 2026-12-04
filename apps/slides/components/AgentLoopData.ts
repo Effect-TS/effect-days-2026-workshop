@@ -32,7 +32,7 @@ export const panes = [
     finding: "failed deliveries that arrived",
     command: [
       "gcx traces query --since 30m -o table \\",
-      `    '{ name = "ResultsSink.deliver" && status = error } >> { span.url.path = "/api/dev/webhook" }'`
+      `    '{ name = "ResultsSink.deliver" && status = error } >> { name = "POST /api/dev/webhook" }'`
     ],
     output: [
       "TRACE_ID                          SERVICE   NAME           DURATION  START",
