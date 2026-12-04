@@ -8,6 +8,8 @@ import { AppRoute } from "./routes.ts"
 // Must match the <title> in index.html.
 const TITLE = "Effect Days 2026 Workshop"
 
+const PARTICIPANT_KEY = "participant"
+
 // Nothing else may import the Facilitator pages, so a Participant's phone
 // downloads only the Participant page.
 const DashboardPage = Component.lazy(
@@ -94,11 +96,11 @@ export const App = AppDef.make({
   head: () => [Head.title(TITLE)],
   view: (h, { route }) =>
     AppRoute.match(route, {
+      // One key for both, so moving from /join to /poll keeps the page.
       Join: (route) =>
-        ParticipantPage(h, {
-          key: AppRoute.printPath(route),
-          props: { route }
-        }),
+        ParticipantPage(h, { key: PARTICIPANT_KEY, props: { route } }),
+      Poll: (route) =>
+        ParticipantPage(h, { key: PARTICIPANT_KEY, props: { route } }),
       Dashboard: (route) =>
         DashboardPage(h, {
           key: `${AppRoute.printPath(route)}?presentation=${

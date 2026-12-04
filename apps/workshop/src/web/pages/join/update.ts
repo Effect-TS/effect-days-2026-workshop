@@ -12,12 +12,10 @@ const startedAnswer = ($: ParticipantPageUpdate) =>
   $.evolve({ maybeEditing: Option.none(), maybeFailure: Option.none() })
 
 export const update = ParticipantPageDef.update({
-  // Dropping the code from the URL makes a later reload reuse the cookie.
+  // Leaving the code behind makes a later reload reuse the cookie.
   SucceededJoinWithCode: ($) =>
     $.evolve({ join: JoinAttempt.Settled() }).run(
-      Router.patchSearch(AppRoute, $.props.route, { code: undefined }).pipe(
-        Command.asNoop
-      )
+      Router.replace(AppRoute, AppRoute.Poll()).pipe(Command.asNoop)
     ),
 
   FailedJoinWithCode: ($) => $.evolve({ join: JoinAttempt.Refused() }),

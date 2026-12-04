@@ -71,17 +71,18 @@
 }
 
 /* Unlayered, to win over legacy.css's `body` padding. */
-body:has([data-app-shell]) {
+body:has([data-app-shell], .participant) {
   padding: 0;
   background: var(--background);
 }
 
 @layer base {
-  [data-app-shell] {
+  [data-app-shell],
+  .participant {
     color-scheme: light;
   }
 
-  [data-theme="dark"] [data-app-shell] {
+  [data-theme="dark"] :is([data-app-shell], .participant) {
     color-scheme: dark;
   }
 }

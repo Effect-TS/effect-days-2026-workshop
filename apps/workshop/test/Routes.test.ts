@@ -5,6 +5,7 @@ import {
   joinUrl,
   NEW_PRESENTATION_PATH,
   PARTICIPANTS_PATH,
+  POLL_PATH,
   PollId,
   PresentationId,
   presentationPath,
@@ -26,6 +27,7 @@ describe("Routes", () => {
     assert.strictEqual(AppRoute.Participants.href(), PARTICIPANTS_PATH)
     assert.strictEqual(AppRoute.PresenterTokens.href(), PRESENTER_TOKENS_PATH)
     assert.strictEqual(AppRoute.Join.href(), JOIN_PATH)
+    assert.strictEqual(AppRoute.Poll.href(), POLL_PATH)
     assert.strictEqual(
       AppRoute.Dashboard.href({ search: { presentation: presentationId } }),
       presentationPath(presentationId)

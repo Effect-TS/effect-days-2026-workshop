@@ -23,6 +23,7 @@ export const PresenterPageMessage = UiSchema.TaggedEnum({
   PressedClose: {},
   PressedReveal: {},
   PressedFullScreen: {},
+  PressedToggleTheme: {},
   ClickedHide: { pollId: PollId, text: Schema.String },
   ShowedPoll: { pollId: PollId },
   FailedPollAction: { failure: ActionFailure }

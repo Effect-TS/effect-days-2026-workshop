@@ -21,6 +21,7 @@ export const AppRoute = Route.union(
     Join: Route.make("/join", {
       search: { code: Schema.optional(Schema.String) }
     }),
+    Poll: Route.make("/poll"),
     Dashboard: Route.make("/dashboard", {
       search: {
         presentation: Schema.optional(PresentationId),

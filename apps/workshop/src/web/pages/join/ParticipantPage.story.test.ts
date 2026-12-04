@@ -20,6 +20,7 @@ import { ParticipantPageNoDeps } from "./ParticipantPage.ts"
 
 const withCode = AppRoute.Join({ search: { code: "effect-days" } })
 const withoutCode = AppRoute.Join()
+const poll = AppRoute.Poll()
 
 const joined = (snapshot = participantSnapshot()) =>
   ParticipantView.Joined({ snapshot })
@@ -36,7 +37,7 @@ const wordCloud = participantSnapshot({
 const participant = Effect.fnUntraced(
   function*(snapshot: ParticipantSnapshot = participantSnapshot()) {
     const story = yield* Story.make(ParticipantPageNoDeps, {
-      route: withoutCode
+      route: poll
     })
 
     return story.loaded("participant", joined(snapshot))
@@ -49,7 +50,7 @@ const participant = Effect.fnUntraced(
 
 describe("ParticipantPage", () => {
   describe("joining", () => {
-    it.effect("joins with the code from the URL before reading the Participant, then drops the code", () =>
+    it.effect("joins with the code from the URL before reading the Participant, then moves to /poll", () =>
       Effect.gen(function*() {
         const story = yield* Story.make(ParticipantPageNoDeps, {
           route: withCode
@@ -62,15 +63,15 @@ describe("ParticipantPage", () => {
           JoinWithCode,
           ParticipantPageMessage.SucceededJoinWithCode()
         )
-          .expectExact(Router.PatchSearch)
+          .expectExact(Router.Replace)
         assert.deepStrictEqual(
           story.pending[0]?.command.args,
-          Router.patchSearch(AppRoute, withCode, { code: undefined }).args
+          Router.replace(AppRoute, poll).args
         )
         assert.deepStrictEqual(story.model.join, JoinAttempt.Settled())
         assert.deepStrictEqual(story.queryInfo[0]?.args, {})
 
-        story.resolve(Router.PatchSearch, "navigated")
+        story.resolve(Router.Replace, "navigated")
           .loaded("participant", joined())
           .keepPending("results")
       }))
@@ -86,10 +87,25 @@ describe("ParticipantPage", () => {
         assert.isUndefined(story.queryInfo[0]?.args)
       }))
 
-    it.effect("without a code, lets the cookie decide", () =>
+    it.effect("moves /join without a code on to /poll", () =>
       Effect.gen(function*() {
         const story = yield* Story.make(ParticipantPageNoDeps, {
           route: withoutCode
+        })
+        story.expectExact(Router.Replace)
+        assert.deepStrictEqual(
+          story.pending[0]?.command.args,
+          Router.replace(AppRoute, poll).args
+        )
+        assert.deepStrictEqual(story.model.join, JoinAttempt.Settled())
+        story.resolve(Router.Replace, "navigated")
+          .keepPending("participant")
+      }))
+
+    it.effect("on /poll, lets the cookie decide", () =>
+      Effect.gen(function*() {
+        const story = yield* Story.make(ParticipantPageNoDeps, {
+          route: poll
         })
         story.expectNone()
         assert.deepStrictEqual(story.model.join, JoinAttempt.Settled())
@@ -103,7 +119,7 @@ describe("ParticipantPage", () => {
     it.effect("opens the Active Poll's results as soon as the Poll is active", () =>
       Effect.gen(function*() {
         const story = yield* Story.make(ParticipantPageNoDeps, {
-          route: withoutCode
+          route: poll
         })
         story.loaded("participant", joined()).keepPending("results")
         assert.deepStrictEqual(story.queryInfo[1]?.args, {

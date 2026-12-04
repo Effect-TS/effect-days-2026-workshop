@@ -11,9 +11,9 @@ import { AsyncResult } from "effect/reactivity"
 import { type Component, UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
 
-const JoinRoute = AppRoute.subset(["Join"])
+const ParticipantRoute = AppRoute.subset(["Join", "Poll"])
 
-export const ParticipantPageProps = Schema.Struct({ route: JoinRoute })
+export const ParticipantPageProps = Schema.Struct({ route: ParticipantRoute })
 export type ParticipantPageProps = typeof ParticipantPageProps.Type
 
 export const JoinAttempt = UiSchema.TaggedEnum({

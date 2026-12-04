@@ -9,6 +9,7 @@ export const subscriptions = PresenterPageDef.subscriptions(() => [
     { key: "PageUp", message: PresenterPageMessage.PressedPrevious() },
     { key: "j", message: PresenterPageMessage.PressedClose() },
     { key: "r", message: PresenterPageMessage.PressedReveal() },
-    { key: "f", message: PresenterPageMessage.PressedFullScreen() }
+    { key: "f", message: PresenterPageMessage.PressedFullScreen() },
+    { key: "t", message: PresenterPageMessage.PressedToggleTheme() }
   ])
 ])

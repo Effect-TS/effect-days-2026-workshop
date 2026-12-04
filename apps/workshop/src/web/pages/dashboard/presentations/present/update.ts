@@ -1,4 +1,4 @@
-import { ClosePoll, HideEntry, RevealResults } from "#commands"
+import { ClosePoll, HideEntry, RevealResults, ToggleTheme } from "#commands"
 import type { LoadError } from "#domain"
 import {
   type PresenterDirection,
@@ -7,6 +7,7 @@ import {
 } from "@workshop/domain"
 import { Array, Option } from "effect"
 import { AsyncResult } from "effect/reactivity"
+import { Command } from "effect/ui"
 import { EnterFullScreen, reportFailure, StepPoll } from "./commands.ts"
 import {
   PresenterPageDef,
@@ -91,6 +92,8 @@ export const update = PresenterPageDef.update({
     ),
 
   PressedFullScreen: ($) => $.run(EnterFullScreen.make({})),
+
+  PressedToggleTheme: ($) => $.run(ToggleTheme.make({}).pipe(Command.asNoop)),
 
   ClickedHide: ($, { pollId, text }) =>
     startedAction($).run(HideEntry.make({ pollId, text }).pipe(reportFailure)),

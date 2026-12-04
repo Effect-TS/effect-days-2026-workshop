@@ -1,4 +1,4 @@
-import { ClosePoll, HideEntry, RevealResults } from "#commands"
+import { ClosePoll, HideEntry, RevealResults, ToggleTheme } from "#commands"
 import { GetPresentations, LivePresenter } from "#queries"
 import { ApiClient, LiveStream } from "#services"
 import { Layer } from "effect"
@@ -25,7 +25,8 @@ export const PresenterPage = PresenterPageNoDeps.pipe(
       StepPoll.layer,
       ClosePoll.layer,
       HideEntry.layer,
-      RevealResults.layer
+      RevealResults.layer,
+      ToggleTheme.layer
     ).pipe(Layer.provide(LiveStream.layer), Layer.provide(ApiClient.layer))
   )
 )

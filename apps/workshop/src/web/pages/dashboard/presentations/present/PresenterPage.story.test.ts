@@ -1,4 +1,4 @@
-import { ClosePoll, HideEntry, RevealResults } from "#commands"
+import { ClosePoll, HideEntry, RevealResults, ToggleTheme } from "#commands"
 import { ActionFailure } from "#domain"
 import { assert, describe, it } from "@effect/vitest"
 import type { PresenterSnapshot } from "@workshop/domain"
@@ -125,7 +125,7 @@ describe("PresenterPage", () => {
       }))
   })
 
-  describe("J, R and F", () => {
+  describe("J, R, F and T", () => {
     it.effect("J closes the Active Poll, and does nothing on the join screen", () =>
       Effect.gen(function*() {
         const joinScreen = yield* presenting()
@@ -165,6 +165,14 @@ describe("PresenterPage", () => {
         story.subscription(keys, PresenterPageMessage.PressedFullScreen())
           .expectExact(EnterFullScreen)
           .resolve(EnterFullScreen, Component.noop)
+      }))
+
+    it.effect("T switches between light and dark", () =>
+      Effect.gen(function*() {
+        const story = yield* presenting()
+        story.subscription(keys, PresenterPageMessage.PressedToggleTheme())
+          .expectExact(ToggleTheme)
+          .resolve(ToggleTheme, "light")
       }))
   })
 
