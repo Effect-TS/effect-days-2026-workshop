@@ -27,7 +27,9 @@ export class LiveStream extends Context.Service<
   LiveStream,
   {
     readonly participant: Stream.Stream<ParticipantSnapshot>
+    /** Ends when the Poll is deleted. */
     readonly poll: (pollId: PollId) => Stream.Stream<ResultsSnapshot>
+    /** Ends when the Presentation is deleted. */
     readonly presentation: (
       presentationId: PresentationId
     ) => Stream.Stream<PresenterSnapshot>
@@ -43,11 +45,14 @@ export class LiveStream extends Context.Service<
           endWhen: Predicate.isTagged("Unauthorized")
         }),
         poll: (pollId) =>
-          follow("poll", client.live.poll({ params: { pollId } })),
+          follow("poll", client.live.poll({ params: { pollId } }), {
+            endWhen: Predicate.isTagged("PollNotFound")
+          }),
         presentation: (presentationId) =>
           follow(
             "presentation",
-            client.live.presentation({ params: { presentationId } })
+            client.live.presentation({ params: { presentationId } }),
+            { endWhen: Predicate.isTagged("PresentationNotFound") }
           )
       })
     })

@@ -165,3 +165,23 @@ function isObject(value: unknown): value is Record<string, unknown> {
 function isInt(value: unknown): value is number {
   return Number.isInteger(value)
 }
+
+/**
+ * Whether a live stream that closed answers 404 because its Poll was deleted.
+ * An `EventSource` doesn't expose the status, so ask again and hang up as soon
+ * as the headers arrive.
+ */
+export async function streamGone(
+  url: string,
+  fetchUrl: typeof fetch = fetch
+): Promise<boolean> {
+  const controller = new AbortController()
+  try {
+    const response = await fetchUrl(url, { signal: controller.signal })
+    return response.status === 404
+  } catch {
+    return false
+  } finally {
+    controller.abort()
+  }
+}

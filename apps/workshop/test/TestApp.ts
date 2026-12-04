@@ -107,6 +107,17 @@ export const makeAppWith = Effect.fnUntraced(
       : Context.add(baseContext, Tracer.Tracer, tracer)
     const handle = (request: Request) => app.handler(request, requestContext)
 
+    /** Like the browser's `fetch`, against the app. */
+    const fetchApp: typeof fetch = (input, init) =>
+      handle(
+        new Request(
+          typeof input === "string"
+            ? new URL(input, "http://localhost")
+            : input,
+          init
+        )
+      )
+
     const fetchRaw = (path: string, init?: RequestInit) =>
       Effect.promise(() =>
         handle(new Request(new URL(path, "http://localhost"), init))
@@ -171,6 +182,7 @@ export const makeAppWith = Effect.fnUntraced(
       makeFacilitatorClient: (email: string = FACILITATOR_EMAIL) =>
         makeClient({ facilitatorEmail: email }),
       fetchRaw,
+      fetchApp,
       makeAccessClient: (jwt: string) => makeClient({ accessJwt: jwt }),
       makeDeckClient: (presenterToken: string) =>
         makeClient({ presenterToken }),

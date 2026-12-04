@@ -7,7 +7,8 @@ import {
   decodeResultsMessage,
   isNewer,
   resultRows,
-  statusLabel
+  statusLabel,
+  streamGone
 } from "../components/deckResults.ts"
 
 describe("Slidev deck", () => {
@@ -231,6 +232,26 @@ describe("Slidev deck", () => {
       { text: "fibers", count: 1, size: 1 }
     ])
   })
+
+  it.effect("a closed results stream is gone once its Poll is deleted, so the deck stops reconnecting", () =>
+    Effect.gen(function*() {
+      const { fetchApp, makeFacilitatorClient } = yield* TestApp.makeApp
+      const { facilitator } = yield* makeFacilitatorClient()
+      const poll = yield* TestApp.addPoll(facilitator, "Tabs or spaces?", [
+        "Tabs",
+        "Spaces"
+      ])
+      const url = `http://localhost/api/live/polls/${poll.id}`
+
+      const whileOpen = yield* Effect.promise(() => streamGone(url, fetchApp))
+      yield* facilitator.deletePoll({ params: { pollId: poll.id } })
+      const afterDelete = yield* Effect.promise(() => streamGone(url, fetchApp))
+
+      assert.deepStrictEqual({ whileOpen, afterDelete }, {
+        whileOpen: false,
+        afterDelete: true
+      })
+    }))
 })
 
 async function firstEventData(response: Response): Promise<string> {

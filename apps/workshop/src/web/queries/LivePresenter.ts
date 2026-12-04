@@ -39,7 +39,9 @@ export class LivePresenter
               onNone: () => Stream.make(Option.none<PresenterSnapshot>()),
               onSome: (first) =>
                 following(first, live.presentation(presentationId)).pipe(
-                  Stream.map(Option.some)
+                  Stream.map(Option.some),
+                  // The live stream only ends when the Presentation is deleted.
+                  Stream.concat(Stream.make(Option.none<PresenterSnapshot>()))
                 )
             })
           })

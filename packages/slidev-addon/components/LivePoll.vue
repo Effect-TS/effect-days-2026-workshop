@@ -21,7 +21,8 @@ import {
   decodeResultsMessage,
   isNewer,
   responsesLabel,
-  resultRows
+  resultRows,
+  streamGone
 } from "./deckResults"
 import { shouldActivatePoll } from "./livePollActivation"
 import {
@@ -179,10 +180,26 @@ function open(url: string) {
     // While CONNECTING the browser retries on its own. CLOSED means it gave up
     // (an error status, or not an event stream), so try again later.
     if (stream.readyState !== EventSource.CLOSED) return
-    streamError.value = "Live results are unavailable. Retrying…"
-    reconnect = setTimeout(() => open(url), RECONNECT_MS)
+    void reconnectUnlessGone(stream, url)
   }
   source = stream
+}
+
+async function reconnectUnlessGone(stream: EventSource, url: string) {
+  const gone = await streamGone(url)
+  if (source !== stream) return
+  if (!gone) {
+    streamError.value = "Live results are unavailable. Retrying…"
+    reconnect = setTimeout(() => open(url), RECONNECT_MS)
+    return
+  }
+  // Deleted: stop here, and look the position up again, which may now be
+  // another Poll or none.
+  close()
+  results.value = null
+  const id = pollId.value
+  await loadPresentations()
+  if (pollId.value === id) streamError.value = "This Poll was deleted."
 }
 
 function close() {
