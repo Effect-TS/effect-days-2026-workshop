@@ -1,18 +1,26 @@
 import { assert, describe, it } from "@effect/vitest"
-import { Duration, Effect, Option, type Tracer } from "effect"
-import { HttpServerRequest } from "effect/http"
-import { TestClock } from "effect/testing"
 import {
-  isOtlpProxyRequest,
-  serverSpanName
-} from "../src/server/HttpTracing.ts"
+  Duration,
+  Effect,
+  Layer,
+  Option,
+  Redacted,
+  Schema,
+  type Tracer
+} from "effect"
+import { Mac, SecureRandom } from "effect/crypto"
+import { Base64Url } from "effect/encoding"
+import { HttpServerRequest } from "effect/http"
+import { Jwk, Jwt } from "effect/jose"
+import { TestClock } from "effect/testing"
+import { isOtlpProxyRequest } from "../src/server/HttpTracing.ts"
 import { PARTICIPANT_COOKIE } from "../src/server/ParticipantIdentity.ts"
 import { Attr } from "../src/server/Telemetry.ts"
 import * as TestAccess from "./TestAccess.ts"
 import * as TestApp from "./TestApp.ts"
 
 describe("Telemetry", () => {
-  it.effect("server spans are named by route template, never by raw ids", () =>
+  it.effect("server spans carry the route template, never raw ids", () =>
     Effect.gen(function*() {
       const spans: Array<Tracer.NativeSpan> = []
       const { makeClient, makeFacilitatorClient } = yield* TestApp.makeAppWith({
@@ -31,27 +39,16 @@ describe("Telemetry", () => {
         payload: { optionId: poll.options[0]!.id }
       })
 
-      const serverNames = spans.filter((span) => span.kind === "server").map((
-        span
-      ) => span.name)
-      assert.include(serverNames, "PUT /api/participant/polls/:pollId/response")
-      assert.include(
-        serverNames,
-        "POST /api/facilitator/polls/:pollId/activate"
+      const servers = spans.filter((span) => span.kind === "server")
+      const routes = servers.map(routeOf)
+      assert.include(routes, "/api/participant/polls/:pollId/response")
+      assert.include(routes, "/api/facilitator/polls/:pollId/activate")
+      assert.isFalse(
+        servers.some((span) => span.name.includes(String(poll.id)))
       )
-      assert.isFalse(serverNames.some((name) => name.includes(String(poll.id))))
     }))
 
-  it("names live routes and spots relay posts", () => {
-    assert.strictEqual(
-      serverSpanName(requestTo("/api/live/polls/42")),
-      "GET /api/live/polls/:pollId"
-    )
-    assert.strictEqual(
-      serverSpanName(requestTo("/api/live/participant")),
-      "GET /api/live/participant"
-    )
-    assert.strictEqual(serverSpanName(requestTo("/api/nowhere")), "GET")
+  it("spots relay posts", () => {
     assert.isTrue(isOtlpProxyRequest(requestTo("/api/otlp/v1/traces")))
     assert.isFalse(isOtlpProxyRequest(requestTo("/api/otlpx")))
   })
@@ -75,9 +72,9 @@ describe("Telemetry", () => {
       yield* Effect.promise(() => response.body!.cancel())
 
       const server = spans.find((span) =>
-        span.name === "GET /api/live/polls/:pollId"
+        routeOf(span) === "/api/live/polls/:pollId"
       )!
-      const subscribe = named(spans, "LiveStreams.subscribe")[0]!
+      const subscribe = named(spans, "LiveUpdates.subscribe")[0]!
       assert.strictEqual(response.status, 200)
       assert.strictEqual(server.traceId, traceId)
       assert.strictEqual(subscribe.traceId, traceId)
@@ -164,9 +161,7 @@ describe("Telemetry", () => {
         headers: { cookie: `${PARTICIPANT_COOKIE}=not-a-cookie` }
       })
       yield* fetchRaw("/api/participant/snapshot", {
-        headers: {
-          cookie: `${PARTICIPANT_COOKIE}=someone.99999999999999.1.AAAA`
-        }
+        headers: { cookie: `${PARTICIPANT_COOKIE}=${yield* forgedCookie}` }
       })
       yield* facilitator.changeJoinCode({ payload: { joinCode: "new-code" } })
       const signedOut = yield* grace.participant.getSnapshot().pipe(Effect.flip)
@@ -304,7 +299,7 @@ describe("Telemetry", () => {
         })
         yield* TestApp.settle
 
-        const flush = named(spans, "LiveStreams.flush").at(-1)!
+        const flush = named(spans, "LiveUpdates.flush").at(-1)!
         const responds = named(spans, "WorkshopRoom.respond")
         assert.isTrue(Option.isNone(flush.parent))
         assert.deepStrictEqual(
@@ -328,7 +323,7 @@ describe("Telemetry", () => {
         const [, adaUpdate] = yield* adaStream.messages
         assert.strictEqual(presenterUpdate?.traceparent, traceparent)
         assert.strictEqual(adaUpdate?.traceparent, traceparent)
-        const subscribe = named(spans, "LiveStreams.subscribe")[0]!
+        const subscribe = named(spans, "LiveUpdates.subscribe")[0]!
         assert.strictEqual(
           subscribe.attributes.get(Attr.liveRole),
           "presentation"
@@ -401,7 +396,7 @@ describe("Telemetry", () => {
       assert.strictEqual((yield* results.messages).length, 1)
       assert.strictEqual((yield* presenter.messages).length, 2)
       assert.strictEqual((yield* adaStream.messages).length, 2)
-      const flush = named(spans, "LiveStreams.flush").at(-1)!
+      const flush = named(spans, "LiveUpdates.flush").at(-1)!
       assert.strictEqual(
         flush.attributes.get(Attr.liveBatchSnapshotFailures),
         1
@@ -415,6 +410,8 @@ describe("Telemetry", () => {
 
 const named = (spans: ReadonlyArray<Tracer.NativeSpan>, name: string) =>
   spans.filter((span) => span.name === name)
+
+const routeOf = (span: Tracer.NativeSpan) => span.attributes.get("http.route")
 
 const childrenOf = (
   spans: ReadonlyArray<Tracer.NativeSpan>,
@@ -430,6 +427,34 @@ const authReasons = (spans: ReadonlyArray<Tracer.NativeSpan>, name: string) =>
       ? "ok"
       : String(span.attributes.get(Attr.authReason))
   )
+
+/** A well-formed Participant cookie signed with someone else's key. */
+const forgedCookie = Effect.gen(function*() {
+  const key = yield* Jwk.importSecret(
+    Redacted.make(
+      {
+        kty: "oct",
+        k: Base64Url.encode(new Uint8Array(32).fill(7))
+      } as const
+    ),
+    "HS256"
+  )
+  const token = yield* Jwt.sign(
+    Schema.Struct({
+      sub: Schema.String,
+      exp: Schema.Int,
+      joinCodeVersion: Schema.Int
+    }),
+    { sub: "someone", exp: 9_999_999_999, joinCodeVersion: 1 },
+    key
+  )
+  return Redacted.value(token)
+}).pipe(
+  Effect.provide(
+    Mac.layerWebCrypto.pipe(Layer.provide(SecureRandom.layerWebCrypto))
+  ),
+  Effect.orDie
+)
 
 const requestTo = (url: string, headers?: Record<string, string>) =>
   HttpServerRequest.fromWeb(

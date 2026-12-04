@@ -1,6 +1,6 @@
 import type { DurableObjectStub } from "@alchemy.run/cloudflare"
 import { Effect, Layer, Predicate, Stream } from "effect"
-import { LiveStreams } from "./LiveStreams.ts"
+import { LiveUpdates } from "./LiveUpdates.ts"
 import { PresenterTokens } from "./PresenterTokens.ts"
 import type { WorkshopObject } from "./WorkshopObject.ts"
 import { WorkshopRoom } from "./WorkshopRoom.ts"
@@ -94,8 +94,8 @@ export const layer = (object: () => Stub) => {
       })
     ),
     Layer.succeed(
-      LiveStreams,
-      LiveStreams.of({
+      LiveUpdates,
+      LiveUpdates.of({
         participant: forwardStream((stub) => stub.subscribeParticipant),
         poll: forwardStream((stub) => stub.subscribePoll),
         presentation: forwardStream((stub) => stub.subscribePresentation)

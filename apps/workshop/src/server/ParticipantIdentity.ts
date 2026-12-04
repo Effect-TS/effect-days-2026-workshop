@@ -12,12 +12,13 @@ import {
   Layer,
   Option,
   Redacted,
-  Result
+  Schema
 } from "effect"
-import { Mac, SecureRandom } from "effect/crypto"
+import { Digest, Mac, SecureRandom } from "effect/crypto"
 import { Base64Url } from "effect/encoding"
 import { HttpEffect, HttpServerRequest, HttpServerResponse } from "effect/http"
-import { AuthRejected } from "./Auth.ts"
+import { JoseError, Jwk, Jwt } from "effect/jose"
+import { AuthRejected, joseRejectionReason } from "./Auth.ts"
 import * as Telemetry from "./Telemetry.ts"
 import { WorkshopConfig } from "./WorkshopConfig.ts"
 import { WorkshopRoom } from "./WorkshopRoom.ts"
@@ -46,16 +47,18 @@ export const make = Effect.gen(function*() {
   const room = yield* WorkshopRoom
   const mac = yield* Mac.Mac
   const random = yield* SecureRandom.SecureRandom
-  const key = yield* Mac.key(
-    Mac.hmacSha256,
+  // HS256 needs a 32-byte key; hashing the configured secret gives one
+  // whatever its length.
+  const digest = yield* Digest.Digest
+  const keyBytes = yield* digest.digest(
+    Digest.sha256,
     encoder.encode(Redacted.value(config.participantCookieKey))
-  ).pipe(
-    Effect.orDie
   )
-  const lifetimeMillis = Duration.toMillis(PARTICIPANT_COOKIE_LIFETIME)
-
-  const sign = (payload: string) =>
-    mac.sign(key, encoder.encode(payload)).pipe(Effect.map(Base64Url.encode))
+  const key = yield* Jwk.importSecret(
+    Redacted.make({ kty: "oct", k: Base64Url.encode(keyBytes) } as const),
+    "HS256"
+  ).pipe(Effect.orDie)
+  const lifetimeSeconds = Duration.toSeconds(PARTICIPANT_COOKIE_LIFETIME)
 
   const join = Effect.fn("ParticipantIdentity.join")(
     function*(joinCode: string) {
@@ -88,18 +91,26 @@ export const make = Effect.gen(function*() {
         returning: String(returning)
       })
 
-      const expiresAt = (yield* Clock.currentTimeMillis) + lifetimeMillis
-      const payload = `${participantId}.${expiresAt}.${joinCodeVersion}`
-      const value = `${payload}.${yield* sign(payload).pipe(Effect.orDie)}`
+      const now = Math.floor((yield* Clock.currentTimeMillis) / 1000)
+      const token = yield* Jwt.sign(
+        CookieClaims,
+        { sub: participantId, exp: now + lifetimeSeconds, joinCodeVersion },
+        key
+      ).pipe(Effect.provideService(Mac.Mac, mac), Effect.orDie)
       yield* HttpEffect.appendPreResponseHandler((_request, response) =>
         Effect.orDie(
-          HttpServerResponse.setCookie(response, PARTICIPANT_COOKIE, value, {
-            httpOnly: true,
-            secure: true,
-            sameSite: "lax",
-            path: "/",
-            maxAge: PARTICIPANT_COOKIE_LIFETIME
-          })
+          HttpServerResponse.setCookie(
+            response,
+            PARTICIPANT_COOKIE,
+            Redacted.value(token),
+            {
+              httpOnly: true,
+              secure: true,
+              sameSite: "lax",
+              path: "/",
+              maxAge: PARTICIPANT_COOKIE_LIFETIME
+            }
+          )
         )
       )
 
@@ -114,31 +125,19 @@ export const make = Effect.gen(function*() {
         return yield* new AuthRejected({ reason: "missing" })
       }
 
-      const maybeParsed = parseCookie(cookie)
-      if (Option.isNone(maybeParsed)) {
-        return yield* new AuthRejected({ reason: "malformed" })
-      }
-
-      const { participantId, expiresAt, joinCodeVersion, tag } =
-        maybeParsed.value
-      const verified = yield* mac
-        .verify(
-          key,
-          tag,
-          encoder.encode(`${participantId}.${expiresAt}.${joinCodeVersion}`)
+      const { claims } = yield* Jwt.verify(CookieClaims, cookie, key, {
+        requiredClaims: ["sub", "exp"]
+      }).pipe(
+        Effect.provideService(Mac.Mac, mac),
+        Effect.catchIf(isCryptoFailure, Effect.die),
+        Effect.mapError((error) =>
+          new AuthRejected({ reason: joseRejectionReason(error) })
         )
-        .pipe(Effect.orDie)
-      if (!verified) {
-        return yield* new AuthRejected({ reason: "invalid" })
-      }
-
-      if ((yield* Clock.currentTimeMillis) >= expiresAt) {
-        return yield* new AuthRejected({ reason: "expired" })
-      }
+      )
 
       return Participant.make({
-        id: ParticipantId.make(participantId),
-        joinCodeVersion: JoinCodeVersion.make(joinCodeVersion)
+        id: claims.sub,
+        joinCodeVersion: claims.joinCodeVersion
       })
     }
   )
@@ -149,45 +148,17 @@ export const make = Effect.gen(function*() {
 export const ParticipantIdentityLayer = Layer.effect(ParticipantIdentity, make)
   .pipe(
     Layer.provide(Mac.layerWebCrypto),
+    Layer.provide(Digest.layerWebCrypto),
     Layer.provide(SecureRandom.layerWebCrypto)
   )
 
 const encoder = new TextEncoder()
 
-function parseCookie(value: string): Option.Option<{
-  readonly participantId: string
-  readonly expiresAt: number
-  readonly joinCodeVersion: number
-  readonly tag: Uint8Array
-}> {
-  const parts = value.split(".")
-  const [participantId, expiresAtText, versionText, tagText] = parts
-  if (
-    parts.length !== 4 ||
-    participantId === undefined ||
-    expiresAtText === undefined ||
-    versionText === undefined ||
-    tagText === undefined
-  ) {
-    return Option.none()
-  }
+const CookieClaims = Schema.Struct({
+  sub: ParticipantId,
+  exp: Schema.Int,
+  joinCodeVersion: JoinCodeVersion
+})
 
-  const expiresAt = Number(expiresAtText)
-  const joinCodeVersion = Number(versionText)
-  const tag = Base64Url.decode(tagText)
-  if (
-    participantId.length === 0 ||
-    !Number.isSafeInteger(expiresAt) ||
-    !Number.isSafeInteger(joinCodeVersion) ||
-    Result.isFailure(tag)
-  ) {
-    return Option.none()
-  }
-
-  return Option.some({
-    participantId,
-    expiresAt,
-    joinCodeVersion,
-    tag: tag.success
-  })
-}
+const isCryptoFailure = (error: Jwt.JwtError) =>
+  JoseError.isJoseError(error) && error.reason._tag === "CryptoFailed"

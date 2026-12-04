@@ -2,7 +2,7 @@ import { expectedResponse, ResultsOverlay } from "#services"
 import { assert, describe, it } from "@effect/vitest"
 import type { PollId } from "@workshop/domain"
 import { Effect, Option } from "effect"
-import { WorkshopChange } from "../src/server/WorkshopRoom.ts"
+import { WorkshopChange } from "../src/server/RoomChanges.ts"
 import * as TestApp from "./TestApp.ts"
 
 describe("Responses to a Multiple Choice Poll", () => {

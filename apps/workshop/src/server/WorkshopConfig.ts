@@ -1,3 +1,4 @@
+import * as Alchemy from "alchemy"
 import { Config, Context, Redacted } from "effect"
 
 export class WorkshopConfig extends Context.Service<
@@ -9,8 +10,7 @@ export class WorkshopConfig extends Context.Service<
   }
 >()("workshop/WorkshopConfig") {}
 
-export const config = Config.Boolean("ALCHEMY_DEV").pipe(
-  Config.withDefault(false),
+export const config = Alchemy.ALCHEMY_DEV.pipe(
   Config.flatMap((dev) =>
     Config.all({
       joinCode: secret("JOIN_CODE", { dev, devDefault: "effect-days-2026" }),

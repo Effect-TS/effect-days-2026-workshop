@@ -6,6 +6,8 @@ Live audience polling for the Effect Days 2026 workshop: a full-stack Effect app
 
 - `packages/domain/`: shared domain models and the `HttpApi` definition (`@workshop/domain`), used by the server, the browser and the tests.
 - `apps/workshop/src/server/`: the API handlers, the Workshop room service, the stateless Worker that hosts the `HttpApi` (live updates as SSE), and the SQLite-backed `WorkshopObject` Durable Object that holds state and fans out live updates over DO RPC.
+  - `WorkshopRoom.ts` holds the room's rules. It reads and writes storage only through the services in `repositories/`, one per table or concern, which turn rows into domain values and treat an `SqlError` as a defect.
+  - `RoomChanges.ts` owns the room's transactions. A write records its `WorkshopChange` inside its transaction with `record`; that bumps the revisions and tells listeners (`LiveUpdates`) only after the commit, through `sql.afterCommit`.
 - `apps/workshop/src/web/`: the frontend, built with Effect UI and Vite. See [Web app structure](#web-app-structure).
 - `apps/workshop/test/`: integration tests that run the real API in-process against Node SQLite. `TestApp.ts` is the harness, exported as `@workshop/app/TestApp` for other packages' tests.
 - `packages/slidev-addon/`: a Slidev addon (`@workshop/slidev-addon`) whose Vue components let a deck show live Polls. Its tests run the deck's requests against the real API through `TestApp`. See its `README.md`.

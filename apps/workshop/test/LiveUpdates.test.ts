@@ -5,7 +5,7 @@ import type {
   ResultsSnapshot
 } from "@workshop/domain"
 import { PollId, PresentationId } from "@workshop/domain"
-import { Effect, Stream, type Tracer } from "effect"
+import { Effect, Exit, Stream, type Tracer } from "effect"
 import { Attr } from "../src/server/Telemetry.ts"
 import * as TestApp from "./TestApp.ts"
 
@@ -317,7 +317,7 @@ describe("Live updates", () => {
       yield* facilitator.activatePoll({ params: { pollId: poll.id } })
       yield* TestApp.settle
 
-      const flush = spans.findLast((span) => span.name === "LiveStreams.flush")!
+      const flush = spans.findLast((span) => span.name === "LiveUpdates.flush")!
       assert.strictEqual(first?.snapshot.total, 0)
       assert.strictEqual(flush.attributes.get(Attr.liveBatchRecipientsPoll), 1)
       assert.strictEqual((yield* kept.messages).length, 2)
@@ -513,6 +513,38 @@ describe("Live updates", () => {
           error: missing._tag
         },
         { ended: true, error: "PresentationNotFound" }
+      )
+    }))
+
+  it.effect("changing the Join Code ends every Participant stream cleanly", () =>
+    Effect.gen(function*() {
+      const { makeClient, makeFacilitatorClient } = yield* TestApp.makeApp
+      const { facilitator } = yield* makeFacilitatorClient()
+      const ada = yield* TestApp.makeParticipant(makeClient)
+      const grace = yield* TestApp.makeParticipant(makeClient)
+      const readers = yield* Effect.forEach(
+        [ada, grace],
+        (participant) =>
+          Effect.flatMap(
+            participant.live.participant(),
+            (stream) => Effect.forkScoped(Stream.runCollect(stream))
+          )
+      )
+      yield* TestApp.delivered
+
+      yield* facilitator.changeJoinCode({ payload: { joinCode: "new-code" } })
+      yield* TestApp.settle
+
+      assert.deepStrictEqual(
+        readers.map((reader) => {
+          const exit = reader.pollUnsafe()
+          return exit === undefined
+            ? "open"
+            : Exit.isSuccess(exit)
+            ? exit.value.length
+            : "failed"
+        }),
+        [1, 1]
       )
     }))
 

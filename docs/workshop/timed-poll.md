@@ -82,6 +82,6 @@ The test uses `PollTimer.layer`, which doesn't exist yet, so `pnpm check` fails 
 ## Open questions
 
 - [ ] **The sink:** a generic webhook (simplest) or a Slack or Discord post (more fun to watch live).
-- [ ] **Who runs the timer:** in v1, `run` could fork the wait into the Durable Object's scope, as `LiveStreams` does with `schedule`. That makes the eviction flaw real, but needs a small change in `WorkshopObject`, which the starter branch could include.
+- [ ] **Who runs the timer:** in v1, `run` could fork the wait into the Durable Object's scope, as `LiveUpdates` does with `schedule`. That makes the eviction flaw real, but needs a small change in `WorkshopObject`, which the starter branch could include.
 - [x] **The starting point:** only the interfaces, with comments saying what to build. The missing layer is what breaks typecheck.
 - [ ] **Timing:** run the exercise with an agent against the reference solution to check it fits in 15 minutes.
