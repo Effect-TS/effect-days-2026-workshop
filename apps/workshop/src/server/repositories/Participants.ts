@@ -1,7 +1,6 @@
 import { ParticipantId, ParticipantSummary } from "@workshop/domain"
 import { Context, Effect, Layer, Schema } from "effect"
 import { SqlClient, SqlSchema } from "effect/sql"
-import { write } from "./statements.ts"
 
 /**
  * Participants as their Responses and `removed_participants` know them; the
@@ -60,12 +59,12 @@ export const make = Effect.gen(function*() {
       `
       return rows.length > 0
     }, Effect.orDie),
-    markRemoved: write((participantId: ParticipantId, at: number) =>
-      sql`
+    markRemoved: Effect.fnUntraced(function*(participantId, at) {
+      yield* sql`
         INSERT INTO removed_participants (participant_id, removed_at) VALUES (${participantId}, ${at})
         ON CONFLICT DO NOTHING
       `
-    )
+    }, Effect.orDie)
   })
 })
 

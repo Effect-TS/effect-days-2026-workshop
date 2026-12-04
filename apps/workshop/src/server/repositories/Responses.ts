@@ -8,7 +8,6 @@ import {
 import { Array, Context, Effect, Layer, Option, Schema } from "effect"
 import { SqlClient, SqlSchema } from "effect/sql"
 import { ValidResponse } from "../WorkshopRoomValidation.ts"
-import { write } from "./statements.ts"
 
 /** `responses`: each Participant's one Response per Poll. */
 export class Responses extends Context.Service<
@@ -131,9 +130,9 @@ export const make = Effect.gen(function*() {
     entryCounts: Effect.fnUntraced(function*(pollId) {
       return yield* findEntryCounts(pollId)
     }, Effect.orDie),
-    removeForPoll: write((pollId: PollId) =>
-      sql`DELETE FROM responses WHERE poll_id = ${pollId}`
-    ),
+    removeForPoll: Effect.fnUntraced(function*(pollId) {
+      yield* sql`DELETE FROM responses WHERE poll_id = ${pollId}`
+    }, Effect.orDie),
     removeForParticipant: Effect.fnUntraced(function*(participantId) {
       const rows = yield* sql<{ readonly poll_id: PollId }>`
         DELETE FROM responses WHERE participant_id = ${participantId} RETURNING poll_id

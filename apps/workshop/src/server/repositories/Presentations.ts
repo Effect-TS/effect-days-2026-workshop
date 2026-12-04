@@ -1,7 +1,6 @@
 import { PresentationId } from "@workshop/domain"
 import { Context, Effect, Layer, type Option, Schema } from "effect"
 import { SqlClient, SqlSchema } from "effect/sql"
-import { write } from "./statements.ts"
 
 /** A Presentation without its Polls, as `presentations` stores it. */
 export const PresentationRecord = Schema.Struct({
@@ -53,12 +52,12 @@ export const make = Effect.gen(function*() {
       `
       return PresentationRecord.make({ id: row!.id, title })
     }, Effect.orDie),
-    rename: write((presentationId: PresentationId, title: string) =>
-      sql`UPDATE presentations SET title = ${title} WHERE id = ${presentationId}`
-    ),
-    remove: write((presentationId: PresentationId) =>
-      sql`DELETE FROM presentations WHERE id = ${presentationId}`
-    )
+    rename: Effect.fnUntraced(function*(presentationId, title) {
+      yield* sql`UPDATE presentations SET title = ${title} WHERE id = ${presentationId}`
+    }, Effect.orDie),
+    remove: Effect.fnUntraced(function*(presentationId) {
+      yield* sql`DELETE FROM presentations WHERE id = ${presentationId}`
+    }, Effect.orDie)
   })
 })
 

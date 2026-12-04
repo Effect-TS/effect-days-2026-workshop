@@ -10,7 +10,6 @@ import {
 } from "@workshop/domain"
 import { Array, Context, Effect, Layer, Option, Schema } from "effect"
 import { SqlClient, SqlSchema, type Statement } from "effect/sql"
-import { write } from "./statements.ts"
 
 /** `polls`, their `poll_options` and the word cloud's `hidden_entries`. */
 export class Polls extends Context.Service<
@@ -186,29 +185,29 @@ export const make = Effect.gen(function*() {
     insert,
     update,
     remove,
-    setStatus: write((pollId: PollId, status: PollStatus) =>
-      sql`UPDATE polls SET status = ${status} WHERE id = ${pollId}`
-    ),
+    setStatus: Effect.fnUntraced(function*(pollId, status) {
+      yield* sql`UPDATE polls SET status = ${status} WHERE id = ${pollId}`
+    }, Effect.orDie),
     setPositions,
-    setHiddenResults: write((pollId: PollId, hiddenResults: boolean) =>
-      sql`
+    setHiddenResults: Effect.fnUntraced(function*(pollId, hiddenResults) {
+      yield* sql`
         UPDATE polls SET hidden_results = ${
         hiddenResults ? 1 : 0
       }, results_revealed = 0
         WHERE id = ${pollId}
       `
-    ),
-    revealResults: write((pollId: PollId) =>
-      sql`UPDATE polls SET results_revealed = 1 WHERE id = ${pollId}`
-    ),
-    hideEntry: write((pollId: PollId, text: string) =>
-      sql`
+    }, Effect.orDie),
+    revealResults: Effect.fnUntraced(function*(pollId) {
+      yield* sql`UPDATE polls SET results_revealed = 1 WHERE id = ${pollId}`
+    }, Effect.orDie),
+    hideEntry: Effect.fnUntraced(function*(pollId, text) {
+      yield* sql`
         INSERT INTO hidden_entries (poll_id, text) VALUES (${pollId}, ${text}) ON CONFLICT DO NOTHING
       `
-    ),
-    clearHiddenEntries: write((pollId: PollId) =>
-      sql`DELETE FROM hidden_entries WHERE poll_id = ${pollId}`
-    )
+    }, Effect.orDie),
+    clearHiddenEntries: Effect.fnUntraced(function*(pollId) {
+      yield* sql`DELETE FROM hidden_entries WHERE poll_id = ${pollId}`
+    }, Effect.orDie)
   })
 })
 

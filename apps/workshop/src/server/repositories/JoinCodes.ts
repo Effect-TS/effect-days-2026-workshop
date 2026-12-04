@@ -1,7 +1,6 @@
 import { JoinCodeVersion } from "@workshop/domain"
 import { Context, Effect, Layer, Schema } from "effect"
 import { SqlClient, SqlSchema } from "effect/sql"
-import { write } from "./statements.ts"
 
 export const CurrentJoinCode = Schema.Struct({
   code: Schema.String,
@@ -31,11 +30,11 @@ export const make = Effect.gen(function*() {
   })(undefined).pipe(Effect.orDie)
 
   return JoinCodes.of({
-    seed: write((code: string) =>
-      sql`
+    seed: Effect.fnUntraced(function*(code) {
+      yield* sql`
         INSERT INTO join_code (id, code, version) VALUES (1, ${code}, 1) ON CONFLICT DO NOTHING
       `
-    ),
+    }, Effect.orDie),
     current,
     replace: Effect.fnUntraced(function*(code) {
       const [row] = yield* sql<{ readonly version: JoinCodeVersion }>`
