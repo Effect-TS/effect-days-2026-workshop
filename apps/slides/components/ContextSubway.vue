@@ -73,7 +73,7 @@ const lines: ReadonlyArray<Line> = [
     ],
     stops: [
       { at: [420, 260], label: "docs/agents/telemetry.md" },
-      { at: [630, 260], label: "gcx · motel" },
+      { at: [630, 260], label: "gcx" },
       { at: [810, 260], label: "effect-ui MCP" }
     ]
   },

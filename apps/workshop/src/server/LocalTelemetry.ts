@@ -196,7 +196,7 @@ const inspectContainer = (
       return ContainerState.Unavailable({
         reason: `the container runtime isn't answering (\`${bin}\`: ${
           firstLine(result.stderr)
-        })`
+        }). ${START_RUNTIME} ${HOSTED_BACKEND}`
       })
     }),
     Effect.timeoutOrElse({
@@ -205,17 +205,24 @@ const inspectContainer = (
         Effect.succeed(
           ContainerState.Unavailable({
             reason:
-              `\`${bin}\` didn't answer within 10 seconds; is the container runtime running?`
+              `\`${bin}\` didn't answer within 10 seconds. ${START_RUNTIME} ${HOSTED_BACKEND}`
           })
         )
     }),
     Effect.orElseSucceed(() =>
       ContainerState.Unavailable({
         reason:
-          `\`${bin}\` isn't on PATH. Install Docker, OrbStack or Podman to get the local Grafana stack.`
+          `\`${bin}\` isn't on PATH. For the local Grafana stack, install a container runtime with a \`docker\` command (Docker Desktop, OrbStack, or Podman with podman-docker), or set DOCKER_BIN=podman. ${HOSTED_BACKEND}`
       })
     )
   )
+
+// `bin` runs without a shell, so a shell alias such as `docker=podman` is
+// never seen: only a real command on PATH, or DOCKER_BIN, works.
+const START_RUNTIME =
+  "Start the container runtime (Podman on macOS or Windows: `podman machine start`)."
+const HOSTED_BACKEND =
+  "Or set OTEL_EXPORTER_OTLP_ENDPOINT (and OTEL_EXPORTER_OTLP_HEADERS) in apps/workshop/.env to export to a hosted OTLP backend."
 
 const run = Effect.fnUntraced(
   function*(bin: string, args: ReadonlyArray<string>) {
