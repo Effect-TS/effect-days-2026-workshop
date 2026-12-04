@@ -42,12 +42,13 @@ class: setup
 <div class="setup-body">
 <div class="setup-grid">
   <div class="setup-checklist">
-    <div class="setup-checklist-head mono">Before we start, check all four</div>
+    <div class="setup-checklist-head mono">Before we start, check all five</div>
     <ul class="setup-checks">
       <li><span class="setup-check">✓</span><span>Repo cloned</span></li>
       <li><span class="setup-check">✓</span><span>Node 24+ and pnpm, or <code>nix develop</code></span></li>
       <li><span class="setup-check">✓</span><span><code>pnpm check</code> and <code>pnpm test</code> pass</span></li>
       <li><span class="setup-check">✓</span><span>Coding agent open in the repo root</span></li>
+      <li><span class="setup-check">✓</span><span>Container runtime running, with <code>docker</code> on <code>PATH</code> or <code>DOCKER_BIN=podman</code></span></li>
     </ul>
   </div>
   <div class="terminal">
@@ -93,8 +94,8 @@ class: setup
     <line x1="12" y1="8" x2="12.01" y2="8" />
   </svg>
   <div class="setup-note-text">
-    <p>The local Grafana stack runs in Docker (or OrbStack / Podman)</p>
-    <p class="setup-note-alt">No Docker? The README has a Docker-free option using <code>motel</code> by Kit Langton</p>
+    <p><code>pnpm dev</code> starts a local Grafana stack in a container for the telemetry exercises</p>
+    <p class="setup-note-alt">No containers? Set <code>OTEL_EXPORTER_OTLP_ENDPOINT</code> and <code>OTEL_EXPORTER_OTLP_HEADERS</code> in <code>apps/workshop/.env</code> to use a hosted OTLP backend</p>
   </div>
 </div>
 </div>
@@ -429,7 +430,7 @@ clicks: 5
 - [click] Writing Effect code? Start at .repos/effect/LLMS.md, then the source, tests and examples in .repos/effect: packages/effect, platform, sql, ui and ai-docs.
 - [click] Changing the web app? It goes deeper, one layer at a time. First the Effect UI guides' index, then the basics and composition chapters, then only the chapter the change touches: data, state, routing, testing.
 - [click] Touching infrastructure? alchemy.run.ts, then the vendored alchemy-effect source: packages/cloudflare and its examples.
-- [click] Debugging the running app? The telemetry guide first: it says how to tell whether Grafana or motel is running, then how to query it with gcx or motel. That's exercise 2. And the effect-ui MCP server reads the web app's message log.
+- [click] Debugging the running app? The telemetry guide first: it shows how to query the local Grafana stack with gcx. That's exercise 2. And the effect-ui MCP server reads the web app's message log.
 - [click] And before handing work back: pnpm check, and pnpm test.
 - Each step down costs context only when the task needs it. The agent reads one route, not the whole map.
 

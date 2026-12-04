@@ -59,6 +59,6 @@ Before changing `apps/workshop/src/web/`, read `index.md`, `01_basics/LLMS.md` a
 
 ## Running app
 
-`pnpm dev` exports the app's traces, logs and metrics to a local backend, Grafana or motel depending on the developer's setup. Before querying, follow `docs/agents/telemetry.md` to find out which one is running.
+`pnpm dev` exports the app's traces, logs and metrics to a local Grafana stack (container `workshop-telemetry`). Query it with `gcx` as `docs/agents/telemetry.md` describes.
 
 `pnpm dev` also starts the Effect UI devtools, which serve the `effect-ui` MCP server in `.mcp.json` (`http://127.0.0.1:4774/mcp`). Use it to read the running web app's message log. It refuses connections when `pnpm dev` isn't running.

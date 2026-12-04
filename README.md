@@ -18,6 +18,9 @@ Object SQLite (`@effect/sql-sqlite-do`) and on Node SQLite in the tests.
 
 Node 24.11 or later, and pnpm. With Nix, `nix develop` gives you both; with [direnv](https://direnv.net), run `direnv allow` once and the repo's `.envrc` loads the shell for you.
 
+For telemetry, a running container runtime (Docker Desktop, OrbStack, Podman or similar) with a `docker` command on your
+`PATH`, or `DOCKER_BIN=podman` set. Without one the app still runs; see [Telemetry](#telemetry).
+
 ```sh
 pnpm install
 ```
@@ -78,16 +81,14 @@ change that removes resources. After the workshop, run
 
 ## Telemetry
 
-`pnpm dev` exports the app's traces, logs and metrics over OTLP/HTTP. With Docker, it starts a local Grafana stack for
-you. Without Docker, the app still runs; you can point it at [motel](https://github.com/kitlangton/motel) instead, or
-skip telemetry.
+Later exercises look at the app's traces, logs and metrics in a local Grafana stack that `pnpm dev` starts for you. If
+you'd rather not run containers, send telemetry to a [hosted OTLP backend](#hosted-otlp-backend) and view it there.
 
-### With Docker: local Grafana stack
+### Local Grafana stack
 
-Under `pnpm dev`, `alchemy dev` also starts a local Grafana stack: one `grafana/otel-lgtm` container named
-`workshop-telemetry` (`apps/workshop/src/server/LocalTelemetry.ts`), declared with `@alchemy.run/docker`. It needs a
-container runtime (Docker Desktop, OrbStack or Podman with a `docker` command). The first run pulls about 900 MB; the app
-is usable while that happens and while Grafana starts.
+Under `pnpm dev`, `alchemy dev` starts one `grafana/otel-lgtm` container named `workshop-telemetry`
+(`apps/workshop/src/server/LocalTelemetry.ts`), declared with `@alchemy.run/docker`. The first run pulls the image; the
+app is usable while that happens and while Grafana starts.
 
 - Grafana: http://localhost:3000 (anonymous admin, or admin/admin). The Workshop dashboard is the home dashboard and is
   at http://localhost:3000/d/workshop.
@@ -95,6 +96,15 @@ is usable while that happens and while Grafana starts.
   through the Worker's `/api/otlp` proxy once the stack answers.
 
 Both ports are published on 127.0.0.1 only. Production never declares the container and binds no telemetry endpoint.
+
+#### Container runtime
+
+Docker Desktop and OrbStack provide a `docker` command. Alchemy runs that command directly, without a shell, so a shell
+alias such as `alias docker=podman` is not enough. With Podman, either install `podman-docker` (or symlink `docker` to
+`podman` on your `PATH`), or set `DOCKER_BIN=podman` in your shell or `apps/workshop/.env`. On macOS and Windows, run
+`podman machine start` first.
+
+#### Lifecycle
 
 The container keeps running after `pnpm dev` stops, like a local database, and the next `pnpm dev` reuses it (and starts
 it if it was stopped). Its data lives in the `workshop-telemetry-data` volume. To stop it, or to remove it and its data:
@@ -107,9 +117,8 @@ docker rm -f workshop-telemetry && docker volume rm workshop-telemetry-data
 `alchemy destroy` leaves both alone on purpose, so turning telemetry off never wipes its data.
 
 `pnpm dev` skips the stack, printing one line that says why, when `TELEMETRY=off` is set (in the shell or
-`apps/workshop/.env`), when there is no container runtime or it doesn't answer, or when port 3000 or 4318 is taken by
-another process. To use Grafana Cloud or a stack you run yourself instead, set `OTEL_EXPORTER_OTLP_ENDPOINT` (and
-`OTEL_EXPORTER_OTLP_HEADERS`) in `apps/workshop/.env`; the container is then not started.
+`apps/workshop/.env`), when `OTEL_EXPORTER_OTLP_ENDPOINT` is set, when there is no container runtime or it doesn't
+answer, or when port 3000 or 4318 is taken by another process.
 
 #### Querying with gcx
 
@@ -125,39 +134,30 @@ gcx traces query '{ span.workshop.auth.result = "rejected" }' --since 30m
 
 `docs/agents/telemetry.md` has more queries.
 
-### Without Docker: motel
+### Hosted OTLP backend
 
-[motel](https://github.com/kitlangton/motel), by Kit Langton, is a local OpenTelemetry viewer for traces and logs, with a
-terminal UI and no container. It runs on [Bun](https://bun.sh) (1.3 or later), so Bun must be on your `PATH` even when
-you start it with pnpm:
-
-1. Start motel and leave it running. Its OTLP/HTTP endpoint is http://127.0.0.1:27686.
-
-   ```sh
-   pnpx @kitlangton/motel
-   ```
-
-2. Point the app at it in `apps/workshop/.env`. With this set, `pnpm dev` doesn't start the Grafana container.
-
-   ```sh
-   OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:27686
-   ```
-
-3. Run `pnpm dev`. Traces and logs show up in motel. motel doesn't take metrics, so the dev log shows a 404 for
-   `/v1/metrics` about once a minute; the app is unaffected.
-
-#### Letting your coding agent query motel
-
-motel ships a `motel-debug` skill that teaches coding agents (Claude Code, Codex, Cursor, OpenCode and others) to query
-motel's local store over its HTTP API. Install it from the repository root:
+To skip the container, set the backend's OTLP/HTTP base endpoint and auth headers in `apps/workshop/.env`. With
+`OTEL_EXPORTER_OTLP_ENDPOINT` set, `pnpm dev` doesn't start the local stack and exports there instead. The app appends
+`/v1/traces`, `/v1/logs` and `/v1/metrics` to the endpoint and sends the same headers with each signal.
+`OTEL_EXPORTER_OTLP_HEADERS` is a comma-separated list of `key=value` pairs (values may be URL-encoded).
 
 ```sh
-# Project-local
-pnpx skills add kitlangton/motel --skill motel-debug
-
-# Or globally, for every project
-pnpx skills add kitlangton/motel --skill motel-debug -g
+OTEL_EXPORTER_OTLP_ENDPOINT=https://api.honeycomb.io
+OTEL_EXPORTER_OTLP_HEADERS=x-honeycomb-team=<api-key>
 ```
+
+Backends with a free tier that take all three signals over OTLP/HTTP with one endpoint and one header set:
+
+| Backend                                                                                      | `OTEL_EXPORTER_OTLP_ENDPOINT`                                                          | `OTEL_EXPORTER_OTLP_HEADERS`                             | Signals               |
+| -------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- | -------------------------------------------------------- | --------------------- |
+| [Grafana Cloud](https://grafana.com/docs/grafana-cloud/send-data/otlp/send-data-otlp/)       | `https://otlp-gateway-<region>.grafana.net/otlp`, from your stack's OpenTelemetry tile | The value the same tile generates (a `Basic` credential) | traces, logs, metrics |
+| [Honeycomb](https://docs.honeycomb.io/send-data/opentelemetry/)                              | `https://api.honeycomb.io` (EU: `https://api.eu1.honeycomb.io`)                        | `x-honeycomb-team=<api-key>`                             | traces, logs, metrics |
+| [New Relic](https://docs.newrelic.com/docs/opentelemetry/best-practices/opentelemetry-otlp/) | `https://otlp.nr-data.net` (EU: `https://otlp.eu01.nr-data.net`)                       | `api-key=<license-key>`                                  | traces, logs, metrics |
+
+Axiom isn't listed: it wants metrics in a separate dataset, named by a different header from traces and logs.
+
+View the telemetry in that platform's UI; the `gcx` queries above and in `docs/agents/telemetry.md` only cover the local
+stack.
 
 ## Test
 
