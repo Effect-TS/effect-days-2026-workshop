@@ -8,7 +8,7 @@
 ## Set up a deck
 
 1. Add the components to the deck. This folder is a Slidev addon, and Slidev registers every component in its `components/` folder; no import is needed.
-   - A deck in this repo, like `apps/slides`, links the addon as a dependency (`"@workshop/slidev-addon": "link:../workshop/slidev"`) and lists it in its headmatter:
+   - A deck in this repo, like `apps/slides`, adds the addon as a dependency (`"@workshop/slidev-addon": "workspace:*"`) and lists it in its headmatter:
 
      ```yaml
      ---
@@ -17,9 +17,7 @@
      ---
      ```
 
-   - A deck elsewhere can copy the files in `components/` into its own `components/` folder instead.
-
-   Add `uqr` to the deck's dependencies: `JoinQr.vue` draws the QR code with it.
+   - A deck elsewhere can copy the files in `components/` into its own `components/` folder instead, and add `uqr` to its dependencies: `JoinQr.vue` draws the QR code with it. The addon package brings `uqr` itself.
 2. Add the app's URL to the deck's headmatter:
 
    ```yaml
@@ -74,7 +72,7 @@ A `<LivePoll>` needs the token to find its Poll, so a deck opened without the se
 
 The deck calls the app's API directly; there are no iframes. Both kinds of endpoint answer CORS requests from any origin.
 
-- With the Presenter Token as a bearer token (`workshopDeck.ts`): `GET /api/embed/presentations` lists the Presentations, `POST /api/embed/polls/:pollId/activate` makes a Poll active, and `GET /api/embed/join` reads the Join Code.
+- With the Presenter Token as a bearer token (`workshopDeck.ts`): `GET /api/deck/presentations` lists the Presentations, `POST /api/deck/polls/:pollId/activate` makes a Poll active, and `GET /api/deck/join` reads the Join Code.
 - Public: `GET /api/live/polls/:pollId` streams a Poll's results as Server-Sent Events, starting with the current results on every connection. `<LivePoll>` follows it with an `EventSource` while its slide is showing, and reconnects when the page comes back after being hidden for a while. `deckResults.ts` decodes each event.
 
 ## Requirements

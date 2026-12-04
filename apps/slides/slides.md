@@ -289,7 +289,7 @@ class: hero
     </div>
   </div>
   <div class="panel poll-qr-card">
-    <div class="poll-qr-embed">
+    <div class="poll-qr-code">
       <JoinQr />
     </div>
     <span class="tag brand">Live audience polling</span>
@@ -583,7 +583,7 @@ BEFORE THE SESSION
 
 4. EFFECT SAYS NO (1m)
 - `pnpm lint`: 7 `effecttsgo(...)` errors, all in `PresenterTokens.ts`. Read two out loud:
-  - `floating-effect` on line 127: the revoke never happens.
+  - `floating-effect` on line 117: the revoke never happens.
   - `global-error-in-effect-failure`: the message says what to do instead (a tagged error, with the original as its `cause`).
 - Aside: `pnpm test` also fails on bug 5 (three tests that revoke a token). Lint got there first, in a few seconds, and named the line. That's the layered model: catch it at the cheapest layer.
 

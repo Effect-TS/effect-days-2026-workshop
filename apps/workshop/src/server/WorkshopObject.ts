@@ -25,25 +25,22 @@ import {
   type ResultsLiveMessage
 } from "@workshop/domain"
 import * as Alchemy from "alchemy"
-import { Context, Effect, Layer, Result, Scope, type Stream } from "effect"
-import type * as Auth from "./Auth.ts"
+import { Context, Effect, Layer, Scope, type Stream } from "effect"
+import { AuthRejected } from "./Auth.ts"
 import * as HttpTracing from "./HttpTracing.ts"
 import * as LiveStreams from "./LiveStreams.ts"
 import { PresenterTokens, PresenterTokensLayer } from "./PresenterTokens.ts"
 import * as WorkshopConfig from "./WorkshopConfig.ts"
 import { WorkshopRoom, WorkshopRoomLayer } from "./WorkshopRoom.ts"
 
-export const WORKSHOP_OBJECT_NAME = "workshop"
+// Renaming it starts an empty Durable Object; the old one's data is left
+// behind, unreachable.
+export const WORKSHOP_OBJECT_NAME = "workshop-room"
 
 // The venue is in Livorno, so place the Durable Object in western Europe.
 export const WORKSHOP_LOCATION_HINT = "weur"
 
 type Room = WorkshopRoom["Service"]
-
-// An Effect `Result` loses its prototype in the structured clone RPC uses.
-export type PresenterTokenVerification =
-  | { readonly ok: true; readonly presenterTokenId: PresenterTokenId }
-  | { readonly ok: false; readonly reason: Auth.AuthReason }
 
 // RPC only calls methods, so plain Effects become zero-argument methods.
 export interface WorkshopObjectShape {
@@ -88,7 +85,7 @@ export interface WorkshopObjectShape {
   ) => Effect.Effect<PresenterToken, PresenterTokenNotFound>
   readonly verifyPresenterToken: (
     secret: string
-  ) => Effect.Effect<PresenterTokenVerification>
+  ) => Effect.Effect<PresenterTokenId, AuthRejected>
   readonly subscribeParticipant: (
     participant: Participant
   ) => Effect.Effect<Stream.Stream<ParticipantLiveMessage>, JoinCodeChanged>
@@ -115,7 +112,8 @@ export class WorkshopObject
         ParticipantRemoved,
         InvalidJoinCode,
         JoinCodeChanged,
-        PresenterTokenNotFound
+        PresenterTokenNotFound,
+        AuthRejected
       ]
     }
   )
@@ -184,20 +182,7 @@ export const WorkshopObjectLive = WorkshopObject.make(
         createPresenterToken: () => presenterTokens.create,
         listPresenterTokens: () => presenterTokens.list,
         revokePresenterToken: presenterTokens.revoke,
-        verifyPresenterToken: (secret) =>
-          Effect.map(
-            presenterTokens.verify(secret),
-            Result.match({
-              onSuccess: (presenterTokenId): PresenterTokenVerification => ({
-                ok: true,
-                presenterTokenId
-              }),
-              onFailure: (reason): PresenterTokenVerification => ({
-                ok: false,
-                reason
-              })
-            })
-          ),
+        verifyPresenterToken: presenterTokens.verify,
         subscribeParticipant: live.participant,
         subscribePoll: live.poll,
         subscribePresentation: live.presentation

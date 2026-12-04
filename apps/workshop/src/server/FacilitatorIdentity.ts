@@ -3,21 +3,18 @@ import {
   Facilitator,
   STAND_IN_FACILITATOR_HEADER
 } from "@workshop/domain"
-import { Config, Context, Effect, Layer, Match, Result, Schema } from "effect"
+import { Config, Context, Effect, Layer, Match, Schema } from "effect"
 import { SecureRandom, Signature } from "effect/crypto"
 import { FetchHttpClient, type HttpServerRequest } from "effect/http"
 import { JoseError, Jwks, Jwt } from "effect/jose"
-import type * as Auth from "./Auth.ts"
+import * as Auth from "./Auth.ts"
 
 export class FacilitatorIdentity extends Context.Service<
   FacilitatorIdentity,
   {
     readonly identify: (
       request: HttpServerRequest.HttpServerRequest
-    ) => Effect.Effect<
-      Result.Result<Facilitator, Auth.AuthReason>,
-      JoseError.JoseError
-    >
+    ) => Effect.Effect<Facilitator, Auth.AuthRejected | JoseError.JoseError>
   }
 >()("workshop/FacilitatorIdentity") {}
 
@@ -62,13 +59,15 @@ export const StandInIdentityLayer = Layer.succeed(
     identify: Effect.fnUntraced(function*(request) {
       const email = request.headers[STAND_IN_FACILITATOR_HEADER]
       if (email === undefined) {
-        return Result.fail<Auth.AuthReason>("missing")
+        return yield* new Auth.AuthRejected({ reason: "missing" })
       }
 
       const trimmed = email.trim()
-      return trimmed.length === 0
-        ? Result.fail<Auth.AuthReason>("malformed")
-        : Result.succeed(Facilitator.make({ email: trimmed }))
+      if (trimmed.length === 0) {
+        return yield* new Auth.AuthRejected({ reason: "malformed" })
+      }
+
+      return Facilitator.make({ email: trimmed })
     })
   })
 )
@@ -96,16 +95,19 @@ export const CloudflareAccessIdentityLayer = (
         identify: Effect.fn("FacilitatorIdentity.identify")((request) => {
           const token = request.headers[CLOUDFLARE_ACCESS_JWT_HEADER]
           if (token === undefined || token.length === 0) {
-            return Effect.succeed(Result.fail("missing"))
+            return Effect.fail(new Auth.AuthRejected({ reason: "missing" }))
           }
 
           return Jwt.verifyWithKeySet(AccessClaims, token, verifyOptions).pipe(
             Effect.map(({ claims }) =>
-              Result.succeed(Facilitator.make({ email: claims.email }))
+              Facilitator.make({ email: claims.email })
             ),
             Effect.catchIf(
               (error) => !isKeySetUnavailable(error),
-              (error) => Effect.succeed(Result.fail(rejectionReason(error)))
+              (error) =>
+                Effect.fail(
+                  new Auth.AuthRejected({ reason: rejectionReason(error) })
+                )
             ),
             Effect.provideContext(services)
           )

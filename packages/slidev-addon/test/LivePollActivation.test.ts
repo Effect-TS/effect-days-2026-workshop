@@ -1,5 +1,5 @@
 import { assert, describe, it } from "@effect/vitest"
-import { shouldActivatePoll } from "../slidev/components/livePollActivation.ts"
+import { shouldActivatePoll } from "../components/livePollActivation.ts"
 
 describe("<LivePoll> activation", () => {
   it("reaching the slide in the play view activates the Poll", () => {

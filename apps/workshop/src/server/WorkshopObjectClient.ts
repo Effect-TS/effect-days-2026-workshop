@@ -1,5 +1,5 @@
 import type { DurableObjectStub } from "@alchemy.run/cloudflare"
-import { Effect, Layer, Predicate, Result, Stream } from "effect"
+import { Effect, Layer, Predicate, Stream } from "effect"
 import { LiveStreams } from "./LiveStreams.ts"
 import { PresenterTokens } from "./PresenterTokens.ts"
 import type { WorkshopObject } from "./WorkshopObject.ts"
@@ -42,7 +42,6 @@ export const layer = (object: () => Stub) => {
   const getJoinCode = forward((stub) => stub.getJoinCode)
   const createPresenterToken = forward((stub) => stub.createPresenterToken)
   const listPresenterTokens = forward((stub) => stub.listPresenterTokens)
-  const verifyPresenterToken = forward((stub) => stub.verifyPresenterToken)
 
   return Layer.mergeAll(
     Layer.succeed(
@@ -91,13 +90,7 @@ export const layer = (object: () => Stub) => {
         create: Effect.suspend(createPresenterToken),
         list: Effect.suspend(listPresenterTokens),
         revoke: forward((stub) => stub.revokePresenterToken),
-        verify: Effect.fnUntraced(function*(secret) {
-          const verification = yield* verifyPresenterToken(secret)
-
-          return verification.ok
-            ? Result.succeed(verification.presenterTokenId)
-            : Result.fail(verification.reason)
-        })
+        verify: forward((stub) => stub.verifyPresenterToken)
       })
     ),
     Layer.succeed(

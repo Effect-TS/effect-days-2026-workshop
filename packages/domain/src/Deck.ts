@@ -29,7 +29,7 @@ export class PresenterTokenNotFound extends Schema.TaggedError<
   { httpApiStatus: 404 }
 ) {}
 
-export const EMBED_API_PREFIX = "/api/embed"
+export const DECK_API_PREFIX = "/api/deck"
 
 export class PresenterTokenAuthorization
   extends HttpApiMiddleware.Service<PresenterTokenAuthorization>()(
@@ -38,7 +38,7 @@ export class PresenterTokenAuthorization
   )
 {}
 
-export const EmbedJoinInfo = Schema.Struct({
+export const DeckJoinInfo = Schema.Struct({
   joinCode: Schema.String
 })
-export type EmbedJoinInfo = typeof EmbedJoinInfo.Type
+export type DeckJoinInfo = typeof DeckJoinInfo.Type

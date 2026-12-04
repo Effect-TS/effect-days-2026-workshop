@@ -36,7 +36,7 @@ export const Attr = {
   liveBatchSnapshotFailures: "workshop.live.batch.snapshot_failures"
 } as const
 
-export type Actor = "participant" | "facilitator" | "embed"
+export type Actor = "participant" | "facilitator" | "deck"
 
 export type LiveRole = "participant" | "poll" | "presentation"
 

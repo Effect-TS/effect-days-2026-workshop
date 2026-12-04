@@ -7,9 +7,9 @@ Live audience polling for the Effect Days 2026 workshop: a full-stack Effect app
 - `packages/domain/`: shared domain models and the `HttpApi` definition (`@workshop/domain`), used by the server, the browser and the tests.
 - `apps/workshop/src/server/`: the API handlers, the Workshop room service, the stateless Worker that hosts the `HttpApi` (live updates as SSE), and the SQLite-backed `WorkshopObject` Durable Object that holds state and fans out live updates over DO RPC.
 - `apps/workshop/src/web/`: the frontend, built with Effect UI and Vite. See [Web app structure](#web-app-structure).
-- `apps/workshop/test/`: integration tests that run the real API in-process against Node SQLite. `TestApp.ts` is the harness.
-- `apps/workshop/slidev/`: Vue components that let a Slidev deck show live Polls. Decks copy them into their own `components/` folder (see its `README.md`).
-- `apps/slides/`: the workshop's Slidev deck. `apps/slides/components/` holds copies of the `apps/workshop/slidev/` files; when you change one, copy it to the other so they stay identical.
+- `apps/workshop/test/`: integration tests that run the real API in-process against Node SQLite. `TestApp.ts` is the harness, exported as `@workshop/app/TestApp` for other packages' tests.
+- `packages/slidev-addon/`: a Slidev addon (`@workshop/slidev-addon`) whose Vue components let a deck show live Polls. Its tests run the deck's requests against the real API through `TestApp`. See its `README.md`.
+- `apps/slides/`: the workshop's Slidev deck. It depends on `@workshop/slidev-addon` and lists it under `addons:` in `slides.md`.
 - `apps/workshop/alchemy.run.ts`: the infrastructure, defined with Alchemy.
 
 ## Web app structure
