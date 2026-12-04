@@ -548,7 +548,7 @@
   gap: 16px;
   text-align: center;
 }
-.poll-qr-embed {
+.poll-qr-code {
   width: 280px;
   height: 290px;
 }
@@ -812,7 +812,7 @@
   line-height: 1.35;
 }
 
-/* Live poll slides (class: live-poll-slide): the embed fills the space below the title */
+/* Live poll slides (class: live-poll-slide): the <LivePoll> fills the space below the title */
 .frame.live-poll-slide .frame-body {
   display: flex;
   flex-direction: column;

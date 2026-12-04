@@ -27,10 +27,10 @@ describe("Slidev deck", () => {
       const first = yield* add("Ready?")
       const second = yield* add("Coffee?")
       const created = yield* facilitator.createPresenterToken()
-      const { embed: anonymous } = yield* makeClient
+      const { deck: anonymous } = yield* makeClient
       // As the deck's `workshopDeck.ts` does it.
       const listFromDeck = Effect.flatMap(
-        fetchRaw("/api/embed/presentations", {
+        fetchRaw("/api/deck/presentations", {
           headers: {
             origin: "https://slides.example.com",
             authorization: `Bearer ${created.secret}`
@@ -77,7 +77,7 @@ describe("Slidev deck", () => {
       assert.strictEqual(missing._tag, "Unauthorized")
     }))
 
-  it.effect("Embed control answers a deck on another origin; other endpoints don't", () =>
+  it.effect("Deck control answers a deck on another origin; other endpoints don't", () =>
     Effect.gen(function*() {
       const { fetchRaw } = yield* TestApp.makeApp
       const preflight = (path: string, method: string) =>
@@ -90,9 +90,9 @@ describe("Slidev deck", () => {
           }
         })
 
-      const listing = yield* preflight("/api/embed/presentations", "GET")
-      const activating = yield* preflight("/api/embed/polls/1/activate", "POST")
-      const unauthorized = yield* fetchRaw("/api/embed/presentations", {
+      const listing = yield* preflight("/api/deck/presentations", "GET")
+      const activating = yield* preflight("/api/deck/polls/1/activate", "POST")
+      const unauthorized = yield* fetchRaw("/api/deck/presentations", {
         headers: { origin: "https://slides.example.com" }
       })
       const facilitator = yield* fetchRaw("/api/facilitator/presentations", {

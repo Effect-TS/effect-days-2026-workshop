@@ -172,7 +172,7 @@ export const makeAppWith = Effect.fnUntraced(
         makeClient({ facilitatorEmail: email }),
       fetchRaw,
       makeAccessClient: (jwt: string) => makeClient({ accessJwt: jwt }),
-      makeEmbedClient: (presenterToken: string) =>
+      makeDeckClient: (presenterToken: string) =>
         makeClient({ presenterToken }),
       makeBrowserHttpClient: makeHttpClient()
     }

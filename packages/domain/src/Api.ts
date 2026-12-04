@@ -8,13 +8,13 @@ import {
 } from "effect/http-api"
 import {
   CreatedPresenterToken,
-  EMBED_API_PREFIX,
-  EmbedJoinInfo,
+  DECK_API_PREFIX,
+  DeckJoinInfo,
   PresenterToken,
   PresenterTokenAuthorization,
   PresenterTokenId,
   PresenterTokenNotFound
-} from "./Embed.ts"
+} from "./Deck.ts"
 import { FacilitatorAuthorization } from "./Facilitator.ts"
 import {
   LIVE_KEEP_ALIVE,
@@ -283,10 +283,10 @@ export class ResultsApi extends HttpApiGroup.make("results")
  * Answers CORS requests from any origin: safe only because the Presenter Token
  * bearer token is the credential, never a cookie.
  */
-export class EmbedApi extends HttpApiGroup.make("embed")
+export class DeckApi extends HttpApiGroup.make("deck")
   .add(
     HttpApiEndpoint.get("getJoinInfo", "/join", {
-      success: EmbedJoinInfo
+      success: DeckJoinInfo
     })
   )
   .add(
@@ -309,7 +309,7 @@ export class EmbedApi extends HttpApiGroup.make("embed")
     })
   )
   .middleware(PresenterTokenAuthorization)
-  .prefix(EMBED_API_PREFIX)
+  .prefix(DECK_API_PREFIX)
 {}
 
 export class LiveApi extends HttpApiGroup.make("live")
@@ -349,6 +349,6 @@ export class Api extends HttpApi.make("workshop")
   .add(FacilitatorApi)
   .add(ParticipantApi)
   .add(ResultsApi)
-  .add(EmbedApi)
+  .add(DeckApi)
   .add(LiveApi)
 {}

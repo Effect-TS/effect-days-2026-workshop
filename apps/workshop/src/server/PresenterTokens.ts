@@ -44,8 +44,7 @@ export const make = Effect.gen(function*() {
 
   yield* Migrator.make({})({
     loader: Migrator.fromRecord(migrations),
-    // Named before the rename to Presenter Tokens: renaming it would rerun every migration.
-    table: "embed_key_migrations"
+    table: "presenter_token_migrations"
   }).pipe(
     Effect.orDie
   )
@@ -155,10 +154,10 @@ export const PresenterTokensLayer = Layer.effect(PresenterTokens, make).pipe(
 const encoder = new TextEncoder()
 
 const migrations = {
-  "0001_embed_keys": Effect.gen(function*() {
+  "0001_presenter_tokens": Effect.gen(function*() {
     const sql = yield* SqlClient.SqlClient
     yield* sql`
-      CREATE TABLE embed_keys (
+      CREATE TABLE presenter_tokens (
         id INTEGER PRIMARY KEY,
         secret_hash TEXT NOT NULL UNIQUE,
         created_at INTEGER NOT NULL,
@@ -166,10 +165,6 @@ const migrations = {
         revoked_at INTEGER
       )
     `
-  }),
-  "0002_presenter_tokens": Effect.gen(function*() {
-    const sql = yield* SqlClient.SqlClient
-    yield* sql`ALTER TABLE embed_keys RENAME TO presenter_tokens`
   })
 }
 

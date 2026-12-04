@@ -74,7 +74,7 @@ export const selectedPoll = (
 
 /**
  * Only one Poll is Active at a time, so any other Poll the list still calls
- * active has since been closed (by an Embed, or another tab).
+ * active has since been closed (by a deck, or another tab).
  */
 export const liveStatus = (
   poll: Poll,

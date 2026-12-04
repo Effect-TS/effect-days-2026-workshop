@@ -33,7 +33,9 @@ import { PresenterTokens, PresenterTokensLayer } from "./PresenterTokens.ts"
 import * as WorkshopConfig from "./WorkshopConfig.ts"
 import { WorkshopRoom, WorkshopRoomLayer } from "./WorkshopRoom.ts"
 
-export const WORKSHOP_OBJECT_NAME = "workshop"
+// Renaming it starts an empty Durable Object; the old one's data is left
+// behind, unreachable.
+export const WORKSHOP_OBJECT_NAME = "workshop-room"
 
 // The venue is in Livorno, so place the Durable Object in western Europe.
 export const WORKSHOP_LOCATION_HINT = "weur"

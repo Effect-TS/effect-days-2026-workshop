@@ -86,7 +86,7 @@ export function joinUrl(origin: string, joinCode: string): string {
 }
 
 export async function activatePoll(pollId: number): Promise<string | null> {
-  const response = await callEmbed(`/polls/${pollId}/activate`, "POST")
+  const response = await callDeck(`/polls/${pollId}/activate`, "POST")
   if (typeof response === "string") return response
   if (response.status === 404) {
     return "The Poll is gone. Check the Presentation on the setup slide."
@@ -97,7 +97,7 @@ export async function activatePoll(pollId: number): Promise<string | null> {
 }
 
 export async function closePoll(pollId: number): Promise<string | null> {
-  const response = await callEmbed(`/polls/${pollId}/close`, "POST")
+  const response = await callDeck(`/polls/${pollId}/close`, "POST")
   if (typeof response === "string") return response
   if (response.status === 404) {
     return "The Poll is gone. Check the Presentation on the setup slide."
@@ -110,7 +110,7 @@ export async function closePoll(pollId: number): Promise<string | null> {
 export async function loadJoinCode(): Promise<
   { readonly joinCode: string } | { readonly error: string }
 > {
-  const response = await callEmbed("/join", "GET")
+  const response = await callDeck("/join", "GET")
   if (typeof response === "string") return { error: response }
   if (!response.ok) {
     return {
@@ -126,7 +126,7 @@ export async function loadJoinCode(): Promise<
     : { error: "The Workshop app answered with something unexpected." }
 }
 
-async function callEmbed(
+async function callDeck(
   path: string,
   method: "GET" | "POST"
 ): Promise<Response | string> {
@@ -135,7 +135,7 @@ async function callEmbed(
     return "No Presenter Token yet. Enter it on the setup slide."
   }
   try {
-    const response = await fetch(`${appOrigin}/api/embed${path}`, {
+    const response = await fetch(`${appOrigin}/api/deck${path}`, {
       method,
       headers: { authorization: `Bearer ${presenterToken.value}` }
     })
@@ -149,7 +149,7 @@ async function callEmbed(
 
 async function fetchPresentations(origin: string, key: string) {
   try {
-    const response = await fetch(`${origin}/api/embed/presentations`, {
+    const response = await fetch(`${origin}/api/deck/presentations`, {
       headers: { authorization: `Bearer ${key}` }
     })
     if (presenterToken.value !== key) return

@@ -2,7 +2,7 @@ import {
   Api,
   CurrentFacilitator,
   CurrentParticipant,
-  EMBED_API_PREFIX,
+  DECK_API_PREFIX,
   type Facilitator,
   FacilitatorAuthorization,
   LIVE_POLLS_PREFIX,
@@ -120,9 +120,9 @@ const ResultsApiLayer = HttpApiBuilder.group(
   })
 )
 
-const EmbedApiLayer = HttpApiBuilder.group(
+const DeckApiLayer = HttpApiBuilder.group(
   Api,
-  "embed",
+  "deck",
   Effect.fnUntraced(function*(handlers) {
     const room = yield* WorkshopRoom
 
@@ -230,17 +230,17 @@ const FacilitatorAuthorizationLayer = Layer.effect(
   })
 )
 
-// Any origin may: neither the Embed endpoints nor the public live results
+// Any origin may: neither the deck endpoints nor the public live results
 // stream use a cookie.
 const DeckCorsLayer = HttpRouter.middleware(
   (httpEffect) => {
-    const withEmbedCors = embedCors(httpEffect)
+    const withDeckCors = deckCors(httpEffect)
     const withLiveCors = liveCors(httpEffect)
     return Effect.flatMap(
       HttpServerRequest.HttpServerRequest,
       (request) =>
-        request.url.startsWith(`${EMBED_API_PREFIX}/`)
-          ? withEmbedCors
+        request.url.startsWith(`${DECK_API_PREFIX}/`)
+          ? withDeckCors
           : request.url.startsWith(`${LIVE_POLLS_PREFIX}/`)
           ? withLiveCors
           : httpEffect
@@ -249,7 +249,7 @@ const DeckCorsLayer = HttpRouter.middleware(
   { global: true }
 )
 
-const embedCors = HttpMiddleware.cors({
+const deckCors = HttpMiddleware.cors({
   allowedMethods: ["GET", "POST"],
   allowedHeaders: ["authorization"],
   maxAge: 600
@@ -266,7 +266,7 @@ export const ApiLayer = Layer.mergeAll(HttpApiBuilder.layer(Api), DeckCorsLayer)
       FacilitatorApiLayer,
       ParticipantApiLayer,
       ResultsApiLayer,
-      EmbedApiLayer,
+      DeckApiLayer,
       LiveApiLayer
     ]),
     Layer.provide([
@@ -305,5 +305,5 @@ const signedOut = () =>
 const actorOf: Record<Auth.AuthGate, Telemetry.Actor> = {
   participant: "participant",
   facilitator: "facilitator",
-  presenterToken: "embed"
+  presenterToken: "deck"
 }

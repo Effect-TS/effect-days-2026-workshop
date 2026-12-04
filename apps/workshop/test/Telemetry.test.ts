@@ -195,8 +195,8 @@ describe("Telemetry", () => {
   it.effect("the Presenter Token gate records missing, malformed, unknown, revoked and expired keys", () =>
     Effect.gen(function*() {
       const spans: Array<Tracer.NativeSpan> = []
-      const { fetchRaw, makeEmbedClient, makeFacilitatorClient } =
-        yield* TestApp.makeAppWith({ spans })
+      const { fetchRaw, makeDeckClient, makeFacilitatorClient } = yield* TestApp
+        .makeAppWith({ spans })
       const { facilitator } = yield* makeFacilitatorClient()
       const poll = yield* TestApp.addPoll(facilitator, "Ready?", ["Yes", "No"])
       const revoked = yield* facilitator.createPresenterToken()
@@ -204,21 +204,21 @@ describe("Telemetry", () => {
         params: { presenterTokenId: revoked.presenterToken.id }
       })
       const expiring = yield* facilitator.createPresenterToken()
-      const activate = `/api/embed/polls/${poll.id}/activate`
+      const activate = `/api/deck/polls/${poll.id}/activate`
 
       yield* fetchRaw(activate, { method: "POST" })
       yield* fetchRaw(activate, {
         method: "POST",
         headers: { authorization: "Basic abc" }
       })
-      yield* (yield* makeEmbedClient("pt_not-a-real-key")).embed
+      yield* (yield* makeDeckClient("pt_not-a-real-key")).deck
         .activatePoll({ params: { pollId: poll.id } })
         .pipe(Effect.flip)
-      yield* (yield* makeEmbedClient(revoked.secret)).embed
+      yield* (yield* makeDeckClient(revoked.secret)).deck
         .activatePoll({ params: { pollId: poll.id } })
         .pipe(Effect.flip)
       yield* TestClock.adjust(Duration.hours(24))
-      yield* (yield* makeEmbedClient(expiring.secret)).embed
+      yield* (yield* makeDeckClient(expiring.secret)).deck
         .activatePoll({ params: { pollId: poll.id } })
         .pipe(Effect.flip)
 

@@ -289,7 +289,7 @@ class: hero
     </div>
   </div>
   <div class="panel poll-qr-card">
-    <div class="poll-qr-embed">
+    <div class="poll-qr-code">
       <JoinQr />
     </div>
     <span class="tag brand">Live audience polling</span>
