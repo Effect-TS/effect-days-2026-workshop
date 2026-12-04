@@ -5,8 +5,7 @@ import { Effect, Option } from "effect"
 import { Story } from "effect/ui/testing"
 import { issuedWith } from "../../../../testing/Pending.ts"
 import { favourite, favouriteId, results } from "../../../../testing/Samples.ts"
-import { ResultsPageMessage } from "./definition.ts"
-import { ResultsPageNoDeps } from "./ResultsPage.ts"
+import { ResultsPageMessage, ResultsPageNoDeps } from "./ResultsPage.ts"
 
 const offline = ActionFailure.Refused({ message: "You are offline" })
 const props = { pollId: favouriteId }
@@ -14,19 +13,19 @@ const props = { pollId: favouriteId }
 describe("ResultsPage", () => {
   it.effect("follows the Poll's results", () =>
     Effect.gen(function*() {
-      const s = yield* Story.make(ResultsPageNoDeps, props)
-      assert.deepStrictEqual(s.queryInfo.map(({ args }) => args), [{
+      const story = yield* Story.make(ResultsPageNoDeps, props)
+      assert.deepStrictEqual(story.queryInfo.map(({ args }) => args), [{
         pollId: favouriteId
       }])
-      s.loaded("results", Option.some(results()))
+      story.loaded("results", Option.some(results()))
     }))
 
   it.effect("runs each action on its Poll, reporting nothing when it succeeds", () =>
     Effect.gen(function*() {
-      const s = yield* Story.make(ResultsPageNoDeps, props)
-      s.loaded("results", Option.some(results()))
+      const story = yield* Story.make(ResultsPageNoDeps, props)
+      story.loaded("results", Option.some(results()))
 
-      s.send(ResultsPageMessage.ClickedActivate())
+      story.send(ResultsPageMessage.ClickedActivate())
         .expectExact(ActivatePoll)
         .check(issuedWith(props))
         .resolve(ActivatePoll, { ...favourite, status: "active" })
@@ -42,13 +41,13 @@ describe("ResultsPage", () => {
         .expectExact(RevealResults)
         .check(issuedWith(props))
         .resolve(RevealResults, { ...favourite, resultsVisibility: "revealed" })
-      assert.deepStrictEqual(s.model.maybeFailure, Option.none())
+      assert.deepStrictEqual(story.model.maybeFailure, Option.none())
     }))
 
   it.effect("shows why an action failed until the next one starts", () =>
     Effect.gen(function*() {
-      const s = yield* Story.make(ResultsPageNoDeps, props)
-      s.loaded("results", Option.some(results()))
+      const story = yield* Story.make(ResultsPageNoDeps, props)
+      story.loaded("results", Option.some(results()))
       const cases = [
         [ResultsPageMessage.ClickedActivate(), ActivatePoll],
         [ResultsPageMessage.ClickedClose(), ClosePoll],
@@ -56,10 +55,10 @@ describe("ResultsPage", () => {
         [ResultsPageMessage.ClickedReveal(), RevealResults]
       ] as const
       for (const [clicked, command] of cases) {
-        s.send(clicked)
-        assert.deepStrictEqual(s.model.maybeFailure, Option.none())
-        s.fail(command, offline)
-        assert.deepStrictEqual(s.model.maybeFailure, Option.some(offline))
+        story.send(clicked)
+        assert.deepStrictEqual(story.model.maybeFailure, Option.none())
+        story.fail(command, offline)
+        assert.deepStrictEqual(story.model.maybeFailure, Option.some(offline))
       }
     }))
 

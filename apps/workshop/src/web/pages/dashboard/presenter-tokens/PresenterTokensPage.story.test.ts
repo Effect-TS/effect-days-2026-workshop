@@ -6,31 +6,40 @@ import { Story } from "effect/ui/testing"
 import { evolve } from "effect/ui/UiStruct"
 import { issuedWith } from "../../../testing/Pending.ts"
 import { activeKey, now } from "../../../testing/Samples.ts"
-import { CreatePresenterToken, RevokePresenterToken } from "./commands.ts"
-import { PresenterTokensPageMessage } from "./definition.ts"
-import { PresenterTokensPageNoDeps } from "./PresenterTokensPage.ts"
+import {
+  CreatePresenterToken,
+  PresenterTokensPageMessage,
+  PresenterTokensPageNoDeps,
+  RevokePresenterToken
+} from "./PresenterTokensPage.ts"
 
 const offline = ActionFailure.Refused({ message: "You are offline" })
 
 const presenterTokens = Effect.gen(function*() {
-  const s = yield* Story.make(PresenterTokensPageNoDeps, {})
+  const story = yield* Story.make(PresenterTokensPageNoDeps, {})
 
-  return s.loaded("presenterTokens", [activeKey]).loaded("presentations", [])
+  return story.loaded("presenterTokens", [activeKey]).loaded(
+    "presentations",
+    []
+  )
 })
 
 describe("PresenterTokensPage", () => {
   it.effect("follows the clock, to tell active keys from expired ones", () =>
     Effect.gen(function*() {
-      const s = yield* presenterTokens
-      assert.deepStrictEqual(s.subscriptions, ["clock"])
-      s.subscription("clock", PresenterTokensPageMessage.TickedClock({ now }))
-      assert.deepStrictEqual(s.model.maybeNow, Option.some(now))
+      const story = yield* presenterTokens
+      assert.deepStrictEqual(story.subscriptions, ["clock"])
+      story.subscription(
+        "clock",
+        PresenterTokensPageMessage.TickedClock({ now })
+      )
+      assert.deepStrictEqual(story.model.maybeNow, Option.some(now))
     }))
 
-  it.effect("creates a token and shows its secret once", () =>
+  it.effect("creates a key and shows its secret once", () =>
     Effect.gen(function*() {
-      const s = yield* presenterTokens
-      s.send(PresenterTokensPageMessage.ClickedCreate())
+      const story = yield* presenterTokens
+      story.send(PresenterTokensPageMessage.ClickedCreate())
         .expectExact(CreatePresenterToken)
         .resolve(
           CreatePresenterToken,
@@ -38,24 +47,27 @@ describe("PresenterTokensPage", () => {
             secret: "pt_secret"
           })
         )
-      assert.deepStrictEqual(s.model.maybeNewSecret, Option.some("pt_secret"))
+      assert.deepStrictEqual(
+        story.model.maybeNewSecret,
+        Option.some("pt_secret")
+      )
 
-      s.send(PresenterTokensPageMessage.ClickedCreate())
-      assert.deepStrictEqual(s.model.maybeNewSecret, Option.none())
-      s.resolve(
+      story.send(PresenterTokensPageMessage.ClickedCreate())
+      assert.deepStrictEqual(story.model.maybeNewSecret, Option.none())
+      story.resolve(
         CreatePresenterToken,
         PresenterTokensPageMessage.FailedCreatePresenterToken({
           failure: offline
         })
       )
-      assert.deepStrictEqual(s.model.maybeFailure, Option.some(offline))
-      assert.deepStrictEqual(s.model.maybeNewSecret, Option.none())
+      assert.deepStrictEqual(story.model.maybeFailure, Option.some(offline))
+      assert.deepStrictEqual(story.model.maybeNewSecret, Option.none())
     }))
 
-  it.effect("revokes a token, keeping a secret just created on screen", () =>
+  it.effect("revokes a key, keeping a secret just created on screen", () =>
     Effect.gen(function*() {
-      const s = yield* presenterTokens
-      s.given(evolve({ maybeNewSecret: Option.some("pt_secret") }))
+      const story = yield* presenterTokens
+      story.given(evolve({ maybeNewSecret: Option.some("pt_secret") }))
         .send(
           PresenterTokensPageMessage.ClickedRevoke({
             presenterTokenId: activeKey.id
@@ -64,20 +76,23 @@ describe("PresenterTokensPage", () => {
         .expectExact(RevokePresenterToken)
         .check(issuedWith({ presenterTokenId: activeKey.id }))
         .resolve(RevokePresenterToken, Component.noop)
-      assert.deepStrictEqual(s.model.maybeFailure, Option.none())
-      assert.deepStrictEqual(s.model.maybeNewSecret, Option.some("pt_secret"))
+      assert.deepStrictEqual(story.model.maybeFailure, Option.none())
+      assert.deepStrictEqual(
+        story.model.maybeNewSecret,
+        Option.some("pt_secret")
+      )
 
-      s.send(
+      story.send(
         PresenterTokensPageMessage.ClickedRevoke({
           presenterTokenId: activeKey.id
         })
       )
         .fail(RevokePresenterToken, offline)
-      assert.deepStrictEqual(s.model.maybeFailure, Option.some(offline))
+      assert.deepStrictEqual(story.model.maybeFailure, Option.some(offline))
 
-      s.send(PresenterTokensPageMessage.ClickedCreate())
-      assert.deepStrictEqual(s.model.maybeFailure, Option.none())
-      s.resolve(
+      story.send(PresenterTokensPageMessage.ClickedCreate())
+      assert.deepStrictEqual(story.model.maybeFailure, Option.none())
+      story.resolve(
         CreatePresenterToken,
         PresenterTokensPageMessage.SucceededCreatePresenterToken({
           secret: "pt_other"

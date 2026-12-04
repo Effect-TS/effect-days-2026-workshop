@@ -19,10 +19,10 @@ const button = (name: string) => HtmlLocator.role("button", { name })
 describe("ResultsPage", () => {
   it.effect("closes an active Poll, its buttons disabled meanwhile", () =>
     Effect.gen(function*() {
-      const s = yield* HtmlScene.make(ResultsPageNoDeps, {
+      const scene = yield* HtmlScene.make(ResultsPageNoDeps, {
         pollId: favouriteId
       })
-      s.loaded("results", Option.some(results()))
+      scene.loaded("results", Option.some(results()))
         .expect(HtmlLocator.role("heading", { name: favourite.question }))
         .toExist()
         .expect(button("Activate")).toBeAbsent()
@@ -37,10 +37,10 @@ describe("ResultsPage", () => {
 
   it.effect("activates a closed Poll and shows why that failed", () =>
     Effect.gen(function*() {
-      const s = yield* HtmlScene.make(ResultsPageNoDeps, {
+      const scene = yield* HtmlScene.make(ResultsPageNoDeps, {
         pollId: favouriteId
       })
-      s.loaded("results", Option.some(results({ status: "closed" })))
+      scene.loaded("results", Option.some(results({ status: "closed" })))
         .click(button("Activate"))
         .expectExact(ActivatePoll)
         .check(issuedWith({ pollId: favouriteId }))
@@ -58,10 +58,13 @@ describe("ResultsPage", () => {
 
   it.effect("reveals Hidden Results", () =>
     Effect.gen(function*() {
-      const s = yield* HtmlScene.make(ResultsPageNoDeps, {
+      const scene = yield* HtmlScene.make(ResultsPageNoDeps, {
         pollId: favouriteId
       })
-      s.loaded("results", Option.some(results({ hidden: true, options: [] })))
+      scene.loaded(
+        "results",
+        Option.some(results({ hidden: true, options: [] }))
+      )
         .click(button("Reveal results"))
         .expectExact(RevealResults)
         .check(issuedWith({ pollId: favouriteId }))
@@ -71,8 +74,10 @@ describe("ResultsPage", () => {
 
   it.effect("hides a Word Cloud entry", () =>
     Effect.gen(function*() {
-      const s = yield* HtmlScene.make(ResultsPageNoDeps, { pollId: wordsId })
-      s.loaded("results", Option.some(wordResults()))
+      const scene = yield* HtmlScene.make(ResultsPageNoDeps, {
+        pollId: wordsId
+      })
+      scene.loaded("results", Option.some(wordResults()))
         .click(button("Hide \"typed\""))
         .expectExact(HideEntry)
         .check(issuedWith({ pollId: wordsId, text: "typed" }))
