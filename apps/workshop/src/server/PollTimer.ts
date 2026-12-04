@@ -1,6 +1,8 @@
 import type { PollId, PollNotFound, ResultsSnapshot } from "@workshop/domain"
-import { Context, type Duration, type Effect } from "effect"
-import type { ResultsDeliveryFailed } from "./ResultsSink.ts"
+import { Context, type Duration, Effect, Layer, Schedule } from "effect"
+import { type ResultsDeliveryFailed, ResultsSink } from "./ResultsSink.ts"
+import * as Telemetry from "./Telemetry.ts"
+import { WorkshopRoom } from "./WorkshopRoom.ts"
 
 /**
  * Runs a Timed Poll from start to finish: activate the Poll, wait for the time
@@ -21,13 +23,28 @@ export class PollTimer extends Context.Service<
   PollTimerShape
 >()("workshop/PollTimer") {}
 
-// Exercise 1, step 1: export `layer`, the live Layer<PollTimer>.
-//
-// - Resolve WorkshopRoom and ResultsSink in the layer constructor, so `run`
-//   requires nothing: they belong in the layer's requirements, not run's.
-// - `run`: activatePoll, sleep for the duration, closePoll, getResults, then
-//   deliver the snapshot, retrying a failed delivery a few times.
-// - Wrap `run` in Effect.fn("PollTimer.run") so every run is a span.
-//
-// test/PollTimer.test.ts uses PollTimer.layer, so `pnpm check` fails until it
-// exists.
+export const make = Effect.gen(function*() {
+  const room = yield* WorkshopRoom
+  const sink = yield* ResultsSink
+
+  const run = Effect.fn("PollTimer.run")(function*(input: {
+    readonly pollId: PollId
+    readonly duration: Duration.Input
+  }) {
+    yield* Effect.annotateCurrentSpan(Telemetry.Attr.pollId, input.pollId)
+
+    yield* room.activatePoll(input.pollId)
+    yield* Effect.sleep(input.duration)
+    yield* room.closePoll(input.pollId)
+
+    const snapshot = yield* room.getResults(input.pollId)
+    yield* sink.deliver(snapshot).pipe(
+      Effect.retry({ schedule: Schedule.exponential("1 second"), times: 3 })
+    )
+    return snapshot
+  })
+
+  return PollTimer.of({ run })
+})
+
+export const layer = Layer.effect(PollTimer, make)

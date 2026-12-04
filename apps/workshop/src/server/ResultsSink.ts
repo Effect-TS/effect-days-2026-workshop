@@ -1,5 +1,5 @@
 import type { ResultsSnapshot } from "@workshop/domain"
-import { Context, type Effect, Schema } from "effect"
+import { Context, Effect, Layer, Schema } from "effect"
 
 /** The sink could not take the snapshot. Retrying may help. */
 export class ResultsDeliveryFailed extends Schema.TaggedError<
@@ -22,18 +22,24 @@ export class ResultsSink extends Context.Service<
   ResultsSinkShape
 >()("workshop/ResultsSink") {}
 
-// Exercise 1, step 2: export `layerLogger`, a Layer<ResultsSink> that
-// "delivers" the results by logging them. Nothing is sent or stored anywhere:
-// it's the sink you run until a real one exists.
-//
-// - `deliver` logs one line with Effect.log, so it goes to whichever Loggers
-//   are configured: the console by default, and the local telemetry backend
-//   under `pnpm dev`. Don't call console.log directly.
-// - The line has the Poll's id and question, the count for each option
-//   (`snapshot.options`) and the total.
-// - It has nothing that can fail, so it never returns ResultsDeliveryFailed.
-// - Wrap `deliver` in Effect.fn("ResultsSink.deliver") so each delivery is a
-//   span, like PollTimer.run.
+/**
+ * A ResultsSink that logs the results instead of sending them anywhere: the
+ * sink to run until a real one exists. Effect.log writes to the configured
+ * Loggers, so the line shows up on the console and in local telemetry.
+ */
+export const layerLogger = Layer.succeed(
+  ResultsSink,
+  ResultsSink.of({
+    deliver: Effect.fn("ResultsSink.deliver")(function*(snapshot) {
+      const counts = snapshot.options
+        .map((option) => `${option.label}: ${option.count ?? 0}`)
+        .join(", ")
+      yield* Effect.log(
+        `Poll ${snapshot.pollId} "${snapshot.question}": ${counts} (total ${snapshot.total})`
+      )
+    })
+  })
+)
 
 // Bonus (design, no code required): how would you build `layerWebHook`, a
 // ResultsSink that POSTs the results to a webhook?
