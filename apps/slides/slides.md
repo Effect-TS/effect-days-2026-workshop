@@ -880,7 +880,7 @@ class: code
 <!--
 - The app is a box with one socket per edge. In production, the left-hand implementations are plugged in: Durable Object SQLite, Cloudflare Access, deployed secrets.
 - [click] For tests, unplug them and plug the right-hand ones into the same sockets: SQLite in memory, a stand-in identity that trusts a header, test config. Nothing inside the box changes.
-- This is exactly how test/TestApp.ts builds the app: the real ApiLayer, LiveStreams, PresenterTokens and WorkshopRoom, with those three layers provided differently. Real API, in-process, no server, no network.
+- This is exactly how test/TestApp.ts builds the app: the real ApiLayer, LiveUpdates, PresenterTokens and WorkshopRoom, with those three layers provided differently. Real API, in-process, no server, no network.
 - The middle runs for real everywhere: every endpoint handler, the live streams, Presenter Tokens and WorkshopRoom with all its SQL. If activatePoll has a bug, the tests find it.
 - Only the edges change: storage, sign-in and secrets. Each is a seam: one interface, a production layer and a test layer. No mocks, no "expect this to have been called with".
 - In Exercise 1, ResultsSink is your edge: give it a test layer that records what it receives, and keep WorkshopRoom real.

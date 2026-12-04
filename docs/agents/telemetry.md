@@ -67,5 +67,5 @@ curl -s http://127.0.0.1:27686/api/traces/<trace-id>              # one trace's 
 curl -s 'http://127.0.0.1:27686/api/logs?service=workshop'        # recent logs
 ```
 
-Each trace summary has `rootOperationName` (e.g. `POST /api/participant/join`) and `errorCount`; the same 4xx/5xx rule
+Each trace summary has `rootOperationName` (the HTTP method, e.g. `POST`; the route is the root span's `http.route` attribute) and `errorCount`; the same 4xx/5xx rule
 as under [Faults](#faults) applies. There are no metrics in motel.

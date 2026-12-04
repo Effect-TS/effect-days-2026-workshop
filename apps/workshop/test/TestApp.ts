@@ -22,7 +22,6 @@ import {
   FetchHttpClient,
   HttpClient,
   HttpClientRequest,
-  HttpMiddleware,
   HttpRouter,
   HttpServer
 } from "effect/http"
@@ -30,8 +29,7 @@ import { HttpApiClient } from "effect/http-api"
 import { TestClock } from "effect/testing"
 import { ApiLayer } from "../src/server/Api.ts"
 import * as FacilitatorIdentity from "../src/server/FacilitatorIdentity.ts"
-import * as HttpTracing from "../src/server/HttpTracing.ts"
-import { BATCH_WINDOW, LiveStreamsLayer } from "../src/server/LiveStreams.ts"
+import { BATCH_WINDOW, LiveUpdatesLayer } from "../src/server/LiveUpdates.ts"
 import * as ParticipantIdentity from "../src/server/ParticipantIdentity.ts"
 import * as PresenterTokens from "../src/server/PresenterTokens.ts"
 import { WorkshopConfig } from "../src/server/WorkshopConfig.ts"
@@ -76,7 +74,7 @@ export const makeAppWith = Effect.fnUntraced(
     const app = HttpRouter.toWebHandler(
       ApiLayer.pipe(
         Layer.provide([
-          LiveStreamsLayer,
+          LiveUpdatesLayer,
           ParticipantIdentity.ParticipantIdentityLayer,
           PresenterTokens.PresenterTokensLayer
         ]),
@@ -99,9 +97,7 @@ export const makeAppWith = Effect.fnUntraced(
     )
     yield* Effect.addFinalizer(() => Effect.promise(app.dispose))
 
-    const baseContext = Context.make(Clock.Clock, clock).pipe(
-      Context.add(HttpMiddleware.SpanNameGenerator, HttpTracing.serverSpanName)
-    )
+    const baseContext = Context.make(Clock.Clock, clock)
     const requestContext = tracer === undefined
       ? baseContext
       : Context.add(baseContext, Tracer.Tracer, tracer)

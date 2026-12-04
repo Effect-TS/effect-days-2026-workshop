@@ -4,7 +4,7 @@
 // test/TestApp.ts.
 export const middle = [
   "ApiLayer",
-  "LiveStreams",
+  "LiveUpdates",
   "PresenterTokens",
   "WorkshopRoom"
 ] as const

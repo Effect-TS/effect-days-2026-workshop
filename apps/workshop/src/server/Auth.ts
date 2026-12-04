@@ -1,6 +1,7 @@
-import { Effect, Option, Schema } from "effect"
+import { Effect, Match, Option, Schema } from "effect"
 import { Digest } from "effect/crypto"
 import { HttpApiError } from "effect/http-api"
+import { JoseError, type Jwt } from "effect/jose"
 import * as Telemetry from "./Telemetry.ts"
 
 export type AuthGate = "participant" | "facilitator" | "presenterToken"
@@ -106,3 +107,21 @@ export const rejected = Effect.fnUntraced(
     )
   }
 )
+
+/** For telemetry only: every reason answers the same `Unauthorized`. */
+export function joseRejectionReason(error: Jwt.JwtError): AuthReason {
+  if (!JoseError.isJoseError(error)) {
+    return "invalid"
+  }
+
+  return Match.value(error.reason).pipe(
+    Match.withReturnType<AuthReason>(),
+    Match.tag("InvalidToken", () => "malformed"),
+    Match.tag("KeyNotFound", () => "unknown"),
+    Match.tag(
+      "ClaimValidationFailed",
+      (reason) => (reason.reason === "expired" ? "expired" : "invalid")
+    ),
+    Match.orElse(() => "invalid")
+  )
+}

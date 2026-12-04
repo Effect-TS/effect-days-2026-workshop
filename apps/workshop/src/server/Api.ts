@@ -15,7 +15,7 @@ import { HttpMiddleware, HttpRouter, HttpServerRequest } from "effect/http"
 import { HttpApiBuilder, HttpApiError } from "effect/http-api"
 import * as Auth from "./Auth.ts"
 import { FacilitatorIdentity } from "./FacilitatorIdentity.ts"
-import { LiveStreams } from "./LiveStreams.ts"
+import { LiveUpdates } from "./LiveUpdates.ts"
 import { ParticipantIdentity } from "./ParticipantIdentity.ts"
 import { PresenterTokens } from "./PresenterTokens.ts"
 import * as Telemetry from "./Telemetry.ts"
@@ -140,7 +140,7 @@ const LiveApiLayer = HttpApiBuilder.group(
   Api,
   "live",
   Effect.fnUntraced(function*(handlers) {
-    const live = yield* LiveStreams
+    const live = yield* LiveUpdates
 
     return handlers.handleAll({
       participant: () =>

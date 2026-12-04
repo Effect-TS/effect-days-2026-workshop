@@ -3,7 +3,8 @@ import {
   Facilitator,
   STAND_IN_FACILITATOR_HEADER
 } from "@workshop/domain"
-import { Config, Context, Effect, Layer, Match, Schema } from "effect"
+import * as Alchemy from "alchemy"
+import { Config, Context, Effect, Layer, Schema } from "effect"
 import { SecureRandom, Signature } from "effect/crypto"
 import { FetchHttpClient, type HttpServerRequest } from "effect/http"
 import { JoseError, Jwks, Jwt } from "effect/jose"
@@ -21,10 +22,7 @@ export class FacilitatorIdentity extends Context.Service<
 // Only `alchemy dev` sets `ALCHEMY_DEV`; the stand-in trusts a plain header.
 export const FacilitatorIdentityLayer = Layer.unwrap(
   Effect.gen(function*() {
-    const standIn = yield* Config.Boolean("ALCHEMY_DEV").pipe(
-      Config.withDefault(false)
-    )
-    if (standIn) {
+    if (yield* Alchemy.ALCHEMY_DEV) {
       return StandInIdentityLayer
     }
 
@@ -106,7 +104,9 @@ export const CloudflareAccessIdentityLayer = (
               (error) => !isKeySetUnavailable(error),
               (error) =>
                 Effect.fail(
-                  new Auth.AuthRejected({ reason: rejectionReason(error) })
+                  new Auth.AuthRejected({
+                    reason: Auth.joseRejectionReason(error)
+                  })
                 )
             ),
             Effect.provideContext(services)
@@ -119,24 +119,6 @@ export const CloudflareAccessIdentityLayer = (
 const AccessClaims = Schema.Struct({
   email: Schema.NonEmptyString
 })
-
-/** For telemetry only: every reason answers the same `Unauthorized`. */
-function rejectionReason(error: Jwt.JwtError): Auth.AuthReason {
-  if (!JoseError.isJoseError(error)) {
-    return "invalid"
-  }
-
-  return Match.value(error.reason).pipe(
-    Match.withReturnType<Auth.AuthReason>(),
-    Match.tag("InvalidToken", () => "malformed"),
-    Match.tag("KeyNotFound", () => "unknown"),
-    Match.tag(
-      "ClaimValidationFailed",
-      (reason) => (reason.reason === "expired" ? "expired" : "invalid")
-    ),
-    Match.orElse(() => "invalid")
-  )
-}
 
 function isKeySetUnavailable(
   error: Jwt.JwtError

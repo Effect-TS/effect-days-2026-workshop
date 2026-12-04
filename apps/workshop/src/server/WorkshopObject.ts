@@ -28,7 +28,7 @@ import * as Alchemy from "alchemy"
 import { Context, Effect, Layer, Scope, type Stream } from "effect"
 import { AuthRejected } from "./Auth.ts"
 import * as HttpTracing from "./HttpTracing.ts"
-import * as LiveStreams from "./LiveStreams.ts"
+import * as LiveUpdates from "./LiveUpdates.ts"
 import { PresenterTokens, PresenterTokensLayer } from "./PresenterTokens.ts"
 import * as WorkshopConfig from "./WorkshopConfig.ts"
 import { WorkshopRoom, WorkshopRoomLayer } from "./WorkshopRoom.ts"
@@ -143,7 +143,7 @@ export const WorkshopObjectLive = WorkshopObject.make(
       )
       const room = Context.get(services, WorkshopRoom)
       const presenterTokens = Context.get(services, PresenterTokens)
-      const live = yield* LiveStreams.make({
+      const live = yield* LiveUpdates.make({
         room,
         // Flushes start from the RPC call that made the change, which is where
         // `waitUntil` runs; its `RuntimeContext` requirement is only a marker.
