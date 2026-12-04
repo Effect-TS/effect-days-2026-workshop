@@ -947,43 +947,32 @@ class: code
   <li>
     <b>Implement <code>PollTimer.layer</code></b>
     <span class="mono">src/server/PollTimer.ts</span>
-    <em>Done: <code>pnpm check</code> and the PollTimer test pass</em>
   </li>
   <li>
     <b>Add <code>ResultsSink.layerLogger</code></b>
     <span class="mono">src/server/ResultsSink.ts</span>
-    <em>Done: <code>deliver</code> logs the question, counts and total</em>
   </li>
   <li>
     <b>Write the five <code>it.todo</code> tests</b>
     <span class="mono">test/PollTimer.test.ts</span>
-    <em>Done: 6 passed, 0 todo</em>
   </li>
   <li>
     <b><em class="bonus-tag">Bonus</em> Design <code>ResultsSink.layerWebHook</code></b>
     <span class="mono">src/server/ResultsSink.ts</span>
-    <em>Plan how the sink could post to a webhook</em>
   </li>
 </ol>
 <div class="ex-term">
 
 ```bash
 git switch exercise/1-timed-poll
-
-pnpm check
-# ✕ "layer" not found in imported
-#   namespace "../src/server/PollTimer.ts"
-
-pnpm --filter @workshop/app test PollTimer
-# ✕ 1 failed · 5 todo
 ```
 
 <div class="ex-given">
-  <p>What's already implemented:</p>
+  <p>Everything else is in the handout:</p>
   <ul>
-    <li><code>PollTimer</code> and <code>ResultsSink</code> service definitions</li>
-    <li><code>ResultsDeliveryFailed</code> error</li>
-    <li><code>RecordingResultsSink</code> for tests</li>
+    <li><code>docs/workshops/afternoon/exercises/1-timed-poll.md</code></li>
+    <li>What's already there, what "done" means for each step, and hints</li>
+    <li>Point your agent at it, along with <code>AGENTS.md</code></li>
   </ul>
 </div>
 </div>

@@ -33,38 +33,29 @@ class: code
   <li>
     <b>Instrument <code>PollTimer</code></b>
     <span class="mono">src/server/PollTimer.ts</span>
-    <em>Make <code>run</code> its own trace, with a link back. Count started, closed, failed and deliveries; time each delivery.<br>Done: the tests assert them with <code>Metric.value</code></em>
   </li>
   <li>
     <b>Find the duplicate delivery</b>
     <span class="mono">pnpm timed-poll, then ask your agent</span>
-    <em>Done: the trace that explains <code>received &gt; closed</code></em>
   </li>
   <li>
     <b>Evict it mid-wait</b>
     <span class="mono">pnpm timed-poll --evict</span>
-    <em>Done: <code>started &gt; closed + failed</code>, and a trace with nothing under its RPC call</em>
   </li>
 </ol>
 <div class="ex-term">
 
 ```bash
 git switch exercise/2-telemetry
-
-pnpm dev          # the app + local Grafana stack
-pnpm timed-poll   # run a 10 s Timed Poll
-
-# the rules your metrics check:
-#   started   = closed + failed
-#   delivered = closed
+pnpm dev
 ```
 
 <div class="ex-given">
-  <p>What's already implemented:</p>
+  <p>Everything else is in the handout:</p>
   <ul>
-    <li>A Facilitator endpoint that starts a Timed Poll</li>
-    <li><code>ResultsSink.layerWebHook</code></li>
-    <li>A dev webhook receiver, and a dev route that evicts the Durable Object</li>
+    <li><code>docs/workshops/afternoon/exercises/2-telemetry.md</code></li>
+    <li>What's already there, the names to use, and what "done" means</li>
+    <li>Sample <code>gcx</code> queries for each step</li>
   </ul>
 </div>
 </div>
@@ -72,7 +63,7 @@ pnpm timed-poll   # run a 10 s Timed Poll
 
 <!--
 - Switch to the branch and run pnpm dev. It brings up the app and the local Grafana stack, and docs/agents/telemetry.md shows how to check it's ready. pnpm timed-poll starts a Timed Poll on a seeded Poll through the new Facilitator endpoint, POST /api/facilitator/polls/:pollId/timer, with a 10-second limit so you don't wait long for telemetry.
-- The two rules on the right are what the metrics check. Every Timed Poll that starts should either close or fail, so started equals closed plus failed. Each closed Poll should also be delivered once, so delivered equals closed. If either pair stops matching, something is broken.
+- The handout states the two rules the metrics check. Every Timed Poll that starts should either close or fail, so started equals closed plus failed. Each closed Poll should also be delivered once, so delivered equals closed. If either pair stops matching, something is broken.
 - Step 1, first part: run already executes in the background under state.waitUntil, but its span still attaches to the 20 ms request that started it. Give it root: true and a link back to that request, as on the background-work slide.
 - Step 1, second part: add the counters workshop.timed_polls.started, .closed and .failed, plus workshop.timed_polls.deliveries with an outcome label (ok, retried, failed), and a millisecond histogram workshop.timed_polls.delivery.duration. Keep the poll id off the metrics and put it on the span as workshop.poll.id instead. Then assert the values in the existing tests with Metric.value. Those tests still run in-process in under a second, with no backend.
 - Step 2: run pnpm timed-poll a few times, then ask your agent why the webhook received more deliveries than Polls closed. It should work through the signals from the lecture. PromQL shows workshop_webhook_received_total higher than workshop_timed_polls_closed_total, TraceQL finds a failed ResultsSink.deliver with the receiver's span under it, and the logs show the same results stored twice, even though the tests still pass.

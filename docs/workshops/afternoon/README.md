@@ -1,5 +1,7 @@
 # Effect Days 2026 workshop: afternoon session
 
+![Agent-Ready Effect: the afternoon workshop](../../assets/afternoon-banner.svg)
+
 Session plan for presenters and contributors working on "Agent-Ready Effect", the afternoon workshop.
 
 - **Host:** Max

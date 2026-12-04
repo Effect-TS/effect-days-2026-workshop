@@ -1,6 +1,6 @@
 # Effect Days 2026 Workshop
 
-![Effect Days 2026: Agent-Ready Effect workshop banner](docs/assets/workshop-banner.svg)
+![Effect Days 2026 workshop banner](docs/assets/workshop-banner.svg)
 
 Live audience polling app and teaching material for the Effect Days 2026 "Agent-Ready Effect" afternoon workshop. It is a full-stack Effect application deployed to Cloudflare Workers and Durable Objects. Use this repository if you are attending the workshop or maintaining the app and slide deck.
 
