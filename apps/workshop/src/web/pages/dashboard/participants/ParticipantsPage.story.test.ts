@@ -13,9 +13,9 @@ import {
 const offline = ActionFailure.Refused({ message: "You are offline" })
 
 const participants = Effect.gen(function*() {
-  const s = yield* Story.make(ParticipantsPageNoDeps, {})
+  const story = yield* Story.make(ParticipantsPageNoDeps, {})
 
-  return s.loaded("participants", [participantA, participantB]).loaded(
+  return story.loaded("participants", [participantA, participantB]).loaded(
     "presentations",
     []
   )
@@ -24,43 +24,43 @@ const participants = Effect.gen(function*() {
 describe("ParticipantsPage", () => {
   it.effect("follows the clock, to say how long ago each Participant was active", () =>
     Effect.gen(function*() {
-      const s = yield* participants
-      assert.deepStrictEqual(s.subscriptions, ["clock"])
-      assert.deepStrictEqual(s.model.maybeNow, Option.none())
-      s.subscription("clock", ParticipantsPageMessage.TickedClock({ now }))
-      assert.deepStrictEqual(s.model.maybeNow, Option.some(now))
+      const story = yield* participants
+      assert.deepStrictEqual(story.subscriptions, ["clock"])
+      assert.deepStrictEqual(story.model.maybeNow, Option.none())
+      story.subscription("clock", ParticipantsPageMessage.TickedClock({ now }))
+      assert.deepStrictEqual(story.model.maybeNow, Option.some(now))
     }))
 
   it.effect("removes a Participant once the Facilitator confirms", () =>
     Effect.gen(function*() {
-      const s = yield* participants
-      s.send(
+      const story = yield* participants
+      story.send(
         ParticipantsPageMessage.ClickedRemove({
           participantId: participantA.id,
           responseCount: 3
         })
       ).expectNone()
       assert.deepStrictEqual(
-        s.model.maybeConfirming,
+        story.model.maybeConfirming,
         Option.some({ participantId: participantA.id, responseCount: 3 })
       )
 
-      s.send(ParticipantsPageMessage.SubmittedRemoveForm())
+      story.send(ParticipantsPageMessage.SubmittedRemoveForm())
         .expectExact(RemoveParticipant.make({ participantId: participantA.id }))
-      assert.isTrue(Option.isSome(s.model.maybeConfirming))
+      assert.isTrue(Option.isSome(story.model.maybeConfirming))
 
-      s.resolve(
+      story.resolve(
         RemoveParticipant,
         ParticipantsPageMessage.SucceededRemoveParticipant()
       )
-      assert.deepStrictEqual(s.model.maybeFailure, Option.none())
-      assert.deepStrictEqual(s.model.maybeConfirming, Option.none())
+      assert.deepStrictEqual(story.model.maybeFailure, Option.none())
+      assert.deepStrictEqual(story.model.maybeConfirming, Option.none())
     }))
 
   it.effect("closes the dialog on a failed removal and shows why until it's dismissed", () =>
     Effect.gen(function*() {
-      const s = yield* participants
-      s.send(
+      const story = yield* participants
+      story.send(
         ParticipantsPageMessage.ClickedRemove({
           participantId: participantB.id,
           responseCount: 1
@@ -71,27 +71,28 @@ describe("ParticipantsPage", () => {
           RemoveParticipant,
           ParticipantsPageMessage.FailedRemoveParticipant({ failure: offline })
         )
-      assert.deepStrictEqual(s.model.maybeFailure, Option.some(offline))
-      assert.deepStrictEqual(s.model.maybeConfirming, Option.none())
+      assert.deepStrictEqual(story.model.maybeFailure, Option.some(offline))
+      assert.deepStrictEqual(story.model.maybeConfirming, Option.none())
 
-      s.send(ParticipantsPageMessage.ClickedDismissError())
-      assert.deepStrictEqual(s.model.maybeFailure, Option.none())
+      story.send(ParticipantsPageMessage.ClickedDismissError())
+      assert.deepStrictEqual(story.model.maybeFailure, Option.none())
     }))
 
   it.effect("dismisses the last failure when another removal starts, and cancelling removes no one", () =>
     Effect.gen(function*() {
-      const s = yield* participants
-      s.given(evolve({ maybeFailure: Option.some(offline) }))
+      const story = yield* participants
+      story.given(evolve({ maybeFailure: Option.some(offline) }))
         .send(
           ParticipantsPageMessage.ClickedRemove({
             participantId: participantA.id,
             responseCount: 3
           })
         )
-      assert.deepStrictEqual(s.model.maybeFailure, Option.none())
+      assert.deepStrictEqual(story.model.maybeFailure, Option.none())
 
-      s.send(ParticipantsPageMessage.RequestedCloseRemoveDialog()).expectNone()
-      assert.deepStrictEqual(s.model.maybeConfirming, Option.none())
+      story.send(ParticipantsPageMessage.RequestedCloseRemoveDialog())
+        .expectNone()
+      assert.deepStrictEqual(story.model.maybeConfirming, Option.none())
     }))
 
   it("only runs a removal once a Participant is confirmed, whatever order the clicks and results come in", () => {

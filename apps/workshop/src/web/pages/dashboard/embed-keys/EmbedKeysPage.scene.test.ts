@@ -17,9 +17,9 @@ const row = (id: number) =>
   HtmlLocator.role("row", { name: new RegExp(`#${id}`) })
 
 const embedKeys = Effect.gen(function*() {
-  const s = yield* HtmlScene.make(EmbedKeysPageNoDeps, {})
+  const scene = yield* HtmlScene.make(EmbedKeysPageNoDeps, {})
 
-  return s.loaded("embedKeys", [activeKey, revokedKey])
+  return scene.loaded("embedKeys", [activeKey, revokedKey])
     .loaded("presentations", [])
     .subscription("clock", EmbedKeysPageMessage.TickedClock({ now }))
 })
@@ -27,8 +27,8 @@ const embedKeys = Effect.gen(function*() {
 describe("EmbedKeysPage", () => {
   it.effect("lists each key's status, with Revoke only for an active one", () =>
     Effect.gen(function*() {
-      const s = yield* embedKeys
-      s.expect(Locator.inside(row(activeKey.id), Locator.text("Active")))
+      const scene = yield* embedKeys
+      scene.expect(Locator.inside(row(activeKey.id), Locator.text("Active")))
         .toExist()
         .expect(Locator.inside(row(revokedKey.id), Locator.text("Revoked")))
         .toExist()
@@ -37,8 +37,8 @@ describe("EmbedKeysPage", () => {
 
   it.effect("shows an expired key as expired once the clock passes it", () =>
     Effect.gen(function*() {
-      const s = yield* embedKeys
-      s.subscription(
+      const scene = yield* embedKeys
+      scene.subscription(
         "clock",
         EmbedKeysPageMessage.TickedClock({ now: activeKey.expiresAt })
       )
@@ -49,9 +49,9 @@ describe("EmbedKeysPage", () => {
 
   it.effect("shows a new key's secret once, in a read-only field", () =>
     Effect.gen(function*() {
-      const s = yield* embedKeys
+      const scene = yield* embedKeys
       const secret = HtmlLocator.role("textbox", { name: "New Embed Key" })
-      s.click(create)
+      scene.click(create)
         .expectExact(CreateEmbedKey)
         .expect(create).toBeDisabled()
         .resolve(
@@ -66,8 +66,8 @@ describe("EmbedKeysPage", () => {
 
   it.effect("revokes a key and shows why it failed", () =>
     Effect.gen(function*() {
-      const s = yield* embedKeys
-      s.click(HtmlLocator.role("button", { name: "Revoke" }))
+      const scene = yield* embedKeys
+      scene.click(HtmlLocator.role("button", { name: "Revoke" }))
         .expectExact(RevokeEmbedKey)
         .check(issuedWith({ embedKeyId: activeKey.id }))
         .expect(create).toBeDisabled()
@@ -79,8 +79,8 @@ describe("EmbedKeysPage", () => {
 
   it.effect("says when there are no keys", () =>
     Effect.gen(function*() {
-      const s = yield* HtmlScene.make(EmbedKeysPageNoDeps, {})
-      s.loaded("embedKeys", []).loaded("presentations", [])
+      const scene = yield* HtmlScene.make(EmbedKeysPageNoDeps, {})
+      scene.loaded("embedKeys", []).loaded("presentations", [])
         .expect(Locator.text("No Embed Keys yet.")).toExist()
     }))
 })

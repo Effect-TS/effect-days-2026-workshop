@@ -16,59 +16,67 @@ import {
 const offline = ActionFailure.Refused({ message: "You are offline" })
 
 const embedKeys = Effect.gen(function*() {
-  const s = yield* Story.make(EmbedKeysPageNoDeps, {})
+  const story = yield* Story.make(EmbedKeysPageNoDeps, {})
 
-  return s.loaded("embedKeys", [activeKey]).loaded("presentations", [])
+  return story.loaded("embedKeys", [activeKey]).loaded("presentations", [])
 })
 
 describe("EmbedKeysPage", () => {
   it.effect("follows the clock, to tell active keys from expired ones", () =>
     Effect.gen(function*() {
-      const s = yield* embedKeys
-      assert.deepStrictEqual(s.subscriptions, ["clock"])
-      s.subscription("clock", EmbedKeysPageMessage.TickedClock({ now }))
-      assert.deepStrictEqual(s.model.maybeNow, Option.some(now))
+      const story = yield* embedKeys
+      assert.deepStrictEqual(story.subscriptions, ["clock"])
+      story.subscription("clock", EmbedKeysPageMessage.TickedClock({ now }))
+      assert.deepStrictEqual(story.model.maybeNow, Option.some(now))
     }))
 
   it.effect("creates a key and shows its secret once", () =>
     Effect.gen(function*() {
-      const s = yield* embedKeys
-      s.send(EmbedKeysPageMessage.ClickedCreate())
+      const story = yield* embedKeys
+      story.send(EmbedKeysPageMessage.ClickedCreate())
         .expectExact(CreateEmbedKey)
         .resolve(
           CreateEmbedKey,
           EmbedKeysPageMessage.SucceededCreateEmbedKey({ secret: "ek_secret" })
         )
-      assert.deepStrictEqual(s.model.maybeNewSecret, Option.some("ek_secret"))
+      assert.deepStrictEqual(
+        story.model.maybeNewSecret,
+        Option.some("ek_secret")
+      )
 
-      s.send(EmbedKeysPageMessage.ClickedCreate())
-      assert.deepStrictEqual(s.model.maybeNewSecret, Option.none())
-      s.resolve(
+      story.send(EmbedKeysPageMessage.ClickedCreate())
+      assert.deepStrictEqual(story.model.maybeNewSecret, Option.none())
+      story.resolve(
         CreateEmbedKey,
         EmbedKeysPageMessage.FailedCreateEmbedKey({ failure: offline })
       )
-      assert.deepStrictEqual(s.model.maybeFailure, Option.some(offline))
-      assert.deepStrictEqual(s.model.maybeNewSecret, Option.none())
+      assert.deepStrictEqual(story.model.maybeFailure, Option.some(offline))
+      assert.deepStrictEqual(story.model.maybeNewSecret, Option.none())
     }))
 
   it.effect("revokes a key, keeping a secret just created on screen", () =>
     Effect.gen(function*() {
-      const s = yield* embedKeys
-      s.given(evolve({ maybeNewSecret: Option.some("ek_secret") }))
+      const story = yield* embedKeys
+      story.given(evolve({ maybeNewSecret: Option.some("ek_secret") }))
         .send(EmbedKeysPageMessage.ClickedRevoke({ embedKeyId: activeKey.id }))
         .expectExact(RevokeEmbedKey)
         .check(issuedWith({ embedKeyId: activeKey.id }))
         .resolve(RevokeEmbedKey, Component.noop)
-      assert.deepStrictEqual(s.model.maybeFailure, Option.none())
-      assert.deepStrictEqual(s.model.maybeNewSecret, Option.some("ek_secret"))
+      assert.deepStrictEqual(story.model.maybeFailure, Option.none())
+      assert.deepStrictEqual(
+        story.model.maybeNewSecret,
+        Option.some("ek_secret")
+      )
 
-      s.send(EmbedKeysPageMessage.ClickedRevoke({ embedKeyId: activeKey.id }))
+      story.send(
+        EmbedKeysPageMessage.ClickedRevoke({ embedKeyId: activeKey.id })
+      )
         .fail(RevokeEmbedKey, offline)
-      assert.deepStrictEqual(s.model.maybeFailure, Option.some(offline))
+      assert.deepStrictEqual(story.model.maybeFailure, Option.some(offline))
 
-      s.send(EmbedKeysPageMessage.ClickedCreate())
-      assert.deepStrictEqual(s.model.maybeFailure, Option.none())
-      s.resolve(
+      story.send(EmbedKeysPageMessage.ClickedCreate())
+      assert.deepStrictEqual(story.model.maybeFailure, Option.none())
+      story.resolve(
         CreateEmbedKey,
         EmbedKeysPageMessage.SucceededCreateEmbedKey({ secret: "ek_other" })
       )

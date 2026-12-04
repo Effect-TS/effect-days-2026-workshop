@@ -8,9 +8,9 @@ import { favouriteId, presentationId } from "./testing/Samples.ts"
 describe("App", () => {
   it.effect("follows the Router from the route it starts at", () =>
     Effect.gen(function*() {
-      const s = yield* Story.make(App, { route: AppRoute.Dashboard() })
-      assert.deepStrictEqual(s.model.route, AppRoute.Dashboard())
-      assert.deepStrictEqual(s.subscriptions, ["effect/ui/Router"])
+      const story = yield* Story.make(App, { route: AppRoute.Dashboard() })
+      assert.deepStrictEqual(story.model.route, AppRoute.Dashboard())
+      assert.deepStrictEqual(story.subscriptions, ["effect/ui/Router"])
 
       for (
         const route of [
@@ -20,9 +20,12 @@ describe("App", () => {
           AppRoute.Present({ params: { presentationId } })
         ]
       ) {
-        s.subscription("effect/ui/Router", AppMessage.ChangedRoute({ route }))
+        story.subscription(
+          "effect/ui/Router",
+          AppMessage.ChangedRoute({ route })
+        )
           .expectNone()
-        assert.deepStrictEqual(s.model.route, route)
+        assert.deepStrictEqual(story.model.route, route)
       }
     }))
 })
