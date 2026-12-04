@@ -87,6 +87,41 @@ export const sendFailures = Metric.counter("workshop.live.send.failures", {
   incremental: true
 })
 
+export const timedPollsStarted = Metric.counter(
+  "workshop.timed_polls.started",
+  { description: "Timed Polls started", incremental: true }
+)
+
+export const timedPollsClosed = Metric.counter("workshop.timed_polls.closed", {
+  description: "Timed Polls that closed and delivered their results",
+  incremental: true
+})
+
+export const timedPollsFailed = Metric.counter("workshop.timed_polls.failed", {
+  description: "Timed Polls that failed before delivering their results",
+  incremental: true
+})
+
+export type DeliveryOutcome = "ok" | "retried" | "failed"
+
+export const timedPollDeliveries = Metric.counter(
+  "workshop.timed_polls.deliveries",
+  {
+    description:
+      "Timed Poll results deliveries, one per run, by outcome: ok on the first attempt, retried after a failed one, failed when every attempt failed",
+    incremental: true
+  }
+)
+
+// Around the sink's 1-second timeout, which caps an attempt.
+export const timedPollDeliveryDuration = Metric.histogram(
+  "workshop.timed_polls.delivery.duration",
+  {
+    description: "Duration of one results delivery attempt in milliseconds",
+    boundaries: [10, 25, 50, 100, 250, 500, 750, 1000, 1500, 2500]
+  }
+)
+
 export const webhookReceived = Metric.counter("workshop.webhook.received", {
   description: "Results deliveries the dev webhook receiver stored",
   incremental: true

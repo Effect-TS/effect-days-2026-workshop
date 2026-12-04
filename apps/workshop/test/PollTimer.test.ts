@@ -4,6 +4,7 @@ import { PollId } from "@workshop/domain"
 import { Effect, Fiber, Layer, Metric, Redacted, Ref } from "effect"
 import { TestClock } from "effect/testing"
 import * as PollTimer from "../src/server/PollTimer.ts"
+import * as Telemetry from "../src/server/Telemetry.ts"
 import { WorkshopConfig } from "../src/server/WorkshopConfig.ts"
 import { WorkshopRoom, WorkshopRoomLayer } from "../src/server/WorkshopRoom.ts"
 import {
@@ -136,14 +137,101 @@ describe("PollTimer", () => {
       assert.strictEqual(error._tag, "ResultsDeliveryFailed")
     }).pipe(Effect.provide(TestLayer({ failFirst: 100 }))))
 
-  // Exercise 2, step 1: record the Timed Poll metrics in PollTimer and assert
-  // them here. Read a metric with `Telemetry.value`, which matches the
-  // `isolate` label that `Telemetry.count` and `Telemetry.record` add.
-  it.todo("counts a started run that closes in started and closed")
-  it.todo("counts a delivery that succeeds first time with outcome ok")
-  it.todo("counts a delivery that succeeds after a retry with outcome retried")
-  it.todo("records the duration of every delivery attempt")
-  it.todo(
-    "counts a run whose delivery never succeeds in failed, with outcome failed"
-  )
+  it.effect("counts a started run that closes in started and closed", () =>
+    Effect.gen(function*() {
+      yield* runToEnd()
+
+      assert.strictEqual(
+        (yield* Telemetry.value(Telemetry.timedPollsStarted)).count,
+        1
+      )
+      assert.strictEqual(
+        (yield* Telemetry.value(Telemetry.timedPollsClosed)).count,
+        1
+      )
+      assert.strictEqual(
+        (yield* Telemetry.value(Telemetry.timedPollsFailed)).count,
+        0
+      )
+    }).pipe(Effect.provide(TestLayer())))
+
+  it.effect("counts a delivery that succeeds first time with outcome ok", () =>
+    Effect.gen(function*() {
+      yield* runToEnd()
+
+      assert.deepStrictEqual(yield* deliveries, {
+        ok: 1,
+        retried: 0,
+        failed: 0
+      })
+    }).pipe(Effect.provide(TestLayer())))
+
+  it.effect("counts a delivery that succeeds after a retry with outcome retried", () =>
+    Effect.gen(function*() {
+      yield* runToEnd()
+
+      assert.deepStrictEqual(yield* deliveries, {
+        ok: 0,
+        retried: 1,
+        failed: 0
+      })
+    }).pipe(Effect.provide(TestLayer({ failFirst: 2 }))))
+
+  it.effect("records the duration of every delivery attempt", () =>
+    Effect.gen(function*() {
+      yield* runToEnd()
+
+      const duration = yield* Telemetry.value(
+        Telemetry.timedPollDeliveryDuration
+      )
+      assert.strictEqual(duration.count, 3)
+    }).pipe(Effect.provide(TestLayer({ failFirst: 2 }))))
+
+  it.effect("counts a run whose delivery never succeeds in failed, with outcome failed", () =>
+    Effect.gen(function*() {
+      yield* Effect.flip(runToEnd())
+
+      assert.strictEqual(
+        (yield* Telemetry.value(Telemetry.timedPollsStarted)).count,
+        1
+      )
+      assert.strictEqual(
+        (yield* Telemetry.value(Telemetry.timedPollsClosed)).count,
+        0
+      )
+      assert.strictEqual(
+        (yield* Telemetry.value(Telemetry.timedPollsFailed)).count,
+        1
+      )
+      assert.deepStrictEqual(yield* deliveries, {
+        ok: 0,
+        retried: 0,
+        failed: 1
+      })
+    }).pipe(Effect.provide(TestLayer({ failFirst: 100 }))))
+})
+
+// Runs a 60-second Timed Poll and moves the clock past it and every retry.
+const runToEnd = Effect.fnUntraced(function*() {
+  const timer = yield* PollTimer.PollTimer
+  const poll = yield* addPoll
+  const fiber = yield* timer.run({
+    pollId: poll.id,
+    duration: "60 seconds"
+  }).pipe(Effect.forkChild)
+  yield* TestClock.adjust("10 minutes")
+  return yield* Fiber.join(fiber)
+})
+
+const deliveries = Effect.gen(function*() {
+  const count = (outcome: Telemetry.DeliveryOutcome) =>
+    Effect.map(
+      Telemetry.value(Telemetry.timedPollDeliveries, { outcome }),
+      (state) => state.count
+    )
+  return {
+    ok: yield* count("ok"),
+    retried: yield* count("retried"),
+    failed: yield* count("failed")
+  }
 })
