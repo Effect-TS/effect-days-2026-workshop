@@ -27,19 +27,19 @@ const notice = (text: string) => Locator.text(text)
 
 const participant = Effect.fnUntraced(
   function*(snapshot: ParticipantSnapshot = participantSnapshot()) {
-    const s = yield* HtmlScene.make(ParticipantPageNoDeps, { route })
+    const scene = yield* HtmlScene.make(ParticipantPageNoDeps, { route })
 
-    return s.loaded("participant", ParticipantView.Joined({ snapshot }))
+    return scene.loaded("participant", ParticipantView.Joined({ snapshot }))
   }
 )
 
 describe("ParticipantPage", () => {
   it.effect("says the link isn't valid when the Join Code is wrong", () =>
     Effect.gen(function*() {
-      const s = yield* HtmlScene.make(ParticipantPageNoDeps, {
+      const scene = yield* HtmlScene.make(ParticipantPageNoDeps, {
         route: AppRoute.Join({ search: { code: "nope" } })
       })
-      s.resolve(JoinWithCode, ParticipantPageMessage.FailedJoinWithCode())
+      scene.resolve(JoinWithCode, ParticipantPageMessage.FailedJoinWithCode())
         .expect(HtmlLocator.role("heading", { name: "Can't join" })).toExist()
         .expect(
           notice("This link isn't valid. Scan the QR code on the screen again.")
@@ -48,8 +48,8 @@ describe("ParticipantPage", () => {
 
   it.effect("asks to scan again once the Join Code changes", () =>
     Effect.gen(function*() {
-      const s = yield* HtmlScene.make(ParticipantPageNoDeps, { route })
-      s.loaded("participant", ParticipantView.SignedOut())
+      const scene = yield* HtmlScene.make(ParticipantPageNoDeps, { route })
+      scene.loaded("participant", ParticipantView.SignedOut())
         .expect(
           notice(
             "The Join Code has changed. Scan the QR code on the screen again."
@@ -59,8 +59,10 @@ describe("ParticipantPage", () => {
 
   it.effect("waits for the next Poll", () =>
     Effect.gen(function*() {
-      const s = yield* participant(participantSnapshot({ activePoll: null }))
-      s.expect(HtmlLocator.role("heading", { name: "You're in" })).toExist()
+      const scene = yield* participant(
+        participantSnapshot({ activePoll: null })
+      )
+      scene.expect(HtmlLocator.role("heading", { name: "You're in" })).toExist()
     }))
 
   it.effect("shows an answer at once, then the Poll's results", () =>
@@ -68,8 +70,8 @@ describe("ParticipantPage", () => {
       const answered = participantSnapshot({
         response: { pollId: favouriteId, optionId: yesId, text: null }
       })
-      const s = yield* participant()
-      s.loaded("results", Option.some(results()))
+      const scene = yield* participant()
+      scene.loaded("results", Option.some(results()))
         .expect(HtmlLocator.role("heading", { name: favourite.question }))
         .toExist()
         .expect(notice("Tap an option to answer.")).toExist()
@@ -94,8 +96,8 @@ describe("ParticipantPage", () => {
 
   it.effect("goes back to the form with why an answer was refused", () =>
     Effect.gen(function*() {
-      const s = yield* participant()
-      s.loaded("results", Option.some(results()))
+      const scene = yield* participant()
+      scene.loaded("results", Option.some(results()))
         .click(option("No"))
         .fail(
           Respond,
@@ -108,14 +110,17 @@ describe("ParticipantPage", () => {
 
   it.effect("changes an answer from the results", () =>
     Effect.gen(function*() {
-      const s = yield* participant(participantSnapshot({
+      const scene = yield* participant(participantSnapshot({
         response: {
           pollId: favouriteId,
           optionId: favourite.options[1]!.id,
           text: null
         }
       }))
-      s.loaded("results", Option.some(results({ hidden: true, options: [] })))
+      scene.loaded(
+        "results",
+        Option.some(results({ hidden: true, options: [] }))
+      )
         .expect(notice("Results show here once the Facilitator reveals them."))
         .toExist()
         .click(HtmlLocator.role("button", { name: "Change answer" }))
@@ -126,7 +131,7 @@ describe("ParticipantPage", () => {
 
   it.effect("sends a Word Cloud entry", () =>
     Effect.gen(function*() {
-      const s = yield* participant(participantSnapshot({
+      const scene = yield* participant(participantSnapshot({
         activePoll: {
           id: wordsId,
           kind: "wordCloud",
@@ -135,7 +140,7 @@ describe("ParticipantPage", () => {
         }
       }))
       const entry = HtmlLocator.role("textbox", { name: "Your answer" })
-      s.keepPending("results")
+      scene.keepPending("results")
         .type(entry, "typed")
         .expect(entry).toHaveValue("typed")
         .childEmit(Form, submitted)

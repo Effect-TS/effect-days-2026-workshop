@@ -26,9 +26,9 @@ const keys = "effect/ui/html/document:\"keydown\""
 
 const presenting = Effect.fnUntraced(
   function*(snapshot: PresenterSnapshot = presenter()) {
-    const s = yield* Story.make(PresenterPageNoDeps, { presentationId })
+    const story = yield* Story.make(PresenterPageNoDeps, { presentationId })
 
-    return s.loaded("presentations", [presentation]).loaded(
+    return story.loaded("presentations", [presentation]).loaded(
       "presenter",
       Option.some(snapshot)
     )
@@ -38,15 +38,15 @@ const presenting = Effect.fnUntraced(
 describe("PresenterPage", () => {
   it.effect("listens for its keyboard shortcuts on the document", () =>
     Effect.gen(function*() {
-      const s = yield* presenting()
-      assert.deepStrictEqual(s.subscriptions, [keys])
+      const story = yield* presenting()
+      assert.deepStrictEqual(story.subscriptions, [keys])
     }))
 
   describe("the arrows", () => {
     it.effect("go from the join screen to the first Poll", () =>
       Effect.gen(function*() {
-        const s = yield* presenting()
-        s.subscription(keys, PresenterPageMessage.PressedNext())
+        const story = yield* presenting()
+        story.subscription(keys, PresenterPageMessage.PressedNext())
           .expectExact(StepPoll)
           .check(issuedWith({
             direction: "next",
@@ -54,15 +54,21 @@ describe("PresenterPage", () => {
             to: favouriteId
           }))
           .resolve(StepPoll, Component.noop)
-        assert.deepStrictEqual(s.model.maybeLastShown, Option.some(favouriteId))
+        assert.deepStrictEqual(
+          story.model.maybeLastShown,
+          Option.some(favouriteId)
+        )
       }))
 
     it.effect("step from the Poll on screen, and stop at either end", () =>
       Effect.gen(function*() {
-        const s = yield* presenting(presenter({ activePoll: results() }))
-        assert.deepStrictEqual(s.model.maybeLastShown, Option.some(favouriteId))
+        const story = yield* presenting(presenter({ activePoll: results() }))
+        assert.deepStrictEqual(
+          story.model.maybeLastShown,
+          Option.some(favouriteId)
+        )
 
-        s.subscription(keys, PresenterPageMessage.PressedPrevious())
+        story.subscription(keys, PresenterPageMessage.PressedPrevious())
           .expectNone()
           .subscription(keys, PresenterPageMessage.PressedNext())
           .expectExact(StepPoll)
@@ -90,8 +96,8 @@ describe("PresenterPage", () => {
 
     it.effect("go on from the Poll last shown after J went back to the join screen", () =>
       Effect.gen(function*() {
-        const s = yield* presenting(presenter({ activePoll: results() }))
-        s.subscription(keys, PresenterPageMessage.PressedClose())
+        const story = yield* presenting(presenter({ activePoll: results() }))
+        story.subscription(keys, PresenterPageMessage.PressedClose())
           .expectExact(ClosePoll)
           .check(issuedWith({ pollId: favouriteId }))
           .resolve(ClosePoll, { ...favourite, status: "closed" })
@@ -108,14 +114,14 @@ describe("PresenterPage", () => {
 
     it.effect("show why a step failed until the next action", () =>
       Effect.gen(function*() {
-        const s = yield* presenting()
-        s.subscription(keys, PresenterPageMessage.PressedNext())
+        const story = yield* presenting()
+        story.subscription(keys, PresenterPageMessage.PressedNext())
           .fail(StepPoll, offline)
-        assert.deepStrictEqual(s.model.maybeFailure, Option.some(offline))
+        assert.deepStrictEqual(story.model.maybeFailure, Option.some(offline))
 
-        s.subscription(keys, PresenterPageMessage.PressedNext())
-        assert.deepStrictEqual(s.model.maybeFailure, Option.none())
-        s.resolve(StepPoll, Component.noop)
+        story.subscription(keys, PresenterPageMessage.PressedNext())
+        assert.deepStrictEqual(story.model.maybeFailure, Option.none())
+        story.resolve(StepPoll, Component.noop)
       }))
   })
 
@@ -126,12 +132,12 @@ describe("PresenterPage", () => {
         joinScreen.subscription(keys, PresenterPageMessage.PressedClose())
           .expectNone()
 
-        const s = yield* presenting(presenter({ activePoll: results() }))
-        s.subscription(keys, PresenterPageMessage.PressedClose())
+        const story = yield* presenting(presenter({ activePoll: results() }))
+        story.subscription(keys, PresenterPageMessage.PressedClose())
           .expectExact(ClosePoll)
           .check(issuedWith({ pollId: favouriteId }))
           .fail(ClosePoll, offline)
-        assert.deepStrictEqual(s.model.maybeFailure, Option.some(offline))
+        assert.deepStrictEqual(story.model.maybeFailure, Option.some(offline))
       }))
 
     it.effect("R reveals Hidden Results, and only those", () =>
@@ -140,23 +146,23 @@ describe("PresenterPage", () => {
         shown.subscription(keys, PresenterPageMessage.PressedReveal())
           .expectNone()
 
-        const s = yield* presenting(
+        const story = yield* presenting(
           presenter({ activePoll: results({ hidden: true, options: [] }) })
         )
-        s.subscription(keys, PresenterPageMessage.PressedReveal())
+        story.subscription(keys, PresenterPageMessage.PressedReveal())
           .expectExact(RevealResults)
           .check(issuedWith({ pollId: favouriteId }))
           .resolve(RevealResults, {
             ...favourite,
             resultsVisibility: "revealed"
           })
-        assert.deepStrictEqual(s.model.maybeFailure, Option.none())
+        assert.deepStrictEqual(story.model.maybeFailure, Option.none())
       }))
 
     it.effect("F enters full screen", () =>
       Effect.gen(function*() {
-        const s = yield* presenting()
-        s.subscription(keys, PresenterPageMessage.PressedFullScreen())
+        const story = yield* presenting()
+        story.subscription(keys, PresenterPageMessage.PressedFullScreen())
           .expectExact(EnterFullScreen)
           .resolve(EnterFullScreen, Component.noop)
       }))
@@ -164,11 +170,13 @@ describe("PresenterPage", () => {
 
   it.effect("hides a Word Cloud entry, showing why it failed", () =>
     Effect.gen(function*() {
-      const s = yield* presenting(presenter({ activePoll: wordResults() }))
-      s.send(PresenterPageMessage.ClickedHide({ pollId: wordsId, text: "fun" }))
+      const story = yield* presenting(presenter({ activePoll: wordResults() }))
+      story.send(
+        PresenterPageMessage.ClickedHide({ pollId: wordsId, text: "fun" })
+      )
         .expectExact(HideEntry)
         .check(issuedWith({ pollId: wordsId, text: "fun" }))
         .fail(HideEntry, offline)
-      assert.deepStrictEqual(s.model.maybeFailure, Option.some(offline))
+      assert.deepStrictEqual(story.model.maybeFailure, Option.some(offline))
     }))
 })

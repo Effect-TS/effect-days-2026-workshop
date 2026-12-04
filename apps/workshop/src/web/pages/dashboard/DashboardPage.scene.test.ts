@@ -28,9 +28,9 @@ const inInspector = (locator: Locator.Locator) =>
   Locator.inside(inspector, locator)
 
 const dashboard = Effect.gen(function*() {
-  const s = yield* HtmlScene.make(DashboardPageNoDeps, { route })
+  const scene = yield* HtmlScene.make(DashboardPageNoDeps, { route })
 
-  return s.loaded("presentations", [presentation])
+  return scene.loaded("presentations", [presentation])
     .loaded("presenter", Option.some(presenter()))
     .loaded("inspected", Option.some(results({ status: "draft", total: 0 })))
 })
@@ -38,8 +38,8 @@ const dashboard = Effect.gen(function*() {
 describe("DashboardPage", () => {
   it.effect("shows the Presentation, its Polls and the first one inspected", () =>
     Effect.gen(function*() {
-      const s = yield* dashboard
-      s.expect(HtmlLocator.role("heading", { name: /Effect Days 2026/ }))
+      const scene = yield* dashboard
+      scene.expect(HtmlLocator.role("heading", { name: /Effect Days 2026/ }))
         .toExist()
         .expect(button(favourite.question)).toExist()
         .expect(button(words.question)).toExist()
@@ -53,29 +53,29 @@ describe("DashboardPage", () => {
 
   it.effect("shows loading, then why the Presentations didn't load", () =>
     Effect.gen(function*() {
-      const s = yield* HtmlScene.make(DashboardPageNoDeps, { route })
+      const scene = yield* HtmlScene.make(DashboardPageNoDeps, { route })
       const unreachable = new ApiUnreachable({
         resource: "the Presentations",
         timedOut: false
       })
-      s.expect(Locator.text("Loading…")).toExist()
+      scene.expect(Locator.text("Loading…")).toExist()
         .loadFailed("presentations", unreachable)
         .expect(HtmlLocator.role("alert")).toHaveText(unreachable.message)
     }))
 
   it.effect("offers to create the first Presentation", () =>
     Effect.gen(function*() {
-      const s = yield* HtmlScene.make(DashboardPageNoDeps, { route })
-      s.loaded("presentations", [])
+      const scene = yield* HtmlScene.make(DashboardPageNoDeps, { route })
+      scene.loaded("presentations", [])
         .expect(HtmlLocator.role("heading", { name: "No Presentations yet" }))
         .toExist()
     }))
 
   it.effect("creates a Presentation from the New Presentation dialog", () =>
     Effect.gen(function*() {
-      const s = yield* dashboard
+      const scene = yield* dashboard
       const title = HtmlLocator.role("textbox", { name: "Title" })
-      s.click(button("New Presentation"))
+      scene.click(button("New Presentation"))
         .expect(HtmlLocator.role("heading", { name: "New Presentation" }))
         .toExist()
         .type(title, "Lightning talks")
@@ -94,8 +94,8 @@ describe("DashboardPage", () => {
 
   it.effect("closes a dialog on Escape or Cancel without running anything", () =>
     Effect.gen(function*() {
-      const s = yield* dashboard
-      s.click(button("New Presentation"))
+      const scene = yield* dashboard
+      scene.click(button("New Presentation"))
         .childEmit(
           Dialog,
           "NewPresentation",
@@ -108,8 +108,8 @@ describe("DashboardPage", () => {
 
   it.effect("asks before deleting a Poll", () =>
     Effect.gen(function*() {
-      const s = yield* dashboard
-      s.click(inInspector(button("Delete…")))
+      const scene = yield* dashboard
+      scene.click(inInspector(button("Delete…")))
         .expect(HtmlLocator.role("heading", { name: "Delete this Poll?" }))
         .toExist()
         .expect(
@@ -126,9 +126,9 @@ describe("DashboardPage", () => {
 
   it.effect("changes the Join Code from the overview", () =>
     Effect.gen(function*() {
-      const s = yield* dashboard
+      const scene = yield* dashboard
       const joinCode = HtmlLocator.role("textbox", { name: "New Join Code" })
-      s.click(button("Change the Join Code"))
+      scene.click(button("Change the Join Code"))
         .expect(joinCode).toHaveValue("effect-days")
         .type(joinCode, "effect-days-2")
         .childEmit(Form, submitted)
@@ -138,8 +138,8 @@ describe("DashboardPage", () => {
 
   it.effect("disables the controls while a Poll activates, and shows why it failed", () =>
     Effect.gen(function*() {
-      const s = yield* dashboard
-      s.click(inInspector(button("Activate")))
+      const scene = yield* dashboard
+      scene.click(inInspector(button("Activate")))
         .expectExact(ActivatePoll)
         .check(issuedWith({ pollId: favouriteId }))
         .expect(inInspector(button("Activate"))).toBeDisabled()
@@ -156,8 +156,8 @@ describe("DashboardPage", () => {
 
   it.effect("inspects the Poll clicked in the table", () =>
     Effect.gen(function*() {
-      const s = yield* dashboard
-      s.click(button(words.question))
+      const scene = yield* dashboard
+      scene.click(button(words.question))
         .loaded(
           "inspected",
           Option.some(
