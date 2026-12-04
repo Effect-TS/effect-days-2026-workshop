@@ -52,6 +52,7 @@ Close with the layered model: types and LSP, then lint, then fast tests, then re
 
 - Where static checks and unit tests stop.
 - Instrumenting Effect services (spans, domain attributes, structured logs, metrics) so the telemetry is useful to an agent, not just to a person reading a dashboard: queryable locally while developing, and in production when that's where the bug is.
+- Slide-by-slide outline, visuals and the handoff into Exercise 2: [telemetry-lecture.md](./telemetry-lecture.md).
 
 ### 15:20 to 15:40 (20m) Exercise 2: Runtime telemetry in the agent loop
 
@@ -105,6 +106,6 @@ Close with the layered model: types and LSP, then lint, then fast tests, then re
 - [x] Lecture 2 content and slides (first draft)
 - [x] Track the demo and exercise branches in [branches.md](./branches.md)
 - [x] Exercise 1 starter branch (`exercise/1-timed-poll`) and reference solution (`exercise/1-timed-poll-solution`)
-- [ ] Local telemetry export format and agent query workflow (e.g. local JSONL/SQLite + CLI vs. local collector)
+- [x] Local telemetry export format and agent query workflow: the Grafana stack only, which needs a container runtime (`docker` on `PATH` or `DOCKER_BIN`). Without one, attendees send telemetry to a hosted OTLP backend. See [telemetry-lecture.md](./telemetry-lecture.md#decisions).
 - [ ] Specific `@effect/cluster` runtime backing for Exercise 4 (e.g. `@effect/platform-cloudflare` / SQL storage)
 - [ ] Example custom lint rule(s) to highlight alongside Effect LSP tuning in the opening lecture

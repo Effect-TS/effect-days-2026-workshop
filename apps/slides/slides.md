@@ -1094,3 +1094,39 @@ class: code
 
 → So how does this trace get out of the app and in front of the agent?
 -->
+
+---
+src: ./pages/telemetry/02-name-the-boundary.md
+---
+
+---
+src: ./pages/telemetry/03-parent-in-the-fiber.md
+---
+
+---
+src: ./pages/telemetry/04-background-own-root.md
+---
+
+---
+src: ./pages/telemetry/05-crossing-the-network.md
+---
+
+---
+src: ./pages/telemetry/06-parent-or-link.md
+---
+
+---
+src: ./pages/telemetry/07-what-a-trace-cant-show.md
+---
+
+---
+src: ./pages/telemetry/08-five-instruments.md
+---
+
+---
+src: ./pages/telemetry/10-labels-vs-attributes.md
+---
+
+---
+src: ./pages/telemetry/11-agent-loop.md
+---
