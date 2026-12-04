@@ -33,7 +33,9 @@ export const Attr = {
     "workshop.live.batch.recipients.presentation",
   liveBatchMessages: "workshop.live.batch.messages",
   liveBatchSendFailures: "workshop.live.batch.send_failures",
-  liveBatchSnapshotFailures: "workshop.live.batch.snapshot_failures"
+  liveBatchSnapshotFailures: "workshop.live.batch.snapshot_failures",
+  timedPollSeconds: "workshop.timed_poll.seconds",
+  webhookColdStart: "workshop.webhook.cold_start"
 } as const
 
 export type Actor = "participant" | "facilitator" | "deck"
@@ -82,6 +84,11 @@ export const broadcastMessages = Metric.counter(
 
 export const sendFailures = Metric.counter("workshop.live.send.failures", {
   description: "Live messages that could not be pushed",
+  incremental: true
+})
+
+export const webhookReceived = Metric.counter("workshop.webhook.received", {
+  description: "Results deliveries the dev webhook receiver stored",
   incremental: true
 })
 
@@ -150,6 +157,19 @@ export const count = (
   metric: Metric.Metric<number, unknown>,
   labels: Record<string, string> = {}
 ) => record(metric, 1, labels)
+
+/**
+ * Reads the series that `record` and `count` update in this isolate.
+ * `Metric.value` matches attributes exactly, so reading the bare metric would
+ * miss the `isolate` label and return an empty series.
+ */
+export const value = <State>(
+  metric: Metric.Metric<number, State>,
+  labels: Record<string, string> = {}
+): Effect.Effect<State> =>
+  Metric.value(
+    Metric.withAttributes(metric, { ...labels, isolate: isolateId() })
+  )
 
 let isolate: string | undefined
 

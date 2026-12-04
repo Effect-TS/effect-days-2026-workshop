@@ -1,7 +1,7 @@
 import { SqliteClient } from "@effect/sql-sqlite-node"
 import { assert, describe, it } from "@effect/vitest"
 import { PollId } from "@workshop/domain"
-import { Effect, Fiber, Layer, Redacted, Ref } from "effect"
+import { Effect, Fiber, Layer, Metric, Redacted, Ref } from "effect"
 import { TestClock } from "effect/testing"
 import * as PollTimer from "../src/server/PollTimer.ts"
 import { WorkshopConfig } from "../src/server/WorkshopConfig.ts"
@@ -12,7 +12,8 @@ import {
 } from "./RecordingResultsSink.ts"
 
 // The real PollTimer and WorkshopRoom over in-memory SQLite. Only the edges
-// are swapped: the sink records deliveries, and config is fixed.
+// are swapped: the sink records deliveries, and config is fixed. Each test
+// gets its own MetricRegistry, so it reads only the metrics its run recorded.
 const TestLayer = (options?: { readonly failFirst: number }) =>
   PollTimer.layer.pipe(
     Layer.provideMerge(RecordingResultsSink(options)),
@@ -24,7 +25,10 @@ const TestLayer = (options?: { readonly failFirst: number }) =>
         joinCode: Redacted.make("test-join-code"),
         participantCookieKey: Redacted.make("test-participant-cookie-key")
       })
-    ))
+    )),
+    Layer.provideMerge(
+      Layer.sync(Metric.MetricRegistry, (): Metric.MetricRegistry => new Map())
+    )
   )
 
 const addPoll = Effect.gen(function*() {
@@ -131,4 +135,15 @@ describe("PollTimer", () => {
 
       assert.strictEqual(error._tag, "ResultsDeliveryFailed")
     }).pipe(Effect.provide(TestLayer({ failFirst: 100 }))))
+
+  // Exercise 2, step 1: record the Timed Poll metrics in PollTimer and assert
+  // them here. Read a metric with `Telemetry.value`, which matches the
+  // `isolate` label that `Telemetry.count` and `Telemetry.record` add.
+  it.todo("counts a started run that closes in started and closed")
+  it.todo("counts a delivery that succeeds first time with outcome ok")
+  it.todo("counts a delivery that succeeds after a retry with outcome retried")
+  it.todo("records the duration of every delivery attempt")
+  it.todo(
+    "counts a run whose delivery never succeeds in failed, with outcome failed"
+  )
 })

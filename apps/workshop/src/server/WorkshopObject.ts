@@ -26,10 +26,14 @@ import {
 } from "@workshop/domain"
 import * as Alchemy from "alchemy"
 import { Context, Effect, Layer, Scope, type Stream } from "effect"
+import { FetchHttpClient } from "effect/http"
 import { AuthRejected } from "./Auth.ts"
 import * as HttpTracing from "./HttpTracing.ts"
 import * as LiveUpdates from "./LiveUpdates.ts"
+import * as PollTimer from "./PollTimer.ts"
 import { PresenterTokens, PresenterTokensLayer } from "./PresenterTokens.ts"
+import * as ResultsSink from "./ResultsSink.ts"
+import * as TimedPolls from "./TimedPolls.ts"
 import * as WorkshopConfig from "./WorkshopConfig.ts"
 import { WorkshopRoom, WorkshopRoomLayer } from "./WorkshopRoom.ts"
 
@@ -96,6 +100,10 @@ export interface WorkshopObjectShape {
   readonly subscribePresentation: (
     presentationId: PresentationId
   ) => Effect.Effect<Stream.Stream<PresenterLiveMessage>, PresentationNotFound>
+  readonly startTimedPoll: TimedPolls.TimedPolls["Service"]["start"]
+  /** Resets the object: the call itself fails, which the caller expects. */
+  // @effect-diagnostics-next-line lazyEffect:off
+  readonly evict: () => Effect.Effect<void>
 }
 
 export class WorkshopObject
@@ -125,6 +133,7 @@ export const WorkshopObjectLive = WorkshopObject.make(
     const state = yield* Cloudflare.DurableObjectState
     // Read in the Init phase, so Alchemy binds `JOIN_CODE` (the starting Join Code) at deploy time.
     const config = yield* WorkshopConfig.config.pipe(Effect.orDie)
+    const webhookUrl = yield* ResultsSink.webhookUrl.pipe(Effect.orDie)
 
     // The Init phase returns the per-activation Effect, so returning it unyielded is intended.
     // @effect-diagnostics-next-line returnEffectInGen:off
@@ -134,7 +143,15 @@ export const WorkshopObjectLive = WorkshopObject.make(
       // as long as the in-memory instance does, so they get a scope of their own.
       const instanceScope = yield* Scope.make()
       const services = yield* Layer.buildWithScope(
-        Layer.mergeAll(WorkshopRoomLayer, PresenterTokensLayer).pipe(
+        PollTimer.layer.pipe(
+          Layer.provide(
+            ResultsSink.layerFromUrl(webhookUrl).pipe(
+              Layer.provide(FetchHttpClient.layer)
+            )
+          ),
+          Layer.provideMerge(
+            Layer.mergeAll(WorkshopRoomLayer, PresenterTokensLayer)
+          ),
           // `storage` (not just `storage.sql`) gives the client real transactions.
           Layer.provide(SqliteClient.layer({ storage: state.raw.storage })),
           Layer.provide(Layer.succeed(WorkshopConfig.WorkshopConfig, config))
@@ -143,6 +160,21 @@ export const WorkshopObjectLive = WorkshopObject.make(
       )
       const room = Context.get(services, WorkshopRoom)
       const presenterTokens = Context.get(services, PresenterTokens)
+      // Like the live flushes below, a timer runs past the RPC call that
+      // started it, so `waitUntil` holds that call's event open until it ends.
+      const timedPolls = TimedPolls.make({
+        room,
+        timer: Context.get(services, PollTimer.PollTimer),
+        schedule: (effect) =>
+          state.waitUntil(effect).pipe(
+            // @effect-diagnostics-next-line strictEffectProvide:off
+            Effect.provide(Alchemy.RuntimeContext.phantom)
+          ),
+        evict: state.abort("POST /api/dev/evict").pipe(
+          // @effect-diagnostics-next-line strictEffectProvide:off
+          Effect.provide(Alchemy.RuntimeContext.phantom)
+        )
+      })
       const live = yield* LiveUpdates.make({
         room,
         // Flushes start from the RPC call that made the change, which is where
@@ -186,7 +218,9 @@ export const WorkshopObjectLive = WorkshopObject.make(
         verifyPresenterToken: presenterTokens.verify,
         subscribeParticipant: live.participant,
         subscribePoll: live.poll,
-        subscribePresentation: live.presentation
+        subscribePresentation: live.presentation,
+        startTimedPoll: timedPolls.start,
+        evict: () => timedPolls.evict
       } satisfies WorkshopObjectShape
     })
   }).pipe(

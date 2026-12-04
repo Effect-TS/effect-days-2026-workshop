@@ -7,6 +7,7 @@
     "dev:slides": "pnpm --filter @workshop/slides dev",
     "deploy": "pnpm --filter @workshop/app deploy",
     "seed": "pnpm --filter @workshop/app seed",
+    "timed-poll": "pnpm --filter @workshop/app timed-poll",
     "test": "pnpm --recursive test",
     "typecheck": "effect-tsgo tsrs --build",
     "lint": "effect-tsgo oxlint --type-aware --disable-nested-config --no-error-on-unmatched-pattern",

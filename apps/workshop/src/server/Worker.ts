@@ -79,7 +79,9 @@ export default class Worker extends Cloudflare.Worker<Worker>()(
             )
           ),
           Layer.provide(Layer.succeed(WorkshopConfig.WorkshopConfig, config)),
-          Layer.provide(Http.Platform)
+          Layer.provide(Http.Platform),
+          // The dev routes read `ALCHEMY_DEV` from the bindings.
+          Layer.provide(ConfigProvider.layer(env))
         )
         const workerScope = yield* Scope.make()
 
