@@ -5,9 +5,12 @@ import { HtmlLocator, HtmlScene } from "effect/ui/html/testing"
 import { Locator } from "effect/ui/testing"
 import { issuedWith } from "../../../testing/Pending.ts"
 import { activeKey, now, revokedKey } from "../../../testing/Samples.ts"
-import { CreateEmbedKey, RevokeEmbedKey } from "./commands.ts"
-import { EmbedKeysPageMessage } from "./definition.ts"
-import { EmbedKeysPageNoDeps } from "./EmbedKeysPage.ts"
+import {
+  CreateEmbedKey,
+  EmbedKeysPageMessage,
+  EmbedKeysPageNoDeps,
+  RevokeEmbedKey
+} from "./EmbedKeysPage.ts"
 
 const create = HtmlLocator.role("button", { name: "Create Embed Key" })
 const row = (id: number) =>

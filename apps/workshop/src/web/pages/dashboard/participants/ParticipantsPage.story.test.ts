@@ -4,9 +4,11 @@ import { Effect, Option } from "effect"
 import { Story } from "effect/ui/testing"
 import { evolve } from "effect/ui/UiStruct"
 import { now, participantA, participantB } from "../../../testing/Samples.ts"
-import { RemoveParticipant } from "./commands.ts"
-import { ParticipantsPageMessage } from "./definition.ts"
-import { ParticipantsPageNoDeps } from "./ParticipantsPage.ts"
+import {
+  ParticipantsPageMessage,
+  ParticipantsPageNoDeps,
+  RemoveParticipant
+} from "./ParticipantsPage.ts"
 
 const offline = ActionFailure.Refused({ message: "You are offline" })
 

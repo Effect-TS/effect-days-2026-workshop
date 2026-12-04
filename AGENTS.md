@@ -16,7 +16,7 @@ Live audience polling for the Effect Days 2026 workshop: a full-stack Effect app
 
 - `App.ts` and `routes.ts` at the root, and `pages/` mirroring the URLs. There are no feature folders.
 - Shared code lives in five top-level folders: `commands/` (Commands several pages run), `services/`, `components/`, `domain/` and `queries/`. Each has an `index.ts` barrel, imported through its alias from `apps/workshop/package.json`: `#commands`, `#services`, `#components`, `#domain`, `#queries`, plus `#routes` for `routes.ts`. Pages have no barrel, and these folders never import each other in a cycle.
-- A component or page that has grown large gets a folder with one file per role (`definition.ts`, `init.ts`, `commands.ts`, `update.ts`, `subscriptions.ts`, `view.ts`) and a file named for it that only assembles them, as `pages/dashboard/` does. View pieces only it uses are fragments of its definition, named in lowerCamelCase.
+- A component or page stays in one file until its non-view roles pass about 150 lines or the file passes about 500. Then it gets a folder with one file per role (`definition.ts`, `init.ts`, `commands.ts`, `update.ts`, `subscriptions.ts`, `view.ts`) and a file named for it that only assembles them, as `pages/dashboard/` does. View pieces only it uses are fragments of its definition, named in lowerCamelCase.
 - Tests (Stories, Scenes, Plays) sit beside their sources, with shared fixtures in `testing/`.
 
 ## Commands

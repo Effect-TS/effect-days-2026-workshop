@@ -6,9 +6,12 @@ import { Story } from "effect/ui/testing"
 import { evolve } from "effect/ui/UiStruct"
 import { issuedWith } from "../../../testing/Pending.ts"
 import { activeKey, now } from "../../../testing/Samples.ts"
-import { CreateEmbedKey, RevokeEmbedKey } from "./commands.ts"
-import { EmbedKeysPageMessage } from "./definition.ts"
-import { EmbedKeysPageNoDeps } from "./EmbedKeysPage.ts"
+import {
+  CreateEmbedKey,
+  EmbedKeysPageMessage,
+  EmbedKeysPageNoDeps,
+  RevokeEmbedKey
+} from "./EmbedKeysPage.ts"
 
 const offline = ActionFailure.Refused({ message: "You are offline" })
 

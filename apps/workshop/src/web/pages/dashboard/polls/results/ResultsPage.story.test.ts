@@ -5,8 +5,7 @@ import { Effect, Option } from "effect"
 import { Story } from "effect/ui/testing"
 import { issuedWith } from "../../../../testing/Pending.ts"
 import { favourite, favouriteId, results } from "../../../../testing/Samples.ts"
-import { ResultsPageMessage } from "./definition.ts"
-import { ResultsPageNoDeps } from "./ResultsPage.ts"
+import { ResultsPageMessage, ResultsPageNoDeps } from "./ResultsPage.ts"
 
 const offline = ActionFailure.Refused({ message: "You are offline" })
 const props = { pollId: favouriteId }
