@@ -68,7 +68,9 @@ function followResults(
         onNone: () => Stream.make(Option.none<ResultsSnapshot>()),
         onSome: (first) =>
           overlay(following(first, live.poll(pollId))).pipe(
-            Stream.map(Option.some)
+            Stream.map(Option.some),
+            // The live stream only ends when the Poll is deleted.
+            Stream.concat(Stream.make(Option.none<ResultsSnapshot>()))
           )
       })
     })

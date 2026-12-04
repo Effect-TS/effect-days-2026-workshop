@@ -47,9 +47,9 @@ import {
 } from "effect"
 import { Digest, Mac } from "effect/crypto"
 import { Migrator, SqlClient, SqlSchema } from "effect/sql"
+import { migrations } from "./migrations/index.ts"
 import * as Telemetry from "./Telemetry.ts"
 import { WorkshopConfig } from "./WorkshopConfig.ts"
-import { migrations } from "./WorkshopRoomMigrations.ts"
 import {
   normaliseEntry,
   validateJoinCode,
@@ -177,7 +177,15 @@ export type WorkshopChange = Data.TaggedEnum<{
     readonly poll: PollRef
     readonly notifiesParticipants: boolean
   }
+  PollDeleted: {
+    readonly poll: PollRef
+    readonly notifiesParticipants: boolean
+  }
   JoinCodeChanged: {}
+  PresentationDeleted: {
+    readonly presentationId: PresentationId
+    readonly pollIds: ReadonlyArray<PollId>
+  }
 }>
 export const WorkshopChange = Data.taggedEnum<WorkshopChange>()
 
@@ -418,9 +426,12 @@ export const make = Effect.gen(function*() {
 
   const deletePresentation = Effect.fn("WorkshopRoom.deletePresentation")(
     function*(presentationId: PresentationId) {
-      const maybeActive = yield* Effect.gen(function*() {
+      const { maybeActive, pollIds } = yield* Effect.gen(function*() {
         yield* loadPresentation(presentationId)
         const maybeActive = yield* findActivePoll(undefined).pipe(Effect.orDie)
+        const rows = yield* sql<{ readonly id: number }>`
+          SELECT id FROM polls WHERE presentation_id = ${presentationId}
+        `.pipe(Effect.orDie)
 
         yield* nextRevision
         yield* sql`
@@ -438,9 +449,17 @@ export const make = Effect.gen(function*() {
           Effect.orDie
         )
 
-        return maybeActive
+        return {
+          maybeActive,
+          pollIds: rows.map((row) => PollId.make(row.id))
+        }
       }).pipe(transaction)
 
+      // Ends its Presenter stream and its Polls' results streams, even when it
+      // held no Polls.
+      yield* publish(
+        WorkshopChange.PresentationDeleted({ presentationId, pollIds })
+      )
       if (
         Option.isSome(maybeActive) &&
         maybeActive.value.presentation_id === presentationId
@@ -788,7 +807,12 @@ export const make = Effect.gen(function*() {
         return poll
       }).pipe(transaction)
 
-      yield* publishPollChanged(deleted)
+      yield* publish(
+        WorkshopChange.PollDeleted({
+          poll: { pollId: deleted.id, presentationId: deleted.presentationId },
+          notifiesParticipants: deleted.status === "active"
+        })
+      )
     }
   )
 
@@ -1067,7 +1091,7 @@ export const make = Effect.gen(function*() {
         : {})
     })
 
-    const { answered, replaced } = yield* Effect.gen(function*() {
+    const { answered, replaced, snapshot } = yield* Effect.gen(function*() {
       yield* checkJoinCode(input.participant)
 
       const maybeRemoved = yield* findRemoved(participantId).pipe(Effect.orDie)
@@ -1104,7 +1128,16 @@ export const make = Effect.gen(function*() {
       yield* sql`UPDATE polls SET revision = ${revision} WHERE id = ${input.pollId}`
         .pipe(Effect.orDie)
 
-      return { answered: poll, replaced: Option.isSome(maybeExisting) }
+      // Read it before listeners run. A listener may bump the global revision
+      // for a different Poll, and the returned revision has to be the one
+      // that already includes this vote.
+      const snapshot = yield* readParticipantSnapshot(participantId)
+
+      return {
+        answered: poll,
+        replaced: Option.isSome(maybeExisting),
+        snapshot
+      }
     }).pipe(
       transaction,
       Effect.tapError((error) =>
@@ -1129,7 +1162,7 @@ export const make = Effect.gen(function*() {
       })
     )
 
-    return yield* readParticipantSnapshot(participantId)
+    return snapshot
   })
 
   const findRemoved = SqlSchema.findOneOption({

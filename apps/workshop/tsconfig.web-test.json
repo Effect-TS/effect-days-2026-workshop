@@ -18,6 +18,7 @@
     "src/web",
     "src/server",
     "test/TestApp.ts",
+    "test/Responses.test.ts",
     "test/ResultsOverlay.test.ts",
     "test/Routes.test.ts",
     "test/WebLoading.test.ts",

@@ -16,6 +16,7 @@
   ],
   "exclude": [
     // Type-checked by `tsconfig.web-test.json`.
+    "test/Responses.test.ts",
     "test/ResultsOverlay.test.ts",
     "test/Routes.test.ts",
     "test/WebLoading.test.ts",

@@ -33,9 +33,10 @@ import { PresenterTokens, PresenterTokensLayer } from "./PresenterTokens.ts"
 import * as WorkshopConfig from "./WorkshopConfig.ts"
 import { WorkshopRoom, WorkshopRoomLayer } from "./WorkshopRoom.ts"
 
-// Renaming it starts an empty Durable Object; the old one's data is left
-// behind, unreachable.
-export const WORKSHOP_OBJECT_NAME = "workshop-room"
+// Bump the version to start an empty Durable Object. That's how a change to
+// `migrations/` reaches a deployed schema; the old one's data is left behind,
+// unreachable.
+export const WORKSHOP_OBJECT_NAME = "workshop-room-v2"
 
 // The venue is in Livorno, so place the Durable Object in western Europe.
 export const WORKSHOP_LOCATION_HINT = "weur"

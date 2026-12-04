@@ -73,7 +73,7 @@ A `<LivePoll>` needs the token to find its Poll, so a deck opened without the se
 The deck calls the app's API directly; there are no iframes. Both kinds of endpoint answer CORS requests from any origin.
 
 - With the Presenter Token as a bearer token (`workshopDeck.ts`): `GET /api/deck/presentations` lists the Presentations, `POST /api/deck/polls/:pollId/activate` makes a Poll active, and `GET /api/deck/join` reads the Join Code.
-- Public: `GET /api/live/polls/:pollId` streams a Poll's results as Server-Sent Events, starting with the current results on every connection. `<LivePoll>` follows it with an `EventSource` while its slide is showing, and reconnects when the page comes back after being hidden for a while. `deckResults.ts` decodes each event.
+- Public: `GET /api/live/polls/:pollId` streams a Poll's results as Server-Sent Events, starting with the current results on every connection. `<LivePoll>` follows it with an `EventSource` while its slide is showing, and reconnects when the page comes back after being hidden for a while. When the stream closes because its Poll was deleted, it stops and looks the Poll up again. `deckResults.ts` decodes each event.
 
 ## Requirements
 

@@ -219,7 +219,10 @@ export const make = Effect.fnUntraced(
                 message: resultsMessage(snapshot, traceparent)
               })
             ),
-            Effect.catchTag("PollNotFound", () => Effect.void)
+            Effect.catchTag(
+              "PollNotFound",
+              () => Effect.sync(() => polls.drop(pollId))
+            )
           )
         )
       }
@@ -243,7 +246,10 @@ export const make = Effect.fnUntraced(
                 message: presenterMessage(snapshot, traceparent)
               })
             ),
-            Effect.catchTag("PresentationNotFound", () => Effect.void)
+            Effect.catchTag(
+              "PresentationNotFound",
+              () => Effect.sync(() => presentations.drop(presentationId))
+            )
           )
         )
       }
@@ -263,6 +269,17 @@ export const make = Effect.fnUntraced(
         // reconnects and is refused.
         for (const queue of participants.all()) {
           Queue.endUnsafe(queue)
+        }
+      }
+      // End these now, not in the next batch: the browser reconnects and is
+      // refused.
+      if (WorkshopChange.$is("PollDeleted")(change)) {
+        polls.drop(change.poll.pollId)
+      }
+      if (WorkshopChange.$is("PresentationDeleted")(change)) {
+        presentations.drop(change.presentationId)
+        for (const pollId of change.pollIds) {
+          polls.drop(pollId)
         }
       }
 
@@ -346,6 +363,7 @@ interface Topic<K, M> {
   readonly keys: () => Array<K>
   readonly all: () => Array<Queue.Queue<M, Cause.Done>>
   readonly size: () => number
+  readonly drop: (key: K) => void
 }
 
 function makeTopic<K, M>(): Topic<K, M> {
@@ -374,7 +392,19 @@ function makeTopic<K, M>(): Topic<K, M> {
     has: (key) => byKey.has(key),
     keys: () => [...byKey.keys()],
     all: () => [...byKey.values()].flatMap((queues) => [...queues]),
-    size: () => size
+    size: () => size,
+    drop: (key) => {
+      const queues = byKey.get(key)
+      if (queues === undefined) {
+        return
+      }
+
+      byKey.delete(key)
+      size -= queues.size
+      for (const queue of queues) {
+        Queue.endUnsafe(queue)
+      }
+    }
   }
 }
 
@@ -436,6 +466,10 @@ function addChange(pending: Pending, change: WorkshopChange): void {
       pending.polls.add(poll.pollId)
       pending.presentations.add(poll.presentationId)
     },
+    PollDeleted: ({ poll, notifiesParticipants }) => {
+      pending.allParticipants ||= notifiesParticipants
+      pending.presentations.add(poll.presentationId)
+    },
     ResponseChanged: ({ poll, participantId }) => {
       pending.participants.add(participantId)
       pending.polls.add(poll.pollId)
@@ -444,6 +478,9 @@ function addChange(pending: Pending, change: WorkshopChange): void {
     JoinCodeChanged: () => {
       // Participant streams were already ended in `record`.
       pending.allPresentations = true
+    },
+    PresentationDeleted: () => {
+      // Its Presenter and results streams were already ended in `record`.
     }
   })
 }

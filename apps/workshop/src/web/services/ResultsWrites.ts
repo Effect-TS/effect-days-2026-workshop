@@ -53,7 +53,9 @@ export class ResultsWrites extends Context.Service<
             )),
             Stream.fromPubSub(changed).pipe(Stream.filter((changedId) =>
               changedId === pollId
-            ))
+            )),
+            // End with the server's stream, when the Poll is deleted.
+            { haltStrategy: "left" }
           ).pipe(Stream.filterMap(Filter.fromPredicateOption(() =>
             overlay.view(pollId)
           )))
