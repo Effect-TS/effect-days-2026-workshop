@@ -72,6 +72,7 @@ pnpm dev
 - Start on exercise/2-telemetry with pnpm dev
   - Brings up the app and local Grafana stack (readiness check in docs/agents/telemetry.md)
   - pnpm timed-poll starts a Timed Poll via POST /api/facilitator/polls/:pollId/timer on a Poll of its own, 10 seconds by default so telemetry arrives quickly
+  - Later runs reuse that Poll; --new-poll adds a fresh one
   - It waits for the Poll to close and prints its status; no pnpm seed needed
 - Two rules the metrics check (from the handout)
   - Every started Timed Poll closes or fails: started equals closed plus failed

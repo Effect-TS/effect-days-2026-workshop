@@ -71,7 +71,7 @@ const logs = [
   },
   {
     t: "16:52:33",
-    msg: "Webhook already has this key, skipped",
+    msg: "Webhook skipped Poll 42: key already stored",
     chips: [`key=${KEY.slice(0, 8)}…`],
     kept: false
   }

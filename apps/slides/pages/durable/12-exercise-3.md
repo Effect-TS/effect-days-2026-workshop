@@ -17,7 +17,7 @@ class: hero
   - Run `pnpm timed-poll --new-poll` and verify replay and dedup in telemetry
 - Starter branch `exercise/3-workflow` sits on top of `exercise/2-telemetry-solution`
   - Includes `TimedPoll` declared in `src/server/TimedPoll.ts`, `DevWebhook` dedup on `Idempotency-Key`, `ResultsSink.deliver` accepting `{ idempotencyKey }`, and two `it.todo` tests
-- Set expectations: `pnpm timed-poll --evict` still loses the run here
+- Set expectations: `pnpm timed-poll --new-poll --evict` still loses the run here
   - `WorkflowEngine.layerMemory` keeps its journal inside the isolate; Exercise 4 swaps in Effect Cluster
 - Timing: 20 minutes total, about 15 to build and 5 to compare
   - Steer your coding agent with `AGENTS.md`, the handout, `pnpm check`, and `pnpm test`
@@ -87,7 +87,7 @@ pnpm dev
   - Keep `PollTimer.run`'s signature; provide `TimedPoll.layer` and `WorkflowEngine.layerMemory` in `test/PollTimer.test.ts`, `WorkshopObject.ts`, and `test/TestApp.ts`
   - `TestClock` gotcha: the execution id is hashed with WebCrypto, a real promise the `TestClock` can't drive. Fork the run, `yield* suspended(...)` (on the starter in `test/Suspended.ts`), then `TestClock.adjust`
   - Adjusting right after `Effect.forkChild` moves the clock too early and hangs
-  - Done when the `PollTimer` tests pass with their logic unchanged: one `suspended` line before each `TestClock.adjust`
+  - Done when the `PollTimer` tests pass with their logic unchanged: one `suspended` line before the first `TestClock.adjust` in each test
 - Step 3: fill in both `it.todo` tests in `test/TimedPoll.test.ts`
   - `"two starts for one Poll give one execution"`
   - `"every delivery attempt carries the same Idempotency-Key"`

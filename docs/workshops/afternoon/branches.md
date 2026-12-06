@@ -65,7 +65,7 @@ Each branch is a single commit on top of its parent. Keep it that way: it makes 
 | `pnpm --filter @workshop/app test PollTimer` | 1 failed, 5 todo                                                                                                                                                      |
 | Every other test file                        | Passes                                                                                                                                                                |
 
-**Depends on it:** the "Instructions" slide in `apps/slides/slides.md` quotes the branch name, the file paths, the lint error `pnpm check` prints first and the `1 failed · 5 todo` count.
+**Depends on it:** the "Instructions" slide in `apps/slides/slides.md` shows the branch name and the short file paths, and its notes say `pnpm check` fails because the test imports `PollTimer.layer` before it exists. The handout quotes the lint error and the `1 failed · 5 todo` count.
 
 ## `exercise/1-timed-poll-solution`
 

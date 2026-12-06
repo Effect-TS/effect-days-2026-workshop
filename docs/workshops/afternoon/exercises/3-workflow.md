@@ -4,7 +4,7 @@
 
 You will rewrite the Timed Poll as an `effect/workflow` Workflow running on `WorkflowEngine.layerMemory`, keeping `PollTimer`'s interface so nothing that calls it has to change. When you are done:
 
-- The Exercise 1 and 2 `PollTimer` tests still pass. Their logic doesn't change: each test that moves the `TestClock` gains one line, `yield* suspended(...)`, before it does.
+- The Exercise 1 and 2 `PollTimer` tests still pass. Their logic doesn't change: each test that moves the `TestClock` gains one line, `yield* suspended(...)`, before its first `TestClock.adjust` (the metric tests get it through their shared `runToEnd` helper).
 - Every retried webhook delivery carries one `Idempotency-Key`, and the dev receiver stores the results once (`received = closed`).
 - The workflow engine's spans show each activity, the durable sleep, replay, and both delivery attempts in one trace.
 
@@ -104,7 +104,7 @@ Work through Steps 1 to 4 in order. The bonus is a short explanation for the gro
 
 ### Step 2: Route `PollTimer.run` through the workflow
 
-- **Goal.** Update `PollTimer.run` to call `TimedPoll.execute` inside its existing `PollTimer.run` span, keeping `PollTimerShape` and `PollTimer.run`'s signature unchanged. Provide `TimedPoll.layer` and `WorkflowEngine.layerMemory` in the `PollTimer` test layer (one changed line, one added line), in the Durable Object's layer in `apps/workshop/src/server/WorkshopObject.ts`, and in `apps/workshop/test/TestApp.ts` so the full suite builds. In each test that moves the `TestClock`, add `yield* suspended(...)` right before `TestClock.adjust`.
+- **Goal.** Update `PollTimer.run` to call `TimedPoll.execute` inside its existing `PollTimer.run` span, keeping `PollTimerShape` and `PollTimer.run`'s signature unchanged. Provide `TimedPoll.layer` and `WorkflowEngine.layerMemory` in the `PollTimer` test layer (one changed line, one added line), in the Durable Object's layer in `apps/workshop/src/server/WorkshopObject.ts`, and in `apps/workshop/test/TestApp.ts` so the full suite builds. In each test that moves the `TestClock`, add `yield* suspended(...)` before its first `TestClock.adjust` (for the metric tests, once in `runToEnd`).
 - **Files:** `apps/workshop/src/server/PollTimer.ts`, `apps/workshop/src/server/WorkshopObject.ts`, `apps/workshop/test/PollTimer.test.ts`, `apps/workshop/test/TestApp.ts`
 - **Done when:** `pnpm check` passes and all existing tests in `apps/workshop/test/PollTimer.test.ts` pass under `pnpm --filter @workshop/app test PollTimer`, with no change to the tests' logic beyond the `suspended` lines.
 - **Hints:**
@@ -121,7 +121,7 @@ Work through Steps 1 to 4 in order. The bonus is a short explanation for the gro
          Layer.provideMerge(RecordingResultsSink(options)),
          Layer.provideMerge(WorkshopRoomLayer),
          Layer.provide(SqliteClient.layer({ filename: ":memory:" }))
-         // ...fixed WorkshopConfig, unchanged
+         // ...fixed WorkshopConfig and per-test MetricRegistry, unchanged
        )
      ```
 

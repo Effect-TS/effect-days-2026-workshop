@@ -80,8 +80,8 @@ const TestLayer = (options?: { readonly failFirst: number }) =>
 </style>
 
 <!--
-- The `PollTimer` test file from the Exercise 3 starter: Exercise 1's test, Exercise 1's layers
-  - Top: the first test (trimmed); bottom: `TestLayer`. `TestConfig` stands in for the inlined `WorkshopConfig` layer
+- The `PollTimer` test file from the Exercise 3 starter
+  - Top: the first test, trimmed (the real one waits 60 s and checks the Poll at 59 s); bottom: `TestLayer`, trimmed (`TestConfig` stands in for the inlined `WorkshopConfig` layer, and the per-test `MetricRegistry` is left off)
   - Real services, only the edges swapped: a recording sink, in-memory SQLite, and `TestWebCrypto`, a SHA-256 that answers at once (more below)
   - `PollTimer.run` keeps its signature and calls `TimedPoll.execute`, so the tests still go through `PollTimer`
 - [click] Three lines change, and the test's logic doesn't
@@ -91,7 +91,7 @@ const TestLayer = (options?: { readonly failFirst: number }) =>
   - Layers, two lines: `TimedPoll.layer` registers the workflow, and `WorkflowEngine.layerMemory` runs it. `provideMerge`, so `suspended` can reach the engine too
   - `TestWebCrypto` covers the other hash: `DeliverResults` takes its key after the sleep wakes, and without it the retry's sleep starts behind the moved clock
   - Still in-process: no Cloudflare, no external storage
-- `TestClock` still drives the 10-second durable sleep with no real waiting
+- `TestClock` still drives the durable sleep with no real waiting
 - The sub-second feedback loop survives the rewrite
 
 → Run the suite and see what that loop looks like.
