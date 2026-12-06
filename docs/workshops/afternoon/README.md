@@ -115,11 +115,6 @@ Close with the layered model: types and LSP, then lint, then fast tests, then re
 
 - Monday-morning checklist tying John's morning architecture principles to the afternoon's agent environment. Hard stop at 17:30.
 
-### Optional (if time permits): Adversarial verification
-
-- Inject a mid-workflow crash and duplicate trigger via a fault-injecting `Layer`.
-- Have the agent read the failing tests and activity traces to harden recovery and idempotency.
-
 ---
 
 ## Open decisions to finalize next
