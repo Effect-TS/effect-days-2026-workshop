@@ -1,21 +1,29 @@
-import type { Layer } from "effect"
+import { Layer } from "effect"
+import { ClusterWorkflowEngine, SingleRunner } from "effect/cluster"
+import { Digest } from "effect/crypto"
 import type { SqlClient } from "effect/sql"
-import { WorkflowEngine } from "effect/workflow"
+import type { WorkflowEngine } from "effect/workflow"
 
 /**
  * The persisted WorkflowEngine: Effect Cluster in one process, keeping the
  * workflow journal and its durable clocks in SQL. In the Durable Object, the
  * SqlClient is the object's own SQLite, next to the `polls` table.
  */
-// TODO (Exercise 4, Step 1): replace this placeholder, which is still the
-// in-memory engine, with `ClusterWorkflowEngine.layer` from `effect/cluster`,
-// running on `SingleRunner.layer({ runnerStorage: "memory" })`. SingleRunner
-// needs a `Digest` (`Digest.layerWebCrypto` from `effect/crypto`) and reads
-// its ShardingConfig from the environment, which can fail with ConfigError.
-// Set `entityMessagePollInterval` to "1 second": it's how often the engine
-// looks for messages that are due, and the default is 10 seconds.
 export const layer: Layer.Layer<
   WorkflowEngine.WorkflowEngine,
   never,
   SqlClient.SqlClient
-> = WorkflowEngine.layerMemory
+> = ClusterWorkflowEngine.layer.pipe(
+  Layer.provide(
+    SingleRunner.layer({
+      // One Durable Object is one runner, so there are no shard locks to share.
+      runnerStorage: "memory",
+      // How often the engine looks for messages that are due, such as a
+      // durable clock. The default is 10 seconds, late for a 10-second poll.
+      shardingConfig: { entityMessagePollInterval: "1 second" }
+    })
+  ),
+  Layer.provide(Digest.layerWebCrypto),
+  // SingleRunner reads its ShardingConfig from the environment.
+  Layer.orDie
+)

@@ -27,8 +27,8 @@ import {
 import * as Alchemy from "alchemy"
 import { Clock, Context, Effect, Layer, Scope, type Stream } from "effect"
 import { FetchHttpClient } from "effect/http"
-import { WorkflowEngine } from "effect/workflow"
 import { AuthRejected } from "./Auth.ts"
+import * as ClusterEngine from "./ClusterEngine.ts"
 import * as HttpTracing from "./HttpTracing.ts"
 import * as LiveUpdates from "./LiveUpdates.ts"
 import * as PollTimer from "./PollTimer.ts"
@@ -153,9 +153,9 @@ export const WorkshopObjectLive = WorkshopObject.make(
       const wakeAlarm = WakeAlarm.make(state.raw.storage)
       const services = yield* Layer.buildWithScope(
         Layer.merge(PollTimer.layer, TimedPoll.layer).pipe(
-          // In memory for now: the journal and clocks live in this instance,
-          // so an eviction still loses a running Timed Poll.
-          Layer.provide(WorkflowEngine.layerMemory),
+          // The journal and clocks live in this object's SQLite, so an
+          // evicted run resumes when the alarm wakes the object.
+          Layer.provide(ClusterEngine.layer),
           Layer.provide(
             ResultsSink.layerFromUrl(webhookUrl).pipe(
               Layer.provide(FetchHttpClient.layer)
