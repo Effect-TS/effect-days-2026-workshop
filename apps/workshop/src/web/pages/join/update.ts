@@ -47,5 +47,7 @@ export const update = ParticipantPageDef.update({
     $.evolve({
       maybeEditing: Option.some(pollId),
       maybeFailure: Option.some(failure)
-    })
+    }),
+
+  TickedClock: ($, { now }) => $.evolve({ maybeNow: Option.some(now) })
 })

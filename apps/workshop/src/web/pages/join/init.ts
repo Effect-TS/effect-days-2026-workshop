@@ -12,7 +12,8 @@ const modelWith = (join: JoinAttempt): ParticipantPageModel => ({
   join,
   maybeEntryDraft: Option.none(),
   maybeEditing: Option.none(),
-  maybeFailure: Option.none()
+  maybeFailure: Option.none(),
+  maybeNow: Option.none()
 })
 
 // /join without a code has nothing to join with, so it moves on to /poll,

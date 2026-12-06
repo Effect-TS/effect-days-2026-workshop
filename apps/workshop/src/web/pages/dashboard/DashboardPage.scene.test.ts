@@ -1,8 +1,9 @@
-import { ActivatePoll } from "#commands"
+import { ActivatePoll, StartTimedPoll } from "#commands"
 import { ActionFailure, ApiUnreachable } from "#domain"
 import { AppRoute } from "#routes"
 import { describe, it } from "@effect/vitest"
 import { Effect, Option } from "effect"
+import { Component } from "effect/ui"
 import { HtmlLocator, HtmlScene } from "effect/ui/html/testing"
 import { Dialog, DialogEvents, Form, FormEvents } from "effect/ui/kit"
 import { Locator } from "effect/ui/testing"
@@ -13,6 +14,7 @@ import {
   presentation,
   presenter,
   results,
+  runningTimer,
   words
 } from "../../testing/Samples.ts"
 import { ChangeJoinCode, CreatePresentation, DeletePoll } from "./commands.ts"
@@ -152,6 +154,38 @@ describe("DashboardPage", () => {
         .expect(inInspector(button("Activate"))).toBeDisabled(false)
         .click(button("Dismiss"))
         .expect(HtmlLocator.role("alert")).toBeAbsent()
+    }))
+
+  it.effect("starts a Timed Poll with the time limit picked", () =>
+    Effect.gen(function*() {
+      const scene = yield* dashboard
+      scene.expect(inInspector(button("Start 1:00 timer"))).toExist()
+        .expect(
+          Locator.text("Activates the Poll and closes it when time runs out.")
+        ).toExist()
+        .expect(inInspector(button("1m"))).toHaveAttribute(
+          "aria-pressed",
+          "true"
+        )
+        .click(inInspector(button("Start 1:00 timer")))
+        .expectExact(StartTimedPoll)
+        .check(issuedWith({ pollId: favouriteId, seconds: 60 }))
+        .expect(inInspector(button("Start 1:00 timer"))).toBeDisabled()
+        .resolve(StartTimedPoll, Component.noop)
+        .expect(inInspector(button("Start 1:00 timer"))).toBeDisabled(false)
+    }))
+
+  it.effect("counts down a running timer in the inspector and the table", () =>
+    Effect.gen(function*() {
+      const scene = yield* HtmlScene.make(DashboardPageNoDeps, { route })
+      const active = results({ timer: runningTimer })
+      scene.loaded("presentations", [presentation])
+        .loaded("presenter", Option.some(presenter({ activePoll: active })))
+        .loaded("inspected", Option.some(active))
+        .expect(inInspector(HtmlLocator.role("timer"))).toHaveText("1:00")
+        .expect(Locator.text("of 1:00")).toExist()
+        .expect(inInspector(button(/Start .* timer/))).toBeAbsent()
+        .expect(HtmlLocator.role("table")).toHaveText(/1:00/)
     }))
 
   it.effect("inspects the Poll clicked in the table", () =>

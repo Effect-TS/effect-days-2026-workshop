@@ -1,5 +1,5 @@
 import { matchLoadable, refreshFailure, staleText } from "#components"
-import { actionFailureText, ParticipantView } from "#domain"
+import { actionFailureText, type Countdown, ParticipantView } from "#domain"
 import {
   MAX_ENTRY_LENGTH,
   type ParticipantPoll,
@@ -16,6 +16,7 @@ import {
   Toggle
 } from "effect/ui/kit"
 import { cardClass, noteClass, questionClass } from "./card.ts"
+import { countdownBar, pollCountdown, timeIsUp } from "./countdown.ts"
 import {
   JoinAttempt,
   joinedSnapshot,
@@ -49,19 +50,20 @@ const optionKey = (index: number): string => String.fromCharCode(65 + index)
 
 const choiceToggle = ParticipantPageDef.fragment((
   h,
-  { index, label, onPress, pressed }: {
+  { disabled, index, label, onPress, pressed }: {
     readonly index: number
     readonly label: string
     readonly pressed: boolean
+    readonly disabled: boolean
     readonly onPress: ParticipantPageMessage
   }
 ) =>
   Toggle(h, {
-    props: { pressed },
+    props: { pressed, disabled },
     onToggle: () => onPress
   })
     .class(
-      "group flex w-full cursor-pointer items-center gap-3 rounded-xl border border-border-strong bg-transparent px-3.5 py-[13px] text-left text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring data-pressed:border-brand data-pressed:bg-brand/10"
+      "group flex w-full cursor-pointer items-center gap-3 rounded-xl border border-border-strong bg-transparent px-3.5 py-[13px] text-left text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-default disabled:opacity-50 disabled:hover:bg-transparent data-pressed:border-brand data-pressed:bg-brand/10"
     )
     .children(
       h.span
@@ -86,8 +88,8 @@ const choiceToggle = ParticipantPageDef.fragment((
     )
 )
 
-const primaryButton = ParticipantPageDef.fragment((h) =>
-  Button(h, { props: { type: "submit" } }).class(
+const primaryButton = ParticipantPageDef.fragment((h, disabled: boolean) =>
+  Button(h, { props: { type: "submit", disabled } }).class(
     buttonBase,
     "border-foreground bg-foreground text-background hover:opacity-90"
   )
@@ -134,10 +136,35 @@ const messageCard = ParticipantPageDef.fragment((
     )
 )
 
-const optionsForm = ParticipantPageDef.fragment((h, { poll, snapshot }: {
-  readonly poll: ParticipantPoll
-  readonly snapshot: ParticipantSnapshot
-}) => {
+const answerNote = (
+  { answered, maybeCountdown }: {
+    readonly answered: boolean
+    readonly maybeCountdown: Option.Option<Countdown>
+  },
+  text: { readonly unanswered: string; readonly answered: string }
+): string => {
+  if (timeIsUp(maybeCountdown)) {
+    return answered
+      ? "Your answer was counted."
+      : "This Poll is closing. Answers are no longer counted."
+  } else if (!answered) {
+    return text.unanswered
+  } else if (Option.isSome(maybeCountdown)) {
+    return `${text.answered} You can change it until time runs out.`
+  } else {
+    return text.answered
+  }
+}
+
+const optionsForm = ParticipantPageDef.fragment((
+  h,
+  { maybeCountdown, poll, snapshot }: {
+    readonly poll: ParticipantPoll
+    readonly snapshot: ParticipantSnapshot
+    readonly maybeCountdown: Option.Option<Countdown>
+  }
+) => {
+  const locked = timeIsUp(maybeCountdown)
   const maybeChosen = Option.fromNullishOr(snapshot.response).pipe(
     Option.filter((response) => response.pollId === poll.id),
     Option.flatMapNullishOr((response) => response.optionId)
@@ -146,6 +173,7 @@ const optionsForm = ParticipantPageDef.fragment((h, { poll, snapshot }: {
   return h.div
     .class(cardClass)
     .children(
+      Option.isSome(maybeCountdown) && countdownBar(h, maybeCountdown.value),
       h.h2
         .class(questionClass)
         .children(poll.question),
@@ -157,6 +185,7 @@ const optionsForm = ParticipantPageDef.fragment((h, { poll, snapshot }: {
               index,
               label: option.label,
               pressed: Option.contains(maybeChosen, option.id),
+              disabled: locked,
               onPress: ParticipantPageMessage.ToggledOption({
                 pollId: poll.id,
                 optionId: option.id
@@ -166,18 +195,24 @@ const optionsForm = ParticipantPageDef.fragment((h, { poll, snapshot }: {
       h.p
         .class("mt-3.5", noteClass)
         .children(
-          Option.isNone(maybeChosen)
-            ? "Tap an option to answer."
-            : "Tap another option to change your answer."
+          answerNote({ answered: Option.isSome(maybeChosen), maybeCountdown }, {
+            unanswered: "Tap an option to answer.",
+            answered: "Tap another option to change your answer."
+          })
         )
     )
 })
 
-const entryForm = ParticipantPageDef.fragment((h, { model, poll, snapshot }: {
-  readonly poll: ParticipantPoll
-  readonly snapshot: ParticipantSnapshot
-  readonly model: ParticipantPageModel
-}) => {
+const entryForm = ParticipantPageDef.fragment((
+  h,
+  { maybeCountdown, model, poll, snapshot }: {
+    readonly poll: ParticipantPoll
+    readonly snapshot: ParticipantSnapshot
+    readonly model: ParticipantPageModel
+    readonly maybeCountdown: Option.Option<Countdown>
+  }
+) => {
+  const locked = timeIsUp(maybeCountdown)
   const maybeSaved = Option.fromNullishOr(snapshot.response).pipe(
     Option.filter((response) => response.pollId === poll.id),
     Option.flatMapNullishOr((response) => response.text)
@@ -194,6 +229,7 @@ const entryForm = ParticipantPageDef.fragment((h, { model, poll, snapshot }: {
   return h.div
     .class(cardClass)
     .children(
+      Option.isSome(maybeCountdown) && countdownBar(h, maybeCountdown.value),
       h.h2
         .class(questionClass)
         .children(poll.question),
@@ -226,15 +262,23 @@ const entryForm = ParticipantPageDef.fragment((h, { model, poll, snapshot }: {
                   .class("font-mono tabular-nums")
                   .children(`${text.length}/${MAX_ENTRY_LENGTH}`)
               ),
-            primaryButton(h).children(
+            primaryButton(h, locked).children(
               Option.isNone(maybeSaved) ? "Send" : "Update"
             )
           )
       }),
-      Option.isSome(maybeSaved) &&
+      (Option.isSome(maybeSaved) || locked) &&
         h.p
           .class("mt-3.5", noteClass)
-          .children("Sent. Edit it and press Update to change it.")
+          .children(
+            answerNote(
+              { answered: Option.isSome(maybeSaved), maybeCountdown },
+              {
+                unanswered: "",
+                answered: "Sent. Edit it and press Update to change it."
+              }
+            )
+          )
     )
 })
 
@@ -255,12 +299,13 @@ const participantView = ParticipantPageDef.fragment((h, { model, view }: {
             text: "Waiting for the next Poll. Keep this page open."
           }),
         onSome: (poll) => {
+          const maybeCountdown = pollCountdown(poll, model)
           if (showsResults({ poll, snapshot }, model)) {
-            return resultsCard(h, { poll, snapshot })
+            return resultsCard(h, { poll, snapshot, maybeCountdown })
           } else if (poll.kind === "wordCloud") {
-            return entryForm(h, { poll, snapshot, model })
+            return entryForm(h, { poll, snapshot, model, maybeCountdown })
           } else {
-            return optionsForm(h, { poll, snapshot })
+            return optionsForm(h, { poll, snapshot, maybeCountdown })
           }
         }
       })

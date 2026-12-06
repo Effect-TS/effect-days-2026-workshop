@@ -12,7 +12,8 @@ export const Attr = {
   outcome: "workshop.outcome",
   liveRole: "workshop.live.role",
   participantId: "workshop.participant.id",
-  entryLength: "workshop.entry.length"
+  entryLength: "workshop.entry.length",
+  timedPollSeconds: "workshop.timed_poll.seconds"
 } as const
 
 /**

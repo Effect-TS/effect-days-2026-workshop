@@ -1,12 +1,17 @@
 import { actionButton, badge, button, icon } from "#components"
 import {
+  clockLabel,
   Confirmation,
+  countdown,
   liveCount,
   type LiveSnapshots,
   liveStatus,
+  liveTimer,
   percent,
+  presetLabel,
   responseCountLabel,
-  swapped
+  swapped,
+  TIMER_PRESETS
 } from "#domain"
 import { AppRoute } from "#routes"
 import type {
@@ -15,12 +20,18 @@ import type {
   PollStatus,
   Presentation,
   PresentationId,
-  ResultsSnapshot
+  ResultsSnapshot,
+  RunningTimer
 } from "@workshop/domain"
 import { Array, Option } from "effect"
 import { Switch } from "effect/ui/kit"
 import { kindBadge, statusPill } from "./badges.ts"
-import { DashboardPageDef, DashboardPageMessage } from "./definition.ts"
+import {
+  DashboardPageDef,
+  DashboardPageMessage,
+  type DashboardPageModel
+} from "./definition.ts"
+import { segmentedControl } from "./segmentedControl.ts"
 
 const sectionHeading = DashboardPageDef.fragment((h, text: string) =>
   h.div
@@ -404,6 +415,120 @@ const liveResults = DashboardPageDef.fragment((
     )
 )
 
+const runningTimer = DashboardPageDef.fragment((
+  h,
+  { maybeNow, timer }: {
+    readonly timer: RunningTimer
+    readonly maybeNow: Option.Option<number>
+  }
+) => {
+  // Before the first tick, show the full time limit.
+  const now = Option.getOrElse(
+    maybeNow,
+    () => timer.closesAt - timer.seconds * 1000
+  )
+  const { fraction, over, secondsLeft, urgent } = countdown(timer, now)
+
+  return [
+    h.div
+      .class("flex items-baseline justify-between gap-3")
+      .children(
+        h.span
+          .class(
+            "font-mono text-[34px] leading-none font-medium tracking-tighter tabular-nums",
+            urgent && "text-hidden"
+          )
+          .attr("role", "timer")
+          .attr("aria-label", `${clockLabel(secondsLeft)} left`)
+          .children(clockLabel(secondsLeft)),
+        h.span
+          .class("text-xs text-subtle-foreground")
+          .children(`of ${clockLabel(timer.seconds)}`)
+      ),
+    h.div
+      .class("mt-3 h-1 overflow-hidden rounded-full bg-muted")
+      .children(
+        h.div
+          .class(
+            "h-full origin-left rounded-full transition-transform duration-500 ease-linear motion-reduce:transition-none",
+            urgent ? "bg-hidden" : "bg-brand"
+          )
+          .style({ transform: `scaleX(${fraction.toFixed(4)})` })
+      ),
+    h.p
+      .class("mt-2.5 text-xs text-subtle-foreground")
+      .children(
+        over
+          ? "Time's up. Closing the Poll…"
+          : "Closes the Poll when time runs out. Closing it yourself stops the timer."
+      )
+  ]
+})
+
+const timerSetup = DashboardPageDef.fragment((
+  h,
+  { busy, poll, status, timerSeconds }: {
+    readonly poll: Poll
+    readonly status: PollStatus
+    readonly timerSeconds: number
+    readonly busy: boolean
+  }
+) => [
+  segmentedControl(h, {
+    key: "timer-preset",
+    label: "Time limit",
+    size: "md",
+    value: String(timerSeconds),
+    segments: Array.map(TIMER_PRESETS, (seconds) => ({
+      value: String(seconds),
+      text: presetLabel(seconds),
+      onPick: DashboardPageMessage.PickedTimerPreset({ seconds })
+    }))
+  }),
+  actionButton(h, {
+    variant: "outline",
+    disabled: busy,
+    onPress: DashboardPageMessage.ClickedStartTimer({
+      pollId: poll.id,
+      seconds: timerSeconds
+    })
+  })
+    .class("mt-3 w-full")
+    .children(
+      icon(h, "timer").class("size-3.5"),
+      `Start ${clockLabel(timerSeconds)} timer`
+    ),
+  h.p
+    .class("mt-2.5 text-xs text-subtle-foreground")
+    .children(
+      status === "active"
+        ? "Keeps the Poll active and closes it when time runs out."
+        : "Activates the Poll and closes it when time runs out."
+    )
+])
+
+const timerSection = DashboardPageDef.fragment((
+  h,
+  { busy, maybeNow, poll, status, timer, timerSeconds }: {
+    readonly poll: Poll
+    readonly status: PollStatus
+    readonly timer: RunningTimer | null
+    readonly timerSeconds: number
+    readonly maybeNow: Option.Option<number>
+    readonly busy: boolean
+  }
+) =>
+  h.section
+    .class("border-b border-border p-4")
+    .attr("aria-label", "Timer")
+    .children(
+      sectionHeading(h, "timer"),
+      timer === null
+        ? timerSetup(h, { poll, status, timerSeconds, busy })
+        : runningTimer(h, { timer, maybeNow })
+    )
+)
+
 const audienceVisibility = DashboardPageDef.fragment((
   h,
   { busy, poll }: { readonly poll: Poll; readonly busy: boolean }
@@ -503,14 +628,16 @@ const dangerZone = DashboardPageDef.fragment((
 
 export const pollInspector = DashboardPageDef.fragment((
   h,
-  { busy, live, poll, presentation }: {
+  { busy, live, model, poll, presentation }: {
     readonly presentation: Presentation
     readonly poll: Poll
     readonly live: LiveSnapshots
+    readonly model: DashboardPageModel
     readonly busy: boolean
   }
 ) => {
   const status = liveStatus(poll, live.maybePresenter)
+  const timer = liveTimer(poll, live)
   const count = liveCount(poll, live)
   const maybeResults = Option.filter(
     live.maybeInspected,
@@ -524,6 +651,14 @@ export const pollInspector = DashboardPageDef.fragment((
     .attr("aria-label", "Selected Poll")
     .children(
       inspectorHeader(h, { presentation, poll, status, count, busy }),
+      timerSection(h, {
+        poll,
+        status,
+        timer,
+        timerSeconds: model.timerSeconds,
+        maybeNow: model.maybeNow,
+        busy
+      }),
       liveResults(h, { maybeResults, status, count }),
       audienceVisibility(h, { poll, busy }),
       dangerZone(h, { poll, count, busy })

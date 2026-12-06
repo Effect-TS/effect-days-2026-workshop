@@ -10,10 +10,14 @@ import {
   type PresenterSnapshot,
   type PresenterToken,
   PresenterTokenId,
-  type ResultsSnapshot
+  type ResultsSnapshot,
+  type RunningTimer
 } from "@workshop/domain"
 
 export const presentationId = PresentationId.make(1)
+
+/** A one-minute timer that started when the TestClock did. */
+export const runningTimer: RunningTimer = { closesAt: 60_000, seconds: 60 }
 export const otherPresentationId = PresentationId.make(2)
 
 export const favouriteId = PollId.make(10)

@@ -1,4 +1,9 @@
-import { ActivatePoll, ClosePoll, RevealResults } from "#commands"
+import {
+  ActivatePoll,
+  ClosePoll,
+  RevealResults,
+  StartTimedPoll
+} from "#commands"
 import { ActionFailure, Confirmation } from "#domain"
 import { AppRoute } from "#routes"
 import { assert, describe, it } from "@effect/vitest"
@@ -13,6 +18,7 @@ import {
   presentationId,
   presenter,
   results,
+  runningTimer,
   words,
   wordsId
 } from "../../testing/Samples.ts"
@@ -44,6 +50,51 @@ const dashboard = Effect.gen(function*() {
 })
 
 describe("DashboardPage", () => {
+  describe("Timed Polls", () => {
+    it.effect("start with the time limit the Facilitator picked", () =>
+      Effect.gen(function*() {
+        const story = yield* dashboard
+        assert.strictEqual(story.model.timerSeconds, 60)
+
+        story.send(DashboardPageMessage.PickedTimerPreset({ seconds: 120 }))
+          .expectNone()
+        assert.strictEqual(story.model.timerSeconds, 120)
+
+        story.send(
+          DashboardPageMessage.ClickedStartTimer({
+            pollId: favouriteId,
+            seconds: 120
+          })
+        )
+          .expectExact(StartTimedPoll)
+          .check(issuedWith({ pollId: favouriteId, seconds: 120 }))
+          .resolve(StartTimedPoll, Component.noop)
+        assert.deepStrictEqual(story.model.maybeFailure, Option.none())
+      }))
+
+    it.effect("follow the clock only while a timer runs", () =>
+      Effect.gen(function*() {
+        const story = yield* dashboard
+        assert.deepStrictEqual(story.subscriptions, [])
+
+        const timed = results({ timer: runningTimer })
+        story.loaded("presenter", Option.some(presenter({ activePoll: timed })))
+          .loaded("inspected", Option.some(timed))
+        assert.deepStrictEqual(story.subscriptions, ["clock"])
+        story.subscription(
+          "clock",
+          DashboardPageMessage.TickedClock({ now: 13_000 })
+        )
+        assert.deepStrictEqual(story.model.maybeNow, Option.some(13_000))
+
+        story.loaded(
+          "presenter",
+          Option.some(presenter({ activePoll: null }))
+        )
+        assert.deepStrictEqual(story.subscriptions, [])
+      }))
+  })
+
   describe("queries", () => {
     it.effect("follow the showing Presentation and the Poll the Facilitator picks", () =>
       Effect.gen(function*() {

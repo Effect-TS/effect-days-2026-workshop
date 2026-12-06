@@ -12,6 +12,7 @@ import {
   noId,
   participantSnapshot,
   results,
+  runningTimer,
   wordResults,
   words,
   wordsId,
@@ -54,6 +55,27 @@ const participant = Effect.fnUntraced(
 )
 
 describe("ParticipantPage", () => {
+  it.effect("shows the time left on a Timed Poll above its question", () =>
+    Effect.gen(function*() {
+      const scene = yield* participant(participantSnapshot({
+        activePoll: {
+          ...participantSnapshot().activePoll!,
+          timer: runningTimer
+        }
+      }))
+      scene.loaded("results", Option.some(results({ timer: runningTimer })))
+        .expect(notice("Closes in")).toExist()
+        .expect(HtmlLocator.role("timer")).toHaveText("1:00")
+        .expect(option("Yes")).toBeDisabled(false)
+    }))
+
+  it.effect("shows no countdown on a Poll without a timer", () =>
+    Effect.gen(function*() {
+      const scene = yield* participant()
+      scene.loaded("results", Option.some(results()))
+        .expect(HtmlLocator.role("timer")).toBeAbsent()
+    }))
+
   it.effect("says the link isn't valid when the Join Code is wrong", () =>
     Effect.gen(function*() {
       const scene = yield* HtmlScene.make(ParticipantPageNoDeps, {

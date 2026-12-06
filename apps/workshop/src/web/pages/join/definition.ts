@@ -29,7 +29,9 @@ export const ParticipantPageModel = Schema.Struct({
     Schema.Struct({ pollId: PollId, text: Schema.String })
   ),
   maybeEditing: Schema.Option(PollId),
-  maybeFailure: Schema.Option(ActionFailure)
+  maybeFailure: Schema.Option(ActionFailure),
+  /** Ticks only while the Active Poll has a timer. */
+  maybeNow: Schema.Option(Schema.Int)
 })
 export type ParticipantPageModel = typeof ParticipantPageModel.Type
 
@@ -41,7 +43,8 @@ export const ParticipantPageMessage = UiSchema.TaggedEnum({
   SubmittedEntryForm: { pollId: PollId, text: Schema.String },
   ClickedChangeAnswer: { pollId: PollId },
   SucceededRespond: { pollId: PollId },
-  FailedRespond: { pollId: PollId, failure: ActionFailure }
+  FailedRespond: { pollId: PollId, failure: ActionFailure },
+  TickedClock: { now: Schema.Int }
 })
 export type ParticipantPageMessage = typeof ParticipantPageMessage.Type
 

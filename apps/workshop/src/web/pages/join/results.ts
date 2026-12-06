@@ -1,5 +1,5 @@
 import { matchLoadable, refreshFailure, staleText } from "#components"
-import { percent } from "#domain"
+import { type Countdown, percent } from "#domain"
 import type {
   EntryResult,
   ParticipantPoll,
@@ -11,6 +11,7 @@ import { Array, Option } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { Button } from "effect/ui/kit"
 import { cardClass, noteClass, questionClass } from "./card.ts"
+import { countdownBar, timeIsUp } from "./countdown.ts"
 import { ParticipantPageDef, ParticipantPageMessage } from "./definition.ts"
 
 const brandTextClass = "bg-brand text-zinc-900"
@@ -233,10 +234,14 @@ const changeAnswerButton = ParticipantPageDef.fragment((
     .children("Change answer")
 )
 
-export const resultsCard = ParticipantPageDef.fragment((h, { poll, snapshot }: {
-  readonly poll: ParticipantPoll
-  readonly snapshot: ParticipantSnapshot
-}) => {
+export const resultsCard = ParticipantPageDef.fragment((
+  h,
+  { maybeCountdown, poll, snapshot }: {
+    readonly poll: ParticipantPoll
+    readonly snapshot: ParticipantSnapshot
+    readonly maybeCountdown: Option.Option<Countdown>
+  }
+) => {
   const maybeRefreshFailure = refreshFailure(h.queries.results)
   const maybeTotal = AsyncResult.value(h.queries.results).pipe(
     Option.flatten,
@@ -246,6 +251,7 @@ export const resultsCard = ParticipantPageDef.fragment((h, { poll, snapshot }: {
   return h.div
     .class(cardClass)
     .children(
+      Option.isSome(maybeCountdown) && countdownBar(h, maybeCountdown.value),
       // A Word Cloud's question leads; its headline reads like a title below it.
       h.h2
         .class(
@@ -285,10 +291,11 @@ export const resultsCard = ParticipantPageDef.fragment((h, { poll, snapshot }: {
                 ? plural(maybeTotal.value, "response", "responses")
                 : ""
             ),
-          changeAnswerButton(
-            h,
-            ParticipantPageMessage.ClickedChangeAnswer({ pollId: poll.id })
-          )
+          !timeIsUp(maybeCountdown) &&
+            changeAnswerButton(
+              h,
+              ParticipantPageMessage.ClickedChangeAnswer({ pollId: poll.id })
+            )
         )
     )
 })

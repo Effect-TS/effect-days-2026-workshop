@@ -5,9 +5,19 @@ import {
   resultsView,
   staleText
 } from "#components"
-import { actionFailureText, encodeQrMatrix } from "#domain"
+import {
+  actionFailureText,
+  clockLabel,
+  countdown,
+  encodeQrMatrix
+} from "#domain"
 import { AppRoute } from "#routes"
-import { JOIN_PATH, joinUrl, type ResultsSnapshot } from "@workshop/domain"
+import {
+  JOIN_PATH,
+  joinUrl,
+  type ResultsSnapshot,
+  type RunningTimer
+} from "@workshop/domain"
 import { Array, Option } from "effect"
 import { Button } from "effect/ui/kit"
 import {
@@ -69,10 +79,54 @@ const joinScreen = PresenterPageDef.fragment((h, joinCode: string) => {
     )
 })
 
-const pollScreen = PresenterPageDef.fragment((h, poll: ResultsSnapshot) =>
+// Sized with the viewport, like the question, so it reads from the back row.
+const pollTimer = PresenterPageDef.fragment((
+  h,
+  { maybeNow, timer }: {
+    readonly timer: RunningTimer
+    readonly maybeNow: Option.Option<number>
+  }
+) => {
+  const { fraction, over, secondsLeft, urgent } = countdown(
+    timer,
+    Option.getOrElse(maybeNow, () => timer.closesAt - timer.seconds * 1000)
+  )
+
+  return h.div
+    .class("flex items-center gap-[2vw]")
+    .children(
+      h.div
+        .class("h-[0.8vh] flex-1 overflow-hidden rounded-full bg-muted")
+        .children(
+          h.div
+            .class(
+              "h-full origin-left rounded-full transition-transform duration-500 ease-linear motion-reduce:transition-none",
+              urgent ? "bg-hidden" : "bg-brand"
+            )
+            .style({ transform: `scaleX(${fraction.toFixed(4)})` })
+        ),
+      h.span
+        .class(
+          "font-mono text-[3.4vw] leading-none font-medium tabular-nums",
+          urgent && "text-hidden"
+        )
+        .attr("role", "timer")
+        .children(over ? "Time's up" : clockLabel(secondsLeft))
+    )
+})
+
+const pollScreen = PresenterPageDef.fragment((
+  h,
+  { maybeNow, poll }: {
+    readonly poll: ResultsSnapshot
+    readonly maybeNow: Option.Option<number>
+  }
+) =>
   h.div
     .class("presenter-poll")
     .children(
+      poll.timer !== null &&
+        pollTimer(h, { timer: poll.timer, maybeNow }),
       h.h1
         .class("presenter-question")
         .children(poll.question),
@@ -120,7 +174,7 @@ export const view = PresenterPageDef.view((h, model) => {
       onSome: (snapshot) =>
         Option.match(Option.fromNullishOr(snapshot.activePoll), {
           onNone: () => joinScreen(h, snapshot.joinCode),
-          onSome: (poll) => pollScreen(h, poll)
+          onSome: (poll) => pollScreen(h, { poll, maybeNow: model.maybeNow })
         })
     })
   })
