@@ -13,6 +13,12 @@ const statusOf = (client: TestApp.ApiClient, pollId: PollId) =>
     (results) => results.status
   )
 
+const closesAtOf = (client: TestApp.ApiClient, pollId: PollId) =>
+  Effect.map(
+    client.results.getResults({ params: { pollId } }),
+    (results) => results.timer?.closesAt ?? null
+  )
+
 describe("Timed Polls", () => {
   it.effect("a Facilitator starts a Timed Poll, which closes when its time runs out", () =>
     Effect.gen(function*() {
@@ -33,6 +39,143 @@ describe("Timed Polls", () => {
       assert.strictEqual(yield* statusOf(client, poll.id), "active")
 
       yield* TestClock.adjust("1 second")
+      yield* TestApp.delivered
+      assert.strictEqual(yield* statusOf(client, poll.id), "closed")
+    }))
+
+  it.effect("everyone sees when a Timed Poll closes, until it has", () =>
+    Effect.gen(function*() {
+      const { makeClient, makeFacilitatorClient } = yield* TestApp.makeApp
+      const client = yield* makeFacilitatorClient()
+      const participant = yield* TestApp.makeParticipant(makeClient)
+      const poll = yield* TestApp.addPoll(client.facilitator, "Tabs?", [
+        "Tabs",
+        "Spaces"
+      ])
+
+      yield* client.facilitator.startTimedPoll({
+        params: { pollId: poll.id },
+        payload: { seconds: 60 }
+      })
+      yield* TestApp.delivered
+
+      const closesAt = yield* closesAtOf(client, poll.id)
+      assert.strictEqual(closesAt, 60_000)
+      const snapshot = yield* participant.participant.getSnapshot()
+      assert.deepStrictEqual(snapshot.activePoll?.timer, {
+        closesAt: 60_000,
+        seconds: 60
+      })
+      const listed = (yield* client.facilitator.listPresentations())
+        .flatMap((presentation) => presentation.polls)
+        .find((each) => each.id === poll.id)
+      assert.strictEqual(listed?.timer?.closesAt, closesAt)
+
+      yield* TestClock.adjust("60 seconds")
+      yield* TestApp.delivered
+      assert.strictEqual(yield* statusOf(client, poll.id), "closed")
+      assert.isNull(yield* closesAtOf(client, poll.id))
+    }))
+
+  it.effect("a Response after the time is up isn't counted", () =>
+    Effect.gen(function*() {
+      const { makeClient, makeFacilitatorClient } = yield* TestApp.makeApp
+      const client = yield* makeFacilitatorClient()
+      const participant = yield* TestApp.makeParticipant(makeClient)
+      const poll = yield* TestApp.addPoll(client.facilitator, "Tabs?", [
+        "Tabs",
+        "Spaces"
+      ])
+      const [tabs] = poll.options
+
+      yield* client.facilitator.startTimedPoll({
+        params: { pollId: poll.id },
+        payload: { seconds: 60 }
+      })
+      yield* TestApp.delivered
+      // The timer closes the Poll a moment after the deadline. A Response
+      // that lands in between is too late all the same.
+      yield* TestClock.setTime(60_000)
+
+      const error = yield* participant.participant.respond({
+        params: { pollId: poll.id },
+        payload: { optionId: tabs!.id }
+      }).pipe(Effect.flip)
+
+      assert.strictEqual(error._tag, "PollNotActive")
+    }))
+
+  it.effect("starting a running Timed Poll again keeps its deadline", () =>
+    Effect.gen(function*() {
+      const { makeFacilitatorClient } = yield* TestApp.makeApp
+      const client = yield* makeFacilitatorClient()
+      const poll = yield* TestApp.addPoll(client.facilitator, "Tabs?", [
+        "Tabs",
+        "Spaces"
+      ])
+      const start = (seconds: number) =>
+        client.facilitator.startTimedPoll({
+          params: { pollId: poll.id },
+          payload: { seconds }
+        })
+
+      yield* start(60)
+      yield* TestApp.delivered
+      yield* TestClock.adjust("10 seconds")
+      yield* start(30)
+      yield* TestApp.delivered
+
+      assert.strictEqual(yield* closesAtOf(client, poll.id), 60_000)
+    }))
+
+  it.effect("a Poll the Facilitator closed and reopened stays open past the old deadline", () =>
+    Effect.gen(function*() {
+      const { makeFacilitatorClient } = yield* TestApp.makeApp
+      const client = yield* makeFacilitatorClient()
+      const poll = yield* TestApp.addPoll(client.facilitator, "Tabs?", [
+        "Tabs",
+        "Spaces"
+      ])
+
+      yield* client.facilitator.startTimedPoll({
+        params: { pollId: poll.id },
+        payload: { seconds: 60 }
+      })
+      yield* TestApp.delivered
+      yield* TestClock.adjust("10 seconds")
+      yield* client.facilitator.closePoll({ params: { pollId: poll.id } })
+      yield* client.facilitator.activatePoll({ params: { pollId: poll.id } })
+      assert.isNull(yield* closesAtOf(client, poll.id))
+
+      yield* TestClock.adjust("50 seconds")
+      yield* TestApp.delivered
+      assert.strictEqual(yield* statusOf(client, poll.id), "active")
+    }))
+
+  it.effect("a Poll can be timed again once its first timer has run out", () =>
+    Effect.gen(function*() {
+      const { makeFacilitatorClient } = yield* TestApp.makeApp
+      const client = yield* makeFacilitatorClient()
+      const poll = yield* TestApp.addPoll(client.facilitator, "Tabs?", [
+        "Tabs",
+        "Spaces"
+      ])
+      const start = client.facilitator.startTimedPoll({
+        params: { pollId: poll.id },
+        payload: { seconds: 30 }
+      })
+
+      yield* start
+      yield* TestApp.delivered
+      yield* TestClock.adjust("30 seconds")
+      yield* TestApp.delivered
+      assert.strictEqual(yield* statusOf(client, poll.id), "closed")
+
+      yield* start
+      yield* TestApp.delivered
+      assert.strictEqual(yield* statusOf(client, poll.id), "active")
+      assert.strictEqual(yield* closesAtOf(client, poll.id), 60_000)
+      yield* TestClock.adjust("30 seconds")
       yield* TestApp.delivered
       assert.strictEqual(yield* statusOf(client, poll.id), "closed")
     }))

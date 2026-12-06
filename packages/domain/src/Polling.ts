@@ -26,6 +26,22 @@ export const ResultsVisibility = Schema.Literals([
 ])
 export type ResultsVisibility = typeof ResultsVisibility.Type
 
+export const MAX_TIMED_POLL_SECONDS = 60 * 60
+
+/** How long a Timed Poll stays active before it closes. */
+export const TimedPollSeconds = Schema.Int.check(
+  Schema.isBetween({ minimum: 1, maximum: MAX_TIMED_POLL_SECONDS })
+)
+
+/** A Timed Poll's running timer. */
+export const RunningTimer = Schema.Struct({
+  /** When the Poll closes, in epoch milliseconds. */
+  closesAt: Schema.Int,
+  /** The time limit it started with. */
+  seconds: TimedPollSeconds
+})
+export type RunningTimer = typeof RunningTimer.Type
+
 export const PollOption = Schema.Struct({
   id: PollOptionId,
   label: Schema.String
@@ -40,7 +56,9 @@ export const Poll = Schema.Struct({
   options: Schema.Array(PollOption),
   status: PollStatus,
   responseCount: Schema.Int,
-  resultsVisibility: ResultsVisibility
+  resultsVisibility: ResultsVisibility,
+  /** Set only while the Poll is active with a timer running. */
+  timer: Schema.NullOr(RunningTimer)
 })
 export type Poll = typeof Poll.Type
 
@@ -127,13 +145,8 @@ export const ResultsSnapshot = Schema.Struct({
   options: Schema.Array(OptionResult),
   entries: Schema.Array(EntryResult),
   total: Schema.Int,
+  /** As on `Poll`: the running Timed Poll's timer. */
+  timer: Schema.NullOr(RunningTimer),
   revision: Schema.Int
 })
 export type ResultsSnapshot = typeof ResultsSnapshot.Type
-
-export const MAX_TIMED_POLL_SECONDS = 60 * 60
-
-/** How long a Timed Poll stays active before it closes. */
-export const TimedPollSeconds = Schema.Int.check(
-  Schema.isBetween({ minimum: 1, maximum: MAX_TIMED_POLL_SECONDS })
-)

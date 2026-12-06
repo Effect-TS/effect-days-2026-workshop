@@ -35,7 +35,8 @@ const wordsPoll = {
   id: wordsId,
   kind: "wordCloud" as const,
   question: words.question,
-  options: []
+  options: [],
+  timer: null
 }
 
 const wordAnswered = (text: string) =>
@@ -155,7 +156,8 @@ describe("ParticipantPage", () => {
           id: wordsId,
           kind: "wordCloud",
           question: words.question,
-          options: []
+          options: [],
+          timer: null
         }
       }))
       const entry = HtmlLocator.role("textbox", { name: "Your answer" })
@@ -179,7 +181,8 @@ describe("ParticipantPage", () => {
               id: wordsId,
               kind: "wordCloud",
               question: words.question,
-              options: []
+              options: [],
+              timer: null
             },
             response: { pollId: wordsId, optionId: null, text: "typed" }
           })
@@ -192,7 +195,8 @@ describe("ParticipantPage", () => {
         id: wordsId,
         kind: "wordCloud" as const,
         question: words.question,
-        options: []
+        options: [],
+        timer: null
       }
       const scene = yield* participant(participantSnapshot({
         activePoll,

@@ -1,6 +1,12 @@
 import { Context, Schema } from "effect"
 import { HttpApiError, HttpApiMiddleware } from "effect/http-api"
-import { PollId, PollKind, PollOption, PollOptionId } from "./Polling.ts"
+import {
+  PollId,
+  PollKind,
+  PollOption,
+  PollOptionId,
+  RunningTimer
+} from "./Polling.ts"
 
 export const ParticipantId = Schema.String.pipe(Schema.brand("ParticipantId"))
 export type ParticipantId = typeof ParticipantId.Type
@@ -35,7 +41,9 @@ export const ParticipantPoll = Schema.Struct({
   id: PollId,
   kind: PollKind,
   question: Schema.String,
-  options: Schema.Array(PollOption)
+  options: Schema.Array(PollOption),
+  /** As on `Poll`: the running Timed Poll's timer. */
+  timer: Schema.NullOr(RunningTimer)
 })
 export type ParticipantPoll = typeof ParticipantPoll.Type
 

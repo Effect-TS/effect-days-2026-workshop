@@ -1,5 +1,10 @@
-import { PollId, PollNotFound, ResultsSnapshot } from "@workshop/domain"
-import { Clock, Effect, Schedule, Schema } from "effect"
+import {
+  PollId,
+  PollNotFound,
+  ResultsSnapshot,
+  RunningTimer
+} from "@workshop/domain"
+import { Clock, Duration, Effect, Schedule, Schema } from "effect"
 import { Activity, DurableClock, Workflow } from "effect/workflow"
 import { ResultsDeliveryFailed, ResultsSink } from "./ResultsSink.ts"
 import * as Telemetry from "./Telemetry.ts"
@@ -7,15 +12,26 @@ import { WorkshopRoom } from "./WorkshopRoom.ts"
 
 /**
  * The Timed Poll as a durable Workflow: activate the Poll, wait for the time
- * limit, close it, take the final results and deliver them. Two starts for
- * the same Poll hash to one execution id, so they share one run.
+ * limit, close it, take the final results and deliver them. The execution id
+ * comes from the Poll and the time the timer started, so two starts of one
+ * timer share one run, and a Poll can be timed again once its run is over.
  */
 export const TimedPoll = Workflow.make("TimedPoll", {
-  payload: { pollId: PollId, duration: Schema.Duration },
+  payload: {
+    pollId: PollId,
+    duration: Schema.Duration,
+    /** Epoch milliseconds. */
+    startedAt: Schema.Int
+  },
   success: ResultsSnapshot,
   error: Schema.Union([PollNotFound, ResultsDeliveryFailed]),
-  idempotencyKey: ({ pollId }) => String(pollId)
+  idempotencyKey: ({ pollId, startedAt }) => `${pollId}@${startedAt}`
 })
+
+/** When the run's Poll closes, in epoch milliseconds. */
+export const closesAt = (
+  input: { readonly duration: Duration.Duration; readonly startedAt: number }
+): number => input.startedAt + Duration.toMillis(input.duration)
 
 // The body runs again from the top when the run resumes after its durable
 // sleep. Every step that touches the world is an Activity, so a replay reads
@@ -23,15 +39,23 @@ export const TimedPoll = Workflow.make("TimedPoll", {
 // metrics: `started` is counted inside ActivatePoll, and the per-attempt
 // delivery metrics inside DeliverResults.
 export const layer = TimedPoll.toLayer(Effect.fnUntraced(
-  function*({ pollId, duration }) {
+  function*({ pollId, duration, startedAt }) {
     const room = yield* WorkshopRoom
     const sink = yield* ResultsSink
+    const deadline = closesAt({ duration, startedAt })
 
     yield* Activity.make({
       name: "ActivatePoll",
       error: PollNotFound,
+      // Participants see the deadline and count down to it.
       execute: Telemetry.count(Telemetry.timedPollsStarted).pipe(
-        Effect.andThen(room.activatePoll(pollId)),
+        Effect.andThen(room.startTimer({
+          pollId,
+          timer: RunningTimer.make({
+            closesAt: deadline,
+            seconds: Math.round(Duration.toSeconds(duration))
+          })
+        })),
         Effect.asVoid
       )
     })
@@ -45,7 +69,8 @@ export const layer = TimedPoll.toLayer(Effect.fnUntraced(
     yield* Activity.make({
       name: "ClosePoll",
       error: PollNotFound,
-      execute: Effect.asVoid(room.closePoll(pollId))
+      // Does nothing if a Facilitator has closed or restarted the Poll since.
+      execute: room.closeTimedPoll({ pollId, closesAt: deadline })
     })
 
     const snapshot = yield* Activity.make({

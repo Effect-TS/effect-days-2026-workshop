@@ -1,5 +1,6 @@
 import type { PollId, PollNotFound } from "@workshop/domain"
 import {
+  Clock,
   Context,
   Duration,
   Effect,
@@ -16,7 +17,8 @@ import { WorkshopRoom } from "./WorkshopRoom.ts"
 
 /**
  * Starts Timed Polls in the background: the request that starts one returns
- * at once, and `PollTimer.run` carries on after it.
+ * at once, and `PollTimer.run` carries on after it. Starting a Poll whose
+ * timer is already running does nothing.
  */
 export class TimedPolls extends Context.Service<
   TimedPolls,
@@ -52,7 +54,14 @@ export const make = (
         [Telemetry.Attr.timedPollSeconds]: seconds
       })
       // A missing Poll is the caller's 404, not a run that fails later.
-      yield* room.getResults(pollId)
+      const results = yield* room.getResults(pollId)
+      // A second click on Start joins the timer that's already running.
+      if (
+        results.status === "active" && results.timer !== null &&
+        results.timer.closesAt > (yield* Clock.currentTimeMillis)
+      ) {
+        return
+      }
       yield* schedule(
         timer.run({ pollId, duration: Duration.seconds(seconds) }).pipe(
           Effect.asVoid,

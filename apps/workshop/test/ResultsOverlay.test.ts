@@ -26,6 +26,7 @@ const choice = (
   ],
   entries: [],
   total: countA + countB,
+  timer: null,
   revision
 })
 

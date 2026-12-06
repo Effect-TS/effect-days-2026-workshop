@@ -16,6 +16,7 @@ const snapshot: ResultsSnapshot = {
   options: [],
   entries: [],
   total: 0,
+  timer: null,
   revision: 3
 }
 

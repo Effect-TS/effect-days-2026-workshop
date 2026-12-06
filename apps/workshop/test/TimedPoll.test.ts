@@ -87,16 +87,25 @@ const addPoll = Effect.gen(function*() {
 })
 
 describe("TimedPoll", () => {
-  it.effect("two starts for one Poll give one execution", () =>
+  it.effect("two starts of one timer give one execution", () =>
     Effect.gen(function*() {
       const delivered = yield* DeliveredResults
       const poll = yield* addPoll
-      const payload = { pollId: poll.id, duration: Duration.seconds(60) }
+      const payload = {
+        pollId: poll.id,
+        duration: Duration.seconds(60),
+        startedAt: 0
+      }
 
-      // The execution id comes from the Poll alone, not the duration.
+      // The execution id comes from the Poll and the start, not the duration.
       assert.strictEqual(
         yield* TimedPoll.executionId(payload),
         yield* TimedPoll.executionId({ ...payload, duration: Duration.zero })
+      )
+      // A later start on the same Poll is a run of its own.
+      assert.notStrictEqual(
+        yield* TimedPoll.executionId(payload),
+        yield* TimedPoll.executionId({ ...payload, startedAt: 1 })
       )
 
       const first = yield* TimedPoll.execute(payload).pipe(Effect.forkChild)
@@ -113,7 +122,11 @@ describe("TimedPoll", () => {
     Effect.gen(function*() {
       const attempts = yield* DeliveryAttempts
       const poll = yield* addPoll
-      const payload = { pollId: poll.id, duration: Duration.seconds(60) }
+      const payload = {
+        pollId: poll.id,
+        duration: Duration.seconds(60),
+        startedAt: 0
+      }
 
       const fiber = yield* TimedPoll.execute(payload).pipe(Effect.forkChild)
       yield* suspended(payload)
@@ -135,7 +148,11 @@ describe("TimedPoll", () => {
       const delivered = yield* DeliveredResults
       const room = yield* WorkshopRoom
       const poll = yield* addPoll
-      const payload = { pollId: poll.id, duration: Duration.seconds(60) }
+      const payload = {
+        pollId: poll.id,
+        duration: Duration.seconds(60),
+        startedAt: 0
+      }
       const executionId = yield* TimedPoll.executionId(payload)
 
       // The first engine starts the run and is thrown away mid-wait.

@@ -1,5 +1,5 @@
 import type { PollId, PollNotFound, ResultsSnapshot } from "@workshop/domain"
-import { Context, Duration, Effect, Layer, Option } from "effect"
+import { Clock, Context, Duration, Effect, Layer, Option } from "effect"
 import { WorkflowEngine } from "effect/workflow"
 import type { ResultsDeliveryFailed } from "./ResultsSink.ts"
 import * as Telemetry from "./Telemetry.ts"
@@ -38,7 +38,8 @@ export const make = Effect.gen(function*() {
 
     return yield* TimedPoll.execute({
       pollId: input.pollId,
-      duration: Duration.fromInputUnsafe(input.duration)
+      duration: Duration.fromInputUnsafe(input.duration),
+      startedAt: yield* Clock.currentTimeMillis
     }).pipe(
       Effect.provideService(WorkflowEngine.WorkflowEngine, engine),
       Effect.withSpan("PollTimer.run", {

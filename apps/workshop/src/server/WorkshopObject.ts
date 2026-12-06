@@ -43,7 +43,7 @@ import { WorkshopRoom, WorkshopRoomLayer } from "./WorkshopRoom.ts"
 // Bump the version to start an empty Durable Object. That's how a change to
 // `migrations/` reaches a deployed schema; the old one's data is left behind,
 // unreachable.
-export const WORKSHOP_OBJECT_NAME = "workshop-room-v2"
+export const WORKSHOP_OBJECT_NAME = "workshop-room-v3"
 
 // The venue is in Livorno, so place the Durable Object in western Europe.
 export const WORKSHOP_LOCATION_HINT = "weur"
@@ -63,7 +63,9 @@ export interface WorkshopObjectShape {
   readonly editPoll: Room["editPoll"]
   readonly deletePoll: Room["deletePoll"]
   readonly activatePoll: Room["activatePoll"]
+  readonly startTimer: Room["startTimer"]
   readonly closePoll: Room["closePoll"]
+  readonly closeTimedPoll: Room["closeTimedPoll"]
   readonly clearResponses: Room["clearResponses"]
   readonly hideEntry: Room["hideEntry"]
   readonly setHiddenResults: Room["setHiddenResults"]
@@ -216,7 +218,9 @@ export const WorkshopObjectLive = WorkshopObject.make(
         editPoll: room.editPoll,
         deletePoll: room.deletePoll,
         activatePoll: room.activatePoll,
+        startTimer: room.startTimer,
         closePoll: room.closePoll,
+        closeTimedPoll: room.closeTimedPoll,
         clearResponses: room.clearResponses,
         hideEntry: room.hideEntry,
         setHiddenResults: room.setHiddenResults,
