@@ -108,6 +108,7 @@ pnpm dev
 
 ```yaml
 class: code
+clicks: 4
 ```
 
 <div class="eyebrow">Exercise 3</div>
@@ -118,22 +119,73 @@ class: code
   <div class="panel">
     <div class="panel-head"><span>01</span> The split</div>
     <p>What became an <code>Activity</code>, and what stayed in the body? Why does that matter on replay?</p>
+    <div v-click="1" class="ex-answer">
+      <div>Anything that touches SQLite or HTTP is an activity. The body only orchestrates, and bare calls in it rerun on replay.</div>
+      <div class="ex-proof">4 × Activity.make · DurableClock.sleep in the body</div>
+    </div>
   </div>
   <div class="panel">
     <div class="panel-head"><span>02</span> The key</div>
     <p>Why is the key the same on every attempt? What would <code>includeAttempt: true</code> do?</p>
+    <div v-click="2" class="ex-answer">
+      <div>It hashes <code>executionId</code> and the step name, not the attempt. <code>includeAttempt: true</code> gives each retry a new key.</div>
+      <div class="ex-proof">Idempotency-Key · DevWebhook: one store, one skip</div>
+    </div>
   </div>
   <div class="panel">
     <div class="panel-head"><span>03</span> The trace</div>
     <p>What showed replay in the trace? Why were there two <code>DeliverResults</code> spans with the same key?</p>
+    <div v-click="3" class="ex-answer">
+      <div>The resumed run replays <code>ActivatePoll</code> at 0 ms. Each retry attempt gets its own span.</div>
+      <div class="ex-proof">WorkflowEngine.deferredDone · 2 × DeliverResults</div>
+    </div>
   </div>
   <div class="panel">
     <div class="panel-head"><span>04</span> The eviction</div>
     <p>Why did <code>--evict</code> still lose the run? What has to change so it survives?</p>
+    <div v-click="4" class="ex-answer">
+      <div>The journal and clock live in the isolate. Swap the engine layer. <code>TimedPoll.ts</code> stays as it is.</div>
+      <div class="ex-proof">WorkflowEngine.layerMemory · started &gt; closed + failed</div>
+    </div>
   </div>
 </div>
 
 <p class="ex-teaser">The workflow has the right shape, and its journal still dies with the isolate. Next: put Effect Cluster under it so runs survive eviction.</p>
+
+<style>
+.ex-discuss {
+  gap: 14px;
+}
+.ex-discuss .panel {
+  padding: 16px 22px;
+}
+.ex-discuss p {
+  margin-top: 6px !important;
+  font-size: 18px !important;
+  line-height: 1.4 !important;
+}
+.ex-answer {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border-strong);
+  font-size: 17px;
+  line-height: 1.4;
+  color: var(--fg);
+}
+.ex-answer code {
+  white-space: nowrap;
+}
+.ex-proof {
+  margin-top: 4px;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 15px;
+  color: var(--muted);
+}
+.ex-teaser {
+  margin-top: 14px !important;
+  font-size: 18px !important;
+}
+</style>
 
 <!--
 - 5 minutes: ask the room rather than telling, two or three answers per card
@@ -141,18 +193,22 @@ class: code
   - `ActivatePoll`, `ClosePoll`, `SnapshotResults`, and `DeliverResults` touch SQLite or HTTP, so the engine journals their results
   - Body wires them around `DurableClock.sleep` and `Activity.retry`
   - Bare calls in the body rerun on every replay: a loose `WorkshopRoom` call, `Clock` read, or `timedPollsStarted` counter before the sleep would repeat or diverge
+- [click] Ask the room first, then reveal: SQLite or HTTP work is an activity, the body orchestrates, and four `Activity.make` calls sit around one `DurableClock.sleep`
 - Card 02 (The key): `Activity.idempotencyKey("DeliverResults")` hashes `executionId` and the step name
   - Attempt number is excluded, so attempt 1, attempt 2, and any replay after eviction send the same `Idempotency-Key`
   - `DevWebhook` spots the repeat key, skips storing again, and keeps `received = closed`
   - `includeAttempt: true` mixes the attempt number into the hash, giving each retry a new key and bringing back duplicates
+- [click] Ask the room first, then reveal: the key leaves out the attempt, and the receiver's one store and one skip prove it
 - Card 03 (The trace): one trace: `PollTimer.run` at the root, `TimedPoll.execute` under it, `executionId` on every activity span
   - Run suspends after `WorkflowEngine.scheduleClock`; resumed run nests under `WorkflowEngine.deferredDone`
   - `ActivatePoll` appears again at `0 ms` with no SQL under it, read straight from the journal
   - Each `Activity.retry` attempt creates its own `DeliverResults` span (separated by `Activity.retry/DeliverResults/1` and a sleep span); both carry `idempotencyKey` because `DeliverResults` annotated its span
   - Receiver logs confirm one store and one skip
+- [click] Ask the room first, then reveal: replay is the `0 ms` `ActivatePoll` under `WorkflowEngine.deferredDone`, and two `DeliverResults` spans means two retry attempts
 - Card 04 (The eviction): `WorkflowEngine.layerMemory` keeps the journal and clock inside the isolate
   - `--evict` drops the isolate and its in-memory journal, so nothing wakes the Poll
   - Fixing it changes only the `WorkflowEngine` layer, leaving `TimedPoll.ts` untouched
+- [click] Ask the room first, then reveal: `layerMemory` keeps the journal in the isolate, `started > closed + failed` shows the lost run, and the fix is a new engine layer
 - Teaser: Lecture 5 and Exercise 4 plug Effect Cluster into that `WorkflowEngine` socket
 
 → Next: Lecture 5, backing this workflow with Effect Cluster.
