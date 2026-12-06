@@ -13,6 +13,8 @@ main line
     └── exercise/1-timed-poll-solution
         └── exercise/2-telemetry
             └── exercise/2-telemetry-solution
+                └── exercise/3-workflow
+                    └── exercise/3-workflow-solution
 ```
 
 Each branch is a single commit on top of its parent. Keep it that way: it makes `git diff HEAD~1` show exactly what the branch adds, and a rebase has only one commit to replay.
@@ -94,7 +96,7 @@ Each branch is a single commit on top of its parent. Keep it that way: it makes 
 - `apps/workshop/src/server/ResultsSink.ts`: `layerWebHook` (`HttpClient`, 1-second timeout per attempt, every failure becomes `ResultsDeliveryFailed`, a comment on trace propagation), `webhookUrl` (`RESULTS_WEBHOOK_URL`, defaulting to the dev receiver under `alchemy dev`) and `layerFromUrl` (`layerLogger` when no URL is set, as in production).
 - `apps/workshop/src/server/DevWebhook.ts`: the dev receiver. It logs `Webhook stored Poll N …`, counts `workshop.webhook.received`, and answers after 1.5 seconds when cold (no delivery in the last 5 seconds).
 - `apps/workshop/src/server/Telemetry.ts`: the `webhookReceived` counter and `Telemetry.value`, which reads a metric with the `isolate` label that `count` and `record` add.
-- `apps/workshop/scripts/timed-poll.ts` and `pnpm timed-poll`: starts a Timed Poll (`--seconds`, default 10) on a Poll of its own, with `--evict` halfway through, then waits and prints the Poll's status.
+- `apps/workshop/scripts/timed-poll.ts` and `pnpm timed-poll`: starts a Timed Poll (`--seconds`, default 10) on a Poll of its own, with `--evict` halfway through, then waits and prints the Poll's status. It reuses the first Poll in its Presentation unless `--new-poll` is passed: `pnpm timed-poll --new-poll` adds a fresh Poll for each run. Exercise 3 needs that flag, because a second workflow run on the same Poll attaches to the finished one.
 - Tests: `test/TimedPolls.test.ts` and `test/ResultsSink.test.ts`, `TestApp` options `dev` and `resultsSink`, and in `test/PollTimer.test.ts` a fresh `MetricRegistry` per test and five `it.todo` tests for the step 1 metrics.
 
 **Expected results:** nothing fails; step 1 is adding instrumentation.
@@ -122,6 +124,56 @@ Each branch is a single commit on top of its parent. Keep it that way: it makes 
 | `pnpm check`                                 | Passes    |
 | `pnpm --filter @workshop/app test PollTimer` | 11 passed |
 
+## `exercise/3-workflow`
+
+**For:** Exercise 3, the Timed Poll as a Workflow. See [exercises/3-workflow.md](./exercises/3-workflow.md) and [lectures/4-durable-workflows.md](./lectures/4-durable-workflows.md).
+
+**Base:** `exercise/2-telemetry-solution`.
+
+**Contains:**
+
+- `apps/workshop/src/server/TimedPoll.ts`: the `TimedPoll` Workflow contract (`Workflow.make`, keyed by the Poll id) and a placeholder `layer: Layer.Layer<never, never, WorkflowEngine | WorkshopRoom | ResultsSink> = Layer.empty`, with a TODO for `TimedPoll.toLayer(...)`.
+- `apps/workshop/src/server/ResultsSink.ts`: `deliver(snapshot, options?)` with `DeliverOptions`, `{ readonly idempotencyKey: string }`. `layerWebHook` sends the key as the `Idempotency-Key` header.
+- `packages/domain/src/Api.ts` and `apps/workshop/src/server/Api.ts`: `receiveWebhook` declares an optional `idempotency-key` header and passes it to the receiver.
+- `apps/workshop/src/server/DevWebhook.ts`: dedupes on the key. A repeated key isn't stored or counted, and logs `Webhook skipped Poll N: Idempotency-Key <key> already stored`. A delivery without the header is stored every time.
+- `apps/workshop/src/server/TimedPolls.ts`: `TimedPollsLayer(timers)` takes the layer that builds `PollTimer` and what it runs on, and rebuilds it on `evict`, so an evicted engine's runs are dropped, as in an evicted Durable Object.
+- `apps/workshop/test/RecordingResultsSink.ts`: `DeliveryAttempts`, a `Ref<ReadonlyArray<{ idempotencyKey: string | undefined }>>` with every attempt's key, failed ones too.
+- `apps/workshop/test/Suspended.ts`: `suspended(input)`, which waits until the run for a Poll has suspended on its durable sleep.
+- `apps/workshop/test/TestWebCrypto.ts`: a `WebCrypto` layer whose SHA-256 answers from an already-resolved promise, so the key hash inside `DeliverResults` doesn't leave retry sleeps behind the `TestClock`. The `PollTimer` test layer provides it.
+- Tests: `TestApp` builds `TimedPollsLayer(PollTimer.layer)`, the Timed Polls tests wait with `TestApp.delivered` before moving the clock, a new test checks the receiver stores a repeated key once, `ResultsSink.test.ts` checks the header, and `test/TimedPoll.test.ts` has two `it.todo` tests.
+
+**Expected results:** nothing fails; the placeholder layer is empty and nothing uses it yet.
+
+| Command                                                | Result                                                                                          |
+| ------------------------------------------------------ | ----------------------------------------------------------------------------------------------- |
+| `pnpm check`                                           | Passes                                                                                          |
+| `pnpm test`                                            | Passes. `@workshop/app`: 284 passed, 2 todo                                                     |
+| `pnpm --filter @workshop/app test PollTimer TimedPoll` | 18 passed, 2 todo. The filter also matches `TimedPolls.test.ts`; `TimedPoll.test.ts` is skipped |
+
+**Depends on it:** the handout's "Before you start" counts, "What's already there", Names, and the Step 2 snippets (the `PollTimer` test layer and the `TestApp` change), and the notes of the "Instructions" slide in `apps/slides/pages/durable/12-exercise-3.md`.
+
+## `exercise/3-workflow-solution`
+
+**For:** a reference for Exercise 3. The handout's "If you're stuck" and the "Instructions" slide's notes point to it.
+
+**Base:** `exercise/3-workflow`.
+
+**Contains:**
+
+- `TimedPoll.layer` with `TimedPoll.toLayer`: the activities `ActivatePoll`, `ClosePoll`, `SnapshotResults` and `DeliverResults` around a `DurableClock.sleep` named `TimeLimit` (`inMemoryThreshold: 0`). `DeliverResults` sends `Activity.idempotencyKey("DeliverResults")` on every attempt, annotates its span with it, and is retried with `Activity.retry`. `started` is counted at the start of `ActivatePoll`, `closed` at the end of the body and `failed` with `Effect.tapError` on the body, the delivery duration and the `ok` or `retried` outcome inside `DeliverResults`, and the `failed` outcome after `Activity.retry`.
+- `PollTimer.run` calls `TimedPoll.execute` inside its Exercise 2 root span, with the engine provided from `PollTimer.make`.
+- `WorkshopObject.ts`, `TestApp.ts` and the `PollTimer` test layer run it on `WorkflowEngine.layerMemory`. Each `PollTimer` test that moves the `TestClock` first calls `suspended`, and the two `TimedPoll` tests are written.
+
+**Expected results:**
+
+| Command                                                | Result                              |
+| ------------------------------------------------------ | ----------------------------------- |
+| `pnpm check`                                           | Passes                              |
+| `pnpm test`                                            | Passes. `@workshop/app`: 286 passed |
+| `pnpm --filter @workshop/app test PollTimer TimedPoll` | 20 passed                           |
+
+**Depends on it:** the handout's Step 2 snippets and "If you're stuck", and the Step 3 "Done when" counts.
+
 ## Updating the branches
 
 After the main line changes, rebase each branch onto its parent, parents first:
@@ -132,6 +184,8 @@ git rebase <main line> exercise/1-timed-poll
 git rebase exercise/1-timed-poll exercise/1-timed-poll-solution
 git rebase exercise/1-timed-poll-solution exercise/2-telemetry
 git rebase exercise/2-telemetry exercise/2-telemetry-solution
+git rebase exercise/2-telemetry-solution exercise/3-workflow
+git rebase exercise/3-workflow exercise/3-workflow-solution
 ```
 
 Then, for each branch:

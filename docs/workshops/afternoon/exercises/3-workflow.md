@@ -8,7 +8,7 @@ You will rewrite the Timed Poll as an `effect/workflow` Workflow running on `Wor
 - Every retried webhook delivery carries one `Idempotency-Key`, and the dev receiver stores the results once (`received = closed`).
 - The workflow engine's spans show each activity, the durable sleep, replay, and both delivery attempts in one trace.
 
-This exercise gives the Timed Poll a durable shape, not crash survival. `WorkflowEngine.layerMemory` keeps its journal and clocks in the isolate's memory, so `pnpm timed-poll --evict` will still lose the run. Exercise 4 swaps the engine for persisted storage without changing your workflow.
+This exercise gives the Timed Poll a durable shape, not crash survival. `WorkflowEngine.layerMemory` keeps its journal and clocks in the isolate's memory, so `pnpm timed-poll --new-poll --evict` will still lose the run. Exercise 4 swaps the engine for persisted storage without changing your workflow.
 
 You have 20 minutes: about 15 minutes to build and check, and 5 minutes to compare answers. Point your coding agent at `AGENTS.md`, `.repos/effect/packages/effect/src/workflow/`, and this handout, then use `pnpm check`, `pnpm test`, and `gcx` to steer it.
 
@@ -22,7 +22,7 @@ pnpm check
 pnpm --filter @workshop/app test PollTimer TimedPoll
 ```
 
-`exercise/3-workflow` sits on top of `exercise/2-telemetry-solution`. The existing `PollTimer` tests pass, and `apps/workshop/test/TimedPoll.test.ts` starts with two `it.todo` tests.
+`exercise/3-workflow` sits on top of `exercise/2-telemetry-solution`. The filter also matches `TimedPolls.test.ts`, so it runs three files: `PollTimer.test.ts` and `TimedPolls.test.ts` pass, and `TimedPoll.test.ts` is skipped because it only has two `it.todo` tests (18 passed, 2 todo). `pnpm test` passes, with 284 passed and 2 todo in `@workshop/app`.
 
 For Step 4, you need the same telemetry backend you used in Exercise 2:
 
@@ -31,16 +31,21 @@ For Step 4, you need the same telemetry backend you used in Exercise 2:
 
 ## What's already there
 
-| File                                         | What it gives you                                                                                                                                                     |
-| -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `apps/workshop/src/server/TimedPoll.ts`      | The `TimedPoll` Workflow contract (from Lecture 4, slide 5) and a TODO `layer` export where you will put `TimedPoll.toLayer(...)`.                                    |
-| `apps/workshop/src/server/ResultsSink.ts`    | `ResultsSink.deliver(snapshot, { idempotencyKey })` takes the key, and `layerWebHook` sends it as the `Idempotency-Key` HTTP header.                                  |
-| `apps/workshop/src/server/DevWebhook.ts`     | Already dedupes on the `Idempotency-Key` header. It answers a repeated key without storing again or incrementing `workshop.webhook.received`, and logs it as skipped. |
-| `apps/workshop/test/RecordingResultsSink.ts` | Keeps `DeliveredResults` for accepted snapshots, and records the `idempotencyKey` of every delivery attempt (including failed ones) in `DeliveryAttempts`.            |
-| `apps/workshop/test/Suspended.ts`            | `suspended(input)`: waits until the `TimedPoll` run for `input.pollId` has suspended on its durable sleep. Use it before every `TestClock.adjust` (Step 2).           |
-| `apps/workshop/test/TimedPoll.test.ts`       | Two `it.todo` tests: `"two starts for one Poll give one execution"` and `"every delivery attempt carries the same Idempotency-Key"`.                                  |
+| File                                         | What it gives you                                                                                                                                                                                                                                                                |
+| -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/workshop/src/server/TimedPoll.ts`      | The `TimedPoll` Workflow contract (from Lecture 4, slide 5) and a placeholder `layer` (`Layer.empty`) where you will put `TimedPoll.toLayer(...)`.                                                                                                                               |
+| `apps/workshop/src/server/ResultsSink.ts`    | `ResultsSink.deliver(snapshot, options?)` takes `DeliverOptions`, `{ readonly idempotencyKey: string }`, and `layerWebHook` sends the key as the `Idempotency-Key` HTTP header. Without options, it sends no header.                                                             |
+| `packages/domain/src/Api.ts`                 | The dev API's `receiveWebhook` declares an optional `idempotency-key` header.                                                                                                                                                                                                    |
+| `apps/workshop/src/server/DevWebhook.ts`     | Already dedupes on the `Idempotency-Key` header. A repeated key is answered without storing again or incrementing `workshop.webhook.received`, and logged as `Webhook skipped Poll N: Idempotency-Key <key> already stored`. A delivery without the header is stored every time. |
+| `apps/workshop/src/server/TimedPolls.ts`     | `TimedPollsLayer(timers)` takes the layer that builds `PollTimer` and everything it runs on. `evict` drops the running timers and rebuilds that layer, so an evicted engine's runs are dropped, as in an evicted Durable Object.                                                 |
+| `apps/workshop/test/RecordingResultsSink.ts` | Keeps `DeliveredResults` for accepted snapshots, and records the `idempotencyKey` of every delivery attempt (including failed ones) in `DeliveryAttempts`, a `Ref<ReadonlyArray<{ idempotencyKey: string \| undefined }>>`.                                                      |
+| `apps/workshop/test/Suspended.ts`            | `suspended(input)`: waits until the `TimedPoll` run for `input.pollId` has suspended on its durable sleep. Use it before every `TestClock.adjust` (Step 2).                                                                                                                      |
+| `apps/workshop/test/TestWebCrypto.ts`        | A `WebCrypto` layer whose SHA-256 answers from an already-resolved promise. The `PollTimer` test layer already provides it. It covers the hash `DeliverResults` takes after the clock wakes the run (Steps 2 and 3).                                                             |
+| `apps/workshop/test/TestApp.ts`              | Builds `TimedPollsLayer(PollTimer.layer)`. You add the engine and the workflow in Step 2.                                                                                                                                                                                        |
+| `apps/workshop/test/TimedPolls.test.ts`      | Waits with `TestApp.delivered` so a started run reaches its time limit on the real event loop before the test moves the clock. A new test checks the receiver stores a repeated `Idempotency-Key` once.                                                                          |
+| `apps/workshop/test/TimedPoll.test.ts`       | Two `it.todo` tests: `"two starts for one Poll give one execution"` and `"every delivery attempt carries the same Idempotency-Key"`.                                                                                                                                             |
 
-The declared workflow contract in `apps/workshop/src/server/TimedPoll.ts`:
+The declared workflow contract and the placeholder in `apps/workshop/src/server/TimedPoll.ts`:
 
 ```ts
 export const TimedPoll = Workflow.make("TimedPoll", {
@@ -49,6 +54,12 @@ export const TimedPoll = Workflow.make("TimedPoll", {
   error: Schema.Union([PollNotFound, ResultsDeliveryFailed]),
   idempotencyKey: ({ pollId }) => String(pollId)
 })
+
+export const layer: Layer.Layer<
+  never,
+  never,
+  WorkflowEngine.WorkflowEngine | WorkshopRoom | ResultsSink
+> = Layer.empty
 ```
 
 ## Names
@@ -57,7 +68,8 @@ Keep these names exact so tests and telemetry queries match.
 
 | What                      | Name                                                                                      | Notes                                                                                                  |
 | ------------------------- | ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| Workflow tag              | `TimedPoll`                                                                               | Root span `TimedPoll.execute` with attribute `executionId`                                             |
+| Run span (kept)           | `PollTimer.run`                                                                           | Exercise 2's root span: `root: true`, linked to the caller's span, attribute `workshop.poll.id`        |
+| Workflow tag              | `TimedPoll`                                                                               | Span `TimedPoll.execute` with attribute `executionId`, directly under `PollTimer.run`                  |
 | Activities                | `ActivatePoll`, `ClosePoll`, `SnapshotResults`, `DeliverResults`                          | One span per activity name, each carrying `executionId`                                                |
 | Durable clock             | `TimeLimit`                                                                               | Span `WorkflowEngine.scheduleClock` (`name: "TimeLimit"`), resumes under `WorkflowEngine.deferredDone` |
 | Delivery key attribute    | `idempotencyKey`                                                                          | Added by `Effect.annotateCurrentSpan` inside `DeliverResults`                                          |
@@ -88,17 +100,46 @@ Work through Steps 1 to 4 in order. The bonus is a short explanation for the gro
   3. Without `inMemoryThreshold: 0`, `DurableClock.sleep` runs any sleep of 60 seconds or less (`DurableClock.InMemoryThreshold` defaults to `60 seconds`) as an in-memory activity (`DurableClock/TimeLimit`). The durable clock path never runs and the workflow never suspends or replays.
   4. Pipe `Activity.retry({ schedule: Schedule.exponential("1 second"), times: 3 })` directly onto the `DeliverResults` `Activity`. `Activity.retry` defaults its retry `name` to the activity's name when given a bare `Activity`; if you wrap the activity in another operator first, you have to pass `name: "DeliverResults"` explicitly.
   5. The engine adds `executionId` to every activity span, not the delivery key or attempt number. `Effect.annotateCurrentSpan` inside `DeliverResults` is what puts the key on the span.
-  6. Remember replay when placing metrics. Bare effects in the workflow body before `DurableClock.sleep` run again when the workflow resumes. Record `timedPollsStarted` inside `ActivatePoll` (or outside the replay body) so it increments once per run, not once per replay. Inside `DeliverResults`, `Activity.CurrentAttempt` (1 on the first attempt, 2 on the first retry, and so on) tells you whether a successful delivery had outcome `ok` or `retried`.
+  6. Remember replay when placing metrics. Bare effects in the workflow body before `DurableClock.sleep` run again when the workflow resumes. Count `timedPollsStarted` at the start of `ActivatePoll` so it increments once per run, not once per replay. `timedPollsClosed` and `timedPollsFailed` can stay in the body: count `closed` at the end, after the delivery, and `failed` with `Effect.tapError` on the body. Only the run that resumes after the sleep gets that far. Inside `DeliverResults`, `Activity.CurrentAttempt` (1 on the first attempt, 2 on the first retry, and so on) tells you whether a successful delivery had outcome `ok` or `retried`. Record the per-attempt duration inside `DeliverResults` too, and count outcome `failed` with `Effect.tapError` after `Activity.retry`.
 
 ### Step 2: Route `PollTimer.run` through the workflow
 
-- **Goal.** Update `PollTimer.run` to call `TimedPoll.execute`, keeping `PollTimerShape` and `PollTimer.run`'s signature unchanged. Provide `TimedPoll.layer` and `WorkflowEngine.layerMemory` in the `PollTimer` test layer (one added line), in the Durable Object's layer in `apps/workshop/src/server/WorkshopObject.ts`, and in `apps/workshop/test/TestApp.ts` so the full suite builds. In each test that moves the `TestClock`, add `yield* suspended(...)` right before `TestClock.adjust`.
+- **Goal.** Update `PollTimer.run` to call `TimedPoll.execute` inside its existing `PollTimer.run` span, keeping `PollTimerShape` and `PollTimer.run`'s signature unchanged. Provide `TimedPoll.layer` and `WorkflowEngine.layerMemory` in the `PollTimer` test layer (one changed line, one added line), in the Durable Object's layer in `apps/workshop/src/server/WorkshopObject.ts`, and in `apps/workshop/test/TestApp.ts` so the full suite builds. In each test that moves the `TestClock`, add `yield* suspended(...)` right before `TestClock.adjust`.
 - **Files:** `apps/workshop/src/server/PollTimer.ts`, `apps/workshop/src/server/WorkshopObject.ts`, `apps/workshop/test/PollTimer.test.ts`, `apps/workshop/test/TestApp.ts`
 - **Done when:** `pnpm check` passes and all existing tests in `apps/workshop/test/PollTimer.test.ts` pass under `pnpm --filter @workshop/app test PollTimer`, with no change to the tests' logic beyond the `suspended` lines.
 - **Hints:**
   1. `TimedPoll.toLayer(...)` returns `Layer.Layer<never, never, WorkflowEngine | WorkshopRoom | ResultsSink>`. It registers the workflow handler with `WorkflowEngine` when the layer is built. Provide `WorkflowEngine.layerMemory` underneath both `TimedPoll.layer` and `PollTimer.layer` so they share one engine instance.
-  2. `PollTimer.run` takes `duration: Duration.Input`, and the payload wants a `Duration`: pass `Duration.fromInputUnsafe(input.duration)` to `TimedPoll.execute`.
-  3. **Why `suspended`.** `TimedPoll.execute` hashes its execution id with WebCrypto, a real promise that `TestClock` doesn't control. If a test moves the clock straight after forking the run, the clock can jump before the durable sleep starts, and the run hangs. `suspended` waits on the workflow's own state instead, the way Effect's workflow tests do:
+  2. `TimedPoll.execute` needs `WorkflowEngine`, and `PollTimer.run`'s type doesn't allow it. Take the engine in `PollTimer.make` and give it to the run with `Effect.provideService(WorkflowEngine.WorkflowEngine, engine)`.
+  3. `PollTimer.run` takes `duration: Duration.Input`, and the payload wants a `Duration`: pass `Duration.fromInputUnsafe(input.duration)` to `TimedPoll.execute`.
+  4. The `PollTimer` test layer in `apps/workshop/test/PollTimer.test.ts` merges the two layers and adds the engine. It uses `Layer.provideMerge`, not `Layer.provide`, because `suspended` needs `WorkflowEngine` in the test itself:
+
+     ```ts
+     const TestLayer = (options?: { readonly failFirst: number }) =>
+       Layer.mergeAll(PollTimer.layer, TimedPoll.layer).pipe(
+         Layer.provideMerge(WorkflowEngine.layerMemory),
+         Layer.provideMerge(TestWebCrypto),
+         Layer.provideMerge(RecordingResultsSink(options)),
+         Layer.provideMerge(WorkshopRoomLayer),
+         Layer.provide(SqliteClient.layer({ filename: ":memory:" }))
+         // ...fixed WorkshopConfig, unchanged
+       )
+     ```
+
+  5. In `apps/workshop/test/TestApp.ts`, pass the workflow and its engine to `TimedPollsLayer`. Change `TimedPollsLayer(PollTimer.layer)` to:
+
+     ```ts
+     TimedPollsLayer(
+       Layer.merge(PollTimer.layer, TimedPoll.layer).pipe(
+         Layer.provide(WorkflowEngine.layerMemory)
+       )
+     ).pipe(
+       Layer.provide(appOptions?.resultsSink ?? ResultsSink.layerLogger)
+     )
+     ```
+
+     The engine goes inside the argument, so `TimedPolls.evict` rebuilds it and drops its runs. The Timed Polls tests already wait with `TestApp.delivered`, so they need no change.
+
+  6. **Why `suspended` and `TestWebCrypto`.** The engine hashes execution ids and idempotency keys with WebCrypto, which digests on a worker thread that `TestClock` doesn't control. `suspended` covers the start of a run: if a test moves the clock straight after forking the run, the clock can jump before the durable sleep starts, and the run hangs. It waits on the workflow's own state instead, the way Effect's workflow tests do. `TestWebCrypto` covers the hash inside `DeliverResults`: `Activity.idempotencyKey` runs after the clock wakes the run, and with real WebCrypto the retry sleeps would start after the time the test moved to and never wake. Its SHA-256 answers from an already-resolved promise, so the run reaches its next sleep before `TestClock.adjust` looks for one. Here is `suspended`:
 
      ```ts
      // TimedPoll.execute hashes its execution id with WebCrypto, a real promise
@@ -126,9 +167,9 @@ Work through Steps 1 to 4 in order. The bonus is a short explanation for the gro
   1. `"two starts for one Poll give one execution"`: starting `TimedPoll` twice for the same `pollId` attaches to one execution, returns the same snapshot, and delivers once.
   2. `"every delivery attempt carries the same Idempotency-Key"`: when `RecordingResultsSink` fails the first two attempts (`{ failFirst: 2 }`), all three attempts carry the same non-empty `idempotencyKey`.
 - **File:** `apps/workshop/test/TimedPoll.test.ts`
-- **Done when:** `pnpm check` passes and `pnpm test` passes with 0 todo (`pnpm --filter @workshop/app test PollTimer TimedPoll` shows both files green).
+- **Done when:** `pnpm check` passes and `pnpm test` passes with 0 todo (286 passed in `@workshop/app`). `pnpm --filter @workshop/app test PollTimer TimedPoll` shows all three files green, 20 passed.
 - **Hints:**
-  1. Build the test layer the same way as `PollTimer.test.ts`: `TimedPoll.layer`, `WorkflowEngine.layerMemory`, `WorkshopRoomLayer` over in-memory SQLite, `RecordingResultsSink`, and fixed `WorkshopConfig`.
+  1. Build the test layer the same way as `PollTimer.test.ts`: `TimedPoll.layer`, then `Layer.provideMerge` with `WorkflowEngine.layerMemory`, `TestWebCrypto`, `RecordingResultsSink`, and `WorkshopRoomLayer`, over in-memory SQLite and fixed `WorkshopConfig`. Test 2 needs `TestWebCrypto`: without it, the key hash inside `DeliverResults` leaves the retry sleeps behind the `TestClock`.
   2. For test 1, you can call `TimedPoll.execute` twice concurrently (both forked with `Effect.forkChild`) for the same `pollId`, wait with `suspended`, adjust `TestClock`, join both fibers, and assert both returned the same `ResultsSnapshot` while `DeliveredResults` has length 1. `TimedPoll.executionId` also lets you assert that two payloads for the same `pollId` hash to one id.
   3. For test 2, pass `{ failFirst: 2 }` to `RecordingResultsSink`, advance `TestClock` past the poll duration and retry backoff (after `suspended` for the durable sleep), then read `DeliveryAttempts` with `Ref.get`. Assert there are 3 recorded attempts and all 3 have the same defined `idempotencyKey`.
 
@@ -139,19 +180,21 @@ Work through Steps 1 to 4 in order. The bonus is a short explanation for the gro
 
   ```sh
   pnpm dev                  # app on http://localhost:1337 + Grafana stack on http://localhost:3000
-  pnpm timed-poll           # run a few times in a second terminal
-  pnpm timed-poll --evict   # run once at the end
+  pnpm timed-poll --new-poll           # run a few times in a second terminal
+  pnpm timed-poll --new-poll --evict   # run once at the end
   ```
+
+  Pass `--new-poll` every time. Without it, the script reuses its first Poll, and since the workflow's idempotency key is the Poll id, a second run on the same Poll attaches to the finished run instead of starting a new one.
 
 - **Done when:**
   - `received = closed` in Prometheus (`workshop_webhook_received_total` equals `workshop_timed_polls_closed_total`).
-  - One trace found by `executionId` shows `TimedPoll.execute`, each activity span (`ActivatePoll`, `ClosePoll`, `SnapshotResults`, `DeliverResults`), `WorkflowEngine.scheduleClock` for `TimeLimit`, the resumed run under `WorkflowEngine.deferredDone` replaying `ActivatePoll` in `0 ms`, and two sibling `DeliverResults` spans carrying the same `idempotencyKey`.
+  - One trace found by `executionId` shows `PollTimer.run` at the root with `TimedPoll.execute` directly under it, each activity span (`ActivatePoll`, `ClosePoll`, `SnapshotResults`, `DeliverResults`), `WorkflowEngine.scheduleClock` for `TimeLimit`, the resumed run under `WorkflowEngine.deferredDone` replaying `ActivatePoll` in `0 ms`, and two sibling `DeliverResults` spans carrying the same `idempotencyKey`.
   - The receiver's logs for that trace show one store and one skip.
-  - After `pnpm timed-poll --evict`, the Poll stays active and `started > closed + failed`. That is expected on `layerMemory`.
+  - After `pnpm timed-poll --new-poll --evict`, the Poll stays active and `started > closed + failed`. That is expected on `layerMemory`.
 
 ## `gcx` queries
 
-Run these from the repository root so `gcx` reads `.gcx.yaml`. Wait for a `pnpm timed-poll` run to finish before querying so its spans and logs have flushed.
+Run these from the repository root so `gcx` reads `.gcx.yaml`. Wait for a `pnpm timed-poll --new-poll` run to finish before querying so its spans and logs have flushed.
 
 ### Metrics: `received = closed`
 
@@ -169,15 +212,15 @@ gcx metrics query -o table \
 
 ### Traces: find a run by `executionId`
 
-First list recent workflow runs to get a `TRACE_ID` (or look up the `executionId` from a trace):
+First list recent workflow runs to get a `TRACE_ID` (or look up the `executionId` from a trace). Each run is a trace of its own, rooted at `PollTimer.run`, with `TimedPoll.execute` directly under it:
 
 ```sh
-# Lists recent TimedPoll.execute traces; expects one trace per completed run.
+# Lists recent TimedPoll.execute spans; expects one trace per completed run.
 gcx traces query --since 30m -o table \
   '{ resource.service.name = "workshop" && name = "TimedPoll.execute" }'
 ```
 
-Inspect one trace to see its `executionId`, its replayed `ActivatePoll` under `WorkflowEngine.deferredDone`, and both `DeliverResults` spans with the same key:
+Inspect one trace to see its `PollTimer.run` root (with `workshop.poll.id` and a link to the request that started it), the `executionId` on `TimedPoll.execute`, its replayed `ActivatePoll` under `WorkflowEngine.deferredDone`, and both `DeliverResults` spans with the same key:
 
 ```sh
 # Prints the span tree and attributes for one TRACE_ID.
@@ -192,11 +235,11 @@ gcx traces query --since 30m -o table \
   '{ resource.service.name = "workshop" && span.executionId = "<EXECUTION_ID>" }'
 ```
 
-You can also open `<TRACE_ID>` in Grafana (`http://localhost:3000/explore`, Tempo datasource) to view the waterfall: `TimedPoll.execute` at the root, `ActivatePoll` and `WorkflowEngine.scheduleClock` (`name = "TimeLimit"`) before the wait, then `WorkflowEngine.deferredDone` containing the `0 ms` replayed `ActivatePoll`, `ClosePoll`, `SnapshotResults`, and the two `DeliverResults` attempts (with `Activity.retry/DeliverResults/1` and its sleep span between them).
+You can also open `<TRACE_ID>` in Grafana (`http://localhost:3000/explore`, Tempo datasource) to view the waterfall: `PollTimer.run` at the root, `TimedPoll.execute` under it, `ActivatePoll` and `WorkflowEngine.scheduleClock` (`name = "TimeLimit"`) before the wait, then `WorkflowEngine.deferredDone` containing the `0 ms` replayed `ActivatePoll`, `ClosePoll`, `SnapshotResults`, and the two `DeliverResults` attempts (with `Activity.retry/DeliverResults/1` and its sleep span between them).
 
 ### Logs: one store and one skip
 
-Use the `TRACE_ID` from the trace query above:
+Use the `TRACE_ID` from the trace query above. The receiver logs the first attempt as `Webhook stored Poll N "<question>": … (total T)` and the retry as `Webhook skipped Poll N: Idempotency-Key <key> already stored`, with the same key as the `DeliverResults` spans:
 
 ```sh
 # Reads workshop logs for one trace; expects one stored line and one skipped line for the same key.
@@ -206,7 +249,7 @@ gcx logs query --since 30m -o table \
 
 ### Eviction check (`--evict`)
 
-Run `pnpm timed-poll --evict`, then check the run counters:
+Run `pnpm timed-poll --new-poll --evict`, then check the run counters:
 
 ```sh
 # Compares started, closed, and failed counters across isolates; after --evict, expects started > closed + failed.
@@ -226,7 +269,7 @@ If you export to a hosted OTLP backend instead of the local Grafana stack, run t
 
 No code required. Using the trace from Step 4, be ready to explain:
 
-1. Why `pnpm timed-poll --evict` still loses the run even though `TimedPoll` uses `Activity.make` and `DurableClock.sleep`.
+1. Why `pnpm timed-poll --new-poll --evict` still loses the run even though `TimedPoll` uses `Activity.make` and `DurableClock.sleep`.
 2. What has to change to make `--evict` survive (the `WorkflowEngine` layer, not `TimedPoll.ts`).
 
 That swap is Lecture 5 and Exercise 4.

@@ -5,7 +5,8 @@
 // unrelated call. After, each attempt is a DeliverResults span with the same key.
 // step 0: the Exercise 2 trace · 1: the workflow's spans up to the snapshot
 // 2: DeliverResults with its key and the two attempts
-// The after trace follows a real run of the workflow on WorkflowEngine.layerMemory with a
+// The after trace follows a real run of the workflow (Exercise 3 solution: PollTimer.run
+// keeps its root span and TimedPoll.execute sits under it) on WorkflowEngine.layerMemory with a
 // durable TimeLimit (inMemoryThreshold: 0) and Activity.retry, traced with a recording
 // tracer: the run suspends at the sleep, and the resumed run nests under the clock's
 // WorkflowEngine.deferredDone span and replays ActivatePoll from the journal in 0 ms.
@@ -33,7 +34,7 @@ interface Span {
   readonly at: number
   readonly name: string
   readonly color: keyof typeof colors
-  readonly depth: 0 | 1 | 2 | 3 | 4
+  readonly depth: 0 | 1 | 2 | 3 | 4 | 5
   // Not to scale: position and width as a percentage of the lane.
   readonly x: number
   readonly w: number
@@ -116,25 +117,26 @@ const traces: ReadonlyArray<Trace> = [
   },
   {
     at: 1,
-    title: "TimedPoll.execute",
+    title: "PollTimer.run",
     source: "Workflow",
     attr: ["executionId", "d91da054…"],
     wait: { x: 12, w: 26, name: "DurableClock.sleep", note: "TimeLimit" },
     spans: [
+      { at: 1, name: "PollTimer.run", color: "run", depth: 0, x: 0, w: 100 },
       {
         at: 1,
         name: "TimedPoll.execute",
         color: "run",
-        depth: 0,
-        x: 0,
-        w: 100
+        depth: 1,
+        x: 0.5,
+        w: 99
       },
-      { at: 1, name: "ActivatePoll", color: "room", depth: 1, x: 1, w: 7 },
+      { at: 1, name: "ActivatePoll", color: "room", depth: 2, x: 1, w: 7 },
       {
         at: 1,
         name: "WorkflowEngine.scheduleClock",
         color: "clock",
-        depth: 1,
+        depth: 2,
         x: 8.5,
         w: 3
       },
@@ -142,7 +144,7 @@ const traces: ReadonlyArray<Trace> = [
         at: 1,
         name: "WorkflowEngine.deferredDone",
         color: "clock",
-        depth: 2,
+        depth: 3,
         x: 38,
         w: 61,
         label: "TimeLimit fired · run resumes"
@@ -151,20 +153,20 @@ const traces: ReadonlyArray<Trace> = [
         at: 1,
         name: "ActivatePoll",
         color: "room",
-        depth: 3,
+        depth: 4,
         x: 38.5,
         w: 1,
         tag: "replayed · 0 ms",
         replay: true,
         after: true
       },
-      { at: 1, name: "ClosePoll", color: "room", depth: 3, x: 40, w: 6 },
-      { at: 1, name: "SnapshotResults", color: "room", depth: 3, x: 47, w: 6 },
+      { at: 1, name: "ClosePoll", color: "room", depth: 4, x: 40, w: 6 },
+      { at: 1, name: "SnapshotResults", color: "room", depth: 4, x: 47, w: 6 },
       {
         at: 2,
         name: "DeliverResults",
         color: "error",
-        depth: 3,
+        depth: 4,
         x: 54,
         w: 22,
         label: "key 458ea40d…",
@@ -175,7 +177,7 @@ const traces: ReadonlyArray<Trace> = [
         at: 2,
         name: "ResultsSink.deliver",
         color: "error",
-        depth: 4,
+        depth: 5,
         x: 55,
         w: 20,
         label: "timeout 1 s",
@@ -185,7 +187,7 @@ const traces: ReadonlyArray<Trace> = [
         at: 2,
         name: "DeliverResults",
         color: "sink",
-        depth: 3,
+        depth: 4,
         x: 80,
         w: 19,
         label: "key 458ea40d…",
@@ -195,7 +197,7 @@ const traces: ReadonlyArray<Trace> = [
         at: 2,
         name: "ResultsSink.deliver",
         color: "sink",
-        depth: 4,
+        depth: 5,
         x: 81,
         w: 10
       }
@@ -386,6 +388,12 @@ const pct = (n: number) => `${n}%`
 }
 .depth-4 .tw-guide {
   left: 69px;
+}
+.tw-name.depth-5 {
+  padding-left: 110px;
+}
+.depth-5 .tw-guide {
+  left: 91px;
 }
 .tw-dot {
   flex-shrink: 0;

@@ -14,7 +14,7 @@ class: hero
   - Write `TimedPoll.layer` with activities, a durable sleep, and an idempotency key
   - Route `PollTimer.run` through `TimedPoll.execute` on `WorkflowEngine.layerMemory`
   - Implement the two `it.todo` tests in `test/TimedPoll.test.ts`
-  - Run `pnpm timed-poll` and verify replay and dedup in telemetry
+  - Run `pnpm timed-poll --new-poll` and verify replay and dedup in telemetry
 - Starter branch `exercise/3-workflow` sits on top of `exercise/2-telemetry-solution`
   - Includes `TimedPoll` declared in `src/server/TimedPoll.ts`, `DevWebhook` dedup on `Idempotency-Key`, `ResultsSink.deliver` accepting `{ idempotencyKey }`, and two `it.todo` tests
 - Set expectations: `pnpm timed-poll --evict` still loses the run here
@@ -51,7 +51,7 @@ class: code
   </li>
   <li>
     <b>Check it in telemetry</b>
-    <span class="mono">pnpm timed-poll, then --evict</span>
+    <span class="mono">pnpm timed-poll --new-poll, then --evict</span>
   </li>
 </ol>
 <div class="ex-term">
@@ -93,10 +93,11 @@ pnpm dev
   - `"every delivery attempt carries the same Idempotency-Key"`
   - Done when `pnpm test` passes with 0 todo
 - Step 4: verify in telemetry under `pnpm dev`
-  - Run `pnpm timed-poll` a few times; confirm `received = closed`
-  - Query a trace by `executionId`: root `TimedPoll.execute`, `WorkflowEngine.scheduleClock` for `TimeLimit`, resumed run under `WorkflowEngine.deferredDone` with `0 ms` replayed `ActivatePoll`, and two sibling `DeliverResults` spans with the same key
+  - Run `pnpm timed-poll --new-poll` a few times; confirm `received = closed`
+  - `--new-poll` matters: the key is the Poll id, so a rerun on the same Poll attaches to the finished run and does nothing
+  - Query a trace by `executionId`: `PollTimer.run` at the root with `TimedPoll.execute` under it, `WorkflowEngine.scheduleClock` for `TimeLimit`, resumed run under `WorkflowEngine.deferredDone` with `0 ms` replayed `ActivatePoll`, and two sibling `DeliverResults` spans with the same key
   - Check receiver logs: one store and one skip
-  - Run `pnpm timed-poll --evict`: Poll stays active and `started > closed + failed`, expected on `layerMemory`
+  - Run `pnpm timed-poll --new-poll --evict`: Poll stays active and `started > closed + failed`, expected on `layerMemory`
 - Bonus: explain from the trace why `--evict` still drops the run and which layer changes next
 - Stuck: compare against `exercise/3-workflow-solution` after trying
 
@@ -144,7 +145,7 @@ class: code
   - Attempt number is excluded, so attempt 1, attempt 2, and any replay after eviction send the same `Idempotency-Key`
   - `DevWebhook` spots the repeat key, skips storing again, and keeps `received = closed`
   - `includeAttempt: true` mixes the attempt number into the hash, giving each retry a new key and bringing back duplicates
-- Card 03 (The trace): one trace rooted at `TimedPoll.execute`, with `executionId` on every activity span
+- Card 03 (The trace): one trace: `PollTimer.run` at the root, `TimedPoll.execute` under it, `executionId` on every activity span
   - Run suspends after `WorkflowEngine.scheduleClock`; resumed run nests under `WorkflowEngine.deferredDone`
   - `ActivatePoll` appears again at `0 ms` with no SQL under it, read straight from the journal
   - Each `Activity.retry` attempt creates its own `DeliverResults` span (separated by `Activity.retry/DeliverResults/1` and a sleep span); both carry `idempotencyKey` because `DeliverResults` annotated its span

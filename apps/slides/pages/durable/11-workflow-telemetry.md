@@ -20,7 +20,7 @@ class: code
 - [click] Trace next: Poll 42 before and after
   - Top (Exercise 2): two `ResultsSink.deliver` calls with nothing tying them to one delivery
   - Bottom (Workflow): real span tree from `effect` 4.2.0 on `WorkflowEngine.layerMemory`, trimmed
-  - One trace rooted at `TimedPoll.execute`, with `executionId` (`d91da054…`) on the root and every activity span
+  - One trace. `PollTimer.run` is still the root, as in Exercise 2, and `TimedPoll.execute` sits under it with `executionId` (`d91da054…`), which every activity span also carries
   - Run suspends at `WorkflowEngine.scheduleClock`; when `TimeLimit` fires, the resumed run nests under `WorkflowEngine.deferredDone`
   - Replay starts from the top: `ActivatePoll` appears again at `0 ms`, read from the journal with no SQL under it
   - Each `Activity.retry` attempt emits its own `DeliverResults` span and `ResultsSink.deliver` child, both carrying `458ea40d…`

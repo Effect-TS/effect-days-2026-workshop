@@ -21,11 +21,11 @@ const LINE = 21.25
 const TOP = 15
 const at = (line: number) => TOP + line * LINE
 
-const bodyLines = computed(() => (s.value >= 1 ? 15 : 14))
+const bodyLines = computed(() => (s.value >= 1 ? 14 : 13))
 const body = computed(() => ({ top: at(0), height: bodyLines.value * LINE }))
 const layers = computed(() => ({
   top: at(bodyLines.value + 1),
-  height: (s.value >= 1 ? 8 : 7) * LINE
+  height: (s.value >= 1 ? 9 : 8) * LINE
 }))
 </script>
 
