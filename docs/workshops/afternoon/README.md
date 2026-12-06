@@ -15,9 +15,11 @@ Session plan for presenters and contributors working on "Agent-Ready Effect", th
 - [branches.md](./branches.md): Demo and exercise branches, their bases, and expected check results.
 - [lectures/3-telemetry.md](./lectures/3-telemetry.md): Slide-by-slide outline, visuals, and design decisions for Lecture 3.
 - [lectures/4-durable-workflows.md](./lectures/4-durable-workflows.md): Slide-by-slide outline and visual options for Lecture 4 (draft).
+- [lectures/5-durable-runtime.md](./lectures/5-durable-runtime.md): Slide-by-slide outline, visual options, and the engine decision for Lecture 5 (outline).
 - [exercises/1-timed-poll.md](./exercises/1-timed-poll.md): Participant handout for Exercise 1.
 - [exercises/2-telemetry.md](./exercises/2-telemetry.md): Participant handout for Exercise 2.
 - [exercises/3-workflow.md](./exercises/3-workflow.md): Participant handout for Exercise 3.
+- [exercises/4-cluster.md](./exercises/4-cluster.md): Participant handout for Exercise 4.
 
 ## Learning objectives
 
@@ -102,10 +104,12 @@ Close with the layered model: types and LSP, then lint, then fast tests, then re
 
 - Why Workflows need a durable runtime layer in production.
 - How coding to interfaces lets us swap the in-memory `WorkflowEngine` for Effect Cluster (backed by persisted storage / Cloudflare) without changing workflow business logic.
+- Slide-by-slide outline, visual options and the handoff into Exercise 4: [lectures/5-durable-runtime.md](./lectures/5-durable-runtime.md).
 
 ### 17:00 to 17:20 (20m) Exercise 4: Back the Workflow with Effect Cluster
 
 - Wire the Cluster runtime layer into the workshop app with the agent, execute the workflow end-to-end against real persisted storage, and verify execution through local activity traces.
+- Participant handout: [exercises/4-cluster.md](./exercises/4-cluster.md). Branches: `exercise/4-cluster` and `exercise/4-cluster-solution` (see [branches.md](./branches.md)).
 
 ### 17:20 to 17:30 (10m) Closing and Q&A
 
@@ -125,5 +129,5 @@ Close with the layered model: types and LSP, then lint, then fast tests, then re
 - [x] Track the demo and exercise branches in [branches.md](./branches.md)
 - [x] Exercise 1 starter branch (`exercise/1-timed-poll`) and reference solution (`exercise/1-timed-poll-solution`)
 - [x] Local telemetry export format and agent query workflow: the Grafana stack only, which needs a container runtime (`docker` on `PATH` or `DOCKER_BIN`). Without one, attendees send telemetry to a hosted OTLP backend. See [lectures/3-telemetry.md](./lectures/3-telemetry.md#decisions).
-- [ ] Specific `@effect/cluster` runtime backing for Exercise 4 (e.g. `@effect/platform-cloudflare` / SQL storage)
+- [x] Specific `@effect/cluster` runtime backing for Exercise 4: `ClusterWorkflowEngine` on `SingleRunner`, over the `WorkshopObject` Durable Object's own SQLite. See [lectures/5-durable-runtime.md](./lectures/5-durable-runtime.md#decisions).
 - [ ] Example custom lint rule(s) to highlight alongside Effect LSP tuning in the opening lecture

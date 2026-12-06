@@ -15,6 +15,8 @@ main line
             └── exercise/2-telemetry-solution
                 └── exercise/3-workflow
                     └── exercise/3-workflow-solution
+                        └── exercise/4-cluster
+                            └── exercise/4-cluster-solution
 ```
 
 Each branch is a single commit on top of its parent. Keep it that way: it makes `git diff HEAD~1` show exactly what the branch adds, and a rebase has only one commit to replay.
@@ -174,6 +176,51 @@ Each branch is a single commit on top of its parent. Keep it that way: it makes 
 
 **Depends on it:** the handout's Step 2 snippets and "If you're stuck", and the Step 3 "Done when" counts.
 
+## `exercise/4-cluster`
+
+**For:** Exercise 4, backing the Timed Poll's Workflow with Effect Cluster. See [exercises/4-cluster.md](./exercises/4-cluster.md) and [lectures/5-durable-runtime.md](./lectures/5-durable-runtime.md).
+
+**Base:** `exercise/3-workflow-solution`.
+
+**Contains:**
+
+- `apps/workshop/src/server/ClusterEngine.ts`: `layer: Layer.Layer<WorkflowEngine, never, SqlClient>`, a placeholder that is still `WorkflowEngine.layerMemory`, with a TODO naming `ClusterWorkflowEngine.layer`, `SingleRunner.layer`, `Digest` and `entityMessagePollInterval`.
+- `apps/workshop/src/server/WakeAlarm.ts`: the Durable Object's single alarm, modelled on Effect's Cloudflare cluster runtime. `armBy` only moves it earlier; `onAlarm` logs `WorkshopObject alarm: resuming due workflows`, waits until nothing in `cluster_messages` is due, then re-arms from the unprocessed rows (earliest `deliver_at`, or a 5-second heartbeat while rows without one are pending) or deletes the alarm.
+- `apps/workshop/src/server/WorkshopObject.ts`: `startTimedPoll` arms the alarm for the time limit plus 500 ms, `alarm` runs `onAlarm`, and `WorkshopObjectShape` has an optional `alarm` typed `Cloudflare.DurableObjectShape["alarm"]`. The services are built under `Alchemy.Telemetry.provideProcessTelemetry()`, so the engine's fibers export their spans. The engine is still `WorkflowEngine.layerMemory`.
+- `apps/workshop/src/server/TimedPolls.ts`: `TimedPollsLayer(timers)` accepts a timers layer that needs `SqlClient`.
+- `apps/workshop/test/TestApp.ts`: a `workflowEngine` option, `WorkflowEngine.layerMemory` by default.
+- `apps/workshop/test/TimedPoll.test.ts`: `"a restart mid-wait finishes the run once"`, against `ClusterEngine.layer`, with a bounded poll loop.
+- `apps/workshop/test/TimedPolls.test.ts`: the eviction test renamed to `"evicting keeps a running Timed Poll, which closes on time"`, built with `workflowEngine: ClusterEngine.layer` and expecting `closed`.
+
+**Expected results:** the two tests above fail, and only those, because `ClusterEngine.layer` is still in memory.
+
+| Command                                                | Result                                                                                                                                                            |
+| ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm check`                                           | Passes                                                                                                                                                            |
+| `pnpm test`                                            | `@workshop/app`: 2 failed, 285 passed. The restart test fails with `TimedPoll <id> never completed`, the eviction test with `expected 'active' to equal 'closed'` |
+| `pnpm --filter @workshop/app test PollTimer TimedPoll` | 2 failed, 19 passed                                                                                                                                               |
+
+**Depends on it:** the handout's "Before you start" counts, "What's already there" and Names, and Lecture 5's "The starter adds".
+
+## `exercise/4-cluster-solution`
+
+**For:** a reference for Exercise 4. The handout's "If you're stuck" points to it.
+
+**Base:** `exercise/4-cluster`.
+
+**Contains:** `ClusterEngine.layer` as `ClusterWorkflowEngine.layer` on `SingleRunner.layer({ runnerStorage: "memory", shardingConfig: { entityMessagePollInterval: "1 second" } })` with `Digest.layerWebCrypto` and `Layer.orDie`, and `WorkshopObject.ts` providing `ClusterEngine.layer` in place of `WorkflowEngine.layerMemory`. `TimedPoll.ts` is unchanged.
+
+**Expected results:**
+
+| Command                                                | Result                              |
+| ------------------------------------------------------ | ----------------------------------- |
+| `pnpm check`                                           | Passes                              |
+| `pnpm test`                                            | Passes. `@workshop/app`: 287 passed |
+| `pnpm --filter @workshop/app test PollTimer TimedPoll` | 21 passed                           |
+| `pnpm timed-poll --new-poll --evict` under `pnpm dev`  | `Poll N closed.`                    |
+
+**Depends on it:** the handout's Step 1 and Step 2 "Done when" counts and "If you're stuck".
+
 ## Updating the branches
 
 After the main line changes, rebase each branch onto its parent, parents first:
@@ -186,6 +233,8 @@ git rebase exercise/1-timed-poll-solution exercise/2-telemetry
 git rebase exercise/2-telemetry exercise/2-telemetry-solution
 git rebase exercise/2-telemetry-solution exercise/3-workflow
 git rebase exercise/3-workflow exercise/3-workflow-solution
+git rebase exercise/3-workflow-solution exercise/4-cluster
+git rebase exercise/4-cluster exercise/4-cluster-solution
 ```
 
 Then, for each branch:
