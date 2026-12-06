@@ -10,7 +10,7 @@ You will implement and test `PollTimer`, a multi-step service that runs a Poll o
 4. Snapshot the final results (`WorkshopRoom.getResults`).
 5. Deliver the snapshot to `ResultsSink`, retrying on failure.
 
-You have 20 minutes: 15 minutes to build and 5 minutes to compare answers. Point your coding agent at `AGENTS.md` and this handout, then use the checks below to steer it.
+You have 20 minutes: 10 minutes to build with your coding agent, 5 minutes to compare with the people next to you, and the last 5 minutes to discuss as a room. Point your coding agent at `AGENTS.md` and this handout, then use the checks below to steer it.
 
 ## Before you start
 

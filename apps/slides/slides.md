@@ -1042,7 +1042,7 @@ class: hero
   - Recording sink as the faked edge, WorkshopRoom kept real
 - Step 4 (bonus, design only): webhook sink
   - Same seam question one level down
-- Timing: 15 minutes to build, 5 to compare
+- Timing: 20 minutes: 10 to build with your agent, 5 to compare with your neighbours, 5 to discuss as a room
   - Steer, don't type: point your agent at AGENTS.md and let the checks push back
 
 → Where to start.
@@ -1090,6 +1090,11 @@ git switch exercise/1-timed-poll
     <li>What's already there, what "done" means for each step, and hints</li>
     <li>Point your agent at it, along with <code>AGENTS.md</code></li>
   </ul>
+  <div class="ex-timing">
+    <div><b>10 min</b>build with your agent</div>
+    <div><b>5 min</b>compare with your neighbours</div>
+    <div><b>5 min</b>discuss as a room</div>
+  </div>
 </div>
 </div>
 </div>
@@ -1183,7 +1188,7 @@ clicks: 4
 </style>
 
 <!--
-- 5 minutes, ask rather than tell (2 or 3 people per card)
+- The last 5 minutes, as a room, after 5 in small groups. Ask rather than tell (2 or 3 people per card)
 - Each card has one click that reveals its answer; ask the room first, then click
   - `git diff exercise/1-timed-poll exercise/1-timed-poll-solution` shows the whole solution in one screen
 - Card 01 (The contract): target answer is "in the layer constructor"

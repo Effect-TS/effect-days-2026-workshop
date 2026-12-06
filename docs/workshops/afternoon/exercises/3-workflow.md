@@ -10,7 +10,7 @@ You will rewrite the Timed Poll as an `effect/workflow` Workflow running on `Wor
 
 This exercise gives the Timed Poll a durable shape, not crash survival. `WorkflowEngine.layerMemory` keeps its journal and clocks in the isolate's memory, so `pnpm timed-poll --new-poll --evict` will still lose the run. Exercise 4 swaps the engine for persisted storage without changing your workflow.
 
-You have 20 minutes: about 15 minutes to build and check, and 5 minutes to compare answers. Point your coding agent at `AGENTS.md`, `.repos/effect/packages/effect/src/workflow/`, and this handout, then use `pnpm check`, `pnpm test`, and `gcx` to steer it.
+You have 20 minutes: 10 minutes to build with your coding agent, 5 minutes to compare with the people next to you, and the last 5 minutes to discuss as a room. Point your coding agent at `AGENTS.md`, `.repos/effect/packages/effect/src/workflow/`, and this handout, then use `pnpm check`, `pnpm test`, and `gcx` to steer it.
 
 ## Before you start
 

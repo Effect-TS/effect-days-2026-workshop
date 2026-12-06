@@ -9,6 +9,8 @@ Your metrics check two rules across every Timed Poll:
 - Every Timed Poll that starts either closes or fails: `started = closed + failed`.
 - Every closed Poll is delivered once: `delivered = closed`.
 
+You have 20 minutes: 10 minutes to build with your coding agent, 5 minutes to compare with the people next to you, and the last 5 minutes to discuss as a room.
+
 ## Before you start
 
 You need a telemetry backend your agent can query:

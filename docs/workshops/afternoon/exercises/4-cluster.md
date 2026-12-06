@@ -9,7 +9,7 @@ You will swap the Timed Poll's `WorkflowEngine.layerMemory` for Effect Cluster's
 - The Exercise 2 rule holds under eviction: `started = closed + failed`.
 - The evicted run's trace keeps its trace id, and the resumed run shows up in it.
 
-You have 20 minutes: about 15 minutes to build and check, and 5 minutes to compare answers. Point your coding agent at `AGENTS.md`, `.repos/effect/packages/effect/src/cluster/`, and this handout, then use `pnpm check`, `pnpm test`, and `gcx` to steer it.
+You have 20 minutes: 10 minutes to build with your coding agent, 5 minutes to compare with the people next to you, and the last 5 minutes to discuss as a room. Point your coding agent at `AGENTS.md`, `.repos/effect/packages/effect/src/cluster/`, and this handout, then use `pnpm check`, `pnpm test`, and `gcx` to steer it.
 
 ## Before you start
 

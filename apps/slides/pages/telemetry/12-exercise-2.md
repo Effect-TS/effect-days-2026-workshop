@@ -19,7 +19,7 @@ class: hero
 - Telemetry stack setup
   - Needs the local Grafana stack from the setup slide, started in a container by pnpm dev
   - No container runtime: point apps/workshop/.env at a hosted backend and use its query tools instead of gcx
-- Timing: 15 minutes to work, 5 to compare
+- Timing: 20 minutes: 10 to build with your agent, 5 to compare with your neighbours, 5 to discuss as a room
   - Guide your agent instead of doing it by hand; it reads docs/agents/telemetry.md to learn how to query
 
 → Here's where to start.
@@ -64,6 +64,11 @@ pnpm dev
     <li>What's already there, the names to use, and what "done" means</li>
     <li>Sample <code>gcx</code> queries for each step</li>
   </ul>
+  <div class="ex-timing">
+    <div><b>10 min</b>build with your agent</div>
+    <div><b>5 min</b>compare with your neighbours</div>
+    <div><b>5 min</b>discuss as a room</div>
+  </div>
 </div>
 </div>
 </div>
@@ -180,7 +185,7 @@ clicks: 4
 </style>
 
 <!--
-- 5 minutes: get two or three answers per card
+- The last 5 minutes, as a room, after 5 in small groups: get two or three answers per card
 - [click] Shows own root plus link, proved by PollTimer.run. Ask the room first.
 - The trace: own root with a link back to the ~10 ms request
   - Before: the bar ran 10 seconds past its finished parent

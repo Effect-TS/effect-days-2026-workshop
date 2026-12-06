@@ -19,7 +19,7 @@ class: hero
   - Includes `TimedPoll` declared in `src/server/TimedPoll.ts`, `DevWebhook` dedup on `Idempotency-Key`, `ResultsSink.deliver` accepting `{ idempotencyKey }`, and two `it.todo` tests
 - Set expectations: `pnpm timed-poll --new-poll --evict` still loses the run here
   - `WorkflowEngine.layerMemory` keeps its journal inside the isolate; Exercise 4 swaps in Effect Cluster
-- Timing: 20 minutes total, about 15 to build and 5 to compare
+- Timing: 20 minutes: 10 to build with your agent, 5 to compare with your neighbours, 5 to discuss as a room
   - Steer your coding agent with `AGENTS.md`, the handout, `pnpm check`, and `pnpm test`
 
 → Here's where to start.
@@ -68,6 +68,11 @@ pnpm dev
     <li>What's already there, the activity names, and what "done" means</li>
     <li>The <code>TestClock</code> gotcha, <code>gcx</code> queries, and bonus</li>
   </ul>
+  <div class="ex-timing">
+    <div><b>10 min</b>build with your agent</div>
+    <div><b>5 min</b>compare with your neighbours</div>
+    <div><b>5 min</b>discuss as a room</div>
+  </div>
 </div>
 </div>
 </div>
@@ -101,7 +106,7 @@ pnpm dev
 - Bonus: explain from the trace why `--evict` still drops the run and which layer changes next
 - Stuck: compare against `exercise/3-workflow-solution` after trying
 
-→ Five minutes left: compare what the workflow and the trace showed.
+→ At 10 minutes, compare with your neighbours. At 15, discuss as a room.
 -->
 
 ---
@@ -188,7 +193,7 @@ clicks: 4
 </style>
 
 <!--
-- 5 minutes: ask the room rather than telling, two or three answers per card
+- The last 5 minutes, as a room, after 5 in small groups: ask the room rather than telling, two or three answers per card
 - Card 01 (The split): side effects and external reads go in `Activity.make`; orchestration stays in the body
   - `ActivatePoll`, `ClosePoll`, `SnapshotResults`, and `DeliverResults` touch SQLite or HTTP, so the engine journals their results
   - Body wires them around `DurableClock.sleep` and `Activity.retry`

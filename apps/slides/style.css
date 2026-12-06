@@ -993,6 +993,26 @@
   padding-left: 22px !important;
   list-style: disc;
 }
+/* Exercise timing: 10 minutes to build, 5 in small groups, 5 as a room */
+.ex-timing {
+  display: grid;
+  gap: 6px;
+  margin-top: 18px;
+}
+.ex-timing div {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  font-size: 17px;
+  color: var(--fg-2);
+}
+.ex-timing b {
+  min-width: 60px;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--brand);
+}
 /* Exercise discussion: a 2 x 2 grid of prompts */
 .ex-discuss {
   display: grid;
