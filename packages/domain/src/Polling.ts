@@ -130,3 +130,10 @@ export const ResultsSnapshot = Schema.Struct({
   revision: Schema.Int
 })
 export type ResultsSnapshot = typeof ResultsSnapshot.Type
+
+export const MAX_TIMED_POLL_SECONDS = 60 * 60
+
+/** How long a Timed Poll stays active before it closes. */
+export const TimedPollSeconds = Schema.Int.check(
+  Schema.isBetween({ minimum: 1, maximum: MAX_TIMED_POLL_SECONDS })
+)

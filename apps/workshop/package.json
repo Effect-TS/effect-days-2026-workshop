@@ -21,6 +21,7 @@
     "dev:devtools": "effect-ui-devtools",
     "deploy": "vite build && alchemy deploy",
     "seed": "node scripts/seed.ts",
+    "timed-poll": "node scripts/timed-poll.ts",
     "test": "vitest run"
   },
   "dependencies": {
