@@ -28,6 +28,7 @@ import {
 } from "effect/http"
 import { HttpApiClient } from "effect/http-api"
 import { TestClock } from "effect/testing"
+import { WorkflowEngine } from "effect/workflow"
 import { ApiLayer } from "../src/server/Api.ts"
 import * as FacilitatorIdentity from "../src/server/FacilitatorIdentity.ts"
 import { serverSpanName } from "../src/server/HttpTracing.ts"
@@ -36,6 +37,7 @@ import * as ParticipantIdentity from "../src/server/ParticipantIdentity.ts"
 import * as PollTimer from "../src/server/PollTimer.ts"
 import * as PresenterTokens from "../src/server/PresenterTokens.ts"
 import * as ResultsSink from "../src/server/ResultsSink.ts"
+import * as TimedPoll from "../src/server/TimedPoll.ts"
 import { TimedPollsLayer } from "../src/server/TimedPolls.ts"
 import { WorkshopConfig } from "../src/server/WorkshopConfig.ts"
 import * as WorkshopRoom from "../src/server/WorkshopRoom.ts"
@@ -86,7 +88,11 @@ export const makeAppWith = Effect.fnUntraced(
           LiveUpdatesLayer,
           ParticipantIdentity.ParticipantIdentityLayer,
           PresenterTokens.PresenterTokensLayer,
-          TimedPollsLayer(PollTimer.layer).pipe(
+          TimedPollsLayer(
+            Layer.merge(PollTimer.layer, TimedPoll.layer).pipe(
+              Layer.provide(WorkflowEngine.layerMemory)
+            )
+          ).pipe(
             Layer.provide(appOptions?.resultsSink ?? ResultsSink.layerLogger)
           )
         ]),

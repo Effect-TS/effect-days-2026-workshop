@@ -3,14 +3,17 @@ import { assert, describe, it } from "@effect/vitest"
 import { PollId } from "@workshop/domain"
 import { Effect, Fiber, Layer, Metric, Redacted, Ref } from "effect"
 import { TestClock } from "effect/testing"
+import { WorkflowEngine } from "effect/workflow"
 import * as PollTimer from "../src/server/PollTimer.ts"
 import * as Telemetry from "../src/server/Telemetry.ts"
+import * as TimedPoll from "../src/server/TimedPoll.ts"
 import { WorkshopConfig } from "../src/server/WorkshopConfig.ts"
 import { WorkshopRoom, WorkshopRoomLayer } from "../src/server/WorkshopRoom.ts"
 import {
   DeliveredResults,
   RecordingResultsSink
 } from "./RecordingResultsSink.ts"
+import { suspended } from "./Suspended.ts"
 import { TestWebCrypto } from "./TestWebCrypto.ts"
 
 // The real PollTimer and WorkshopRoom over in-memory SQLite. Only the edges
@@ -18,7 +21,8 @@ import { TestWebCrypto } from "./TestWebCrypto.ts"
 // TestWebCrypto.ts), and config is fixed. Each test gets its own
 // MetricRegistry, so it reads only the metrics its run recorded.
 const TestLayer = (options?: { readonly failFirst: number }) =>
-  PollTimer.layer.pipe(
+  Layer.mergeAll(PollTimer.layer, TimedPoll.layer).pipe(
+    Layer.provideMerge(WorkflowEngine.layerMemory),
     Layer.provideMerge(TestWebCrypto),
     Layer.provideMerge(RecordingResultsSink(options)),
     Layer.provideMerge(WorkshopRoomLayer),
@@ -58,6 +62,7 @@ describe("PollTimer", () => {
         duration: "60 seconds"
       }).pipe(Effect.forkChild)
 
+      yield* suspended({ pollId: poll.id, duration: "60 seconds" })
       yield* TestClock.adjust("59 seconds")
       assert.strictEqual((yield* room.getResults(poll.id)).status, "active")
 
@@ -77,6 +82,7 @@ describe("PollTimer", () => {
         pollId: poll.id,
         duration: "60 seconds"
       }).pipe(Effect.forkChild)
+      yield* suspended({ pollId: poll.id, duration: "60 seconds" })
       yield* TestClock.adjust("60 seconds")
       const snapshot = yield* Fiber.join(fiber)
 
@@ -92,6 +98,7 @@ describe("PollTimer", () => {
       yield* timer.run({ pollId: poll.id, duration: "60 seconds" }).pipe(
         Effect.forkChild
       )
+      yield* suspended({ pollId: poll.id, duration: "60 seconds" })
       yield* TestClock.adjust("59 seconds")
 
       assert.strictEqual((yield* Ref.get(delivered)).length, 0)
@@ -119,6 +126,7 @@ describe("PollTimer", () => {
         pollId: poll.id,
         duration: "60 seconds"
       }).pipe(Effect.forkChild)
+      yield* suspended({ pollId: poll.id, duration: "60 seconds" })
       yield* TestClock.adjust("2 minutes")
       yield* Fiber.join(fiber)
 
@@ -134,6 +142,7 @@ describe("PollTimer", () => {
         pollId: poll.id,
         duration: "60 seconds"
       }).pipe(Effect.forkChild)
+      yield* suspended({ pollId: poll.id, duration: "60 seconds" })
       yield* TestClock.adjust("10 minutes")
       const error = yield* Fiber.join(fiber).pipe(Effect.flip)
 
@@ -222,6 +231,7 @@ const runToEnd = Effect.fnUntraced(function*() {
     pollId: poll.id,
     duration: "60 seconds"
   }).pipe(Effect.forkChild)
+  yield* suspended({ pollId: poll.id, duration: "60 seconds" })
   yield* TestClock.adjust("10 minutes")
   return yield* Fiber.join(fiber)
 })

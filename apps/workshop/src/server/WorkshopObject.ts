@@ -27,12 +27,14 @@ import {
 import * as Alchemy from "alchemy"
 import { Context, Effect, Layer, Scope, type Stream } from "effect"
 import { FetchHttpClient } from "effect/http"
+import { WorkflowEngine } from "effect/workflow"
 import { AuthRejected } from "./Auth.ts"
 import * as HttpTracing from "./HttpTracing.ts"
 import * as LiveUpdates from "./LiveUpdates.ts"
 import * as PollTimer from "./PollTimer.ts"
 import { PresenterTokens, PresenterTokensLayer } from "./PresenterTokens.ts"
 import * as ResultsSink from "./ResultsSink.ts"
+import * as TimedPoll from "./TimedPoll.ts"
 import * as TimedPolls from "./TimedPolls.ts"
 import * as WorkshopConfig from "./WorkshopConfig.ts"
 import { WorkshopRoom, WorkshopRoomLayer } from "./WorkshopRoom.ts"
@@ -143,7 +145,10 @@ export const WorkshopObjectLive = WorkshopObject.make(
       // as long as the in-memory instance does, so they get a scope of their own.
       const instanceScope = yield* Scope.make()
       const services = yield* Layer.buildWithScope(
-        PollTimer.layer.pipe(
+        Layer.merge(PollTimer.layer, TimedPoll.layer).pipe(
+          // In memory for now: the journal and clocks live in this instance,
+          // so an eviction still loses a running Timed Poll.
+          Layer.provide(WorkflowEngine.layerMemory),
           Layer.provide(
             ResultsSink.layerFromUrl(webhookUrl).pipe(
               Layer.provide(FetchHttpClient.layer)
