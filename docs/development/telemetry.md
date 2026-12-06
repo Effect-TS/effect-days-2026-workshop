@@ -41,6 +41,12 @@ docker rm -f workshop-telemetry && docker volume rm workshop-telemetry-data
 - No container runtime is on `PATH` or the runtime does not answer within 10 seconds.
 - Port `3000` or `4318` is already taken by another process.
 
+If it says telemetry is off because `docker container start workshop-telemetry` failed with `cannot stat` on a `telemetry/grafana` path, the container still mounts the dashboards of a checkout or worktree that has since been deleted. Remove the container and run `pnpm dev` again, which recreates it from your current checkout. The `workshop-telemetry-data` volume stays, so no data is lost:
+
+```sh
+docker rm workshop-telemetry
+```
+
 ## Querying with `gcx`
 
 [gcx](https://github.com/grafana/gcx) queries the local stack from the terminal. `nix develop` includes it; otherwise install it with `brew install gcx` or download a release binary.

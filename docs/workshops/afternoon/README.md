@@ -14,8 +14,10 @@ Session plan for presenters and contributors working on "Agent-Ready Effect", th
 - [timed-poll.md](./timed-poll.md): Specification for the Timed Poll service built across Exercises 1 to 4.
 - [branches.md](./branches.md): Demo and exercise branches, their bases, and expected check results.
 - [lectures/3-telemetry.md](./lectures/3-telemetry.md): Slide-by-slide outline, visuals, and design decisions for Lecture 3.
+- [lectures/4-durable-workflows.md](./lectures/4-durable-workflows.md): Slide-by-slide outline and visual options for Lecture 4 (draft).
 - [exercises/1-timed-poll.md](./exercises/1-timed-poll.md): Participant handout for Exercise 1.
 - [exercises/2-telemetry.md](./exercises/2-telemetry.md): Participant handout for Exercise 2.
+- [exercises/3-workflow.md](./exercises/3-workflow.md): Participant handout for Exercise 3.
 
 ## Learning objectives
 
@@ -89,10 +91,12 @@ Close with the layered model: types and LSP, then lint, then fast tests, then re
 
 - Pick up directly from the Block 1 trace.
 - Model the multi-step service with `Workflow` and `Activity` against the abstract `WorkflowEngine` interface (fast in-process testing first), with automatic activity spans flowing into Block 1's local telemetry.
+- Slide-by-slide outline and visual options: [lectures/4-durable-workflows.md](./lectures/4-durable-workflows.md).
 
 ### 16:30 to 16:50 (20m) Exercise 3: Migrate the service to a durable Workflow
 
 - Have the agent refactor the Block 1 service into a typed `Workflow` with `Activity` steps, kept on rails by static checks, the in-process test suite, and local telemetry.
+- Participant handout: [exercises/3-workflow.md](./exercises/3-workflow.md).
 
 ### 16:50 to 17:00 (10m) Lecture: Wiring the durable runtime layer (`@effect/cluster`)
 

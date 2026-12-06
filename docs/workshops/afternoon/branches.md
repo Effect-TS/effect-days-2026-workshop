@@ -11,6 +11,8 @@ main line
 ├── demo/lsp-bugs
 └── exercise/1-timed-poll
     └── exercise/1-timed-poll-solution
+        └── exercise/2-telemetry
+            └── exercise/2-telemetry-solution
 ```
 
 Each branch is a single commit on top of its parent. Keep it that way: it makes `git diff HEAD~1` show exactly what the branch adds, and a rebase has only one commit to replay.
@@ -78,6 +80,48 @@ Each branch is a single commit on top of its parent. Keep it that way: it makes 
 | `pnpm check`                                 | Passes   |
 | `pnpm --filter @workshop/app test PollTimer` | 6 passed |
 
+## `exercise/2-telemetry`
+
+**For:** Exercise 2, telemetry for the Timed Poll. See [exercises/2-telemetry.md](./exercises/2-telemetry.md) and [lectures/3-telemetry.md](./lectures/3-telemetry.md#exercise-2-how-the-lecture-feeds-it).
+
+**Base:** `exercise/1-timed-poll-solution`.
+
+**Contains:**
+
+- `packages/domain/src/Api.ts`: `startTimedPoll` (`POST /api/facilitator/polls/:pollId/timer`, payload `{ seconds }`, answers `202`) in the Facilitator group, and a `dev` group with `POST /api/dev/webhook` and `POST /api/dev/evict`. `TimedPollSeconds` (1 to 3600) is in `Polling.ts`.
+- `apps/workshop/src/server/TimedPolls.ts`: the `TimedPolls` service. `start` checks the Poll exists (a missing one is a 404), then schedules `PollTimer.run`; `evict` drops every running timer. `TimedPollsLayer` runs timers in-process for tests.
+- `apps/workshop/src/server/WorkshopObject.ts`: builds `PollTimer` over the configured sink and runs it with `state.waitUntil`, like `LiveUpdates`. `evict` calls `state.abort()`, and `WorkshopObjectClient.ts` swallows the `RpcCallError` that follows.
+- `apps/workshop/src/server/ResultsSink.ts`: `layerWebHook` (`HttpClient`, 1-second timeout per attempt, every failure becomes `ResultsDeliveryFailed`, a comment on trace propagation), `webhookUrl` (`RESULTS_WEBHOOK_URL`, defaulting to the dev receiver under `alchemy dev`) and `layerFromUrl` (`layerLogger` when no URL is set, as in production).
+- `apps/workshop/src/server/DevWebhook.ts`: the dev receiver. It logs `Webhook stored Poll N …`, counts `workshop.webhook.received`, and answers after 1.5 seconds when cold (no delivery in the last 5 seconds).
+- `apps/workshop/src/server/Telemetry.ts`: the `webhookReceived` counter and `Telemetry.value`, which reads a metric with the `isolate` label that `count` and `record` add.
+- `apps/workshop/scripts/timed-poll.ts` and `pnpm timed-poll`: starts a Timed Poll (`--seconds`, default 10) on a Poll of its own, with `--evict` halfway through, then waits and prints the Poll's status.
+- Tests: `test/TimedPolls.test.ts` and `test/ResultsSink.test.ts`, `TestApp` options `dev` and `resultsSink`, and in `test/PollTimer.test.ts` a fresh `MetricRegistry` per test and five `it.todo` tests for the step 1 metrics.
+
+**Expected results:** nothing fails; step 1 is adding instrumentation.
+
+| Command                                      | Result              |
+| -------------------------------------------- | ------------------- |
+| `pnpm check`                                 | Passes              |
+| `pnpm test`                                  | Passes, with 5 todo |
+| `pnpm --filter @workshop/app test PollTimer` | 6 passed, 5 todo    |
+
+**Depends on it:** the handout's "What's already there" and Names, the lecture doc's "The starter adds", and the notes of the "Instructions" slide in `apps/slides/pages/telemetry/12-exercise-2.md`.
+
+## `exercise/2-telemetry-solution`
+
+**For:** a reference for step 1 of Exercise 2. The handout's "If you're stuck" and the "Instructions" slide's notes point to it.
+
+**Base:** `exercise/2-telemetry`.
+
+**Contains:** `PollTimer.run` as a root span (`root: true`, linked to the caller's span, `workshop.poll.id` on the span), the counters `workshop.timed_polls.started`, `.closed` and `.failed`, one `workshop.timed_polls.deliveries` count per run (`outcome`: `ok`, `retried` or `failed`), `workshop.timed_polls.delivery.duration` per attempt, and the five tests the starter leaves as `it.todo`.
+
+**Expected results:**
+
+| Command                                      | Result    |
+| -------------------------------------------- | --------- |
+| `pnpm check`                                 | Passes    |
+| `pnpm --filter @workshop/app test PollTimer` | 11 passed |
+
 ## Updating the branches
 
 After the main line changes, rebase each branch onto its parent, parents first:
@@ -86,6 +130,8 @@ After the main line changes, rebase each branch onto its parent, parents first:
 git rebase <main line> demo/lsp-bugs
 git rebase <main line> exercise/1-timed-poll
 git rebase exercise/1-timed-poll exercise/1-timed-poll-solution
+git rebase exercise/1-timed-poll-solution exercise/2-telemetry
+git rebase exercise/2-telemetry exercise/2-telemetry-solution
 ```
 
 Then, for each branch:

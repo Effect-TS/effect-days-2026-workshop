@@ -71,13 +71,14 @@ pnpm dev
 <!--
 - Start on exercise/2-telemetry with pnpm dev
   - Brings up the app and local Grafana stack (readiness check in docs/agents/telemetry.md)
-  - pnpm timed-poll starts a Timed Poll on a seeded Poll via POST /api/facilitator/polls/:pollId/timer with a 10-second limit so telemetry arrives quickly
+  - pnpm timed-poll starts a Timed Poll via POST /api/facilitator/polls/:pollId/timer on a Poll of its own, 10 seconds by default so telemetry arrives quickly
+  - It waits for the Poll to close and prints its status; no pnpm seed needed
 - Two rules the metrics check (from the handout)
   - Every started Timed Poll closes or fails: started equals closed plus failed
   - Every closed Poll is delivered once: delivered equals closed
   - Any mismatch means something is broken
 - Step 1, first part: detach PollTimer.run's span from the starting request
-  - run already runs in the background under state.waitUntil, but its span still attaches to the 20 ms request
+  - run already runs in the background under state.waitUntil, but its span still attaches to the ~10 ms request
   - Give it root: true and a link back to that request, as on the background-work slide
 - Step 1, second part: add metrics and assert them in-process
   - Counters: workshop.timed_polls.started, .closed, .failed, plus workshop.timed_polls.deliveries with an outcome label (ok, retried, failed)
@@ -86,12 +87,13 @@ pnpm dev
   - Assert values in existing tests with Metric.value (runs in-process in under a second, no backend)
 - Step 2: find the duplicate delivery with your agent
   - Run pnpm timed-poll a few times, then ask why the webhook received more deliveries than Polls closed
-  - PromQL: workshop_webhook_received_total exceeds workshop_timed_polls_closed_total
+  - PromQL: workshop_webhook_received_total exceeds workshop_timed_polls_closed_total, two received per closed run
+  - Every delivery shows outcome="retried": the first attempt timed out, the retry got through
   - TraceQL: failed ResultsSink.deliver with the receiver's span under it
   - Logs: same results stored twice, even though the tests still pass
 - Step 3: evict mid-wait with pnpm timed-poll --evict
   - Calls the dev evict route halfway through the wait
-  - Poll stays active on the Dashboard, started goes past closed plus failed, and the trace shows the Worker's request with nothing under its RPC call
+  - Poll stays active on the Dashboard, started goes past closed plus failed, and the Worker's request trace has only its auth span: no TimedPolls.start from the Durable Object
   - Don't fix it yet; we'll handle durability in the next block
 - Stuck? Check exercise/2-telemetry-solution for a step 1 reference after trying
 -->
@@ -129,7 +131,7 @@ class: code
 
 <!--
 - 5 minutes: get two or three answers per card
-- The trace: own root with a link back to the 20 ms request
+- The trace: own root with a link back to the ~10 ms request
   - Before: the bar ran 10 seconds past its finished parent
   - Ask if anyone's agent tried a parent instead
 - The labels: outcome on the deliveries counter, poll id on the span
@@ -138,10 +140,11 @@ class: code
 - The duplicate: metric caught it first, trace explained why
   - received went above closed before anyone looked at a log
   - traceparent crossed the hop and put the receiver's span inside the failed delivery
+  - The receiver was cold: it stored the results, then answered after the 1-second timeout
   - Tests still passed because the test sink fails cleanly without delivering, while a real webhook can accept the request and time out on the response
 - The vanished run: counters caught it, trace couldn't
   - started went past closed plus failed
-  - Trace alone shows a Worker request with nothing under its RPC call, identical to a call still running
+  - Trace alone shows a Worker request with nothing from the Durable Object under it, identical to a call still running
 - The teaser: both failures come from keeping progress in memory
   - Sleep lives in a fiber that dies with the Durable Object; retry doesn't know if the last attempt landed
   - Prototypes usually skip this because durability takes a lot of code

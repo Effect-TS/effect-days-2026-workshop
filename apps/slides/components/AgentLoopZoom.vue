@@ -78,24 +78,26 @@ const spans = [
   { name: "PollTimer.run", depth: 0, x: 0, w: 100, kind: "root" },
   { name: "WorkshopRoom.activatePoll", depth: 1, x: 1, w: 6, kind: "room" },
   { name: "WorkshopRoom.closePoll", depth: 1, x: 32, w: 5, kind: "room" },
+  // The first attempt times out at 1 s; the cold receiver answers at 1.5 s.
   {
     name: "ResultsSink.deliver",
     depth: 1,
     x: 39,
-    w: 27,
+    w: 26,
     kind: "error",
     ring: true
   },
   {
     name: "POST /api/dev/webhook",
     depth: 2,
-    x: 41,
-    w: 24,
+    x: 40,
+    w: 39,
     kind: "hook",
     ring: true
   },
-  { name: "ResultsSink.deliver", depth: 1, x: 70, w: 29, kind: "error" },
-  { name: "POST /api/dev/webhook", depth: 2, x: 72, w: 26, kind: "hook" }
+  // The retry, 2 s later, finds it warm.
+  { name: "ResultsSink.deliver", depth: 1, x: 91, w: 7, kind: "sink" },
+  { name: "POST /api/dev/webhook", depth: 2, x: 92, w: 5, kind: "hook" }
 ] as const
 </script>
 
@@ -193,7 +195,7 @@ const spans = [
           <div
             v-for='(row, j) in [
               { t: "14:28:51", span: "9a4c1e7b2d3f5a60" },
-              { t: "14:28:52", span: "e2b7d90c4a1f3865" }
+              { t: "14:28:53", span: "e2b7d90c4a1f3865" }
             ]'
             :key="j"
             class="alz-log"
@@ -202,11 +204,11 @@ const spans = [
             <div class="alz-log-top">
               <span class="alz-time">{{ row.t }}</span>
               <span class="alz-level">INFO</span>
-              <span class="alz-msg">Webhook delivery stored</span>
+              <span class="alz-msg">Webhook stored Poll 7</span>
             </div>
             <div class="alz-chips">
-              <span class="dup">poll_id=7</span>
-              <span class="dup">results=yes:12,no:5</span>
+              <span class="dup">"Tabs or spaces?"</span>
+              <span class="dup">Tabs: 12, Spaces: 5</span>
               <span>span_id={{ row.span.slice(0, 8) }}…</span>
             </div>
           </div>
@@ -412,6 +414,9 @@ const spans = [
 }
 .hook {
   background: var(--c-hook);
+}
+.sink {
+  background: #f472b6;
 }
 .alz-bar.ring {
   box-shadow: 0 0 0 3px var(--bg), 0 0 0 6px var(--c-ring);

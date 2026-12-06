@@ -1,6 +1,6 @@
 # Lecture 3: Closing the runtime gap
 
-The telemetry lecture of the [afternoon session](../README.md) (15:05 to 15:20, 15m), and the setup for Exercise 2. Status: slides 0 to 11 are drafted in the deck (see [As built](#as-built)); Exercise 2 is not built yet.
+The telemetry lecture of the [afternoon session](../README.md) (15:05 to 15:20, 15m), and the setup for Exercise 2. Status: slides 0 to 11 are drafted in the deck (see [As built](#as-built)); Exercise 2 is built on `exercise/2-telemetry` and `exercise/2-telemetry-solution` (see [branches.md](../branches.md)).
 
 **Thesis:** a trace explains _why_ one run went wrong; a metric shows _that_ something is wrong, including work that never finished. Effect gives you a good span hierarchy almost for free, as long as you name spans at the right boundaries, give background work its own root and carry the trace across every network hop.
 
@@ -125,13 +125,13 @@ The example is a browser opening live results (`GET /api/live/polls/7`), not a v
 
 - A span is queued for export when it _ends_. Effect's `OtlpTracer` pushes a span to its exporter in `end()`, and the export interval only batches spans that have already ended. In this app, Alchemy builds the exporters per event and flushes them when the event's scope closes (its interval is set to an hour). Open spans are never sent.
 - The timer runs under `state.waitUntil` (slide 4), which holds the starting call's exporters open until the timer ends. So when the Durable Object is evicted mid-sleep, that call never flushes: every span and log the Durable Object produced for it is lost, including `activatePoll`, which ended long before the eviction. Measured under `pnpm dev` with `state.abort()`.
-- The Worker is a separate event, so its span for the HTTP request does arrive. The backend shows a request whose RPC call has nothing under it, which looks the same as a call that's still running. Nothing marks the run as dead; you'd have to already know to look for it.
+- The Worker is a separate event, so its span for the HTTP request does arrive. The backend shows the request with only its auth span under it, nothing from the Durable Object, which looks the same as a call that's still running. Nothing marks the run as dead; you'd have to already know to look for it.
 - A `started` counter is incremented before the sleep and survives the run. `started > closed` is a positive signal that a run disappeared. Measured in the spike: after aborted runs, the metrics store showed `spike_started_total` 6 against `spike_finished_total` 2.
 - Speaker note, if someone asks: some tools do show in-progress spans (Pydantic Logfire, for example, sends a placeholder "pending span" when a span starts). That isn't part of OTLP and isn't what this stack does.
 
 **Visual options:**
 
-1. **The ghost run.** The slide 1 waterfall again. Mid-gap, a "Durable Object evicted" flash, and every Durable Object span fades out, `activatePoll` included. Only the Worker's request bar is left, with nothing under its RPC call. Beside it, two counter tiles: `started 12`, `closed 11`. The tiles are the only clear witness.
+1. **The ghost run.** The slide 1 waterfall again. Mid-gap, a "Durable Object evicted" flash, and every Durable Object span fades out, `activatePoll` included. Only the Worker's request bar is left, with nothing from the Durable Object under it. Beside it, two counter tiles: `started 12`, `closed 11`. The tiles are the only clear witness.
 2. **Photo and tally.** A trace as a polaroid of one run and a metric as a tally sheet. The eviction burns the polaroid before it develops; the tally mark was made before the run began and is still there.
 3. **Exported vs lost (3D).** Spans drawn as blocks travelling on a conveyor towards an "exporter" box; ended spans ride in, the evicted run's blocks drop off the belt into the dark. A counter on the side of the belt clicks up for every run that started.
 
@@ -202,7 +202,7 @@ Same format as Exercise 1: a kickoff title slide, an instructions slide with com
 
 ## Exercise 2: how the lecture feeds it
 
-Starter branch `exercise/2-telemetry` on top of `exercise/1-timed-poll-solution`, and a reference solution for step 1 on `exercise/2-telemetry-solution` (the instructions slide points to it). Nothing is built yet. Slides are named by title below, since their numbers move.
+Starter branch `exercise/2-telemetry` on top of `exercise/1-timed-poll-solution`, and a reference solution for step 1 on `exercise/2-telemetry-solution` (the instructions slide points to it). Both are built; [branches.md](../branches.md) lists what each contains and passes. Slides are named by title below, since their numbers move.
 
 Prerequisite: telemetry somewhere the agent can query it. That's the local Grafana stack, which `pnpm dev` starts when a container runtime is available (`docker` on `PATH`, or `DOCKER_BIN`), or a hosted OTLP backend set with `OTEL_EXPORTER_OTLP_ENDPOINT` and `OTEL_EXPORTER_OTLP_HEADERS`. The setup slide asks for this at the start of the day, so nobody discovers it here. The instructions slide gives the `gcx` queries for the local stack; attendees on a hosted backend run the same queries in its own tools.
 
@@ -232,12 +232,12 @@ Settled here, so the slides and the code agree. Server span names come from the 
 
 ### The starter adds
 
-- The Facilitator endpoint above. The Durable Object runs `PollTimer.run` with `state.waitUntil`, the same way `LiveUpdates` schedules its flushes. The run is **not** a root yet: it hangs off the 20 ms request that started it. Fixing that is step 1.
+- The Facilitator endpoint above. The Durable Object runs `PollTimer.run` with `state.waitUntil`, the same way `LiveUpdates` schedules its flushes. The run is **not** a root yet: it hangs off the ~10 ms request that started it (measured at 9 to 24 ms under `pnpm dev`). Fixing that is step 1.
 - `ResultsSink.layerWebHook`, built on `HttpClient` with a request timeout, posting to `RESULTS_WEBHOOK_URL`. This is the design from Exercise 1's bonus, built. A comment says it keeps trace propagation on because the dev receiver is ours, and that a sink for a service we don't own (Slack) would turn it off with `Tracer.DisablePropagation` ("Parent or link?").
 - Two dev-only routes, declared in the `Api` and served only under `alchemy dev` (the same `ALCHEMY_DEV` gate as the stand-in Facilitator):
-  - `POST /api/dev/webhook`, the flaky receiver. It stores the delivery, logs it, counts it in `workshop.webhook.received`, then answers slower than the sink's timeout. `RESULTS_WEBHOOK_URL` points here in dev.
+  - `POST /api/dev/webhook`, the flaky receiver. It stores the delivery as a log line (`Webhook stored Poll N …`), counts it in `workshop.webhook.received`, and is slow on a cold start: 1.5 s when no delivery arrived in the last 5 s, against the sink's 1 s timeout. Exercise 1's retry (exponential from 1 s, 3 times) comes back 2 s later to a warm receiver, so each run stores its results twice and closes with outcome `retried`. `RESULTS_WEBHOOK_URL` points here in dev.
   - `POST /api/dev/evict`, which calls `state.abort()` on the Durable Object. The abort makes the RPC call itself fail, so the route catches that and answers `202`.
-- `pnpm timed-poll`, a script in the style of `pnpm seed`: it starts a Timed Poll on a seeded Poll through the Facilitator endpoint (default 10 seconds, so the telemetry arrives quickly), and with `--evict` calls `/api/dev/evict` halfway through the wait. Nobody has to hand-write a curl with Facilitator auth.
+- `pnpm timed-poll`, a script in the style of `pnpm seed`: it starts a Timed Poll through the Facilitator endpoint (`--seconds`, default 10, so the telemetry arrives quickly) on a Poll of its own, in a Presentation it creates the first time. With `--evict` it calls `/api/dev/evict` halfway through the wait. Then it waits for the Poll to close and prints its status. Nobody has to hand-write a curl with Facilitator auth.
 
 ### Participants, in order
 
@@ -245,7 +245,7 @@ Settled here, so the slides and the code agree. Server span names come from the 
    - Make the run its own trace: `root: true` and a link back to the request. Small, and it's the lecture's main tracing technique applied once.
    - Add the counters, the outcome counter and the duration histogram above to `PollTimer`, and assert them in the in-process tests with `Metric.value`: metrics can be tested without a backend.
 2. **Diagnose, in the agent loop** ("Carrying a trace across the network", "The agent's loop", "The same loop, in gcx"). Run `pnpm timed-poll` a few times under `pnpm dev` and have the agent query the telemetry (with `gcx` on the local stack) to find `workshop_webhook_received_total > workshop_timed_polls_closed_total`, then the trace that explains it. Because the `traceparent` header crosses the hop, the receiver's spans sit inside each delivery attempt: a timed-out `deliver` with a stored delivery under it, then the retry with a second one. The tests still pass.
-3. **The cliffhanger** ("What a trace can't show you"). `pnpm timed-poll --evict`. `started > closed + failed`; the Poll stays active on the Dashboard forever; and the trace has the Worker's request with nothing under its RPC call. Durability is the fix, which hands over to `@effect/workflow` after the break. If time is short, the facilitator runs this one live instead of the participants: it's one command, and its job is to end on the cliffhanger.
+3. **The cliffhanger** ("What a trace can't show you"). `pnpm timed-poll --evict`. `started > closed + failed`; the Poll stays active on the Dashboard forever; and the trace has the Worker's request with only `Auth.facilitator` under it. Durability is the fix, which hands over to `@effect/workflow` after the break. If time is short, the facilitator runs this one live instead of the participants: it's one command, and its job is to end on the cliffhanger.
 
 Each piece of this was checked in a throwaway spike on `exercise/1-timed-poll-solution` under `pnpm dev`; see [Decisions](#decisions).
 
@@ -286,8 +286,9 @@ Settled on 2026-12-04 with a throwaway spike: the Exercise 1 solution under `pnp
 ### Flaky receiver: a dev-only route on the same Worker
 
 - A route on the Worker is a real HTTP hop, with no extra process to start and no exporter of its own to configure.
-- Checked: the delivery's `HttpClient` call sent `traceparent` without any extra code, and the receiver's server span and handler span landed in the timer's trace under each attempt (`Spike.run → Spike.deliver → POST → POST → Hook.receive`). With the receiver answering after 1.5 seconds against a 1-second timeout and one retry, it stored the results twice while the sender saw two timeouts.
+- Checked: the delivery's `HttpClient` call sent `traceparent` without any extra code, and the receiver's server span and handler span landed in the timer's trace under each attempt. As built: `PollTimer.run → ResultsSink.deliver → POST → POST /api/dev/webhook → DevWebhook.receive`. With the receiver answering after 1.5 seconds against a 1-second timeout and one retry, it stored the results twice while the sender saw two timeouts.
 - The production sink (Slack and the like) would turn propagation off with `Tracer.DisablePropagation` (slide 6); the dev receiver is ours, so it keeps it.
+- Production: with `RESULTS_WEBHOOK_URL` unset, the Timed Poll logs its results with `layerLogger`. In dev it defaults to `http://localhost:1337/api/dev/webhook`, which is wrong if `alchemy dev` falls back to another port; set it in `apps/workshop/.env` then.
 
 ### Telemetry backend: the Grafana stack only
 
@@ -300,8 +301,8 @@ Settled on 2026-12-04 with a throwaway spike: the Exercise 1 solution under `pnp
 ### Still open
 
 - [x] **Pick one option per slide.** Picked on 2026-12-04 and built in `apps/slides/pages/telemetry/` (see "As built" below).
-- [ ] **Reading metrics in tests.** `Telemetry.record` and `Telemetry.count` add a private `isolate` attribute, and `Metric.value` reads only the series with exactly the attributes it's given, so a test calling `Metric.value(counter)` reads an empty series. The starter needs a way to read them: a helper in `Telemetry.ts` that reads with the same attributes, or tests that use `Metric.snapshot`. Settle it when building `exercise/2-telemetry`.
-- [ ] **Staleness in the handout's PromQL.** Plain instant sums drop an isolate's series after Prometheus's 5-minute staleness window; the Grafana dashboard wraps them in `last_over_time(...[30m])`. Check the handout's queries against a live stack once the starter runs.
+- [x] **Reading metrics in tests.** `Telemetry.record` and `Telemetry.count` add a private `isolate` attribute, and `Metric.value` reads only the series with exactly the attributes it's given, so a test calling `Metric.value(counter)` reads an empty series. Settled: `Telemetry.value(metric, labels)` reads with the same attributes, and `PollTimer.test.ts` gives each test a fresh `MetricRegistry`.
+- [x] **Staleness in the handout's PromQL.** Plain instant sums drop an isolate's series after Prometheus's 5-minute staleness window; the Grafana dashboard wraps them in `last_over_time(...[30m])`. Confirmed on a live stack: after a Worker reload, the plain sum showed 6 webhooks received against 8 stored. The handout's sums now use `last_over_time(...[30m])`.
 - [x] **Metric names.** Settled in [Names](#names); slide 41 uses them.
 
 ### As built

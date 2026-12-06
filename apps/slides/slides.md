@@ -1279,3 +1279,59 @@ src: ./pages/telemetry/11-agent-loop.md
 ---
 src: ./pages/telemetry/12-exercise-2.md
 ---
+
+---
+src: ./pages/durable/00-hero.md
+---
+
+---
+src: ./pages/durable/01-two-failures.md
+---
+
+---
+src: ./pages/durable/02-progress-in-memory.md
+---
+
+---
+src: ./pages/durable/03-cost-by-hand.md
+---
+
+---
+src: ./pages/durable/05-workflow-contract.md
+---
+
+---
+src: ./pages/durable/04-write-it-down.md
+---
+
+---
+src: ./pages/durable/06-activities.md
+---
+
+---
+src: ./pages/durable/07-durable-sleep.md
+---
+
+---
+src: ./pages/durable/08-idempotency-keys.md
+---
+
+---
+src: ./pages/durable/09-pluggable-engine.md
+---
+
+---
+src: ./pages/durable/10-tests-in-process.md
+---
+
+---
+src: ./pages/durable/10b-tests-run-fast.md
+---
+
+---
+src: ./pages/durable/11-workflow-telemetry.md
+---
+
+---
+src: ./pages/durable/12-exercise-3.md
+---
