@@ -11,12 +11,15 @@ import {
   DeliveredResults,
   RecordingResultsSink
 } from "./RecordingResultsSink.ts"
+import { TestWebCrypto } from "./TestWebCrypto.ts"
 
 // The real PollTimer and WorkshopRoom over in-memory SQLite. Only the edges
-// are swapped: the sink records deliveries, and config is fixed. Each test
-// gets its own MetricRegistry, so it reads only the metrics its run recorded.
+// are swapped: the sink records deliveries, SHA-256 answers at once (see
+// TestWebCrypto.ts), and config is fixed. Each test gets its own
+// MetricRegistry, so it reads only the metrics its run recorded.
 const TestLayer = (options?: { readonly failFirst: number }) =>
   PollTimer.layer.pipe(
+    Layer.provideMerge(TestWebCrypto),
     Layer.provideMerge(RecordingResultsSink(options)),
     Layer.provideMerge(WorkshopRoomLayer),
     Layer.provide(SqliteClient.layer({ filename: ":memory:" })),

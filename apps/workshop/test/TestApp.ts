@@ -86,8 +86,7 @@ export const makeAppWith = Effect.fnUntraced(
           LiveUpdatesLayer,
           ParticipantIdentity.ParticipantIdentityLayer,
           PresenterTokens.PresenterTokensLayer,
-          TimedPollsLayer.pipe(
-            Layer.provide(PollTimer.layer),
+          TimedPollsLayer(PollTimer.layer).pipe(
             Layer.provide(appOptions?.resultsSink ?? ResultsSink.layerLogger)
           )
         ]),

@@ -20,10 +20,21 @@ export class ResultsDeliveryFailed extends Schema.TaggedError<
   cause: Schema.Defect()
 }) {}
 
+/** Options for one delivery. */
+export interface DeliverOptions {
+  /**
+   * The same for every attempt at one delivery, so a receiver can drop a
+   * retry of a delivery it already stored. `layerWebHook` sends it as the
+   * `Idempotency-Key` header.
+   */
+  readonly idempotencyKey: string
+}
+
 /** Where a Timed Poll sends its final results once the Poll closes. */
 export interface ResultsSinkShape {
   readonly deliver: (
-    snapshot: ResultsSnapshot
+    snapshot: ResultsSnapshot,
+    options?: DeliverOptions
   ) => Effect.Effect<void, ResultsDeliveryFailed>
 }
 
@@ -57,6 +68,9 @@ export const layerLogger = Layer.succeed(
 /** How long one delivery attempt may take. PollTimer retries after that. */
 export const DELIVERY_TIMEOUT = Duration.seconds(1)
 
+/** The header `layerWebHook` sends the delivery's idempotency key in. */
+export const IDEMPOTENCY_KEY_HEADER = "Idempotency-Key"
+
 /** The dev receiver, `POST /api/dev/webhook` on the app itself. */
 export const DEV_WEBHOOK_URL = "http://localhost:1337/api/dev/webhook"
 
@@ -78,8 +92,10 @@ export const webhookUrl: Config.Config<Option.Option<string>> = Alchemy
   )
 
 /**
- * A ResultsSink that POSTs the snapshot as JSON to `url`. A failed status, a
- * transport error or a timed-out attempt becomes ResultsDeliveryFailed.
+ * A ResultsSink that POSTs the snapshot as JSON to `url`, with the delivery's
+ * idempotency key, when it has one, in the `Idempotency-Key` header. A failed
+ * status, a transport error or a timed-out attempt becomes
+ * ResultsDeliveryFailed.
  *
  * Trace propagation stays on: the dev receiver is part of this app, so its
  * spans belong in the delivery's trace, and `traceparent` puts them there. A
@@ -99,8 +115,13 @@ export const layerWebHook = (url: string) =>
       const encode = HttpClientRequest.schemaBodyJson(ResultsSnapshot)
 
       return ResultsSink.of({
-        deliver: Effect.fn("ResultsSink.deliver")(function*(snapshot) {
-          yield* encode(HttpClientRequest.post(url), snapshot).pipe(
+        deliver: Effect.fn("ResultsSink.deliver")(function*(snapshot, options) {
+          const request = HttpClientRequest.post(url, {
+            headers: options === undefined
+              ? {}
+              : { [IDEMPOTENCY_KEY_HEADER]: options.idempotencyKey }
+          })
+          yield* encode(request, snapshot).pipe(
             Effect.flatMap(client.execute),
             Effect.mapError((cause) =>
               new ResultsDeliveryFailed({ pollId: snapshot.pollId, cause })

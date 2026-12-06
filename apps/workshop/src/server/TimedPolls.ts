@@ -1,6 +1,15 @@
 import type { PollId, PollNotFound } from "@workshop/domain"
-import { Context, Duration, Effect, FiberSet, Layer } from "effect"
+import {
+  Context,
+  Duration,
+  Effect,
+  FiberSet,
+  Layer,
+  Scope,
+  ScopedRef
+} from "effect"
 import { PollTimer } from "./PollTimer.ts"
+import type { ResultsSink } from "./ResultsSink.ts"
 import * as Telemetry from "./Telemetry.ts"
 import { WorkshopRoom } from "./WorkshopRoom.ts"
 
@@ -53,19 +62,40 @@ export const make = (
     evict
   })
 
-/** Runs timers in this process, for tests: the Durable Object has its own. */
-export const TimedPollsLayer = Layer.effect(
-  TimedPolls,
-  Effect.gen(function*() {
-    const room = yield* WorkshopRoom
-    const timer = yield* PollTimer
-    const running = yield* FiberSet.make()
+/**
+ * Runs timers in this process, for tests: the Durable Object has its own.
+ * `timers` builds the PollTimer and everything it runs on. Evicting drops the
+ * running timers and everything `timers` built, as an evicted Durable Object
+ * loses its memory, then builds them afresh for the next start.
+ */
+export const TimedPollsLayer = <E>(
+  timers: Layer.Layer<PollTimer, E, WorkshopRoom | ResultsSink>
+) =>
+  Layer.effect(
+    TimedPolls,
+    Effect.gen(function*() {
+      const room = yield* WorkshopRoom
+      // Leave out this layer's Scope, so each build lives in the ScopedRef's.
+      const context = Context.omit(Scope.Scope)(
+        yield* Effect.context<WorkshopRoom | ResultsSink>()
+      )
+      const build = Layer.build(timers).pipe(Effect.provideContext(context))
+      const instance = yield* ScopedRef.fromAcquire(build)
+      const running = yield* FiberSet.make()
 
-    return make({
-      room,
-      timer,
-      schedule: (effect) => Effect.asVoid(FiberSet.run(running, effect)),
-      evict: FiberSet.clear(running)
+      return make({
+        room,
+        timer: PollTimer.of({
+          run: Effect.fnUntraced(function*(input) {
+            const services = yield* ScopedRef.get(instance)
+            return yield* Context.get(services, PollTimer).run(input)
+          })
+        }),
+        schedule: (effect) => Effect.asVoid(FiberSet.run(running, effect)),
+        evict: FiberSet.clear(running).pipe(
+          Effect.andThen(ScopedRef.set(instance, build)),
+          Effect.orDie
+        )
+      })
     })
-  })
-)
+  )

@@ -361,6 +361,8 @@ export class LiveApi extends HttpApiGroup.make("live")
 export class DevApi extends HttpApiGroup.make("dev")
   .add(
     HttpApiEndpoint.post("receiveWebhook", "/webhook", {
+      // Header names arrive lowercased: this is `Idempotency-Key`.
+      headers: { "idempotency-key": Schema.optional(Schema.String) },
       payload: ResultsSnapshot,
       error: HttpApiError.NotFound
     })

@@ -175,7 +175,8 @@ const DevApiLayer = HttpApiBuilder.group(
     const webhook = yield* DevWebhook.make
 
     return handlers.handleAll({
-      receiveWebhook: ({ payload }) => webhook.receive(payload),
+      receiveWebhook: ({ headers, payload }) =>
+        webhook.receive(payload, headers["idempotency-key"]),
       evict: () => timedPolls.evict
     })
   })

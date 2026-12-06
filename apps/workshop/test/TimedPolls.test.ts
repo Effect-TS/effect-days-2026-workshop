@@ -26,10 +26,13 @@ describe("Timed Polls", () => {
         params: { pollId: poll.id },
         payload: { seconds: 60 }
       })
+      // The run starts on the real event loop: let it reach its time limit.
+      yield* TestApp.delivered
       yield* TestClock.adjust("59 seconds")
       assert.strictEqual(yield* statusOf(client, poll.id), "active")
 
       yield* TestClock.adjust("1 second")
+      yield* TestApp.delivered
       assert.strictEqual(yield* statusOf(client, poll.id), "closed")
     }))
 
@@ -85,6 +88,8 @@ describe("Dev routes", () => {
         params: { pollId: poll.id },
         payload: { seconds: 60 }
       })
+      // The run starts on the real event loop: let it reach its time limit.
+      yield* TestApp.delivered
       yield* TestClock.adjust("30 seconds")
       yield* client.dev.evict()
       yield* TestClock.adjust("60 seconds")
@@ -105,7 +110,10 @@ describe("Dev routes", () => {
       const results = yield* client.results.getResults({
         params: { pollId: poll.id }
       })
-      const receive = client.dev.receiveWebhook({ payload: results })
+      const receive = client.dev.receiveWebhook({
+        headers: {},
+        payload: results
+      })
       // `Telemetry.value` reads the series `Telemetry.count` writes. The
       // registry is shared across tests, so compare before and after.
       const before = yield* Telemetry.value(Telemetry.webhookReceived)
@@ -121,5 +129,35 @@ describe("Dev routes", () => {
 
       const after = yield* Telemetry.value(Telemetry.webhookReceived)
       assert.strictEqual(after.count - before.count, 2)
+    }))
+
+  it.effect("the webhook receiver stores a repeated Idempotency-Key once", () =>
+    Effect.gen(function*() {
+      const { makeFacilitatorClient } = yield* TestApp.makeAppWith({
+        dev: true
+      })
+      const client = yield* makeFacilitatorClient()
+      const poll = yield* TestApp.addPoll(client.facilitator, "Tabs?", [
+        "Tabs",
+        "Spaces"
+      ])
+      const results = yield* client.results.getResults({
+        params: { pollId: poll.id }
+      })
+      const receive = client.dev.receiveWebhook({
+        headers: { "idempotency-key": `key-${poll.id}` },
+        payload: results
+      })
+      const before = yield* Telemetry.value(Telemetry.webhookReceived)
+
+      // The first delivery is cold; let it answer before the retry.
+      const first = yield* Effect.forkChild(receive)
+      yield* TestApp.delivered
+      yield* TestClock.adjust(DevWebhook.COLD_START)
+      yield* Fiber.join(first)
+      yield* receive
+
+      const after = yield* Telemetry.value(Telemetry.webhookReceived)
+      assert.strictEqual(after.count - before.count, 1)
     }))
 })

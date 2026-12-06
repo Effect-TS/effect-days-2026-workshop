@@ -23,6 +23,7 @@ interface Sent {
   readonly method: string
   readonly url: string
   readonly body: unknown
+  readonly idempotencyKey: string | undefined
 }
 
 // An HttpClient that answers every request itself, after `delay`, with
@@ -40,7 +41,12 @@ const TestHttpClient = (
           : undefined
         yield* Ref.update(sent, (all) => [
           ...all,
-          { method: request.method, url: request.url, body }
+          {
+            method: request.method,
+            url: request.url,
+            body,
+            idempotencyKey: request.headers["idempotency-key"]
+          }
         ])
         if (options.delay !== undefined) {
           yield* Effect.sleep(options.delay)
@@ -65,27 +71,36 @@ const deliverWith = Effect.fnUntraced(
         )
       )
     )
-    return { sent, deliver: sink.deliver(snapshot) }
+    return { sent, sink }
   }
 )
 
 describe("ResultsSink.layerWebHook", () => {
   it.effect("POSTs the snapshot as JSON to the webhook URL", () =>
     Effect.gen(function*() {
-      const { sent, deliver } = yield* deliverWith({ status: 204 })
+      const { sent, sink } = yield* deliverWith({ status: 204 })
 
-      yield* deliver
+      yield* sink.deliver(snapshot)
 
       assert.deepStrictEqual(yield* Ref.get(sent), [
-        { method: "POST", url: URL, body: snapshot }
+        { method: "POST", url: URL, body: snapshot, idempotencyKey: undefined }
       ])
+    }))
+
+  it.effect("sends the delivery's idempotency key as the Idempotency-Key header", () =>
+    Effect.gen(function*() {
+      const { sent, sink } = yield* deliverWith({ status: 204 })
+
+      yield* sink.deliver(snapshot, { idempotencyKey: "key-1" })
+
+      assert.strictEqual((yield* Ref.get(sent))[0]?.idempotencyKey, "key-1")
     }))
 
   it.effect("fails with ResultsDeliveryFailed when the webhook answers 500", () =>
     Effect.gen(function*() {
-      const { deliver } = yield* deliverWith({ status: 500 })
+      const { sink } = yield* deliverWith({ status: 500 })
 
-      const error = yield* Effect.flip(deliver)
+      const error = yield* Effect.flip(sink.deliver(snapshot))
 
       assert.strictEqual(error._tag, "ResultsDeliveryFailed")
       assert.strictEqual(error.pollId, snapshot.pollId)
@@ -93,12 +108,12 @@ describe("ResultsSink.layerWebHook", () => {
 
   it.effect("gives up on an attempt after DELIVERY_TIMEOUT", () =>
     Effect.gen(function*() {
-      const { sent, deliver } = yield* deliverWith({
+      const { sent, sink } = yield* deliverWith({
         status: 204,
         delay: "1500 millis"
       })
 
-      const fiber = yield* Effect.forkChild(Effect.flip(deliver))
+      const fiber = yield* Effect.forkChild(Effect.flip(sink.deliver(snapshot)))
       yield* TestClock.adjust(ResultsSink.DELIVERY_TIMEOUT)
       const error = yield* Fiber.join(fiber)
 
