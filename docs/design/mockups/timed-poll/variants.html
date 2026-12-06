@@ -1,0 +1,805 @@
+<title>Timed Poll UI</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  /* Layout: a reading column of variants; each variant shows the dashboard's
+     Selected Poll panel twice, before and while the timer runs. Tokens are the
+     app's own (apps/workshop/src/web/styles.css): zinc neutrals, emerald brand. */
+  :root {
+    --background: oklch(100% 0 0);
+    --foreground: oklch(21% 0.006 285.885);
+    --card: oklch(98.5% 0 0);
+    --featured: #f7f7f8;
+    --muted: oklch(96.7% 0.001 286.375);
+    --muted-foreground: oklch(44.2% 0.017 285.786);
+    --subtle-foreground: oklch(70.5% 0.015 286.067);
+    --border: oklch(92% 0.004 286.32);
+    --border-strong: oklch(87.1% 0.006 286.286);
+    --brand: oklch(59.6% 0.145 163.225);
+    --on-brand: oklch(21% 0.006 285.885);
+    --destructive: oklch(57.7% 0.245 27.325);
+    --word-cloud: oklch(54.1% 0.281 293.009);
+    --urgent: oklch(66.6% 0.179 58.318);
+    --page: oklch(97.6% 0.002 286);
+    --brand-soft: color-mix(in oklab, var(--brand) 12%, transparent);
+    --urgent-soft: color-mix(in oklab, var(--urgent) 14%, transparent);
+    --shadow: 0 1px 2px rgb(9 9 11 / 0.06), 0 0 0 1px var(--border);
+    --font: "Inter", ui-sans-serif, system-ui, sans-serif;
+    --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --background: oklch(14.1% 0.005 285.823);
+      --foreground: oklch(98.5% 0 0);
+      --card: oklch(21% 0.006 285.885);
+      --featured: #141315;
+      --muted: oklch(27.4% 0.006 286.033);
+      --muted-foreground: oklch(70.5% 0.015 286.067);
+      --subtle-foreground: oklch(55.2% 0.016 285.938);
+      --border: oklch(27.4% 0.006 286.033);
+      --border-strong: oklch(37% 0.013 285.805);
+      --brand: oklch(76.5% 0.177 163.223);
+      --on-brand: oklch(21% 0.006 285.885);
+      --destructive: oklch(63.7% 0.237 25.331);
+      --word-cloud: oklch(70.2% 0.183 293.541);
+      --urgent: oklch(82.8% 0.189 84.429);
+      --page: oklch(11.5% 0.004 285.8);
+      --shadow: 0 0 0 1px var(--border);
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --background: oklch(14.1% 0.005 285.823);
+    --foreground: oklch(98.5% 0 0);
+    --card: oklch(21% 0.006 285.885);
+    --featured: #141315;
+    --muted: oklch(27.4% 0.006 286.033);
+    --muted-foreground: oklch(70.5% 0.015 286.067);
+    --subtle-foreground: oklch(55.2% 0.016 285.938);
+    --border: oklch(27.4% 0.006 286.033);
+    --border-strong: oklch(37% 0.013 285.805);
+    --brand: oklch(76.5% 0.177 163.223);
+    --on-brand: oklch(21% 0.006 285.885);
+    --destructive: oklch(63.7% 0.237 25.331);
+    --word-cloud: oklch(70.2% 0.183 293.541);
+    --urgent: oklch(82.8% 0.189 84.429);
+    --page: oklch(11.5% 0.004 285.8);
+    --shadow: 0 0 0 1px var(--border);
+    color-scheme: dark;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    background: var(--page);
+    color: var(--foreground);
+    font: 14px/1.5 var(--font);
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap {
+    max-width: 1120px;
+    margin: 0 auto;
+    padding-block: 40px 72px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    display: grid;
+    gap: 56px;
+  }
+  h1, h2, h3 { text-wrap: balance; margin: 0; letter-spacing: -0.015em; }
+  p { margin: 0; }
+  .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+  .eyebrow {
+    font-family: var(--mono);
+    font-size: 11px;
+    text-transform: lowercase;
+    letter-spacing: 0.06em;
+    color: var(--subtle-foreground);
+  }
+
+  /* Page header */
+  .intro { display: grid; gap: 14px; max-width: 70ch; }
+  .intro h1 { font-size: clamp(26px, 4vw, 34px); font-weight: 650; }
+  .intro p { color: var(--muted-foreground); font-size: 15.5px; }
+  .flow {
+    display: flex; flex-wrap: wrap; gap: 6px; align-items: center;
+    font-family: var(--mono); font-size: 12px; color: var(--muted-foreground);
+  }
+  .flow span { padding: 3px 8px; border-radius: 4px; background: var(--muted); }
+  .flow i { font-style: normal; color: var(--subtle-foreground); }
+
+  .section-head { display: grid; gap: 8px; max-width: 72ch; margin-bottom: 20px; }
+  .section-head h2 { font-size: 22px; font-weight: 650; }
+  .section-head p { color: var(--muted-foreground); }
+
+  /* One variant */
+  .variant {
+    display: grid;
+    gap: 16px;
+    padding-block: 28px;
+    border-top: 1px solid var(--border-strong);
+  }
+  .variant-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px 14px; }
+  .variant-head .letter {
+    font-family: var(--mono); font-size: 12px; color: var(--muted-foreground);
+    border: 1px solid var(--border-strong); border-radius: 4px; padding: 1px 6px;
+  }
+  .variant-head h3 { font-size: 18px; font-weight: 650; }
+  .tag {
+    font-size: 11.5px; font-weight: 600; color: var(--brand);
+    background: var(--brand-soft); border-radius: 999px; padding: 2px 9px;
+  }
+  .variant-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 0.9fr); gap: 20px; align-items: start; }
+  .notes { display: grid; gap: 10px; font-size: 13.5px; color: var(--muted-foreground); min-width: 0; }
+  .notes p:first-child { color: var(--foreground); }
+  .notes ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
+  .notes b { color: var(--foreground); font-weight: 600; }
+  .state-label { display: block; margin-bottom: 8px; }
+
+  @media (max-width: 920px) {
+    .variant-body { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+    .notes { grid-column: 1 / -1; }
+  }
+  @media (max-width: 620px) {
+    .variant-body { grid-template-columns: minmax(0, 1fr); }
+  }
+
+  /* The dashboard's Selected Poll panel, cropped */
+  .panel {
+    background: var(--featured);
+    border-radius: 8px;
+    box-shadow: var(--shadow);
+    overflow: hidden;
+    min-width: 0;
+  }
+  .panel-head { padding: 14px; border-bottom: 1px solid var(--border); display: grid; gap: 10px; }
+  .crumb { font-family: var(--mono); font-size: 11px; color: var(--subtle-foreground); }
+  .q { font-size: 15px; font-weight: 600; line-height: 1.35; }
+  .pills { display: flex; flex-wrap: wrap; gap: 6px; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-size: 11.5px; font-weight: 500; padding: 2px 8px; border-radius: 999px;
+    border: 1px solid var(--border-strong); color: var(--muted-foreground);
+  }
+  .pill.active { color: var(--brand); border-color: color-mix(in oklab, var(--brand) 40%, transparent); background: var(--brand-soft); }
+  .pill.draft { color: var(--muted-foreground); }
+  .pill.closed { color: var(--subtle-foreground); }
+  .dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .live .dot { animation: pulse 1.6s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: 0.35; } }
+
+  .row { display: flex; gap: 8px; }
+  .btn {
+    flex: 1;
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    font: 500 13px var(--font);
+    height: 32px; padding: 0 12px; border-radius: 6px;
+    border: 1px solid var(--border-strong); background: var(--background); color: var(--foreground);
+    cursor: pointer; white-space: nowrap;
+  }
+  .btn.primary { background: var(--foreground); color: var(--background); border-color: var(--foreground); }
+  .btn.brand { background: var(--brand); color: var(--on-brand); border-color: var(--brand); }
+  .btn.ghost { background: transparent; border-color: transparent; color: var(--muted-foreground); }
+  .btn.sm { height: 26px; font-size: 12px; padding: 0 9px; flex: 0 0 auto; }
+  .btn:focus-visible, .chip:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+  .btn svg, .pill svg { width: 13px; height: 13px; flex: none; }
+
+  .panel-section { padding: 14px; border-bottom: 1px solid var(--border); display: grid; gap: 10px; }
+  .panel-section:last-child { border-bottom: 0; }
+  .count { display: flex; align-items: baseline; gap: 8px; }
+  .count b { font-family: var(--mono); font-size: 26px; font-weight: 500; letter-spacing: -0.04em; }
+  .count span { color: var(--subtle-foreground); }
+  .bars { display: grid; gap: 9px; }
+  .bar-label { display: flex; justify-content: space-between; font-size: 12.5px; font-weight: 500; margin-bottom: 4px; }
+  .bar-label .mono { font-size: 11.5px; }
+  .track { height: 6px; border-radius: 999px; background: var(--muted); overflow: hidden; }
+  .fill { height: 100%; border-radius: 999px; background: var(--subtle-foreground); }
+  .fill.lead { background: var(--brand); }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip {
+    font: 500 12px var(--mono);
+    padding: 4px 9px; border-radius: 6px;
+    border: 1px solid var(--border-strong); background: var(--background); color: var(--muted-foreground);
+    cursor: pointer;
+  }
+  .chip.on { border-color: var(--brand); color: var(--foreground); background: var(--brand-soft); }
+  .hint { font-size: 12px; color: var(--subtle-foreground); }
+
+  /* Shared countdown pieces */
+  .drain { height: 4px; border-radius: 999px; background: var(--muted); overflow: hidden; }
+  .drain > i { display: block; height: 100%; width: 100%; background: var(--brand); transform-origin: left; }
+  .urgent .drain > i, .drain.urgent > i { background: var(--urgent); }
+  .clock { font-family: var(--mono); font-variant-numeric: tabular-nums; font-weight: 500; letter-spacing: -0.03em; }
+  .is-urgent { color: var(--urgent); }
+
+  /* A: timer section */
+  .timer-big { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+  .timer-big .clock { font-size: 34px; line-height: 1; }
+
+  /* B: split button */
+  .split { display: flex; flex: 1; }
+  .split .btn { border-radius: 6px 0 0 6px; }
+  .split .btn + .btn { flex: 0 0 32px; border-radius: 0 6px 6px 0; border-left: 1px solid color-mix(in oklab, var(--background) 30%, transparent); padding: 0; }
+  .menu {
+    margin-top: 6px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--background);
+    box-shadow: 0 8px 24px rgb(0 0 0 / 0.12); padding: 4px; display: grid; font-size: 13px;
+  }
+  .menu div { padding: 6px 8px; border-radius: 5px; display: flex; justify-content: space-between; gap: 8px; }
+  .menu div.hl { background: var(--muted); }
+  .menu .sep { height: 1px; background: var(--border); padding: 0; margin: 4px 0; }
+  .menu .mono { color: var(--subtle-foreground); font-size: 11.5px; }
+  .closing-btn { position: relative; overflow: hidden; }
+  .closing-btn > i {
+    position: absolute; inset: 0 auto 0 0; width: 100%; background: var(--brand-soft); transform-origin: left;
+  }
+  .closing-btn > span { position: relative; display: inline-flex; gap: 6px; align-items: center; }
+
+  /* C: ring */
+  .ring-wrap { display: grid; place-items: center; padding: 6px 0 2px; }
+  .ring { position: relative; width: 148px; height: 148px; }
+  .ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+  .ring .bg { stroke: var(--muted); }
+  .ring .fg { stroke: var(--brand); stroke-linecap: round; }
+  .ring.urgent .fg { stroke: var(--urgent); }
+  .ring .center { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; gap: 2px; }
+  .ring .center .clock { font-size: 28px; line-height: 1; }
+  .ring .center small { font-size: 11.5px; color: var(--subtle-foreground); }
+  .dial-presets { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .dial-presets .chip { text-align: center; }
+
+  /* D: run of show (poll table) */
+  .table { background: var(--background); border-radius: 8px; box-shadow: var(--shadow); overflow: hidden; min-width: 0; }
+  .topbar {
+    display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-bottom: 1px solid var(--border);
+    font-size: 12.5px; background: var(--featured);
+  }
+  .topbar .title { font-weight: 600; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cue {
+    display: inline-flex; align-items: center; gap: 7px; padding: 3px 9px; border-radius: 999px;
+    background: var(--brand-soft); color: var(--brand); font: 500 12px var(--mono); white-space: nowrap;
+  }
+  .trow {
+    position: relative; display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; gap: 10px; align-items: center;
+    padding: 10px 12px; border-bottom: 1px solid var(--border); font-size: 13px;
+  }
+  .trow:last-child { border-bottom: 0; }
+  .trow .n { font-family: var(--mono); font-size: 11px; color: var(--subtle-foreground); }
+  .trow .qq { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; position: relative; }
+  .trow > * { position: relative; }
+  .trow .band { position: absolute; inset: 0; background: var(--brand-soft); transform-origin: left; }
+  .trow.sel { box-shadow: inset 2px 0 0 var(--foreground); }
+
+  /* E: timeline */
+  .timeline { position: relative; height: 72px; border-radius: 6px; background: var(--background); border: 1px solid var(--border); overflow: hidden; }
+  .timeline .ticks { position: absolute; inset: auto 0 0 0; height: 16px; display: flex; justify-content: space-between; padding: 0 6px; font: 10px var(--mono); color: var(--subtle-foreground); }
+  .timeline .hist { position: absolute; inset: 8px 6px 20px 6px; display: flex; align-items: flex-end; gap: 2px; }
+  .timeline .hist b { flex: 1; background: var(--brand); opacity: 0.75; border-radius: 1px 1px 0 0; min-height: 1px; }
+  .timeline .hist b.future { background: var(--muted); opacity: 1; }
+  .timeline .head { position: absolute; top: 0; bottom: 16px; width: 2px; background: var(--foreground); }
+  .timeline .head::after { content: ""; position: absolute; top: -1px; left: -4px; width: 10px; height: 6px; border-radius: 2px; background: var(--foreground); }
+  .timeline .limit { position: absolute; top: 0; bottom: 16px; left: 6px; background: var(--brand-soft); border-right: 2px solid var(--brand); }
+  .timeline .handle {
+    position: absolute; top: 50%; width: 14px; height: 26px; margin: -21px 0 0 -7px; border-radius: 4px;
+    background: var(--background); border: 2px solid var(--brand); box-shadow: 0 1px 3px rgb(0 0 0 / 0.2);
+  }
+  .tl-meta { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: 12px; color: var(--muted-foreground); }
+  .tl-meta .clock { font-size: 22px; color: var(--foreground); }
+
+  /* Participant phones */
+  .access {
+    display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 28px; align-items: start;
+    background: var(--background); border-radius: 10px; box-shadow: var(--shadow); padding: 22px;
+  }
+  .access h3 { font-size: 16px; font-weight: 650; margin-bottom: 8px; }
+  .access p + p { margin-top: 10px; }
+  .access p { color: var(--muted-foreground); }
+  .access ol { margin: 0; padding-left: 20px; display: grid; gap: 8px; color: var(--muted-foreground); }
+  .access ol b { color: var(--foreground); font-weight: 600; }
+  .access code { font-family: var(--mono); font-size: 12.5px; background: var(--muted); padding: 1px 5px; border-radius: 4px; color: var(--foreground); }
+  @media (max-width: 760px) { .access { grid-template-columns: minmax(0, 1fr); } }
+
+  .phones { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; margin-top: 24px; }
+  @media (max-width: 1000px) { .phones { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 520px) { .phones { grid-template-columns: minmax(0, 1fr); } }
+  .phone-cap { display: grid; gap: 3px; margin-top: 10px; font-size: 12.5px; color: var(--muted-foreground); }
+  .phone-cap b { color: var(--foreground); font-weight: 600; }
+  .phone {
+    border-radius: 26px; padding: 10px; background: var(--foreground);
+    box-shadow: 0 10px 30px rgb(0 0 0 / 0.14);
+    max-width: 300px; margin: 0 auto; width: 100%;
+  }
+  .screen { border-radius: 18px; background: var(--background); overflow: hidden; min-height: 470px; padding: 14px 13px 18px; display: grid; align-content: start; gap: 12px; }
+  .p-head { display: flex; justify-content: space-between; align-items: center; font-size: 11.5px; color: var(--muted-foreground); }
+  .p-head .mono { font-size: 10px; color: var(--subtle-foreground); }
+  .p-card { border: 1px solid var(--border); border-radius: 14px; background: var(--card); padding: 14px; display: grid; gap: 10px; }
+  .p-q { font-size: 16px; font-weight: 650; line-height: 1.3; }
+  .p-timer { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--muted-foreground); }
+  .p-timer .clock { font-size: 15px; color: var(--foreground); }
+  .p-timer.urgent .clock { color: var(--urgent); }
+  .opt {
+    display: flex; align-items: center; gap: 9px; border: 1px solid var(--border-strong); border-radius: 11px;
+    padding: 9px 10px; font-size: 13.5px; font-weight: 500;
+  }
+  .opt .k { width: 22px; height: 22px; border-radius: 6px; border: 1px solid var(--border-strong); display: grid; place-items: center; font: 11px var(--mono); color: var(--muted-foreground); flex: none; }
+  .opt.on { border-color: var(--brand); background: var(--brand-soft); }
+  .opt.on .k { background: var(--brand); border-color: var(--brand); color: var(--on-brand); font-weight: 700; }
+  .opt.locked { opacity: 0.5; }
+  .p-note { font-size: 12px; color: var(--subtle-foreground); }
+  .p-banner { display: flex; gap: 8px; align-items: center; padding: 9px 11px; border-radius: 10px; background: var(--muted); font-size: 12.5px; font-weight: 500; }
+  .p-banner svg { width: 15px; height: 15px; flex: none; }
+
+  .foot { font-size: 12.5px; color: var(--subtle-foreground); max-width: 72ch; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .live .dot { animation: none; }
+  }
+</style>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-timer" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2h4"/><path d="M12 14l3-3"/><circle cx="12" cy="14" r="8"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l12-7.5z"/></symbol>
+    <symbol id="i-square" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="1.5"/></symbol>
+    <symbol id="i-chart" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  </defs>
+</svg>
+
+<main class="wrap">
+  <header class="intro">
+    <span class="eyebrow">effect days 2026 · polls dashboard</span>
+    <h1>Timed Poll UI</h1>
+    <p>A Facilitator picks a time limit and starts the Poll. The Poll goes active, every screen counts down to the same deadline, and the Timed Poll Workflow closes it and delivers the results when time runs out. Below are five ways to put that on the Facilitator dashboard, then the Participant's side.</p>
+    <div class="flow" aria-label="What a Timed Poll does">
+      <span>Activate</span><i>→</i><span>Wait</span><i>→</i><span>Close</span><i>→</i><span>Snapshot</span><i>→</i><span>Deliver</span>
+    </div>
+    <p class="foot">The countdowns on this page run on a loop from 1:00, so you can see each design tick down and go urgent in the last 10 seconds. Every panel below is the dashboard's Selected Poll panel, cropped.</p>
+  </header>
+
+  <section aria-labelledby="dash-h">
+    <div class="section-head">
+      <span class="eyebrow">facilitator dashboard</span>
+      <h2 id="dash-h">Five variants</h2>
+      <p>Each one shows the panel before the timer starts and while it runs. The time limit can be 1 second to 60 minutes; the presets cover the lengths a workshop uses.</p>
+    </div>
+
+    <!-- A -->
+    <article class="variant">
+      <div class="variant-head">
+        <span class="letter">A</span>
+        <h3>Timer section</h3>
+        <span class="tag">Built in this PR</span>
+      </div>
+      <div class="variant-body">
+        <div>
+          <span class="state-label eyebrow">before</span>
+          <div class="panel">
+            <div class="panel-head">
+              <span class="crumb">Poll 3 of 5</span>
+              <p class="q">Which Effect feature do you reach for first?</p>
+              <div class="pills"><span class="pill draft"><span class="dot"></span>Draft</span><span class="pill">Multiple Choice</span></div>
+              <div class="row"><button class="btn primary" type="button"><svg><use href="#i-play"/></svg>Activate</button><button class="btn" type="button"><svg><use href="#i-chart"/></svg>Results page</button></div>
+            </div>
+            <div class="panel-section">
+              <span class="eyebrow">timer</span>
+              <div class="chips" role="group" aria-label="Time limit">
+                <button class="chip" type="button">30s</button><button class="chip on" type="button">1m</button><button class="chip" type="button">2m</button><button class="chip" type="button">5m</button>
+              </div>
+              <button class="btn brand" type="button"><svg><use href="#i-timer"/></svg>Start 1:00 timer</button>
+              <p class="hint">Activates the Poll and closes it when time runs out.</p>
+            </div>
+            <div class="panel-section"><span class="eyebrow">audience visibility</span><p class="hint">Hide results · Reveal…</p></div>
+          </div>
+        </div>
+        <div>
+          <span class="state-label eyebrow">running</span>
+          <div class="panel" data-urgent-scope>
+            <div class="panel-head">
+              <span class="crumb">Poll 3 of 5</span>
+              <p class="q">Which Effect feature do you reach for first?</p>
+              <div class="pills"><span class="pill active live"><span class="dot"></span>Active</span><span class="pill">Multiple Choice</span></div>
+              <div class="row"><button class="btn" type="button"><svg><use href="#i-square"/></svg>Close Poll</button><button class="btn" type="button"><svg><use href="#i-chart"/></svg>Results page</button></div>
+            </div>
+            <div class="panel-section">
+              <span class="eyebrow">timer</span>
+              <div class="timer-big"><span class="clock" data-clock>0:47</span><span class="hint">of 1:00 · closes at <span class="mono">14:32:10</span></span></div>
+              <div class="drain"><i data-drain></i></div>
+              <p class="hint">Closing the Poll stops the timer.</p>
+            </div>
+            <div class="panel-section">
+              <div class="count"><b data-votes>23</b><span>responses</span></div>
+              <div class="bars">
+                <div><div class="bar-label"><span>Effect.gen</span><span class="mono">12</span></div><div class="track"><div class="fill lead" style="width:52%"></div></div></div>
+                <div><div class="bar-label"><span>Layers</span><span class="mono">7</span></div><div class="track"><div class="fill" style="width:30%"></div></div></div>
+                <div><div class="bar-label"><span>Schema</span><span class="mono">4</span></div><div class="track"><div class="fill" style="width:18%"></div></div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="notes">
+          <p>A new section in the panel, next to Audience visibility. Pick a preset, press Start. While it runs, the section turns into a large countdown with a draining bar.</p>
+          <ul>
+            <li><b>Fits the panel's grammar:</b> eyebrow heading, one control per row, like the existing sections.</li>
+            <li><b>Plain buttons stay plain.</b> Activate and Close Poll keep their meaning, so nothing a Facilitator already knows changes.</li>
+            <li><b>Cost:</b> the countdown sits below the fold on a short laptop screen once results grow.</li>
+          </ul>
+        </div>
+      </div>
+    </article>
+
+    <!-- B -->
+    <article class="variant">
+      <div class="variant-head">
+        <span class="letter">B</span>
+        <h3>Split Activate button</h3>
+      </div>
+      <div class="variant-body">
+        <div>
+          <span class="state-label eyebrow">before · menu open</span>
+          <div class="panel">
+            <div class="panel-head">
+              <span class="crumb">Poll 3 of 5</span>
+              <p class="q">Which Effect feature do you reach for first?</p>
+              <div class="pills"><span class="pill draft"><span class="dot"></span>Draft</span><span class="pill">Multiple Choice</span></div>
+              <div>
+                <div class="row">
+                  <div class="split"><button class="btn primary" type="button"><svg><use href="#i-play"/></svg>Activate</button><button class="btn primary" type="button" aria-label="Activate with a time limit"><svg><use href="#i-down"/></svg></button></div>
+                  <button class="btn" type="button"><svg><use href="#i-chart"/></svg>Results page</button>
+                </div>
+                <div class="menu" role="menu">
+                  <div>Activate, no limit</div>
+                  <div class="sep"></div>
+                  <div>Close after 30 seconds <span class="mono">30s</span></div>
+                  <div class="hl">Close after 1 minute <span class="mono">1m</span></div>
+                  <div>Close after 2 minutes <span class="mono">2m</span></div>
+                  <div>Close after 5 minutes <span class="mono">5m</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div>
+          <span class="state-label eyebrow">running</span>
+          <div class="panel">
+            <div class="panel-head">
+              <span class="crumb">Poll 3 of 5</span>
+              <p class="q">Which Effect feature do you reach for first?</p>
+              <div class="pills"><span class="pill active live"><span class="dot"></span>Active · <span class="mono" data-clock>0:47</span></span><span class="pill">Multiple Choice</span></div>
+              <div class="row">
+                <button class="btn closing-btn" type="button"><i data-drain></i><span><svg><use href="#i-square"/></svg>Close now · <span class="mono" data-clock>0:47</span></span></button>
+                <button class="btn" type="button"><svg><use href="#i-chart"/></svg>Results page</button>
+              </div>
+            </div>
+            <div class="panel-section">
+              <div class="count"><b data-votes>23</b><span>responses</span></div>
+              <div class="bars">
+                <div><div class="bar-label"><span>Effect.gen</span><span class="mono">12</span></div><div class="track"><div class="fill lead" style="width:52%"></div></div></div>
+                <div><div class="bar-label"><span>Layers</span><span class="mono">7</span></div><div class="track"><div class="fill" style="width:30%"></div></div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="notes">
+          <p>The timer is a way to activate, so it lives on the Activate button. While it runs, the Close button drains behind its label and the status pill carries the time left.</p>
+          <ul>
+            <li><b>No new section:</b> the panel stays the same height.</li>
+            <li><b>The countdown is where the eye already is,</b> in the header, which is sticky on wide screens.</li>
+            <li><b>Cost:</b> a menu hides the feature. Someone who never opens it never learns timers exist, which matters during a live workshop.</li>
+          </ul>
+        </div>
+      </div>
+    </article>
+
+    <!-- C -->
+    <article class="variant">
+      <div class="variant-head">
+        <span class="letter">C</span>
+        <h3>Countdown ring</h3>
+      </div>
+      <div class="variant-body">
+        <div>
+          <span class="state-label eyebrow">before</span>
+          <div class="panel">
+            <div class="panel-head">
+              <span class="crumb">Poll 3 of 5</span>
+              <p class="q">Which Effect feature do you reach for first?</p>
+              <div class="pills"><span class="pill draft"><span class="dot"></span>Draft</span><span class="pill">Multiple Choice</span></div>
+            </div>
+            <div class="panel-section">
+              <div class="ring-wrap">
+                <div class="ring">
+                  <svg viewBox="0 0 100 100" aria-hidden="true"><circle class="bg" cx="50" cy="50" r="44" fill="none" stroke-width="7"/><circle class="fg" cx="50" cy="50" r="44" fill="none" stroke-width="7" stroke-dasharray="276.5" stroke-dashoffset="0" style="opacity:.25"/></svg>
+                  <div class="center"><span class="clock">1:00</span><small>time limit</small></div>
+                </div>
+              </div>
+              <div class="dial-presets"><button class="chip" type="button">30s</button><button class="chip on" type="button">1m</button><button class="chip" type="button">2m</button><button class="chip" type="button">5m</button></div>
+              <div class="row"><button class="btn primary" type="button"><svg><use href="#i-play"/></svg>Activate</button><button class="btn brand" type="button"><svg><use href="#i-timer"/></svg>Start timer</button></div>
+            </div>
+          </div>
+        </div>
+        <div>
+          <span class="state-label eyebrow">running</span>
+          <div class="panel">
+            <div class="panel-head">
+              <span class="crumb">Poll 3 of 5</span>
+              <p class="q">Which Effect feature do you reach for first?</p>
+              <div class="pills"><span class="pill active live"><span class="dot"></span>Active</span><span class="pill">Multiple Choice</span></div>
+            </div>
+            <div class="panel-section">
+              <div class="ring-wrap">
+                <div class="ring" data-ring>
+                  <svg viewBox="0 0 100 100" aria-hidden="true"><circle class="bg" cx="50" cy="50" r="44" fill="none" stroke-width="7"/><circle class="fg" cx="50" cy="50" r="44" fill="none" stroke-width="7" stroke-dasharray="276.5" data-ring-arc/></svg>
+                  <div class="center"><span class="clock" data-clock>0:47</span><small><span class="mono" data-votes>23</span> responses</small></div>
+                </div>
+              </div>
+              <div class="row"><button class="btn" type="button"><svg><use href="#i-square"/></svg>Close now</button></div>
+            </div>
+          </div>
+        </div>
+        <div class="notes">
+          <p>The timer becomes the panel's centrepiece. The ring drains clockwise and holds the response count in the middle, so a Facilitator watches one shape for both numbers.</p>
+          <ul>
+            <li><b>Readable from a step back,</b> which helps when the laptop is on a lectern.</li>
+            <li><b>Same ring on the Presenter View</b> would give the room one shared picture of time.</li>
+            <li><b>Cost:</b> takes the space live results use, and a ring is a poor fit for a 60-minute limit where the arc barely moves.</li>
+          </ul>
+        </div>
+      </div>
+    </article>
+
+    <!-- D -->
+    <article class="variant">
+      <div class="variant-head">
+        <span class="letter">D</span>
+        <h3>Run of show</h3>
+      </div>
+      <div class="variant-body">
+        <div>
+          <span class="state-label eyebrow">before · poll table</span>
+          <div class="table">
+            <div class="topbar"><span class="title">Agent-Ready Effect</span><span class="hint">5 Polls</span></div>
+            <div class="trow"><span class="n">1</span><span class="qq">How long have you used Effect?</span><span class="pill closed">Closed</span></div>
+            <div class="trow"><span class="n">2</span><span class="qq">Tabs or spaces?</span><span class="pill closed">Closed</span></div>
+            <div class="trow sel"><span class="n">3</span><span class="qq">Which Effect feature do you reach for first?</span><button class="chip" type="button" title="Start a 1:00 timer"><svg width="11" height="11" style="vertical-align:-1px"><use href="#i-timer"/></svg> 1:00</button></div>
+            <div class="trow"><span class="n">4</span><span class="qq">One word for durable workflows</span><button class="chip" type="button" title="Start a 2:00 timer"><svg width="11" height="11" style="vertical-align:-1px"><use href="#i-timer"/></svg> 2:00</button></div>
+            <div class="trow"><span class="n">5</span><span class="qq">Would you use Effect Cluster?</span><button class="chip" type="button" title="Start a 0:30 timer"><svg width="11" height="11" style="vertical-align:-1px"><use href="#i-timer"/></svg> 0:30</button></div>
+          </div>
+        </div>
+        <div>
+          <span class="state-label eyebrow">running</span>
+          <div class="table">
+            <div class="topbar"><span class="title">Agent-Ready Effect</span><span class="cue"><span class="dot"></span>Poll 3 closes in <span data-clock>0:47</span></span></div>
+            <div class="trow"><span class="n">1</span><span class="qq">How long have you used Effect?</span><span class="pill closed">Closed</span></div>
+            <div class="trow"><span class="n">2</span><span class="qq">Tabs or spaces?</span><span class="pill closed">Closed</span></div>
+            <div class="trow sel"><i class="band" data-drain></i><span class="n">3</span><span class="qq">Which Effect feature do you reach for first?</span><span class="pill active live"><span class="dot"></span><span class="mono" data-clock>0:47</span></span></div>
+            <div class="trow"><span class="n">4</span><span class="qq">One word for durable workflows</span><button class="chip" type="button"><svg width="11" height="11" style="vertical-align:-1px"><use href="#i-timer"/></svg> 2:00</button></div>
+            <div class="trow"><span class="n">5</span><span class="qq">Would you use Effect Cluster?</span><button class="chip" type="button"><svg width="11" height="11" style="vertical-align:-1px"><use href="#i-timer"/></svg> 0:30</button></div>
+          </div>
+        </div>
+        <div class="notes">
+          <p>Each Poll keeps a planned time limit, set when it's written, and the table becomes the running order: press the chip on the next row and it starts. The running row fills from behind, and a cue in the top bar shows the countdown from any Presentation.</p>
+          <ul>
+            <li><b>Fastest during a talk:</b> one press per Poll, no panel to open.</li>
+            <li><b>Plans the session:</b> the limits add up to the time the Polls will take.</li>
+            <li><b>Cost:</b> needs a stored time limit per Poll (a schema and form change), and a one-press start is easy to hit by mistake.</li>
+          </ul>
+        </div>
+      </div>
+    </article>
+
+    <!-- E -->
+    <article class="variant">
+      <div class="variant-head">
+        <span class="letter">E</span>
+        <h3>Response timeline</h3>
+      </div>
+      <div class="variant-body">
+        <div>
+          <span class="state-label eyebrow">before · drag to set the limit</span>
+          <div class="panel">
+            <div class="panel-head">
+              <span class="crumb">Poll 3 of 5</span>
+              <p class="q">Which Effect feature do you reach for first?</p>
+              <div class="pills"><span class="pill draft"><span class="dot"></span>Draft</span><span class="pill">Multiple Choice</span></div>
+            </div>
+            <div class="panel-section">
+              <div class="tl-meta"><span class="eyebrow">time limit</span><span class="clock">1:00</span></div>
+              <div class="timeline">
+                <div class="limit" style="width:calc((100% - 12px) * 0.2)"></div>
+                <div class="handle" style="left:calc(6px + (100% - 12px) * 0.2)"></div>
+                <div class="ticks"><span>0</span><span>1m</span><span>2m</span><span>3m</span><span>4m</span><span>5m</span></div>
+              </div>
+              <button class="btn brand" type="button"><svg><use href="#i-timer"/></svg>Start 1:00 timer</button>
+            </div>
+          </div>
+        </div>
+        <div>
+          <span class="state-label eyebrow">running</span>
+          <div class="panel">
+            <div class="panel-head">
+              <span class="crumb">Poll 3 of 5</span>
+              <p class="q">Which Effect feature do you reach for first?</p>
+              <div class="pills"><span class="pill active live"><span class="dot"></span>Active</span><span class="pill">Multiple Choice</span></div>
+            </div>
+            <div class="panel-section">
+              <div class="tl-meta"><span><b class="mono" data-votes>23</b> responses</span><span class="clock" data-clock>0:47</span></div>
+              <div class="timeline">
+                <div class="hist" data-hist></div>
+                <div class="head" data-head></div>
+                <div class="ticks"><span>0</span><span>15s</span><span>30s</span><span>45s</span><span>1m</span></div>
+              </div>
+              <p class="hint">Each bar is the Responses in one second. Most arrive in the first 20 seconds.</p>
+              <div class="row"><button class="btn" type="button"><svg><use href="#i-square"/></svg>Close now</button></div>
+            </div>
+          </div>
+        </div>
+        <div class="notes">
+          <p>The time limit is drawn as a track. Before the start you drag its end; once it runs, Responses stack up along it as they arrive and a playhead moves to the deadline.</p>
+          <ul>
+            <li><b>Answers "can I close early?":</b> when the bars flatten, everyone who will answer has.</li>
+            <li><b>Shows the workshop's own data</b> live, a good moment to talk about the metrics from Exercise 2.</li>
+            <li><b>Cost:</b> the most to build. It needs Response times in the live snapshot, which the API doesn't send today.</li>
+          </ul>
+        </div>
+      </div>
+    </article>
+  </section>
+
+  <section aria-labelledby="part-h">
+    <div class="section-head">
+      <span class="eyebrow">participants</span>
+      <h2 id="part-h">What a Participant sees</h2>
+    </div>
+
+    <div class="access">
+      <div>
+        <h3>No new link. A Timed Poll arrives on the page they already have open.</h3>
+        <p>A Timed Poll is an ordinary Active Poll with a deadline. Participants join once by scanning the QR code, which lands them on <code>/poll</code>. That page follows a live stream of the Active Poll, so when the Facilitator starts a timer, the Poll appears there within a moment, with the countdown, exactly as an untimed Poll would.</p>
+        <p>Nobody has to scan again or refresh. Someone who joins halfway through sees the time that's left, not the full limit, because every screen counts down to the same deadline from the server.</p>
+      </div>
+      <ol>
+        <li><b>Scan the QR code</b> on the presenter screen. It opens <code>/join?code=…</code>, sets the Participant cookie and moves to <code>/poll</code>.</li>
+        <li><b>Wait.</b> The card says "Waiting for the next Poll".</li>
+        <li><b>The timer starts.</b> The live stream carries the Poll and its <code>closesAt</code>. The card shows the question, the options and the time left.</li>
+        <li><b>Answer, or change the answer,</b> until the deadline. The server refuses a Response that arrives after it.</li>
+        <li><b>Time's up.</b> The Workflow closes the Poll, the card goes back to waiting, and the results show on the presenter screen.</li>
+      </ol>
+    </div>
+
+    <div class="phones">
+      <figure style="margin:0">
+        <div class="phone"><div class="screen">
+          <div class="p-head"><span>Live poll</span><span class="mono">effect days</span></div>
+          <div class="p-card">
+            <div class="p-timer"><span>Closes in</span><span class="clock">0:47</span></div>
+            <div class="drain"><i style="transform:scaleX(.78)"></i></div>
+            <p class="p-q">Which Effect feature do you reach for first?</p>
+            <div class="opt"><span class="k">A</span>Effect.gen</div>
+            <div class="opt"><span class="k">B</span>Layers</div>
+            <div class="opt"><span class="k">C</span>Schema</div>
+            <p class="p-note">Tap an option to answer.</p>
+          </div>
+        </div></div>
+        <figcaption class="phone-cap"><b>Timer running</b>The time left sits above the question, with a bar that drains to the deadline.</figcaption>
+      </figure>
+
+      <figure style="margin:0">
+        <div class="phone"><div class="screen">
+          <div class="p-head"><span>Live poll</span><span class="mono">effect days</span></div>
+          <div class="p-card">
+            <div class="p-timer"><span>Closes in</span><span class="clock">0:31</span></div>
+            <div class="drain"><i style="transform:scaleX(.52)"></i></div>
+            <p class="p-q">Which Effect feature do you reach for first?</p>
+            <div><div class="bar-label"><span>Effect.gen · yours</span><span class="mono">52%</span></div><div class="track"><div class="fill lead" style="width:52%"></div></div></div>
+            <div><div class="bar-label"><span>Layers</span><span class="mono">30%</span></div><div class="track"><div class="fill" style="width:30%"></div></div></div>
+            <div><div class="bar-label"><span>Schema</span><span class="mono">18%</span></div><div class="track"><div class="fill" style="width:18%"></div></div></div>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span class="mono p-note">23 responses</span><button class="btn sm" type="button">Change answer</button></div>
+          </div>
+        </div></div>
+        <figcaption class="phone-cap"><b>Answered</b>Live results, as today, with the countdown still on top: Change answer works until the deadline.</figcaption>
+      </figure>
+
+      <figure style="margin:0">
+        <div class="phone"><div class="screen">
+          <div class="p-head"><span>Live poll</span><span class="mono">effect days</span></div>
+          <div class="p-card">
+            <div class="p-timer urgent"><span>Closing soon</span><span class="clock">0:06</span></div>
+            <div class="drain urgent"><i style="transform:scaleX(.1)"></i></div>
+            <p class="p-q">Which Effect feature do you reach for first?</p>
+            <div class="opt"><span class="k">A</span>Effect.gen</div>
+            <div class="opt"><span class="k">B</span>Layers</div>
+            <div class="opt"><span class="k">C</span>Schema</div>
+            <p class="p-note">Tap an option to answer.</p>
+          </div>
+        </div></div>
+        <figcaption class="phone-cap"><b>Last 10 seconds</b>The clock and bar turn amber. No sound, no flashing.</figcaption>
+      </figure>
+
+      <figure style="margin:0">
+        <div class="phone"><div class="screen">
+          <div class="p-head"><span>Live poll</span><span class="mono">effect days</span></div>
+          <div class="p-card">
+            <div class="p-banner"><svg><use href="#i-lock"/></svg>Time's up</div>
+            <p class="p-q">Which Effect feature do you reach for first?</p>
+            <div class="opt on locked"><span class="k">A</span>Effect.gen</div>
+            <div class="opt locked"><span class="k">B</span>Layers</div>
+            <div class="opt locked"><span class="k">C</span>Schema</div>
+            <p class="p-note">Your answer was counted. The next Poll will show up here.</p>
+          </div>
+        </div></div>
+        <figcaption class="phone-cap"><b>Time's up</b>Options lock at the deadline, before the server closes the Poll a moment later, so nobody taps into a refusal. Then the card goes back to waiting.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <p class="foot">Mockups for the Timed Poll pull request. The implemented UI is variant A on the dashboard, the countdown card for Participants, and the same countdown on the Presenter View.</p>
+</main>
+
+<script>
+  (function () {
+    var LIMIT = 60;
+    var start = Date.now();
+    var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    var CIRC = 276.5;
+    var clocks = document.querySelectorAll("[data-clock]");
+    var drains = document.querySelectorAll("[data-drain]");
+    var votes = document.querySelectorAll("[data-votes]");
+    var arcs = document.querySelectorAll("[data-ring-arc]");
+    var rings = document.querySelectorAll("[data-ring]");
+    var hist = document.querySelector("[data-hist]");
+    var head = document.querySelector("[data-head]");
+    var BUCKETS = 60;
+
+    // A plausible arrival curve: a burst in the first 20 seconds, then a tail.
+    var arrivals = [];
+    for (var i = 0; i < BUCKETS; i++) {
+      var t = i / BUCKETS;
+      arrivals.push(Math.max(0, Math.round(5 * Math.exp(-t * 5) * (0.6 + ((i * 37) % 10) / 12))));
+    }
+    var bars = [];
+    if (hist) {
+      var peak = Math.max.apply(null, arrivals) || 1;
+      arrivals.forEach(function (n) {
+        var b = document.createElement("b");
+        b.style.height = Math.max(4, (n / peak) * 100) + "%";
+        hist.appendChild(b);
+        bars.push(b);
+      });
+    }
+
+    function fmt(s) {
+      s = Math.max(0, Math.ceil(s));
+      return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+    }
+
+    function tick() {
+      var elapsed = ((Date.now() - start) / 1000) % (LIMIT + 4);
+      var left = Math.max(0, LIMIT - elapsed);
+      var frac = left / LIMIT;
+      var urgent = left <= 10;
+      var text = left === 0 ? "0:00" : fmt(left);
+      clocks.forEach(function (el) {
+        el.textContent = text;
+        el.classList.toggle("is-urgent", urgent);
+      });
+      drains.forEach(function (el) {
+        el.style.transform = "scaleX(" + frac.toFixed(4) + ")";
+        el.parentElement.classList.toggle("urgent", urgent);
+      });
+      arcs.forEach(function (el) { el.setAttribute("stroke-dashoffset", (CIRC * (1 - frac)).toFixed(2)); });
+      rings.forEach(function (el) { el.classList.toggle("urgent", urgent); });
+      var upTo = Math.floor((elapsed / LIMIT) * BUCKETS);
+      var count = 0;
+      for (var j = 0; j < Math.min(upTo, BUCKETS); j++) count += arrivals[j];
+      votes.forEach(function (el) { el.textContent = String(count); });
+      bars.forEach(function (b, k) { b.classList.toggle("future", k >= upTo); });
+      if (head) head.style.left = "calc(6px + (100% - 12px) * " + Math.min(1, elapsed / LIMIT).toFixed(4) + ")";
+    }
+
+    tick();
+    setInterval(tick, reduce ? 1000 : 250);
+  })();
+</script>
