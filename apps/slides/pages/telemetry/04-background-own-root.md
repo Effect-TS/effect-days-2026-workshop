@@ -10,29 +10,24 @@ class: code
 <BackgroundRootThread :step="$clicks" />
 
 <!--
-- Starting a Timed Poll forks background work with state.waitUntil
-  - Facilitator's RPC call reaches the Durable Object, forks PollTimer.run with state.waitUntil, and returns in about 10 ms
-  - Because waitUntil forks, it inherits the current span
-  - PollTimer.run becomes a child of a finished call, with deliver landing a minute later
-  - Viewer shows a 10 ms bar with a child running 6,000 times past its end: connected, but the wrong story since nobody waited a minute
-- [click] Cut the thread on purpose with root: true and links
-  - Effect.withSpan with root: true ignores the parent in Context and starts a new trace (the new colour)
-  - links ties back to the span that caused it
-- What a span link is and what it buys you
-  - A reference from one span to another, even in another trace, carrying its trace id, span id and optional attributes
-  - Does not make a parent: the run is root of its own trace with its own length, and the link says "this was caused by that"
-  - Backends like Grafana Tempo show links as clickable references: one click from run to request or back, no timestamp hunt
-- Rule of thumb: parent when waiting, root and link when outliving
-  - A parent is for work the caller waits for; if it outlives its caller, start a new trace with a link
-- How this app uses it in LiveUpdates and Exercise 2
-  - LiveUpdates.flush is a root span with one link per change in its batch, each captured when recorded
-  - Telemetry.detached also clears inherited span annotations, links, log annotations and the actor, so one participant's vote doesn't tag the whole flush
-  - In Exercise 2, give PollTimer.run root: true and a link back to the starting request
-- Runtime caveat (measured under pnpm dev): hand background work to the runtime
-  - Alchemy builds exporters per event and flushes them when the event's scope closes
-  - With a bare Effect.forkDetach, the timer ran to the end, but every span and log after the RPC returned was silently dropped because the exporters had already closed
-  - With state.waitUntil (what LiveUpdates' schedule option uses in WorkshopObject), the call's scope and exporters stay open until the work settles
-  - Cost: everything arrives at once when the timer ends, including spans from the first millisecond, which is why exercises use short timers
+- Starting a Timed Poll forks `PollTimer.run` with `state.waitUntil`, leaving a 60-second child under a 10 ms request.
+  - The Facilitator RPC call reaches `TimedPolls.start` on `fiber #1`, measured at 9 to 24 ms under `pnpm dev`, forks `PollTimer.run` onto `fiber #2` with `state.waitUntil`, and returns right away.
+  - Because `waitUntil` forks from the RPC fiber, `PollTimer.run` inherits `TimedPolls.start` as its parent, and `ResultsSink.deliver` lands 60 seconds later inside `trace 4bf92f35…4736`.
+  - The amber callout names the problem: `a 10 ms request with a 60 s child`. A child bar running 6,000 times past its parent tells the wrong story because nobody waited a minute.
+- [click] Amber `✕ root: true` snaps the thread; `PollTimer.run` drifts right as `new root trace 7d02b6e1…3c95`, tied back by a dashed amber `link`, and the `Effect.withSpan` snippet appears on the left.
+  - `root: true` ignores `Tracer.ParentSpan` in `Context` and starts a new trace.
+  - `links: [{ span: request, attributes: {} }]` records a causal pointer back to the span that triggered the job.
+  - A span link stores the target span's trace id, span id, and optional attributes without making it a parent. In Grafana Tempo, links show up as clickable entries so you jump between the run and the starting request in one click.
+  - Rule of thumb: parent when the caller waits, start a new root with a link when the work outlives its caller.
+- Real usage in this app and in Exercise 2: `LiveUpdates.flush` and `PollTimer.run`.
+  - In `apps/workshop/src/server/LiveUpdates.ts`, `LiveUpdates.flush` uses `root: true` and links to every change in its batch, using the spans `LiveUpdates.record` captured.
+  - Pair `root: true` with `Telemetry.detached` from `apps/workshop/src/server/Telemetry.ts`. It clears `References.TracerSpanAnnotations`, `References.TracerSpanLinks`, and `References.CurrentLogAnnotations`, and resets `CurrentActor` to `"system"`, so one participant's vote does not tag the whole flush.
+  - In Exercise 2, you give `PollTimer.run` `root: true`, a link back to the starting request, and `Telemetry.detached`.
+- Runtime caveat measured under `pnpm dev`: hand background work to `state.waitUntil`, not a bare `Effect.forkDetach`.
+  - Alchemy builds OTLP exporters per event with a 1-hour export interval and flushes them when the event's scope closes.
+  - With a bare `Effect.forkDetach`, the timer ran to the end, yet every span and log produced after the RPC returned disappeared silently because that event's exporters had already closed.
+  - With `state.waitUntil`, which `WorkshopObject` passes to `LiveUpdates` and `TimedPolls`, the event's scope and exporters stay open until the background work settles.
+  - Tradeoff to remember for Exercise 2: every span and log arrives in one batch when the timer ends, even spans from the first millisecond, which is why Exercise 2 uses a 10-second timer.
 
-→ A new root inside one process is the easy case. What about when the work crosses the network?
+→ A new root inside one process is the easy case. What happens when a trace crosses the network?
 -->

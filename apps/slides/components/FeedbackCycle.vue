@@ -47,11 +47,11 @@ const groups = [
     title: "Precise",
     items: [
       {
-        tool: "156 diagnostics",
+        tool: "155 diagnostics",
         what: "Read the error and requirement types of every Effect"
       },
       {
-        tool: "quick fixes · 22 refactors",
+        tool: "quick fixes · 20 refactors",
         what: "The fix is one action away in the editor"
       },
       {

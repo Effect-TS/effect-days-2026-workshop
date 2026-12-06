@@ -6,8 +6,8 @@
 // Click 1 is what the app really does: the same spans, at the same times, split into
 // their own traces. The vote's trace ends at the commit; the flush is a root linked to
 // the votes in its batch (LiveUpdates.ts); each browser's received span is a root
-// linked to the flush (senderLinks in LiveStream.ts). Colours are the places of the
-// slide before: browser violet, Worker orange, Durable Object blue. Each trace has a
+// linked to the flush (senderLinks in LiveStream.ts). Bars are coloured by place:
+// browser violet, Worker orange, Durable Object blue. Each trace has a
 // colour swatch beside its id; a link is a pill in its target trace's colour, set just
 // before the linking span's bar, since a link points back in time.
 import { useSlideContext } from "@slidev/client"

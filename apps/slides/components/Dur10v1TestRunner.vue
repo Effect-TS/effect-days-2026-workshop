@@ -4,11 +4,12 @@
 //         WorkflowEngine.layerMemory
 // step 1: two new tests the workflow makes possible (one execution per Poll, one key
 //         per delivery)
-// step 2: the summary, with the total time under a second
-// Test names for the old file are the real ones from exercise/2-telemetry-solution's
-// test/PollTimer.test.ts (Exercise 2's telemetry tests are left out to keep it short).
-// The new file and the duration are a sketch: replace the duration once Exercise 3's
-// solution exists and has been measured.
+// step 2: the summary, with the total time under two seconds
+// Test names, counts and the duration are from a run of exercise/3-workflow-solution.
+// The filter is `PollTimer.test TimedPoll.test` so it leaves out test/TimedPolls.test.ts.
+// Exercise 2's five telemetry tests in test/PollTimer.test.ts are folded into one line
+// to keep it short. The duration is the wall time vitest reports (1.6 s to 1.9 s over
+// three runs); the tests themselves take about 0.3 s of it.
 import { useSlideContext } from "@slidev/client"
 
 defineProps<{ step: number }>()
@@ -36,24 +37,27 @@ const newTests = [
     <div class="tr-bar mono">
       <span class="tr-dots"><i></i><i></i><i></i></span>
       <span class="tr-title">apps/workshop</span>
-      <span class="tr-layers">TestApp + WorkflowEngine.layerMemory</span>
+      <span class="tr-layers">TestLayer + WorkflowEngine.layerMemory</span>
     </div>
 
     <div class="tr-body mono">
       <div class="tr-line tr-cmd">
         <span class="tr-prompt">$</span> pnpm --filter @workshop/app test
-        PollTimer TimedPoll
+        PollTimer.test TimedPoll.test
       </div>
 
       <div class="tr-line tr-file">
         <span class="ok">✓</span> test/PollTimer.test.ts
-        <span class="tr-count">(6 tests)</span>
+        <span class="tr-count">(11 tests)</span>
         <span class="tr-note">Exercise 1, same logic</span>
       </div>
       <div v-for="t in oldTests" :key="t" class="tr-line tr-test">
         <span class="ok">✓</span> PollTimer <span class="tr-sep">›</span> {{
           t
         }}
+      </div>
+      <div class="tr-line tr-test tr-more">
+        … and 5 telemetry tests from Exercise 2
       </div>
 
       <div class="tr-new" :class="{ shown: step >= 1 }">
@@ -76,11 +80,11 @@ const newTests = [
         </div>
         <div class="tr-line">
           <span class="tr-k">Tests</span>
-          <span class="ok">8 passed</span> <span class="tr-dim">(8)</span>
+          <span class="ok">13 passed</span> <span class="tr-dim">(13)</span>
         </div>
         <div class="tr-line">
           <span class="tr-k">Duration</span>
-          <span class="tr-dur">~0.6s</span>
+          <span class="tr-dur">1.7s</span>
           <span class="tr-dim"
           >no real waiting: TestClock steps the time limit</span>
         </div>
@@ -150,6 +154,9 @@ const newTests = [
 .tr-test {
   padding-left: 22px;
   color: var(--muted);
+}
+.tr-more {
+  color: var(--subtle);
 }
 .ok {
   color: var(--brand);

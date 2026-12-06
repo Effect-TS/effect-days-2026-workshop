@@ -73,7 +73,7 @@ onBeforeUnmount(stop)
           <div class="tr-docs-crumbs mono">effect / Effect / fn</div>
           <div class="tr-docs-title">
             <span class="mono">Effect.fn</span><span class="tr-docs-since mono"
-            >since 4.0.0</span>
+            >since 3.11.0</span>
           </div>
           <code class="tr-docs-sig">fn(name, options?)(body, ...)</code>
           <p class="tr-docs-prose">

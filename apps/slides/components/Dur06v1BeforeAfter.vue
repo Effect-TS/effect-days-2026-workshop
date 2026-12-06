@@ -34,7 +34,7 @@ type Box = {
   readonly rerun?: boolean
 }
 const body: ReadonlyArray<string | Box> = [
-  "TimedPoll.toLayer(Effect.fn(function*({ pollId, duration }) {",
+  "TimedPoll.toLayer(Effect.fnUntraced(function*({ pollId, duration }) {",
   {
     name: "ActivatePoll",
     lines: [

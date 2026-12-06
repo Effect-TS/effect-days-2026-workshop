@@ -29,6 +29,18 @@ workshopApp: https://workshop.effect.website
 
 <WorkshopSetup />
 
+<!--
+- Pre-talk only: configure live Polls in the browser you will present from before the room fills up.
+- Create a Presenter Token in the Dashboard (`https://workshop.effect.website/dashboard` -> Presenter Tokens).
+  - Copy it right away. The Dashboard only shows the secret once, and it lasts 24 hours.
+- Paste the token here, press Save, and select the Presentation.
+  - Confirm the listed Polls match `<LivePoll :poll="1" />` and `<LivePoll :poll="2" />` in this deck.
+  - The browser stores the token and Presentation in `localStorage` under `https://workshop.effect.website`, shared between presenter and audience windows, never in deck source or exported PDFs.
+  - If a token expires or gets revoked during the talk, return here, press Change, and paste a new one.
+
+→ Advance to Environment Setup while people arrive.
+-->
+
 ---
 
 ```yaml
@@ -100,6 +112,20 @@ class: setup
 </div>
 </div>
 
+<!--
+- Keep this slide up while people settle in so everyone finishes setup before 14:15.
+- Walk through the five checklist items on the left and the commands on the right.
+  - `nix develop` provides Node 24+, `pnpm`, and `gcx` (used in Exercises 2 to 4 to query Grafana).
+  - `pnpm test` runs the full suite in-process with SQLite. No Cloudflare account is needed.
+  - `pnpm dev` starts the local Worker (`http://localhost:1337`), Effect UI devtools, and a local `grafana/otel-lgtm` container named `workshop-telemetry` (Grafana at `http://localhost:3000`, OTLP/HTTP at `http://127.0.0.1:4318`).
+- Address container questions up front.
+  - The app and Exercise 1 run without containers, and the coding and unit-test steps of Exercises 3 and 4 do too. Exercises 2 to 4 use the local Grafana stack or a hosted OTLP backend for trace and metric inspection.
+  - Podman users: Alchemy runs the binary directly without a shell, so `alias docker=podman` will not work. Set `DOCKER_BIN=podman` in your shell or `apps/workshop/.env`, install `podman-docker`, or symlink `docker` to `podman` on `PATH`.
+  - No containers at all: set `OTEL_EXPORTER_OTLP_ENDPOINT` and `OTEL_EXPORTER_OTLP_HEADERS` in `apps/workshop/.env` to export to a hosted OTLP backend (Grafana Cloud, Honeycomb, and New Relic all have free tiers).
+
+→ At 14:15, advance to the welcome slide and kick off.
+-->
+
 ---
 
 ```yaml
@@ -115,6 +141,16 @@ class: hero
   <span class="tag">14:15 – 17:30</span>
   <span class="tag">2h 45m</span>
 </div>
+
+<!--
+- Welcome everyone back from lunch to the afternoon workshop: Agent-Ready Effect.
+- Bridge from the morning session.
+  - John De Goes's morning session covered architectural thinking and software quality principles in Effect.
+  - This afternoon turns those ideas into automated guardrails, fast feedback loops, telemetry, and durability around one multi-step service.
+- Set expectations on time: 14:15 to 17:30, 2h 45m of active time with a 30-minute break.
+
+→ Quick intro before we walk through the schedule.
+-->
 
 ---
 
@@ -153,6 +189,16 @@ class: hero
 </div>
 
 <p v-click class="intro-blurb">If a live demo breaks today, we're blaming it on Sebastian...</p>
+
+<!--
+- Quick intro: Max Brown, Effect core maintainer.
+  - Handles are on screen (`@maxwellbrown` on X, `IMax153` on GitHub) if anyone wants to reach out after the workshop.
+- Point at the `PostLunchError` / `InsufficientEspressoError` stack trace to warm up the room after lunch.
+- [click] Blurb appears at the bottom: "If a live demo breaks today, we're blaming it on Sebastian..."
+  - Deliver the line and let it land before moving on.
+
+→ Here is how the afternoon breaks down.
+-->
 
 ---
 
@@ -199,6 +245,17 @@ class: hero
   </div>
 </div>
 
+<!--
+- Two working blocks separated by a 30-minute coffee break, hard stop at 17:30.
+- Block 1 (14:15 to 15:45, 90m): guardrails, testing, and telemetry.
+  - 14:15 Lecture 1 (backpressure + 5m live demo), 14:30 Lecture 2 (service seams), 14:45 Exercise 1 (Timed Poll service and tests), 15:05 Lecture 3 (telemetry), 15:20 Exercise 2 (local telemetry debugging), 15:40 cliffhanger into break.
+- Break (15:45 to 16:15, 30m): coffee and networking.
+- Block 2 (16:15 to 17:30, 75m): building durable systems by default.
+  - 16:15 Lecture 4 (`effect/workflow`), 16:30 Exercise 3 (durable Workflow migration), 16:50 Lecture 5 (`effect/cluster`), 17:00 Exercise 4 (durable runtime layer), 17:20 closing and Q&A.
+
+→ What you will be able to do by 17:30.
+-->
+
 ---
 
 <div class="eyebrow">Afternoon Objectives</div>
@@ -227,6 +284,16 @@ class: hero
     <div class="obj-text">Make a multi-step service durable with Effect workflows</div>
   </div>
 </div>
+
+<!--
+- Four concrete skills, all built on one multi-step service (the Timed Poll) across the four exercises.
+- 01 Configure: pair fast static checks (`pnpm check`) with focused, routed context (`AGENTS.md` and `.repos/`) so agents stay on track.
+- 02 Design: build Effect services around clean interfaces (`Context.Service`), typed errors, and swappable `Layer`s for fast in-process tests without mocks.
+- 03 Instrument: export local Effect spans, logs, and metrics so an agent can diagnose runtime defects that types and unit tests miss.
+- 04 Build: turn the service into a durable `effect/workflow`, swap its in-memory engine for `effect/cluster` on persisted storage, and verify it through tests and traces.
+
+→ Here is how each exercise works.
+-->
 
 ---
 
@@ -268,6 +335,16 @@ class: hero
   </div>
 </div>
 
+<!--
+- Every exercise follows the same 20-minute rhythm: short lecture first, 15 minutes to build, 5 minutes to debrief.
+  - Each handout splits the 15-minute build into 10 minutes with your coding agent and 5 minutes comparing with a neighbor.
+- Steer, do not type: let your coding agent write the code while you steer its plan, inspect types and tests, and catch drift.
+- Talk it out: bounce ideas off your neighbor when you hit a snag or finish early.
+- Each exercise has a starter branch (`exercise/1-timed-poll` through `exercise/4-cluster`) and a matching `-solution` branch if you get stuck or want to compare.
+
+→ Before Lecture 1, let's join the live polling app you just cloned.
+-->
+
 ---
 
 <div class="eyebrow">Interactive · Live Polls</div>
@@ -297,6 +374,16 @@ class: hero
   </div>
 </div>
 
+<!--
+- Give the room 30 to 60 seconds to scan the QR code or open the URL.
+- Ask everyone to keep the tab open: each Poll appears automatically when the deck lands on a Poll slide, and closes when you leave it.
+- Point at step 03: the polling app they are voting in right now is the repo they just cloned.
+  - Built with Effect on Cloudflare Workers and Durable Objects (with Durable Object SQLite) and Effect UI on the frontend.
+  - If `<JoinQr />` shows a placeholder instead of a QR code, go back to Workshop Setup and make sure a valid Presenter Token is saved.
+
+→ Let's test it with two quick warm-up polls.
+-->
+
 ---
 
 ```yaml
@@ -311,6 +398,15 @@ class: live-poll-slide
 <div class="live-poll-frame">
   <LivePoll :poll="1" />
 </div>
+
+<!--
+- Landing on this slide activates Poll 1 automatically; check that `<LivePollStatus>` switches to Live.
+- Give the room 20 to 30 seconds to vote, then react briefly to the live bars.
+  - Results stream over Server-Sent Events (`GET /api/live/polls/:pollId`).
+  - Leaving this slide closes Poll 1 automatically so late votes stop.
+
+→ Next warm-up poll: a word cloud.
+-->
 
 ---
 
@@ -327,6 +423,14 @@ class: live-poll-slide
   <LivePoll :poll="2" />
 </div>
 
+<!--
+- Arriving here closes Poll 1 and activates Poll 2.
+- Give the room 20 to 30 seconds to submit words and call out a couple of themes as they grow.
+- Leaving this slide closes Poll 2 and ends the warm-up.
+
+→ Time for Block 1, Lecture 1.
+-->
+
 ---
 
 ```yaml
@@ -341,11 +445,12 @@ class: hero
 </div>
 
 <!--
-- Keeping coding agents on track in an Effect codebase
-  - First lecture of the afternoon
-- Four problems everyone here has hit, and what fixes each one
+- Prose rules in markdown are suggestions; automated backpressure from tools is what keeps coding agents on track.
+- We will walk through four problems every team hits with agents in an Effect codebase, and the concrete fix for each.
+  - 1) Getting real patterns into context, 2) keeping context focused, 3) making the agent follow rules, 4) getting fast, precise feedback.
+- Timing: about 10 minutes of slides, then a 5-minute live demo in this repo.
 
-→ Start with the question every team hits.
+→ Start with Problem 1: how an agent learns your patterns.
 -->
 
 ---
@@ -359,14 +464,11 @@ class: hero problem
 <p class="welcome-sub">How do the golden patterns and examples get into its context window, early?</p>
 
 <!--
-- Every team using agents hits this first
-- You already have patterns you like
-  - How errors are modelled
-  - How services are built
-  - What a good test looks like
-- Goal: agent learns them before writing a line, not after review
+- Every team using coding agents hits this first: you already have patterns you like, and the agent does not know them.
+  - How you model errors, how you structure services and layers, and what a good test looks like.
+- The goal is getting those golden patterns into the context window before the agent writes a line, not fixing them in code review.
 
-→ Start where those patterns already live: in code.
+→ Look at where an agent searches when it hits an API it has never seen.
 -->
 
 ---
@@ -382,25 +484,18 @@ clicks: 4
 <SourceTrace :step="$clicks" />
 
 <!--
-- Golden patterns already exist as code
-  - Best idiomatic Effect examples: Effect's own source, its tests, and how it uses itself
-- Agents write good modern Effect, but still guess at the edges
-  - Brand new APIs, barely documented APIs, or internals you need to read directly
-- Real example: 4.2.0 shipped 2 December, adding `captureStackTrace: false` to Effect.fn
-  - Where does the agent look?
-- [click] Docs: written for humans
-  - Say what an API does, not how it's used
-- [click] Web fetch: fragmented and token-hungry
-  - Isolated snippets with no surrounding structure
-- [click] node_modules: usually skipped and incomplete
-  - Gitignored, so most agents skip it by default
-  - Most packages ship only compiled code; Effect ships source, not tests
-- [click] Vendored repo in .repos/ via git subtree, pinned to installed version
-  - Agent reads code, which it's good at: signature, JSDoc, option type, matching test, internal usage
-  - Golden pattern straight from source, in context before writing a line
-- Blog post: "The one weird git trick that makes coding agents more Effect-ive"
+- Agents write decent modern Effect, but they still guess at the edges: brand-new APIs, lightly documented options, or internals.
+- Point at the thinking trace on screen: real example from `effect` 4.2.0 (pinned in `pnpm-workspace.yaml`), which added `captureStackTrace: false` to `Effect.fn` so hot paths can skip call-site stack capture while keeping the span.
+- [click] Docs card appears (`written for humans`): says what an API does, rarely how it fits into real code or tests.
+- [click] Web fetch card appears (`isolated snippets`): fragmented, token-hungry, and often truncated before the surrounding structure.
+- [click] `node_modules` card appears with the `SKIPPED` stamp: gitignored, so most agents skip it by default.
+  - Most npm packages ship compiled JS only. Effect ships `src/` and agent guides, but still no test suite.
+- [click] `.repos/effect` card appears (`the real repo`): vendor key dependencies into `.repos/` with `git subtree`, pinned to the installed version.
+  - Walk the four stops on screen: `src/Effect.ts:15319` (signature and JSDoc), `src/Tracer.ts:294` (`TraceOptions`), `test/Effect.test.ts:5288` (test of this exact case), and `src/ai/Chat.ts:509` (internal usage).
+  - Agents are good at reading code. They get the golden pattern straight from the pinned source before writing a line.
+  - To update when bumping versions: `git subtree pull --prefix=.repos/effect https://github.com/Effect-TS/effect.git effect@<version> --squash` (see `docs/development/vendored-source.md`).
 
-→ A whole repo is a lot of context. How does the agent know where to look?
+→ A whole repo is a lot of files. How does the agent know where to look?
 -->
 
 ---
@@ -414,9 +509,9 @@ class: hero problem
 <p class="welcome-sub">A whole repo won't fit, and most of it is noise for any one task</p>
 
 <!--
-- The entire Effect repo is thousands of files
-- Dump it all in and the agent drowns
-- Leave it out and it guesses again
+- The Effect repo has thousands of files, and `.repos/` holds `alchemy-effect` too.
+- Dump all of it into the prompt and the agent drowns in noise; leave it out and it goes back to guessing.
+- You want the agent to pay for context only when the current task needs it.
 
 → The answer is progressive disclosure.
 -->
@@ -434,27 +529,24 @@ clicks: 5
 <ContextSubway :step="$clicks" />
 
 <!--
-- AGENTS.md is the hub, kept short at 32 lines
-  - Four always-on rules, two commands, and a routing table
-  - CLAUDE.md is a symlink to it so every agent gets the same file
-  - Teaches nothing directly: rows point to docs/ guides, which point to source
-  - Agent opens the next file only when the task takes it there
-- [click] Writing Effect code: docs/agents/effect-guidance.md
-  - .repos/effect/LLMS.md first
-  - Then source, tests, and examples in .repos/effect: packages/effect, platform, sql, ui, ai-docs
-- [click] Changing the web app: deeper one layer at a time
-  - This repo's web app rules first
-  - Then Effect UI guides' index, basics, and composition chapters
-  - Then only the chapter the change touches: data, state, routing, testing
-- [click] Touching infrastructure: Alchemy section of Effect guidance
-  - Then vendored alchemy-effect source: packages/cloudflare and its examples
-- [click] Debugging the running app: telemetry guide and effect-ui MCP
-  - Telemetry guide shows querying the local Grafana stack with gcx (Exercise 2)
-  - effect-ui MCP server reads the web app's message log
-- [click] Before handing work back: pnpm check and pnpm test
-- Context is paid only when needed: one route, not the whole map
+- `AGENTS.md` is the hub, kept short at 32 lines.
+  - Four always-on rules, two commands (`pnpm check` and `pnpm test`), and a 10-row routing table.
+  - `CLAUDE.md` is a symlink to `AGENTS.md` so every agent reads the same file.
+  - It teaches nothing directly. Each row points to a doc, which points to the exact source files to open next.
+- [click] Green line lights up (`Effect code`): `docs/agents/effect-guidance.md` -> `.repos/effect/LLMS.md` -> `packages/*`.
+  - Sends the agent to `.repos/effect/LLMS.md` first, then `packages/effect/`, `packages/platform/`, `packages/sql/`, `packages/ui/`, and `ai-docs/`.
+- [click] Purple line lights up (`Web app`): `docs/architecture/web-app.md` -> `90_ui: index · basics` -> `one chapter`.
+  - Starts with this repo's web layout rules (which win on conflicts), then the three required Effect UI guides (`index.md`, `01_basics/LLMS.md`, `02_composition/LLMS.md`), then only the single chapter the change touches (data, state, forms, routing, testing, and so on).
+- [click] Blue line lights up (`Infrastructure`): `effect-guidance.md#alchemy` -> `.repos/alchemy-effect` -> `examples/`.
+  - Loaded only when editing `apps/workshop/alchemy.run.ts`, pointing straight to `.repos/alchemy-effect/packages/cloudflare/` and `examples/`.
+- [click] Amber line lights up (`Running app`): `docs/agents/telemetry.md` -> `gcx` -> `effect-ui MCP`.
+  - `docs/agents/telemetry.md` covers span naming and querying the local Grafana stack with `gcx`, used in Exercises 2 to 4.
+  - The `effect-ui` MCP server (`http://127.0.0.1:4774/mcp`, started by `pnpm dev`) lets the agent read the running web app's message log.
+- [click] Pink line lights up (`Before handing back`): `pnpm check` -> `pnpm test`.
+  - Every route ends here: formatting, linting, and typechecking always, plus tests when behavior changes.
+- Takeaway: the agent rides one line per task, never loads the whole map.
 
-→ The agent has the patterns. Will it follow them?
+→ The agent has the patterns. Will it actually follow them?
 -->
 
 ---
@@ -468,11 +560,11 @@ class: hero problem
 <p class="welcome-sub">Patterns in context are still only suggestions</p>
 
 <!--
-- The agent has real patterns and a map to find them
-- Knowing a pattern isn't the same as following it
-  - Especially when the types push back and the user wants it done
+- The agent now has real patterns in `.repos/` and a short map in `AGENTS.md` to find them.
+- Knowing a pattern is not the same as following it.
+  - When Effect's types push back and the user wants a fix now, agents reach for escape hatches like `as any` or `Effect.orDie`, or disable a check.
 
-→ How most teams try to make it follow them.
+→ Here is how most teams try to stop that.
 -->
 
 ---
@@ -488,13 +580,14 @@ clicks: 1
 <ColdOpen :step="$clicks" />
 
 <!--
-- (PLAY IT STRAIGHT) Usual fix when an agent misbehaves: add a rule to AGENTS.md
-  - Then another, then one in capitals, then "Please."
-- Show of hands: whose rules file has the word IMPORTANT in it?
-- [click] Agent reads it, weighs it, and casts anyway
-  - Rule was right in its context; nothing stopped it
+- Play it straight: when an agent breaks a convention, the usual reflex is adding another rule to `AGENTS.md`.
+  - Then another, then ALL CAPS, then `IMPORTANT`, `CRITICAL`, and eventually "Please."
+- Ask for a show of hands: whose rules file has the word `IMPORTANT` or `CRITICAL` in it?
+- [click] The "Never use `as any`" line highlights red as it scrolls past and the agent's thinking panel appears.
+  - The agent reads the rule straight out of its own context, weighs it against getting the task done, and writes `(order as any).customer.email` anyway.
+  - Nothing in markdown can enforce a rule.
 
-→ Instead of more rules, give the agent something that can say no.
+→ Instead of louder prose, give the agent something that can say no.
 -->
 
 ---
@@ -510,21 +603,21 @@ clicks: 4
 <LspLoop :step="$clicks" />
 
 <!--
-- Same agent, with the Effect Language Service in its loop
-  - TypeScript-Go and tsrs with Effect built in: 156 Effect diagnostics, quick fixes, and refactors
-  - Runs in editor, tsc, Oxlint (our pnpm lint), and as a CLI for tools
-- Agent merges two layers; plain TypeScript accepts it and compiles
-- [click] Effect LSP rejects it
-  - Tracks what every Layer needs and provides
-  - Knows PaymentsLive needs Db, and mergeAll builds them side by side
-  - Generic linters can't catch this; it needs Effect's error and requirement types
-  - Last sentence of the diagnostic tells the agent how to fix it
-- [click] Agent reasons from the message instead of guessing
-- [click] Applies the fix the diagnostic named
-- [click] Runs pnpm check: green
-- Backpressure: the rule lives in the type checker, and the error is the instruction
+- Same agent, now with the Effect Language Service (`@effect/tsgo`) in its loop.
+  - Wraps native TypeScript-Go (`tsgo`) and `tsrs` with over 150 Effect diagnostics, quick fixes, and 20 refactors.
+  - Runs in your editor, inside `tsc`/`tsrs`, inside Oxlint (`pnpm lint`), and as a standalone CLI.
+- Point at the initial edit on screen: the agent writes `Layer.mergeAll(DbLive, PaymentsLive)`. Plain TypeScript accepts it and compiles.
+- [click] The `effecttsgo(layer-merge-all-with-dependencies)` diagnostic appears.
+  - The Effect LSP tracks what every `Layer` requires and provides. It sees `PaymentsLive` needs `Db`, and `Layer.mergeAll` builds both in parallel so that dependency stays unsatisfied.
+  - Generic linters cannot catch this because they do not inspect Effect's error and requirement channels.
+  - Highlight the last sentence: the diagnostic names the exact fix (`Layer.provideMerge`).
+- [click] The agent's thinking trace types out.
+  - It reasons directly from the message instead of guessing or casting.
+- [click] The original line strikes through and the agent rewrites it to `PaymentsLive.pipe(Layer.provideMerge(DbLive))`.
+- [click] `pnpm check` runs and passes green (`fmt · lint · typecheck · no problems`).
+- Bottom line: that is backpressure. The rule lives in the type checker, and the error message is the instruction.
 
-→ Last problem: how fast does the agent find out it's wrong?
+→ Last problem: how fast does the agent find out it is wrong?
 -->
 
 ---
@@ -538,11 +631,11 @@ class: hero problem
 <p class="welcome-sub">And when it does, does it know what to change?</p>
 
 <!--
-- Checks only help if feedback arrives while the agent can act
-  - Message also has to say what to change
-- Fast and vague means guessing; precise and slow means waiting
+- Checks only steer an agent if feedback arrives while the edit is still fresh in context.
+- Speed alone is not enough: fast and vague makes the agent guess; precise and slow wastes turns waiting.
+- You need both fast and precise in one command.
 
-→ Look at the loop.
+→ Here is what that loop looks like in this repo.
 -->
 
 ---
@@ -558,21 +651,20 @@ clicks: 3
 <FeedbackCycle :step="$clicks" />
 
 <!--
-- The agent's loop: edit, check, read diagnostic, fix
-- [click] Real speed: one pnpm check lap on this repo takes about 4 seconds
-  - Each lap returns a real Effect rule with a reason and usually the fix
-- [click] Why it's fast: native compiler
-  - TypeScript-Go (tsgo) or tsrs build; this repo uses tsrs
-  - Effect rules can run inside typecheck for a single pass, and inside Oxlint (our pnpm lint)
-  - Same command runs in CI, so CI speeds up too
-- [click] Why it's precise: 156 type-aware diagnostics
-  - Reads error and requirement types of every Effect
-  - Quick fixes and refactors in the editor
-  - Diagnostics CLI outputs JSON for agents/tools or github-actions annotations for CI
-- Fast and precise loop
-  - Agent catches mistakes while the edit is still in context, and knows what to change
+- Walk around the four stations on the left: edit, run `effect-tsgo` via `pnpm check`, read the diagnostic, apply the fix it names.
+- [click] The dot starts orbiting at real speed: about 4 seconds per `pnpm check` lap on this repo.
+  - Each lap cycles through real rules from this repo (`floating-effect`, `layer-merge-all-with-dependencies`, `catch-unfailable-effect`, `leaking-requirements`, `outdated-api`, `try-catch-in-effect-gen`).
+- [click] The **Fast** card appears: why a full check takes seconds.
+  - Native compiler: runs on TypeScript-Go (`tsgo`) or `tsrs` (this repo uses `effect-tsgo tsrs --build` for `pnpm typecheck`).
+  - Effect rules can run inside `effect-tsgo tsc` in one pass, or inside `effect-tsgo oxlint --type-aware` (our `pnpm lint`).
+  - `.github/workflows/check.yml` runs the same `pnpm fmt`, `pnpm lint`, `pnpm typecheck`, and `pnpm test` commands in CI, so CI speeds up too.
+- [click] The **Precise** card appears: why each failure tells the agent what to change.
+  - 155 type-aware Effect diagnostics in `@effect/tsgo` 0.74.1 that read the error and requirement channels of every Effect.
+  - Quick fixes and 20 refactors in the editor.
+  - Dedicated diagnostics CLI supports `--format json` for agents and tools, or `--format github-actions` for inline PR annotations.
+- Layered model takeaway: push everything a machine can check down into types, LSP, lint, and fast tests; save prose rules for judgment calls.
 
-→ Enough slides: see it in the repo.
+→ Enough slides. Let's see the backpressure live in this repo.
 -->
 
 ---
@@ -590,79 +682,74 @@ class: hero
 
 <!--
 BEFORE THE SESSION
-- Run `pnpm install` on `demo/lsp-bugs` so tools are warm
-- Open editor at repo root with a terminal beside it
-- Stay on `main` until step 2
+- Run `pnpm install` so tools are warm, open the editor at the repo root with a terminal beside it, and stay on `main` until step 2.
 
-1. TOUR: what's in the repo (about 1m 30s, on `main`)
-- `AGENTS.md`: short and routed
-  - Point at "Effect guidance": sends agent to `.repos/effect/LLMS.md`, names which `ai-docs` chapter to read per area
-- `.repos/`: `effect` and `alchemy-effect` as git subtrees, pinned to installed versions
-  - Open `.repos/effect/LLMS.md`; read-only reference, never imported
-- `tsconfig.base.json`: `@effect/language-service` plugin block
-  - `diagnostics: false` keeps typecheck fast, leaves Effect rules to lint
-  - `effectFn` sets which fix `effectFnOpportunity` suggests
-  - Unstable and experimental API rules are off on purpose
-- `.oxlintrc.json`: line 3 extends Effect strict preset (about 100 `effecttsgo/*` rules)
-  - Overrides below each state why: every disabled check explains its reason
-- `package.json`: `pnpm check` runs fmt, lint, typecheck
-  - `.github/workflows/check.yml` runs the same commands in CI
+1. TOUR: what is in the repo (about 1m 30s, on `main`)
+- Open `AGENTS.md`: 32 lines, short and routed.
+  - Point at the Effect guidance row: sends agents to `docs/agents/effect-guidance.md`, which points to `.repos/effect/LLMS.md` and `.repos/effect/` for core Effect and lists which `ai-docs/src/90_ui/` chapter to read per UI topic.
+- Show `.repos/`: `effect` (4.2.0) and `alchemy-effect` (2.0.0-beta.87) via `git subtree`, pinned to `pnpm-workspace.yaml`.
+  - Open `.repos/effect/LLMS.md`. Read-only reference, never edited or imported.
+- Open `tsconfig.base.json`: `@effect/language-service` plugin block.
+  - `"diagnostics": false` disables Effect diagnostics in `pnpm typecheck` and leaves Effect rules to `pnpm lint`.
+  - `"effectFn": ["inferred-span", "untraced"]` sets which fix variants `effectFnOpportunity` suggests (the default `["span"]` only matches code already calling `Effect.withSpan`).
+  - `unstableApiUsage` and `experimentalApiUsage` are set to `"off"` on purpose.
+- Open `.oxlintrc.json`: line 3 extends `./node_modules/@effect/tsgo/oxlint-presets/strict.json` (100 `effecttsgo/*` rules).
+  - Lines 13 to 15 disable `unstable-api-usage` and `experimental-api-usage` with a comment explaining why, and the `**/test/**` override on lines 78 to 82 disables `strict-effect-provide` because each test is an entry point.
+- Open `package.json` and `.github/workflows/check.yml`.
+  - `pnpm check` runs `pnpm fmt && pnpm lint && pnpm typecheck` (`dprint check`, `effect-tsgo oxlint --type-aware`, `effect-tsgo tsrs --build`).
+  - CI runs the exact same commands across its `static`, `types`, and `test` jobs.
 
 2. THE BUGGY EDIT (30s)
-- Switch and show the planted bugs
+- Switch to the demo branch and show the diff.
   - `git switch demo/lsp-bugs`
-  - Open `apps/workshop/src/server/PresenterTokens.ts`
-  - Show `git diff HEAD~1`
-- Frame the service
-  - Say: "PresenterTokens is a real service in this app: it issues and revokes the tokens a Slidev deck uses to show live Polls. Here's what an agent's edit to it could look like."
-- Five numbered bugs:
-  1. `hash`: plain function returning `Effect.gen`, so no span
-  2. `create`: wraps INSERT in try/catch, which never sees an Effect failure
-  3. `create` catch block: calls `Effect.runPromise`, starting a second runtime outside request span and logger
-  4. `list`: flattens typed SQL error into a global `Error`
-  5. `revoke`: missing `yield*`, so UPDATE never runs and revoked keys keep working (security bug that compiles)
+  - Open `apps/workshop/src/server/PresenterTokens.ts` and run `git diff HEAD~1`.
+- Frame the service before reading the bugs.
+  > "PresenterTokens is a real service in this app: it issues, lists, revokes, and verifies the 24-hour tokens a Slidev deck uses to drive live Polls. Here is what an agent edit to it could look like."
+- Walk the five numbered bugs (`// Bug 1:` through `// Bug 5:`):
+  1. `hash`: plain function returning `Effect.gen`, so it gets no span.
+  2. `create`: wraps INSERT in `try`/`catch` inside a generator, which never sees an Effect failure.
+  3. `create` catch block: calls `Effect.runPromise` inside a service, starting a second runtime outside the request span and logger.
+  4. `list`: flattens the typed SQL error into a global `Error`.
+  5. `revoke` (line 111): missing `yield*`, so the UPDATE never runs and revoked tokens keep working (a security bug that compiles).
 
 3. PLAIN TYPESCRIPT SAYS YES (30s)
-- Run `pnpm typecheck`: green, every line is valid TypeScript
-  - Say: "This is what the agent sees without the Effect rules."
+- Run `pnpm typecheck`: passes green, every line is valid TypeScript.
+  > "This is what the agent sees without the Effect rules."
 
 4. EFFECT SAYS NO (1m)
-- Run `pnpm lint`: 7 `effecttsgo(...)` errors, all in `PresenterTokens.ts`
-  - Read `floating-effect` (line 111) out loud: revoke never happens
-  - Read `global-error-in-effect-failure`: tells you to use a tagged error with original as `cause`
-- Aside: `pnpm test` also catches bug 5 (3 revoke tests fail)
-  - Lint got there first in seconds and named the line: catch at the cheapest layer
+- Run `pnpm lint`: 7 `effecttsgo(...)` errors, all in `PresenterTokens.ts` (one or more per bug).
+  - Read `floating-effect` (line 111) out loud: the revoke UPDATE never runs.
+  - Read `global-error-in-effect-failure`: tells the agent to use a tagged error instead of global `Error`.
+- Aside: `pnpm test` also catches bug 5 (3 failures: two in `PresenterTokens.test.ts` and one in `Telemetry.test.ts`).
+  - Lint caught it first in seconds and named the exact line. Catch bugs at the cheapest layer.
 
 5. SWITCH IT OFF, SWITCH IT ON (1m)
-- Comment out `extends` in `.oxlintrc.json`, run `pnpm lint`: clean
-  - Same file, same bugs, nothing stops the agent
-- Uncomment `extends`, run `pnpm lint`: 7 errors back
-  - Say: "One line of config is the difference between a rule in markdown and a rule that says no."
-- Alternate switch: set `"diagnostics": true` in `tsconfig.base.json`, run `pnpm typecheck`
-  - Typecheck reports the same Effect rules as `TS377xxx` codes
-  - Slower, which is why this repo leaves them to lint
+- Comment out `"extends"` in `.oxlintrc.json` and run `pnpm lint`: clean.
+  - Same file, same five bugs, nothing stops the agent.
+- Uncomment `"extends"` and run `pnpm lint`: 7 errors are back.
+  > "One line of config is the difference between a rule in markdown and a rule that says no."
+- Alternate switch: set `"diagnostics": true` in `tsconfig.base.json` and run `pnpm typecheck`.
+  - Typecheck now fails with the same 7 Effect rules on `PresenterTokens.ts` as TypeScript diagnostics (1 error, 1 warning, 5 suggestions, plus 3 unused-directive warnings in `Worker.ts` and `WorkshopObject.ts`). Leaving `"diagnostics": false` keeps Effect rules in `pnpm lint` instead of running them twice in `pnpm check`.
 
 6. ONE ENGINE, MANY OUTPUTS (30s)
-- With `"diagnostics": true` still set, run the diagnostics CLI:
+- With `"diagnostics": true` still set, run the diagnostics CLI in three formats:
   - `pnpm exec effect-tsgo diagnostics --file $PWD/apps/workshop/src/server/PresenterTokens.ts --format pretty` (humans: code frames and severities)
   - Same with `--format json` (agents and tools: rule name, code, exact span)
-  - Same with `--format github-actions` (`::error file=...` inline PR annotations)
-- Severities differ from lint: 1 error, 1 warning, 5 messages
-  - Strict lint preset raises all to error; add `--strict` to fail on warnings
-- Tuning aside: pass `--lspconfig '{"diagnostics":true}'` to replace repo config
-  - Eleven unstable-API warnings flood output: the noise this repo disables on purpose
-- Revert when done: `git checkout .oxlintrc.json tsconfig.base.json`
+  - Same with `--format github-actions` (inline PR annotations)
+- Note the severity split: 1 error, 1 warning, and 5 messages here, versus 7 errors under the strict Oxlint preset.
+- Tuning aside: pass `--lspconfig '{"diagnostics":true}'` to replace repo config with defaults and show the 9 `unstableApiUsage` warnings this repo turns off on purpose (1 error, 10 warnings, 4 messages, since `effectFn` also reverts to `["span"]`).
+- Revert config edits: `git checkout .oxlintrc.json tsconfig.base.json`.
 
-7. OPTIONAL: HAND IT TO THE AGENT (if there's time)
-- Prompt: "Run pnpm check and fix what it reports."
-  - Agent reads diagnostics, applies named fixes, re-runs until green
-  - Don't wait on it: leave it running and move on
+7. OPTIONAL: HAND IT TO THE AGENT (if time permits)
+- Prompt: `"Run pnpm check and fix what it reports."`
+  - The agent reads the diagnostics, applies the named fixes, and re-runs until green.
+  - Do not wait on it: leave it running and move on.
 
 AFTERWARDS
-- `git checkout .` then `git switch main`
-- Never merge `demo/lsp-bugs`
+- Run `git checkout .` then `git switch main`.
+- Never merge `demo/lsp-bugs`.
 
-→ What does code built for this look like?
+→ What does code built for this environment look like? Next: Block 1, Lecture 2, Design the seams.
 -->
 
 ---
@@ -679,18 +766,19 @@ class: hero
 </div>
 
 <!--
-- Lecture 1: environment around the code (guides, checks, fast loops)
-- Lecture 2: shaping the code itself
-  - Make services visible to the agent, type checker, and tests
-- Seam: a place to change behavior without editing code there
-  - Michael Feathers' term, from Working Effectively with Legacy Code
-- In Effect, every seam shows up in one type
-  - A: what you get back
-  - E: how it can fail
-  - R: what it needs to run
-- If it's in the type, LSP checks it, tests swap it, traces show it
+- Lecture 1 built the environment around the code. Lecture 2 shapes the code itself.
+  - Timing: 15 minutes, 14:30 to 14:45, setting up Exercise 1 right after.
+  - Lecture 1 gave the agent `.repos/`, routed `AGENTS.md` docs, strict lint rules, and `pnpm check`. Now we structure services so the type checker, tests, and agent can work with them directly.
+- Define a seam: a place where you can change behavior without editing code in that spot.
+  - Michael Feathers's term from *Working Effectively with Legacy Code*.
+- In Effect, every seam shows up in one type: `Effect<A, E, R>`.
+  - `A` is what the operation returns on success.
+  - `E` is the union of typed errors a caller can handle.
+  - `R` is the services it needs to run.
+- Anything in that type is checked by the compiler, swappable in tests, and visible in traces.
+  - No mock libraries, no monkey-patching imports.
 
-→ Design one: the service you'll build in Exercise 1.
+→ Start with how this app opens and closes a Poll today, before we design the new service.
 -->
 
 ---
@@ -706,19 +794,19 @@ clicks: 2
 <ManualPollSequence :step="$clicks" />
 
 <!--
-- How a Poll opens and closes in the app you just voted in
-- Activate flow: browser to Worker to Durable Object
-  - Facilitator clicks Activate; browser calls Api in the Worker
-  - Worker holds no state: forwards over RPC to WorkshopObject (Durable Object hosting WorkshopRoom)
-  - WorkshopRoom does the actual work
-- Same WorkshopRoom interface, two implementations (hold that thought)
-  - Worker handler just asks for WorkshopRoom: layer forwards over RPC
-  - Durable Object provides the real implementation with SQL
-- [click] Room votes while nothing in the app is waiting
-- [click] Someone has to remember to close the Poll
-  - Same path down
+- This is how a Poll opens and closes right now in the app you just voted in.
+- Walk the activate flow on screen from left to right: browser, Worker, Durable Object, `WorkshopRoom`.
+  - A Facilitator clicks Activate, and the browser sends `POST /api/facilitator/polls/:pollId/activate`, shortened to `POST /polls/7/activate` on the diagram.
+  - The Worker in `apps/workshop/src/server/Worker.ts` holds no state. Its `ApiLayer` handler calls `WorkshopRoom.activatePoll`, and `apps/workshop/src/server/WorkshopObjectClient.ts` forwards the call over Durable Object RPC to the single `WorkshopObject` instance.
+  - Inside `apps/workshop/src/server/WorkshopObject.ts`, `WorkshopRoomLayer` runs the SQLite write and notifies live subscribers.
+- Point out the seam already working here: one `WorkshopRoom` interface, two implementations.
+  - The Worker gets an RPC proxy layer. The Durable Object gets the real SQLite implementation. The API handlers in `apps/workshop/src/server/Api.ts` never know which one they call.
+- [click] Three notes appear in the middle: the room votes while nothing in the app is waiting.
+  - Once `activatePoll` returns, no timer or background fiber is watching Poll 7.
+- [click] Someone has to remember to close the Poll, sending `POST /polls/7/close` down the same path.
+  - Same `/api/facilitator/polls/:pollId/close` route, same RPC hop, same `WorkshopRoom.closePoll` method.
 
-→ Give that job to a service.
+→ Let's hand that waiting and closing job to a service.
 -->
 
 ---
@@ -734,23 +822,24 @@ clicks: 5
 <TimedPollSequence :step="$clicks" />
 
 <!--
-- Timed Poll: Facilitator starts a Poll with a time limit; it closes itself
-- Every lane is a service
-  - WorkshopObject: Durable Object hosting app state; receives Facilitator RPC and starts the run
-  - PollTimer (dashed = new): the service you'll build in Exercise 1
-- [click] Activates the Poll through WorkshopRoom
-  - WorkshopRoom is the service behind every endpoint in this app
-- [click] Sleeps on the Clock for 60 seconds
-  - Effect's own Clock service, swapped for TestClock in tests
-  - Gap on the diagram is the 60-second wait
-- [click] Closes the Poll and snapshots results via WorkshopRoom
-  - Three of the five calls already exist
-- [click] Delivers the snapshot to ResultsSink (the other new service)
-  - Only call that leaves the app: webhook, team channel, or archive
-- [click] Snapshot returns to the caller
-- Four services, four seams: each in a type, each swappable
+- Introduce the Timed Poll: a Facilitator starts a Poll with a time limit, and the service runs every step that follows.
+  - This single multi-step service runs through all four exercises this afternoon.
+- Orient the room on the five lanes before clicking.
+  - `WorkshopObject` is the Durable Object hosting app state. It calls `run(pollId, "60 seconds")` on `PollTimer`.
+  - Dashed lanes are the two new services for Exercise 1: `PollTimer` and `ResultsSink`.
+  - Solid lanes already exist: `WorkshopRoom` in this app and `Clock` built into Effect.
+- [click] `PollTimer` calls `WorkshopRoom.activatePoll` to open the Poll.
+  - `WorkshopRoom` already handles every Poll state transition and SQLite write in the app.
+- [click] `PollTimer` calls `sleep("60 seconds")` on `Clock`, and the `60s pass` wait bar appears.
+  - Because `Effect.sleep` uses Effect's `Clock` service, tests swap it for `TestClock` and skip those 60 seconds in milliseconds.
+- [click] Time is up. `PollTimer` calls `WorkshopRoom.closePoll` and `WorkshopRoom.getResults`.
+  - Three of the five steps reuse existing `WorkshopRoom` methods, leaving Exercise 1 time for new service wiring and tests.
+- [click] `PollTimer` calls `ResultsSink.deliver(snapshot)`, crossing into the `outside the app` zone.
+  - `ResultsSink` is the only call that leaves the app, whether it logs results, posts to a webhook, or archives them. `PollTimer` retries this call on failure.
+- [click] `PollTimer` returns `ResultsSnapshot` back to `WorkshopObject`.
+- Four services: `PollTimer`, `WorkshopRoom`, `Clock`, and `ResultsSink`. Four swappable seams, all in the types.
 
-→ Where do we start? Not with the implementation.
+→ Where do you start building this? Not with the implementation. Start with the contract.
 -->
 
 ---
@@ -796,27 +885,29 @@ export class ResultsSink extends Context.Service<
 ````
 
 <!--
-- Write the interface first: contract for agent, tests, and callers
-  - Already on the starter branch; the implementation is yours
-- Start with the shape (plain TypeScript interface)
-  - One method, run: says what, not how (no SQL, sleeping, or HTTP)
-- Read the return type: A, E, R
-  - A: final results
-  - E: two actionable tagged errors: PollNotFound (domain) and ResultsDeliveryFailed (starter branch)
-  - Broken database isn't in E; it's a defect
-  - R: empty on purpose, so callers don't inherit implementation dependencies like WorkshopRoom
-- Effect LSP backs this up with leaking-requirements
-  - Fires when 2+ methods require the same dependency
-  - Message: "Methods of this Service require WorkshopRoom from every caller... Resolve these dependencies at Layer creation."
-  - Caveat: a single leaky method like run slips past it; that one is on you
-- Service class below: Context.Service binds shape to key "workshop/PollTimer"
-  - Code asks with yield* PollTimer; layers provide it
-  - Separate shape lets live and test layers implement the same named type
-- [click] ResultsSink follows the same pattern
-  - Own shape, own service
-  - Only side effect leaving the app, so the one you swap in tests
+- Write the interface first. It is the contract shared by callers, tests, and your coding agent.
+  - Both contracts shown here already exist on the `exercise/1-timed-poll` starter branch in `apps/workshop/src/server/PollTimer.ts` and `apps/workshop/src/server/ResultsSink.ts`.
+- Read `PollTimerShape`, a plain TypeScript interface with one method, `run`.
+  - Takes `{ pollId: PollId, duration: Duration.Input }`. Says what the service does, nothing about SQL, timers, or HTTP.
+- Walk through the return type `Effect<A, E, R>`:
+  - `A` is `ResultsSnapshot` from `packages/domain/src/Polling.ts`.
+  - `E` is `PollNotFound | ResultsDeliveryFailed`, two tagged errors a caller can act on.
+  - `PollNotFound` lives in `packages/domain/src/Polling.ts`, a `Schema.TaggedError` with `message: Schema.String` and `httpApiStatus: 404`.
+  - `ResultsDeliveryFailed` lives in `apps/workshop/src/server/ResultsSink.ts`, a `Schema.TaggedError` with `pollId: Schema.Int` and `cause: Schema.Defect()`.
+  - `SqlError` stays out of `E`. A broken SQLite database is a defect, not something a caller recovers from, so repositories convert it with `Effect.orDie`.
+  - `R` is omitted, meaning `never`. Callers never inherit implementation dependencies like `WorkshopRoom` or `ResultsSink`.
+- The Effect linter enforces this with `effecttsgo/leaking-requirements`, named `leakingRequirements` in the LSP.
+  - Enabled as an error in `.oxlintrc.json` via `@effect/tsgo/oxlint-presets/strict.json`.
+  - Fires when two or more methods on a service require the same dependency: `"Methods of this Service require <Dep> from every caller... Resolve these dependencies at Layer creation..."`
+  - Catch to watch for: a single-method service like `PollTimer` slips past `leakingRequirements`, so keeping `run`'s `R` at `never` is on you.
+- Point at `class PollTimer extends Context.Service` below the interface.
+  - Binds `PollTimerShape` to the unique key `"workshop/PollTimer"`. Code asks for it with `yield* PollTimer`, and layers supply the implementation.
+  - Naming `PollTimerShape` separately lets production and test layers implement the same type cleanly.
+- [click] Code switches to `ResultsSinkShape` and `ResultsSink` with key `"workshop/ResultsSink"`.
+  - One method: `deliver(snapshot: ResultsSnapshot) => Effect.Effect<void, ResultsDeliveryFailed>`.
+  - Same `Context.Service` pattern. Because this is the only side effect leaving the app, it is the seam tests swap out.
 
-→ You can use it before anything implements it.
+→ Once the contract exists, you can write callers against it before any implementation exists.
 -->
 
 ---
@@ -871,20 +962,21 @@ Effect.runPromise(startTimedPoll(pollId))
 ````
 
 <!--
-- Use the contract before any implementation exists
-  - Facilitator endpoint that starts a Timed Poll
-- [click] Asks with yield* PollTimer and calls run
-  - Compiles and lints against the interface alone
-- [click] Check the inferred type
-  - A and E come straight from run
-  - R is PollTimer: requirement travels up to whoever runs it
-- [click] Run it without a layer and the compiler stops you
-  - PollTimer isn't assignable to never
-  - Implementation is only needed at the edge: app assembly or tests
-- Contract is the unit of work
-  - One person or agent writes the endpoint, another writes the layer, tests bring their own; they meet at the interface
+- Here is a Facilitator handler calling `PollTimer` before `PollTimer.layer` exists anywhere in the repo.
+  - Illustrative example. Exercise 1 leaves adding an HTTP endpoint as a stretch goal, and Exercise 2 adds `POST /api/facilitator/polls/:pollId/timer`.
+- [click] Line 4 highlights: `const timer = yield* PollTimer`.
+  - Ask for the service by its tag and call `timer.run({ pollId, duration: "60 seconds" })`.
+  - This compiles and passes `pnpm check` against the interface alone.
+- [click] The inferred return type appears below the function.
+  - `A` (`ResultsSnapshot`) and `E` (`PollNotFound | ResultsDeliveryFailed`) come straight from `PollTimerShape.run`.
+  - `R` becomes `PollTimer`. Effect carries the requirement up the call stack automatically.
+- [click] `Effect.runPromise(startTimedPoll(pollId))` appears with a TypeScript error: `Type 'PollTimer' is not assignable to type 'never'.`
+  - `Effect.runPromise` requires `R = never`, so forgetting to provide a layer fails at compile time instead of at runtime.
+  - You only need an implementation at the edge, like app startup in `Worker.ts` or `WorkshopObject.ts`, or test setup in `PollTimer.test.ts`.
+- The interface is the unit of work.
+  - One person or agent writes the endpoint, another builds the layer, and tests wire their own fake. All three meet at `PollTimer`.
 
-→ Who does the work? The layer.
+→ If callers never see `PollTimer`'s dependencies, where do those dependencies go? Into the layer.
 -->
 
 ---
@@ -941,18 +1033,23 @@ const SignupLayer = Layer.effect(Signup, make)
 ````
 
 <!--
-- Signup registers a user and needs Users and Mailer
-- [click] Both in method's R: every caller of register must provide them
-- [click] Remove them from the method: register asks for nothing
-- [click] Layer constructor make resolves them once at build time
-  - register closes over both
-- [click] Requirements moved to the layer type: Layer<Signup, never, Users | Mailer>
-  - App assembly provides them once; everyone else just asks for Signup
-- PollTimer has the same shape
-  - make resolves WorkshopRoom and ResultsSink; run closes over them
-  - Given interface stays unchanged
+- Walk through a small generic `Signup` example so the mechanics stay clear without app noise.
+  - `Signup.register` needs two other services: `Users` and `Mailer`.
+- [click] Line 6 highlights `Users | Mailer` in `register`'s `R` channel.
+  - Putting them on the method forces every caller of `Signup.register` to provide `Users` and `Mailer`.
+  - Adding a third dependency later breaks every caller's type signature.
+- [click] Code switches to the clean interface and highlights `register` on lines 3 to 6, with `R` removed.
+  - `register` now returns `Effect.Effect<User, EmailTaken>`. Callers see only what it returns and how it fails.
+- [click] Lines 8 to 13 highlight `make`, the layer constructor.
+  - `make` yields `Users` and `Mailer` once when the layer builds, and `register` closes over both values before returning `Signup.of({ register })`.
+- [click] `Layer.effect(Signup, make)` appears at the bottom with type `Layer<Signup, never, Users | Mailer>`.
+  - The requirements moved from the method's `R` to the layer's third type parameter, `RIn`.
+  - App assembly wires `Users` and `Mailer` once when building `SignupLayer`. Every caller in the codebase only asks for `Signup`.
+- Tie this straight to Exercise 1: `PollTimer` has the exact same shape.
+  - `PollTimer.make` resolves `WorkshopRoom` and `ResultsSink` once, `run` closes over them, and `PollTimer.layer` has type `Layer.Layer<PollTimer, never, WorkshopRoom | ResultsSink>`.
+  - The `PollTimerShape` interface on the starter branch stays unchanged.
 
-→ Because requirements live in layers, tests can swap them.
+→ Once requirements live in layers instead of method signatures, tests can swap the edges cleanly.
 -->
 
 ---
@@ -969,24 +1066,27 @@ class: code
 <LayerSwapPlugs :step="$clicks" />
 
 <!--
-- App as a box with one socket per edge
-  - Production plugs in left-hand layers: Durable Object SQLite, Cloudflare Access, deployed secrets
-- [click] Tests plug right-hand layers into the same sockets
-  - In-memory SQLite, stand-in identity trusting a header, test config
-  - Nothing inside the box changes
-- Matches test/TestApp.ts directly
-  - Real ApiLayer, LiveUpdates, PresenterTokens, and WorkshopRoom, swapping only those three layers
-  - Real API, in-process, no server, no network
-- Middle runs for real everywhere
-  - Endpoint handlers, live streams, Presenter Tokens, WorkshopRoom with all its SQL
-  - A bug in activatePoll shows up in tests
-- Only edges change: storage, sign-in, secrets
-  - One interface, one production layer, one test layer
-  - No mocks, no "expect this to have been called with"
-- Exercise 1: ResultsSink is your edge
-  - Give it a recording test layer; keep WorkshopRoom real
+- Picture the app as a box with real business logic on top and one socket per external edge below.
+  - Inside the top half: `ApiLayer`, `LiveUpdates`, `PresenterTokens`, and `WorkshopRoom`. None of them know where they run.
+  - Plugged into the left side in production:
+    - `SqlClient`: Durable Object SQLite via `@effect/sql-sqlite-do` in `apps/workshop/src/server/WorkshopObject.ts`.
+    - `FacilitatorIdentity`: Cloudflare Access JWT verification via `CloudflareAccessIdentityLayer` in `apps/workshop/src/server/FacilitatorIdentity.ts`.
+    - `WorkshopConfig`: deployed secrets `JOIN_CODE` and `PARTICIPANT_COOKIE_KEY` via `Config.Redacted` in `apps/workshop/src/server/WorkshopConfig.ts`.
+- [click] Production cables unplug and test cables plug into the same three sockets: `SqlClient`, `FacilitatorIdentity`, and `WorkshopConfig`.
+  - `SqlClient`: in-memory Node SQLite via `SqliteClient.layer({ filename: ":memory:" })` from `@effect/sql-sqlite-node`.
+  - `FacilitatorIdentity`: `StandInIdentityLayer`, which trusts a plain request header.
+  - `WorkshopConfig`: `TestConfigLayer` with fixed test secrets.
+  - Nothing inside the box changes.
+- This diagram matches `apps/workshop/test/TestApp.ts` directly.
+  - `TestApp.makeApp` wires `ApiLayer`, `LiveUpdatesLayer`, `PresenterTokensLayer`, and `WorkshopRoomLayer` into `HttpRouter.toWebHandler`, then calls routes through typed `HttpApiClient` clients in-process.
+  - No HTTP server, no network, no Cloudflare `workerd` runtime.
+- Why this beats mocks: the entire middle runs for real in every test.
+  - Real route handlers, real auth middleware, real SQLite migrations, and real SQL queries inside `WorkshopRoom`.
+  - A bug in `activatePoll` fails a test instead of passing a stubbed `expect(activatePoll).toHaveBeenCalled()`.
+- In Exercise 1, `ResultsSink` is your swapped edge.
+  - `apps/workshop/test/PollTimer.test.ts` plugs in `RecordingResultsSink` for `ResultsSink` and keeps `WorkshopRoomLayer` real over in-memory SQLite.
 
-→ And then there's time.
+→ That handles storage, auth, and config. One edge left: time.
 -->
 
 ---
@@ -1003,19 +1103,20 @@ class: code
 <TestClockScrubber :step="$clicks" />
 
 <!--
-- Presenter Token 24-hour expiry test runs in milliseconds
-  - PresenterTokens reads Effect's Clock service, never Date.now
-  - Under it.effect, Clock swaps to TestClock: virtual time stands still until moved
-- Mental model: scrubbing a video timeline
-  - Green band is the key's 24-hour life
-- [click] Fast-forward 23 hours: request at 23:00 succeeds
-- [click] One more hour: crosses into red, same request refused
-  - Nothing slept, nothing waited
-- Same shape for Timed Poll: check just before and just after the limit
-  - Effect.sleep uses the same Clock, so TestClock.adjust moves it too
-  - Catch: run waits, so fork it before moving the clock
+- Time is a service in Effect, which makes time a swappable seam too.
+  - `apps/workshop/src/server/PresenterTokens.ts` sets `PRESENTER_TOKEN_LIFETIME` to 24 hours and reads `Clock.currentTimeMillis` in `create` and `verify`, never `Date.now()`.
+  - Under `@effect/vitest`'s `it.effect`, Effect replaces the live `Clock` with `TestClock`. Virtual time starts at `00:00:00` and stays frozen until the test moves it.
+- Read the visual like a video scrubber over a Presenter Token's 24-hour life.
+  - At `00:00`, `createPresenterToken()` returns `200 OK` and the playhead sits at the start of the green 24-hour bar.
+  - Based on the real test `"a Presenter Token stops working 24 hours after it was created"` in `apps/workshop/test/PresenterTokens.test.ts`. The visual writes the durations as strings; the test calls `Duration.hours(23)` and `Duration.hours(1)`.
+- [click] `adjust("23 hours")` lights up and the playhead jumps to `23:00:00`. `activatePoll(7)` returns `200 OK` after 2 ms of real time.
+- [click] `adjust("1 hour")` pushes the playhead to `24:00:00` in the red `expired` zone. `closePoll(7)` fails with `401 Unauthorized` after 3 ms of real time.
+  - Zero real waiting, zero `setTimeout` flakiness.
+- Exercise 1 uses the exact same `Clock` seam for the Timed Poll.
+  - `Effect.sleep(input.duration)` reads `Clock`, so `TestClock.adjust` lets you check the Poll at 59 seconds, still active, and at 60 seconds, closed, in milliseconds.
+  - One catch to watch for: `PresenterTokens` only reads the current time, whereas `PollTimer.run` sleeps. If a test yields `timer.run(...)` directly, the test fiber goes to sleep and never reaches `TestClock.adjust`. Fork `timer.run(...)` with `Effect.forkChild` first, adjust the clock, then `Fiber.join`.
 
-→ Your turn.
+→ You have contracts, layers, swapped edges, and `TestClock`. Your turn to build the Timed Poll.
 -->
 
 ---
@@ -1032,20 +1133,20 @@ class: hero
 </div>
 
 <!--
-- Three steps in order; step 1 is the minimum target
-  - Steps 2 and 3 practise the rest of the lecture
-- Step 1: contract and layer constructor
-  - Resolve WorkshopRoom and ResultsSink once; keep run's R at never
-- Step 2: second implementation of the same contract
-  - Logging is enough
-- Step 3: testing with seams and TestClock
-  - Recording sink as the faked edge, WorkshopRoom kept real
-- Step 4 (bonus, design only): webhook sink
-  - Same seam question one level down
-- Timing: 20 minutes: 10 to build with your agent, 5 to compare with your neighbours, 5 to discuss as a room
-  - Steer, don't type: point your agent at AGENTS.md and let the checks push back
+- Three required steps in order, plus a design-only bonus. Step 1 is the minimum target.
+  - Step 1: implement `PollTimer.layer` in `apps/workshop/src/server/PollTimer.ts`, resolving `WorkshopRoom` and `ResultsSink` in the layer constructor so `run` keeps `R = never`.
+  - Step 2: add `ResultsSink.layerLogger` in `apps/workshop/src/server/ResultsSink.ts`, a second implementation of `ResultsSink` that logs results through `Effect.log`.
+  - Step 3: fill in five `it.todo` tests in `apps/workshop/test/PollTimer.test.ts` using `RecordingResultsSink` and `TestClock`.
+  - Step 4, bonus design only: work through four design questions for `ResultsSink.layerWebHook` at the bottom of `apps/workshop/src/server/ResultsSink.ts`.
+- Starter branch `exercise/1-timed-poll` starts broken on purpose until Step 1 exports `PollTimer.layer`.
+  - Ships `PollTimerShape` and `PollTimer`, `ResultsDeliveryFailed` and `ResultsSink`, `RecordingResultsSink`, and `PollTimer.test.ts` with one failing test and five `it.todo` tests.
+  - No containers, Cloudflare account, or network access needed. Everything runs in-process on Node SQLite.
+- Timing: 20 minutes total, 14:45 to 15:05.
+  - 10 minutes to build with your agent, 5 minutes to compare with neighbours, 5 minutes to discuss as a room.
+  - Steer your agent instead of typing by hand. Point it at `AGENTS.md` and `docs/workshops/afternoon/exercises/1-timed-poll.md`, then let `pnpm check` and the tests push back.
+  - If running late: skip Step 4, and if most of the room has not finished Step 3 by minute 10, walk through `git diff exercise/1-timed-poll exercise/1-timed-poll-solution` from the podium before Discussion.
 
-→ Where to start.
+→ Here is where to start.
 -->
 
 ---
@@ -1100,34 +1201,53 @@ git switch exercise/1-timed-poll
 </div>
 
 <!--
-- Switch to the branch first; it starts deliberately broken
-  - pnpm check fails because the test imports PollTimer.layer before it's exported
-  - That error is your first instruction
-- Step 1: export layer from PollTimer.ts
-  - Target: one real test (Poll active at 59 seconds, closed at 60)
-  - Resolve WorkshopRoom and ResultsSink in the layer constructor
-  - run does: activatePoll, sleep, closePoll, getResults, deliver (with retry on delivery)
-  - Wrap run in Effect.fn so it creates a span
-  - Done when pnpm check and the test pass
-- Step 2: add layerLogger in ResultsSink.ts
-  - Layer<ResultsSink> that logs one line: question, count per option, and total
-  - Use Effect.log, not console.log, so configured Loggers get it (console by default, local telemetry under pnpm dev)
-  - Cannot fail, so never returns ResultsDeliveryFailed
-  - Production edge matching the recording sink's test edge
-- Step 3: write the five it.todo tests
-  - RecordingResultsSink records deliveries in DeliveredResults
-  - RecordingResultsSink({ failFirst: n }) fails the first n calls
-  - Fork run before moving TestClock
-- Stuck? Check exercise/1-timed-poll-solution after trying
-- Bonus (step 4): design layerWebHook, no code needed
-  - Questions are at the bottom of ResultsSink.ts
-  - Slack, Discord, generic URL want different payloads: WebHook service with one layer per target, or something else?
-  - Where do URL and secret come from?
-  - Which HTTP failures become ResultsDeliveryFailed, and which should retry?
-  - How to test without a network?
-  - Good answers mirror this lecture: another contract, another seam
-- Stretch: add a Facilitator endpoint starting a Timed Poll
-  - Question to hold for Exercise 2: what if the sink is slow and the retry fires twice?
+- Start on `exercise/1-timed-poll` and run the checks from the repo root.
+  - Commands: `git switch exercise/1-timed-poll`, `pnpm check`, `pnpm --filter @workshop/app test PollTimer`.
+  - The slide shortens paths to `src/server/...` and `test/...`. Full paths live under `apps/workshop/`.
+  - Expected baseline on a clean checkout, broken on purpose because `apps/workshop/test/PollTimer.test.ts` imports `PollTimer.layer` before it exists:
+    - `pnpm check` runs `pnpm fmt`, `pnpm lint`, and `pnpm typecheck` in order, stopping at `pnpm lint` with two errors in `PollTimer.test.ts`: `"layer" not found in imported namespace` and `any-unknown-in-error-context`.
+    - `pnpm typecheck` fails with one error: property `layer` does not exist on `PollTimer.ts`.
+    - `pnpm --filter @workshop/app test PollTimer` reports `1 failed, 5 todo`. Every other test file passes.
+- Step 1: implement `PollTimer.layer` in `apps/workshop/src/server/PollTimer.ts`.
+  - Reference solution on `exercise/1-timed-poll-solution`, inspect with `git diff exercise/1-timed-poll exercise/1-timed-poll-solution`:
+    - Export `make` with `Effect.gen`, yielding `WorkshopRoom` and `ResultsSink` once so `run` closes over both and keeps `R = never`.
+    - Wrap `run` in `Effect.fn("PollTimer.run")`: call `room.activatePoll(input.pollId)`, `Effect.sleep(input.duration)`, `room.closePoll(input.pollId)`, `const snapshot = yield* room.getResults(input.pollId)`, and `sink.deliver(snapshot).pipe(Effect.retry({ schedule: Schedule.exponential("1 second"), times: 3 }))`, then return `snapshot`.
+    - Note: the reference solution also calls `yield* Effect.annotateCurrentSpan(Telemetry.Attr.pollId, input.pollId)` at the top of `run`. That is optional in Exercise 1 and required in Exercise 2.
+    - Export `export const layer = Layer.effect(PollTimer, make)`, with type `Layer.Layer<PollTimer, never, WorkshopRoom | ResultsSink>`.
+    - Good in-repo examples to point an agent at: `make` and `Layer.effect` in `apps/workshop/src/server/PresenterTokens.ts` or `apps/workshop/src/server/RoomChanges.ts`.
+  - Done looks like on screen: `pnpm check` passes and `pnpm --filter @workshop/app test PollTimer` reports `1 passed, 5 todo`. The starter test checks that the Poll is `"active"` at 59 seconds and `"closed"` at 60 seconds.
+- Step 2: add `ResultsSink.layerLogger` in `apps/workshop/src/server/ResultsSink.ts`.
+  - Reference solution: `Layer.succeed(ResultsSink, ResultsSink.of({ deliver: Effect.fn("ResultsSink.deliver")(function*(snapshot) { ... }) }))`, matching `StandInIdentityLayer` in `apps/workshop/src/server/FacilitatorIdentity.ts`.
+  - Formats `snapshot.options` with `option.count ?? 0`, because `OptionResult.count` in `packages/domain/src/Polling.ts` uses `Schema.optionalKey(Schema.Int)`, and logs one line via `Effect.log`: `` `Poll ${snapshot.pollId} "${snapshot.question}": ${counts} (total ${snapshot.total})` ``.
+  - Why `Effect.log` instead of `console.log`: routes to configured Loggers, sending output to the console by default and to local telemetry under `pnpm dev`. Its error type is `never`, which satisfies `Effect.Effect<void, ResultsDeliveryFailed>`.
+  - Done looks like on screen: `pnpm check` passes, `layerLogger` has type `Layer.Layer<ResultsSink>`, and `deliver` uses `Effect.fn("ResultsSink.deliver")` and `Effect.log`.
+- Step 3: write the five `it.todo` tests in `apps/workshop/test/PollTimer.test.ts`.
+  - Starter already provides `TestLayer(options?: { readonly failFirst: number })` with real `PollTimer.layer`, real `WorkshopRoomLayer` over `:memory:` SQLite, `RecordingResultsSink`, fixed `WorkshopConfig`, and `addPoll`.
+  - Reference solution replaces all five `it.todo` placeholders with `it.effect`:
+    - Final results delivered on close: fork `timer.run` with `Effect.forkChild`, call `TestClock.adjust("60 seconds")`, `Fiber.join`, and assert `Ref.get(delivered)` equals `[snapshot]`.
+    - Nothing delivered before time limit: `Effect.forkChild`, `TestClock.adjust("59 seconds")`, assert `(yield* Ref.get(delivered)).length` is `0`.
+    - Missing Poll fails with `PollNotFound`: `timer.run({ pollId: PollId.make(999), duration: "60 seconds" }).pipe(Effect.flip)`. No fork needed because `activatePoll` fails before sleeping. Assert `error._tag === "PollNotFound"`.
+    - Retries a sink failing twice and delivers once: `TestLayer({ failFirst: 2 })`, `Effect.forkChild`, `TestClock.adjust("2 minutes")` to clear the 60 s wait plus `1 s + 2 s` backoff, `Fiber.join`, assert `delivered.length === 1`.
+    - Permanent failure fails with `ResultsDeliveryFailed`: `TestLayer({ failFirst: 100 })`, `Effect.forkChild`, `TestClock.adjust("10 minutes")` to clear the 60 s wait plus `1 s + 2 s + 4 s` backoff, `Fiber.join(fiber).pipe(Effect.flip)`, assert `error._tag === "ResultsDeliveryFailed"`.
+  - Done looks like on screen: `pnpm check` passes and `pnpm --filter @workshop/app test PollTimer` reports `6 passed` and `0 todo`, finishing in well under a second.
+- Step 4, bonus design only: four questions at the bottom of `apps/workshop/src/server/ResultsSink.ts` for `layerWebHook`.
+  - Different target payloads for Slack, Discord, and a generic URL: put a `WebHook` service behind the sink with one layer per target.
+  - URL and secret: load via `Config` and `Config.Redacted`, like `apps/workshop/src/server/WorkshopConfig.ts`, and decide whether missing config fails startup or falls back to `layerLogger`.
+  - Error mapping: separate permanent 4xx errors from retryable 5xx and timeouts. `HttpClient.filterStatusOk` in `apps/workshop/src/server/Worker.ts` is the starting point.
+  - Testing without a network: swap `HttpClient` underneath.
+  - Stretch goals from the handout if someone finishes early: add a `startTimedPoll` Facilitator endpoint in `packages/domain/src/Api.ts` and `apps/workshop/src/server/`, or implement `layerWebHook` on `HttpClient`.
+- Common ways people get stuck while you walk the room:
+  - Test hangs and hits Vitest's 5 s timeout: they yielded `timer.run(...)` directly instead of forking with `Effect.forkChild` before `TestClock.adjust`, or called `TestClock.adjust` before starting `timer.run`.
+  - Retry tests hang even when forked: `TestClock.adjust("60 seconds")` only clears the Poll wait and leaves the fiber sleeping on retry backoff, `1 s + 2 s + 4 s`. Advance by `"2 minutes"` for the retry test and `"10 minutes"` for the permanent failure test.
+  - Permanent failure test never stops retrying: they passed `Schedule.exponential("1 second")` without `times: 3` or `Schedule.recurs(3)`, leaving the retry schedule unbounded.
+  - `run` leaks `WorkshopRoom` or `ResultsSink` in `R`: they yielded dependencies inside `run` instead of inside `make`, failing typecheck against `PollTimerShape`.
+  - `effectFnOpportunity` lint error: they wrote `(input) => Effect.gen(...)` instead of `Effect.fn("PollTimer.run")(function*(input) { ... })`.
+  - TypeScript error on `option.count` in `layerLogger`: `count` is optional via `Schema.optionalKey(Schema.Int)`, so default it with `option.count ?? 0`.
+  - Completely stuck: inspect the reference solution without switching branches using `git diff exercise/1-timed-poll exercise/1-timed-poll-solution`.
+- Watch the clock: 10 minutes build, 5 minutes compare with neighbours, 5 minutes room discussion.
+  - At minute 10, prompt everyone to pause and compare solutions with the person next to them. If the room is behind, skip Step 4 and move to Discussion on time at minute 15.
+
+→ Call time after 15 minutes and move to Discussion.
 -->
 
 ---
@@ -1188,38 +1308,28 @@ clicks: 4
 </style>
 
 <!--
-- The last 5 minutes, as a room, after 5 in small groups. Ask rather than tell (2 or 3 people per card)
-- Each card has one click that reveals its answer; ask the room first, then click
-  - `git diff exercise/1-timed-poll exercise/1-timed-poll-solution` shows the whole solution in one screen
-- Card 01 (The contract): target answer is "in the layer constructor"
-  - make runs yield* WorkshopRoom and yield* ResultsSink once; run closes over them
-  - run's R is never; layer type is Layer<PollTimer, never, WorkshopRoom | ResultsSink>
-  - If run still asks for WorkshopRoom, that's the leak from the requirements slide
-  - Ask: did the agent get it right first time, or did lint push back?
-- [click] Card 01 answer: resolved in the layer constructor, R = never, and the layer type. Ask the room first.
-- Card 02 (The seams): faked only RecordingResultsSink, kept WorkshopRoom real
-  - Real WorkshopRoom over in-memory SQLite proves the Poll closed and results are real
-  - Mocked WorkshopRoom would only check that activatePoll and closePoll were called
-  - layerLogger is the same contract on the production side
-- [click] Card 02 answer: only the sink faked, WorkshopRoom real, and the TestLayer that wires it. Ask the room first.
-- Card 03 (Time): fork run so the test fiber stays free to move TestClock
-  - Under it.effect, Effect.sleep reads TestClock, which only moves on TestClock.adjust
-  - Yielding run directly puts the test fiber to sleep for 60s; never reaches adjust; vitest kills it after 5s ("Test timed out")
-  - Forking lets the test move the clock, check at 59s and 60s, then Fiber.join
-  - Adjusting before calling run still fails: run starts sleeping after the jump and waits 60 more virtual seconds
-  - Done right, the whole file runs well under a second
-- [click] Card 03 answer: fork so the test fiber can move the clock, and the forkChild, adjust, join order. Ask the room first.
-- Card 04 (Bonus): listen for a WebHook service with one layer per target
-  - Slack, Discord, generic targets; layerWebHook built on it; URL from Config; HttpClient underneath
-  - ResultsSink stays one contract, targets become another seam
-  - Tests swap HttpClient, not the network
-- [click] Card 04 answer: a WebHook service with one layer per target, on HttpClient with the URL from Config. Ask the room first.
-- Bottom teaser: don't answer now; Exercise 2 starts from these two failures
-  - Retry test delivered once only because RecordingResultsSink fails cleanly (2 failures, 3rd succeeds)
-  - Real webhook: server receives request, response times out, retry delivers a second time
-  - Plain Effect.sleep in a Durable Object: eviction during the 60s loses the timer, Poll never closes
+- Last 5 minutes as a room, after 5 minutes in small groups. Ask 2 or 3 people per card before clicking to reveal the answer.
+  - Pull up the whole reference solution on one screen with `git diff exercise/1-timed-poll exercise/1-timed-poll-solution` if helpful.
+  - If running late: skip Card 04, keep Cards 01 to 03 tight, and protect 30 seconds for the bottom teaser because Lecture 3 and Exercise 2 start from it.
+- [click] Card 01 reveals `In the layer constructor. run needs nothing: R = never.` and `Layer<PollTimer, never, WorkshopRoom | ResultsSink>`.
+  - Steering answer: `make` yields `WorkshopRoom` and `ResultsSink` once, and `run` closes over them. That keeps `run`'s `R` at `never` and moves both dependencies onto `PollTimer.layer`.
+  - Yielding `WorkshopRoom` inside `run` breaks `PollTimer.of({ run })` against `PollTimerShape` and leaks implementation details to every caller.
+  - Ask the room: did your agent get that right on the first try, or did `pnpm check` push back?
+- [click] Card 02 reveals `Only the sink. A real room proves the Poll closed.` and `RecordingResultsSink + WorkshopRoomLayer (SQLite)`.
+  - Steering answer: `TestLayer` swaps only the edges: `RecordingResultsSink`, `:memory:` SQLite, and fixed `WorkshopConfig`. Keeping `WorkshopRoomLayer` real proves the Poll moved from `draft` to `active` to `closed` and produced a real `ResultsSnapshot`.
+  - A mocked `WorkshopRoom` would only verify that `activatePoll` and `closePoll` were called.
+  - `ResultsSink.layerLogger` sits behind the exact same contract on the production side.
+- [click] Card 03 reveals `So the test fiber can move the clock. Unforked, it hangs.` and `Effect.forkChild → TestClock.adjust → Fiber.join`.
+  - Steering answer: under `it.effect`, `Effect.sleep` waits on `TestClock`, which never advances until `TestClock.adjust` runs. Yielding `timer.run` directly puts the test fiber to sleep for 60 virtual seconds, so it never reaches `adjust` and Vitest kills it at the 5 s timeout.
+  - Calling `TestClock.adjust` before `timer.run` also hangs, because `run` starts sleeping after the jump and waits 60 more virtual seconds.
+  - In the retry tests, `adjust` must also clear the exponential backoff, `1 s + 2 s + 4 s`. Done right, all 6 tests finish in well under a second.
+- [click] Card 04 reveals `A WebHook service, one layer per target payload.` and `HttpClient underneath · tests swap HttpClient`.
+  - Steering answer: keep `ResultsSink` as one contract and push target payload formatting for Slack, Discord, and a generic URL into a `WebHook` service with one layer per target. Load the URL and secrets from `Config` and `Config.Redacted`, keep permanent 4xx errors separate from retryable 5xx and timeouts, and swap `HttpClient` in tests instead of hitting a network.
+- Read the bottom teaser out loud and leave it unanswered for now: `"In the test, a sink that failed twice still received the results exactly once. Would a real webhook?"`
+  - Hold this for Exercise 2: `RecordingResultsSink` fails cleanly with zero side effects, whereas a real webhook can store the payload and time out on the response, making the retry deliver a second time.
+  - Second failure waiting in the wings: `Effect.sleep` lives in memory inside a Durable Object. If Cloudflare evicts the object during the 60-second wait, the timer disappears and the Poll stays open forever.
 
-→ Find out what's actually happening at runtime.
+→ Static checks and unit tests both passed. Let's see what happens at runtime.
 -->
 
 ---
@@ -1236,8 +1346,14 @@ class: hero
 </div>
 
 <!--
-- Static checks and fast tests miss runtime-only bugs
-- Look at what a run actually does
+- Static checks via `pnpm check` and fast in-process tests with `TestApp` and `TestClock` catch a lot, but both stop where the real runtime begins.
+  - Timing: 15 minutes, 15:05 to 15:20, setting up Exercise 2. Spend about 20 seconds on this opener.
+- Name the gap: slow networks, partial deliveries, and Durable Object evictions only happen when the app runs for real.
+- Preview the two halves of this lecture:
+  - Part A, traces: explain *why* a single run went wrong. Effect builds a clean span hierarchy almost for free when you name boundaries, give background work its own root, and carry `traceparent` across network hops.
+  - Part B, metrics: show *that* something went wrong, including work that died before finishing. Export both locally so your coding agent can query them in its own loop.
+
+→ Start by looking at the trace one Timed Poll run produces out of the box.
 -->
 
 ---
@@ -1254,26 +1370,27 @@ class: code
 <TraceWaterfall :step="$clicks" />
 
 <!--
-- One Timed Poll run as a trace viewer draws it
-  - You'll query this exact trace in Exercise 2
-  - Not to scale: 60s wait shrunk to a break so other spans stay readable; real durations are on the labels
-- Root span: PollTimer.run from Effect.fn, with Poll id as an attribute
-  - All the tracing code we wrote: one name, one attribute
-- [click] First child: WorkshopRoom.activatePoll
-  - Free nesting: WorkshopRoom names its own functions
-- [click] 60-second gap: Effect.sleep makes no span
-  - Clock just waits; remember this gap
-- [click] Time's up: closePoll and getResults
-  - Both WorkshopRoom, a few milliseconds each
-- [click] Delivery fails: red span carrying ResultsDeliveryFailed
-  - Typed errors land on the span that failed
-- [click] Retry a second later: succeeds
-  - Effect.retry re-runs deliver, so each attempt is its own span
-- Keep this picture for Block 2's durability problems
-  - What if the Durable Object is evicted during the gap?
-  - What if the first delivery actually arrived?
+- Here is one Timed Poll run as a trace viewer draws it.
+  - Budget: about 1m 30s. If Lecture 3 is running tight, skip straight from the root span to the failed delivery and retry.
+  - Point at `Spans not to scale` in the bottom right. The 60-second wait is compressed across the `≈` break so the millisecond spans stay readable, and real durations sit inside each bar.
+  - This is the shape of the trace you will query in Exercise 2. There, `pnpm timed-poll` uses a 10-second timer so telemetry arrives fast, and the real webhook's HTTP spans nest under each delivery attempt.
+- Before clicking, point at the root span `PollTimer.run`, `61.4 s`, and the header chips: `service.name workshop`, `workshop.poll.id 7`, `6 spans`.
+  - All the tracing code `PollTimer` wrote is `Effect.fn("PollTimer.run")` plus one `Effect.annotateCurrentSpan` call for `workshop.poll.id`.
+- [click] `WorkshopRoom.activatePoll`, `16 ms`, appears nested under `PollTimer.run`.
+  - Free nesting: `WorkshopRoom` wraps its own methods in `Effect.fn`, so calling `room.activatePoll` attaches its span to the active parent automatically.
+- [click] The shaded `Effect.sleep` band, `60 s · no span`, appears across the time break.
+  - `Effect.sleep` creates no span. The clock just waits. Tell the room to remember this gap.
+- [click] Time is up. `WorkshopRoom.closePoll`, `15 ms`, and `WorkshopRoom.getResults`, `8 ms`, appear in sequence.
+  - Both nest under `PollTimer.run` for free, just like `activatePoll`.
+- [click] First `ResultsSink.deliver`, `185 ms`, appears in red, tagged `✕ ResultsDeliveryFailed`.
+  - Typed failures from Effect's `E` channel land on the span that failed and mark it with error status.
+- [click] Second `ResultsSink.deliver`, `140 ms`, appears tagged `retry 1` and succeeds.
+  - `Effect.retry` re-runs `deliver`, so each attempt gets its own span in the waterfall.
+- Ask the room to hold two questions from this picture for Part B and Block 2:
+  - What happens if Cloudflare evicts the Durable Object during that 60-second gap?
+  - What happens if that red `185 ms` delivery actually landed on the remote server before failing?
 
-→ How does this trace get out of the app and in front of the agent?
+→ Next, let's look at the two APIs that wrote these spans without passing a trace object anywhere: `Effect.fn` and `Effect.withSpan`.
 -->
 
 ---
