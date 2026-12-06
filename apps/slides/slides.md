@@ -1395,3 +1395,11 @@ src: ./pages/runtime/04-wake-object.md
 ---
 src: ./pages/runtime/06-telemetry-now.md
 ---
+
+---
+src: ./pages/runtime/07-exercise-4.md
+---
+
+---
+src: ./pages/closing/thank-you.md
+---

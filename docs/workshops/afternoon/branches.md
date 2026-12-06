@@ -200,7 +200,7 @@ Each branch is a single commit on top of its parent. Keep it that way: it makes 
 | `pnpm test`                                            | `@workshop/app`: 2 failed, 285 passed. The restart test fails with `TimedPoll <id> never completed`, the eviction test with `expected 'active' to equal 'closed'` |
 | `pnpm --filter @workshop/app test PollTimer TimedPoll` | 2 failed, 19 passed                                                                                                                                               |
 
-**Depends on it:** the handout's "Before you start" counts, "What's already there" and Names, and Lecture 5's "The starter adds".
+**Depends on it:** the handout's "Before you start" counts, "What's already there" and Names, Lecture 5's "The starter adds", and the notes of the "Instructions" slide in `apps/slides/pages/runtime/07-exercise-4.md`.
 
 ## `exercise/4-cluster-solution`
 

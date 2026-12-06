@@ -164,7 +164,7 @@ Hero, same style as the other section openers. Subtitle: "Same workflow, new eng
 
 ### 7. Exercise 4: kickoff and instructions
 
-Same structure as Exercises 1 to 3: a kickoff hero, an instructions slide that points at the handout (`docs/workshops/afternoon/exercises/4-cluster.md`, not written yet), and a discussion slide that hands over to the closing at 17:20.
+Same structure as Exercises 1 to 3: a kickoff hero, an instructions slide that points at the handout (`docs/workshops/afternoon/exercises/4-cluster.md`), and a discussion slide with the handout's four questions, each revealing its answer on click, that hands over to the closing at 17:20. Built as `pages/runtime/07-exercise-4.md`.
 
 ## Exercise 4: how the lecture feeds it
 
@@ -289,7 +289,7 @@ Settled on 2026-12-06 with throwaway spikes on `exercise/3-workflow-solution` in
 ### Timing
 
 - On 2026-12-06 a general-purpose agent took the starter (`exercise/4-cluster`, with the handout copied in) and worked through it with no access to the solution. Before you start to the end of Step 3 took 3 minutes 22 seconds: Step 1 in 16 seconds, Step 2 in 22 seconds, Step 3 (`pnpm dev`, both `pnpm timed-poll` runs and the telemetry checks) in 92 seconds. It finished with `Poll N closed.` on both runs, `started = closed + failed`, `received = closed`, the evicted run's resumed spans in its original trace, and 287 tests passing.
-- What that means: the code is small, and the TODO plus the Names table give the answer. Most of a participant's 15 minutes will go on reading the handout, prompting, waiting for `pnpm dev` and looking at the trace, not on the agent. This is the last exercise before the closing, so slack is welcome. If the room finishes early, the bonus (read the journal rows, explain `WakeAlarm.ts`) fills it.
+- What that means: the code is small, and the TODO plus the Names table give the answer. Most of a participant's 10 minutes of building will go on reading the handout, prompting, waiting for `pnpm dev` and looking at the trace, not on the agent. This is the last exercise before the closing, so slack is welcome. If the room finishes early, the bonus (read the journal rows, explain `WakeAlarm.ts`) fills it.
 - The agent found three gaps in the handout, all fixed: the handout file wasn't formatted, the counters include earlier exercises' runs (so check equality, not totals), and an evicted run's trace id has to come from its `Webhook stored` log line.
 
 ### No slide compares the engines
