@@ -17,7 +17,7 @@ class: code
   - Storage stays intact in both lanes
   - v1 loses its sleeping fiber; the workflow keeps its `TimeLimit` clock on the storage shelf
 - [click] At 10 seconds the `TimeLimit` clock fires
-  - On Cloudflare that durable clock is a Durable Object alarm
+  - The clock is a stored row with its wake-up time. On Cloudflare, a Durable Object alarm is what wakes the object to read it (Lecture 5 wires that up)
   - The alarm boots a new isolate; the engine replays `ActivatePoll` from the journal, then runs `close`, `snapshot`, and `deliver`
   - Nothing wakes v1: run lost
 - [click] Watch out for the option you have to set: `inMemoryThreshold: 0`

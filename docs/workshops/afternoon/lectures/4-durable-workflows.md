@@ -175,7 +175,7 @@ Hero, same style as the other section openers. Subtitle: "Make the Timed Poll su
 
 - `DurableClock.sleep({ name: "TimeLimit", duration })` replaces `Effect.sleep`.
 - Gotcha: by default, a sleep at or under 60 seconds stays in memory (`DurableClock.InMemoryThreshold`). The exercise uses 10-second timers, so it needs `inMemoryThreshold: 0` to get a durable clock. A persisted engine such as the Cloudflare one sets the threshold to zero for you.
-- On Cloudflare a durable clock is an alarm on the Durable Object, which is the same thing you'd have built by hand on slide 3.
+- The durable clock is a stored row with its wake-up time. On Cloudflare, an alarm on the Durable Object is what wakes the object to read it, which is the alarm you'd have built by hand on slide 3. Lecture 5 wires it up for the cluster engine.
 
 **Visual options:**
 
