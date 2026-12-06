@@ -4,7 +4,7 @@ class: hero
 
 <div class="eyebrow">Block 2 · Exercise 3</div>
 <h1>Make it a <span class="brand">workflow</span></h1>
-<p class="welcome-sub">Rewrite the Timed Poll as a Workflow, then check the trace</p>
+<p class="welcome-sub">Rewrite the Timed Poll as an Effect Workflow</p>
 <div class="welcome-meta">
   <span class="tag brand">Exercise</span>
 </div>
