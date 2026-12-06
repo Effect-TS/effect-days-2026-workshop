@@ -90,7 +90,7 @@ pnpm dev
   - Counters: workshop.timed_polls.started, .closed, .failed, plus workshop.timed_polls.deliveries with an outcome label (ok, retried, failed)
   - Millisecond histogram: workshop.timed_polls.delivery.duration
   - Keep poll id off metrics; put it on the span as workshop.poll.id
-  - Assert values in existing tests with Metric.value (runs in-process in under a second, no backend)
+  - Assert values in existing tests with Telemetry.value(metric, labels) (runs in-process in under a second, no backend)
 - Step 2: find the duplicate delivery with your agent
   - Run pnpm timed-poll a few times, then ask why the webhook received more deliveries than Polls closed
   - PromQL: workshop_webhook_received_total exceeds workshop_timed_polls_closed_total, two received per closed run

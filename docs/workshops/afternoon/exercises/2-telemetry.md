@@ -2,21 +2,21 @@
 
 ## What you'll do
 
-You will instrument `PollTimer` with a detached root trace and metrics, then verify those metrics in-process with no backend. After that, you will run the app against a telemetry stack and let your coding agent diagnose a duplicate webhook delivery and a vanished timer run.
+You'll instrument `PollTimer` with a detached root trace and metrics, then verify those metrics in-process with no backend. After that, you'll run the app against a telemetry stack and have your coding agent diagnose a duplicate webhook delivery and a vanished timer run.
 
 Your metrics check two rules across every Timed Poll:
 
-- Every Timed Poll that starts either closes or fails: `started = closed + failed`.
-- Every closed Poll is delivered once: `delivered = closed`.
+- Every Timed Poll that starts should either close or fail, so `started = closed + failed`.
+- Every closed Poll should deliver its results once, so `delivered = closed`.
 
-You have 20 minutes: 10 minutes to build with your coding agent, 5 minutes to compare with the people next to you, and the last 5 minutes to discuss as a room.
+You have 20 minutes. Spend 10 minutes building with your coding agent, 5 minutes comparing with the people next to you, and the last 5 minutes discussing as a room.
 
 ## Before you start
 
 You need a telemetry backend your agent can query:
 
-- **Local Grafana stack (default).** A running container runtime with `docker` on your `PATH`, or `DOCKER_BIN=podman` set in your shell or `apps/workshop/.env`. A shell alias like `alias docker=podman` does not work because Alchemy invokes the binary directly. You also need `gcx` installed (`nix develop` includes it).
-- **Hosted OTLP backend (no containers).** Set `OTEL_EXPORTER_OTLP_ENDPOINT` and `OTEL_EXPORTER_OTLP_HEADERS` in `apps/workshop/.env`. `pnpm dev` then skips the local container and exports there instead.
+- **Local Grafana stack (default).** You need a container runtime with `docker` on your `PATH`, or `DOCKER_BIN=podman` set in your shell or `apps/workshop/.env`. A shell alias like `alias docker=podman` won't work because Alchemy invokes the binary directly. You also need `gcx` installed, which `nix develop` includes.
+- **Hosted OTLP backend (no containers).** Set `OTEL_EXPORTER_OTLP_ENDPOINT` and `OTEL_EXPORTER_OTLP_HEADERS` in `apps/workshop/.env`. `pnpm dev` will skip the local container and export there instead.
 
 Switch to the starter branch and start the app:
 
@@ -26,7 +26,7 @@ pnpm dev          # app on http://localhost:1337 + local Grafana stack on http:/
 pnpm timed-poll   # run in a second terminal: starts a 10 s Timed Poll on a Poll of its own
 ```
 
-Check that the local stack is up and accepting data. Run `gcx` from the repository root so it reads `.gcx.yaml` (context `lgtm-local`, datasources `prometheus`, `loki`, `tempo`).
+Check that the local stack is up and accepting data. Run `gcx` from the repository root so it reads `.gcx.yaml`, which configures the `lgtm-local` context with the `prometheus`, `loki`, and `tempo` datasources.
 
 ```sh
 docker ps --filter name=workshop-telemetry --format '{{.Status}}'
@@ -35,23 +35,23 @@ gcx datasources list
 curl -s http://localhost:1337/api/otlp/status   # {"accepting":true} when the Worker can export
 ```
 
-`gcx datasources list` prints JSON rather than a table. You don't need `pnpm seed`: `pnpm timed-poll` creates its own Presentation the first time.
+`gcx datasources list` prints JSON rather than a table. You don't need `pnpm seed`, because `pnpm timed-poll` creates its own Presentation the first time you run it.
 
 ## What's already there
 
 `exercise/2-telemetry` sits on top of `exercise/1-timed-poll-solution` and adds the runtime wiring for this exercise:
 
-| Piece                                       | What it does                                                                                                                                                                                                                                                                                                                                                                                             |
-| ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `POST /api/facilitator/polls/:pollId/timer` | Facilitator endpoint taking `{ seconds }`. The Durable Object schedules `PollTimer.run` with `state.waitUntil`, like `LiveUpdates` schedules flushes. The run is not a root span yet, so it hangs off the ~10 ms request.                                                                                                                                                                                |
-| `ResultsSink.layerWebHook`                  | `HttpClient`-based sink with a request timeout, posting to `RESULTS_WEBHOOK_URL`. Keeps trace propagation enabled because the dev receiver belongs to this app.                                                                                                                                                                                                                                          |
-| `POST /api/dev/webhook`                     | Dev-only receiver (`ALCHEMY_DEV`). Stores the delivery as a log line, increments `workshop.webhook.received`, and answers after 1.5 s when cold (no delivery in the last 5 s), longer than the sink's 1 s timeout. The sink's retry 2 s later finds it warm, so every run stores its results twice. `RESULTS_WEBHOOK_URL` points here in dev.                                                            |
-| `POST /api/dev/evict`                       | Dev-only route (`ALCHEMY_DEV`). Calls `state.abort()` on the Durable Object, catches the resulting RPC failure, and returns `202`.                                                                                                                                                                                                                                                                       |
-| `pnpm timed-poll`                           | Starts a Timed Poll (10 s by default, `--seconds N`) through the Facilitator endpoint, on a Poll in a Presentation named "Exercise 2: Timed Polls" that it creates the first time. It waits for the Poll to close, then prints its status and the Dashboard link. `--evict` calls `POST /api/dev/evict` halfway through the wait. Later runs reuse the same Poll; `--new-poll` adds a fresh one instead. |
+| Piece                                       | What it does                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /api/facilitator/polls/:pollId/timer` | Facilitator endpoint taking `{ seconds }`. The Durable Object schedules `PollTimer.run` with `state.waitUntil`, the same way `LiveUpdates` schedules flushes. Because the run isn't a root span yet, it hangs off the short request that started it.                                                                                                                                                                                  |
+| `ResultsSink.layerWebHook`                  | An `HttpClient` sink with a request timeout that POSTs to `RESULTS_WEBHOOK_URL`. It keeps trace propagation enabled because the dev receiver belongs to this app.                                                                                                                                                                                                                                                                     |
+| `POST /api/dev/webhook`                     | Dev-only receiver enabled under `ALCHEMY_DEV`, and the default `RESULTS_WEBHOOK_URL` in dev. It stores the delivery as a log line, increments `workshop.webhook.received`, and answers slowly when cold, outlasting the sink's 1 s timeout. The sink's retry then hits a warm receiver, so every run stores its results twice.                                                                                                        |
+| `POST /api/dev/evict`                       | Dev-only route enabled under `ALCHEMY_DEV`. It calls `state.abort()` on the Durable Object, catches the resulting RPC failure, and returns `202`.                                                                                                                                                                                                                                                                                     |
+| `pnpm timed-poll`                           | Starts a 10 s Timed Poll through the Facilitator endpoint, or `--seconds N` for another duration, on a Poll in a Presentation named "Exercise 2: Timed Polls" that it creates on the first run. It waits for the Poll to close, then prints its status and the Dashboard link. Pass `--evict` to call `POST /api/dev/evict` halfway through the wait. Later runs reuse the same Poll unless you pass `--new-poll` to add a fresh one. |
 
 ## Names
 
-Server and browser HTTP spans are named `METHOD /route/:template` by `apps/workshop/src/server/HttpTracing.ts`. The dev receiver's server span is `POST /api/dev/webhook`. The outgoing webhook call from `ResultsSink.layerWebHook` has no route template, so its client span is named `POST`.
+`apps/workshop/src/server/HttpTracing.ts` names server and browser HTTP spans `METHOD /route/:template`. That gives the dev receiver's server span the name `POST /api/dev/webhook`. The outgoing webhook call from `ResultsSink.layerWebHook` has no route template, so its client span is just `POST`.
 
 Effect metric names use dots. Prometheus converts dots to underscores, appends `_total` to counters, and splits histograms into `_bucket`, `_sum`, and `_count`.
 
@@ -69,26 +69,26 @@ Effect metric names use dots. Prometheus converts dots to underscores, appends `
 | Receiver count (already wired)   | `workshop.webhook.received`                                                                           | `workshop_webhook_received_total`                                 |
 | Dev routes                       | `POST /api/dev/webhook`, `POST /api/dev/evict`                                                        | n/a                                                               |
 
-Every counter and histogram recorded through `Telemetry.count` or `Telemetry.record` carries an `isolate` label. Because Workers isolates keep counters in memory and export them without a start time, sum across `isolate` when querying Prometheus, and avoid `increase()` since there is no initial zero sample and it misses an isolate's first increment.
+Every counter and histogram recorded through `Telemetry.count` or `Telemetry.record` carries an `isolate` label. Workers isolates keep counters in memory and export them without a start time, so sum across `isolate` when querying Prometheus. Avoid `increase()`, because there is no initial zero sample and it misses an isolate's first increment.
 
 ## Step 1: Instrument `PollTimer`
 
 **Goal.** Give `PollTimer.run` its own root trace linked to the starting request, add the five Timed Poll metrics, and verify them in the in-process tests.
 
-**Files.** `apps/workshop/src/server/Telemetry.ts`, `apps/workshop/src/server/PollTimer.ts`, `apps/workshop/test/PollTimer.test.ts` (its `TestLayer` gives each test its own `MetricRegistry`).
+**Files.** `apps/workshop/src/server/Telemetry.ts`, `apps/workshop/src/server/PollTimer.ts`, and `apps/workshop/test/PollTimer.test.ts`.
 
 **Done looks like.**
 
-- `PollTimer.run` starts a root span (`root: true`) with a link back to the caller's span and carries `workshop.poll.id` as a span attribute.
-- `PollTimer` records `workshop.timed_polls.started`, `workshop.timed_polls.closed`, `workshop.timed_polls.failed`, `workshop.timed_polls.deliveries` (with `outcome` label `ok`, `retried`, or `failed`), and `workshop.timed_polls.delivery.duration` (in milliseconds).
-- `apps/workshop/test/PollTimer.test.ts` asserts those metrics in-process with `Metric.value`, and `pnpm --filter @workshop/app test PollTimer` and `pnpm check` pass.
+- `PollTimer.run` starts a root span with `root: true`, links back to the caller's span, and sets `workshop.poll.id` as a span attribute.
+- `PollTimer` records `workshop.timed_polls.started`, `workshop.timed_polls.closed`, `workshop.timed_polls.failed`, `workshop.timed_polls.deliveries` with an `outcome` label of `ok`, `retried`, or `failed`, and `workshop.timed_polls.delivery.duration` in milliseconds.
+- `apps/workshop/test/PollTimer.test.ts` asserts those metrics in-process with `Telemetry.value`, and both `pnpm --filter @workshop/app test PollTimer` and `pnpm check` pass.
 
 **Hints.**
 
-- Read `LiveUpdates.flush` and `LiveUpdates.record` in `apps/workshop/src/server/LiveUpdates.ts` for the detached root pattern: capture the caller span with `Effect.option(Effect.currentSpan)`, wrap the run in `Effect.withSpan("PollTimer.run", { root: true, links })`, and apply `Telemetry.detached` so inherited annotations do not leak onto the background run.
-- Define the counters (`Metric.counter` with `incremental: true`) and millisecond histogram (`Metric.histogram` with custom `boundaries` that include the sink's timeout) in `apps/workshop/src/server/Telemetry.ts` beside `broadcastDuration`.
+- Read `LiveUpdates.flush` and `LiveUpdates.record` in `apps/workshop/src/server/LiveUpdates.ts` for the detached root pattern. Capture the caller span with `Effect.option(Effect.currentSpan)`, wrap the run in `Effect.withSpan("PollTimer.run", { root: true, links })`, and apply `Telemetry.detached` so inherited annotations don't leak onto the background run.
+- Define the counters and millisecond histogram in `apps/workshop/src/server/Telemetry.ts` beside `broadcastDuration`. Use `Metric.counter` with `incremental: true` for the counters, and `Metric.histogram` with custom `boundaries` that include the sink's timeout for the histogram.
 - Attach the `outcome` label with `Metric.withAttributes`, and keep `pollId` off every metric. Record through `Telemetry.count` and `Telemetry.record` so production and dev series carry the `isolate` label.
-- Read a metric in a test with `Telemetry.value(metric, labels)`. It adds the `isolate` label that `Telemetry.count` and `Telemetry.record` add, which a bare `Metric.value` would miss, so it would read an empty series. `TestLayer` gives each test a fresh `MetricRegistry`.
+- Read a metric in a test with `Telemetry.value(metric, labels)`. It adds the same `isolate` label as `Telemetry.count` and `Telemetry.record`. A bare `Metric.value` misses that label and reads an empty series. `TestLayer` gives each test a fresh `MetricRegistry`.
 
 ## Step 2: Find the duplicate delivery
 
@@ -98,20 +98,20 @@ Every counter and histogram recorded through `Telemetry.count` or `Telemetry.rec
 
 **Done looks like.**
 
-- You have the counter imbalance (`workshop_webhook_received_total > workshop_timed_polls_closed_total`).
-- You have a trace showing a failed `ResultsSink.deliver` span with the receiver's `POST /api/dev/webhook` span nested under it, followed by a retry that delivered a second time.
-- You have the logs for that trace showing the same Poll results stored twice, while `pnpm test` still passes.
+- Prometheus shows `workshop_webhook_received_total > workshop_timed_polls_closed_total`.
+- A trace shows a failed `ResultsSink.deliver` span with the receiver's `POST /api/dev/webhook` span nested under it, followed by a retry that delivers a second time.
+- The logs for that trace show the same Poll results stored twice, even though `pnpm test` still passes.
 
 **Hints.**
 
 - Point your agent at `docs/agents/telemetry.md` and this file, then ask it why `workshop_webhook_received_total` is higher than `workshop_timed_polls_closed_total`.
-- Follow the three-signal loop: PromQL spots the imbalance, TraceQL finds the failing runs on the wrong side of it, and LogQL pulls the stored payload for one `trace_id`.
-- `ResultsSink.layerWebHook` leaves trace propagation on for the dev receiver, so `traceparent` crosses the HTTP hop and places `POST /api/dev/webhook` inside each delivery attempt. A production sink to a third-party service would turn propagation off: `Tracer.DisablePropagation` drops the client span and the header, and `HttpClient.TracerPropagationEnabled` set to `false` keeps the span and drops only the header.
-- Because `PollTimer.run` runs under `state.waitUntil`, its spans and logs flush in one batch when the 10-second run finishes, not while it sleeps. Wait for a run to finish before querying.
+- Work through all three signals in order. PromQL spots the imbalance, TraceQL finds the failing runs behind it, and LogQL pulls the stored payload for one `trace_id`.
+- `ResultsSink.layerWebHook` leaves trace propagation on for the dev receiver, so `traceparent` crosses the HTTP hop and places `POST /api/dev/webhook` inside each delivery attempt. A production sink calling a third-party service would turn propagation off. `Tracer.DisablePropagation` drops both the client span and the header, while setting `HttpClient.TracerPropagationEnabled` to `false` keeps the span and drops only the header.
+- Because `PollTimer.run` runs under `state.waitUntil`, its spans and logs flush in one batch when the run finishes, not while it sleeps. Wait for a run to finish before querying.
 
 ## Step 3: Evict the Durable Object mid-wait
 
-If time is short, the facilitator runs this step live. Do not fix the bug here; durability comes after the break.
+If time is short, the facilitator runs this step live. Don't fix the bug here. Durability comes after the break.
 
 **Goal.** Trigger an eviction halfway through a Timed Poll and check what metrics and traces show.
 
@@ -125,8 +125,8 @@ If time is short, the facilitator runs this step live. Do not fix the bug here; 
 
 **Hints.**
 
-- `POST /api/dev/evict` calls `state.abort()` on the Durable Object, terminating the in-flight `state.waitUntil` work before the call's exporters flush. Every Durable Object span and log for that call vanishes, including `TimedPolls.start`.
-- The Worker request is a separate event whose exporters flush normally, leaving a request span with nothing from the Durable Object under it.
+- `POST /api/dev/evict` calls `state.abort()` on the Durable Object, which kills the in-flight `state.waitUntil` work before the call's exporters flush. Every Durable Object span and log for that call vanishes, including `TimedPolls.start`.
+- The Worker request runs as a separate event whose exporters flush normally, so you get a request span with nothing from the Durable Object under it.
 - In local dev, the `started` increment survives the abort because the Worker and Durable Object share one isolate and metrics registry.
 
 ## `gcx` queries
@@ -149,7 +149,7 @@ gcx metrics query -o table 'count by (__name__) ({__name__=~"workshop_timed_poll
 
 ### Step 1 sanity checks
 
-Run `pnpm timed-poll` once, wait 10 seconds for it to finish, then check the trace:
+Run `pnpm timed-poll` once, wait for it to finish, then check the trace:
 
 ```sh
 # Lists recent PollTimer.run traces; expects NAME to be PollTimer.run rather than POST /api/facilitator/polls/:pollId/timer.
@@ -184,7 +184,7 @@ gcx metrics query -o table \
   'histogram_quantile(0.95, sum by (le) (rate(workshop_timed_polls_delivery_duration_bucket[15m])))'
 ```
 
-Because histogram buckets have no initial zero sample, `rate()` needs at least two pushed samples per isolate in the window. If that query returns empty after a single run, query the cumulative buckets directly with `histogram_quantile(0.95, sum by (le) (last_over_time(workshop_timed_polls_delivery_duration_bucket[30m])))`. Both gave about 1.4 s on the checked stack: half the attempts time out at 1 s, the retries take a few milliseconds.
+Because histogram buckets have no initial zero sample, `rate()` needs at least two pushed samples per isolate in the window. If that query comes back empty after a single run, query the cumulative buckets directly with `histogram_quantile(0.95, sum by (le) (last_over_time(workshop_timed_polls_delivery_duration_bucket[30m])))`. Expect a value near or above the sink's 1 s timeout, since the first attempt times out while the retry answers quickly.
 
 ```sh
 # Finds traces where a failed ResultsSink.deliver still reached the webhook receiver; expects one trace per affected run.
@@ -195,7 +195,7 @@ gcx traces query --since 30m -o table \
 Pick a `TRACE_ID` from the output above and read its logs:
 
 ```sh
-# Reads workshop logs for one trace; expects two "Webhook stored Poll N ..." lines with the same results, about 2 s apart.
+# Reads workshop logs for one trace; expects two "Webhook stored Poll N ..." lines for the same Poll, the second from the retry.
 gcx logs query --since 30m -o table \
   '{service_name="workshop"} | trace_id="<TRACE_ID>"'
 ```
@@ -220,14 +220,14 @@ gcx traces query --since 15m -o table \
   '{ resource.service.name = "workshop" && name = "POST /api/facilitator/polls/:pollId/timer" }'
 ```
 
-TraceQL cannot search directly for a missing child span, and an evicted call looks identical to one still waiting. That is why the counters (`started > closed + failed`) are the reliable signal that a run disappeared.
+TraceQL can't search directly for a missing child span, and an evicted call looks identical to one still waiting. That is why `started > closed + failed` in the counters is the reliable signal that a run disappeared.
 
 ### Using another backend
 
 If you export to a hosted OTLP backend instead of the local Grafana stack, skip `gcx` and ask the same three questions in that platform's query UI or CLI:
 
 1. Sum the counters across `isolate` (`started`, `closed`, `failed`, `deliveries` by `outcome`, and `webhook.received`), plus p95 of `workshop.timed_polls.delivery.duration`.
-2. Search traces for a failed `ResultsSink.deliver` with `POST /api/dev/webhook` under it (Step 2), and for `POST /api/facilitator/polls/:pollId/timer` spans (Step 3).
+2. For Step 2, search traces for a failed `ResultsSink.deliver` with `POST /api/dev/webhook` under it. For Step 3, search for `POST /api/facilitator/polls/:pollId/timer` spans.
 3. Filter `workshop` logs by the `trace_id` you found.
 
 ## If you're stuck
