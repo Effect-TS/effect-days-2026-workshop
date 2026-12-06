@@ -27,6 +27,7 @@ import {
   HttpServer
 } from "effect/http"
 import { HttpApiClient } from "effect/http-api"
+import type { SqlClient } from "effect/sql"
 import { TestClock } from "effect/testing"
 import { WorkflowEngine } from "effect/workflow"
 import { ApiLayer } from "../src/server/Api.ts"
@@ -59,6 +60,13 @@ export interface AppOptions {
   readonly dev?: boolean | undefined
   /** Where Timed Polls deliver their results; `layerLogger` by default. */
   readonly resultsSink?: Layer.Layer<ResultsSink.ResultsSink> | undefined
+  /**
+   * The engine Timed Polls run on; `WorkflowEngine.layerMemory` by default.
+   * It sits inside the layer `evict` rebuilds, over the app's SQLite.
+   */
+  readonly workflowEngine?:
+    | Layer.Layer<WorkflowEngine.WorkflowEngine, never, SqlClient.SqlClient>
+    | undefined
 }
 
 export interface ClientOptions {
@@ -90,7 +98,9 @@ export const makeAppWith = Effect.fnUntraced(
           PresenterTokens.PresenterTokensLayer,
           TimedPollsLayer(
             Layer.merge(PollTimer.layer, TimedPoll.layer).pipe(
-              Layer.provide(WorkflowEngine.layerMemory)
+              Layer.provide(
+                appOptions?.workflowEngine ?? WorkflowEngine.layerMemory
+              )
             )
           ).pipe(
             Layer.provide(appOptions?.resultsSink ?? ResultsSink.layerLogger)

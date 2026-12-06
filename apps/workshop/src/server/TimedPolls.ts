@@ -8,6 +8,7 @@ import {
   Scope,
   ScopedRef
 } from "effect"
+import type { SqlClient } from "effect/sql"
 import { PollTimer } from "./PollTimer.ts"
 import type { ResultsSink } from "./ResultsSink.ts"
 import * as Telemetry from "./Telemetry.ts"
@@ -64,12 +65,17 @@ export const make = (
 
 /**
  * Runs timers in this process, for tests: the Durable Object has its own.
- * `timers` builds the PollTimer and everything it runs on. Evicting drops the
+ * `timers` builds the PollTimer and everything it runs on, including the
+ * workflow engine, which may keep its journal in SQL. Evicting drops the
  * running timers and everything `timers` built, as an evicted Durable Object
  * loses its memory, then builds them afresh for the next start.
  */
 export const TimedPollsLayer = <E>(
-  timers: Layer.Layer<PollTimer, E, WorkshopRoom | ResultsSink>
+  timers: Layer.Layer<
+    PollTimer,
+    E,
+    WorkshopRoom | ResultsSink | SqlClient.SqlClient
+  >
 ) =>
   Layer.effect(
     TimedPolls,
@@ -77,7 +83,9 @@ export const TimedPollsLayer = <E>(
       const room = yield* WorkshopRoom
       // Leave out this layer's Scope, so each build lives in the ScopedRef's.
       const context = Context.omit(Scope.Scope)(
-        yield* Effect.context<WorkshopRoom | ResultsSink>()
+        yield* Effect.context<
+          WorkshopRoom | ResultsSink | SqlClient.SqlClient
+        >()
       )
       const build = Layer.build(timers).pipe(Effect.provideContext(context))
       const instance = yield* ScopedRef.fromAcquire(build)

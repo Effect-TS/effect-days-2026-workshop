@@ -2,6 +2,7 @@ import { assert, describe, it } from "@effect/vitest"
 import { PollId } from "@workshop/domain"
 import { Effect, Fiber } from "effect"
 import { TestClock } from "effect/testing"
+import * as ClusterEngine from "../src/server/ClusterEngine.ts"
 import * as DevWebhook from "../src/server/DevWebhook.ts"
 import * as Telemetry from "../src/server/Telemetry.ts"
 import * as TestApp from "./TestApp.ts"
@@ -73,10 +74,13 @@ describe("Dev routes", () => {
       assert.strictEqual(evict.status, 404)
     }))
 
-  it.effect("evicting drops a running Timed Poll, which never closes", () =>
+  it.effect("evicting keeps a running Timed Poll, which closes on time", () =>
     Effect.gen(function*() {
+      // Evicting rebuilds the engine, as a Durable Object rebuilds its
+      // services when it wakes. Only a persisted engine still has the run.
       const { makeFacilitatorClient } = yield* TestApp.makeAppWith({
-        dev: true
+        dev: true,
+        workflowEngine: ClusterEngine.layer
       })
       const client = yield* makeFacilitatorClient()
       const poll = yield* TestApp.addPoll(client.facilitator, "Tabs?", [
@@ -92,9 +96,10 @@ describe("Dev routes", () => {
       yield* TestApp.delivered
       yield* TestClock.adjust("30 seconds")
       yield* client.dev.evict()
-      yield* TestClock.adjust("60 seconds")
+      yield* TestClock.adjust("30 seconds")
+      yield* TestApp.delivered
 
-      assert.strictEqual(yield* statusOf(client, poll.id), "active")
+      assert.strictEqual(yield* statusOf(client, poll.id), "closed")
     }))
 
   it.effect("the webhook receiver counts each delivery and answers slowly when cold", () =>

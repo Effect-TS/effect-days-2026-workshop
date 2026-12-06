@@ -25,7 +25,7 @@ import {
   type ResultsLiveMessage
 } from "@workshop/domain"
 import * as Alchemy from "alchemy"
-import { Context, Effect, Layer, Scope, type Stream } from "effect"
+import { Clock, Context, Effect, Layer, Scope, type Stream } from "effect"
 import { FetchHttpClient } from "effect/http"
 import { WorkflowEngine } from "effect/workflow"
 import { AuthRejected } from "./Auth.ts"
@@ -36,6 +36,7 @@ import { PresenterTokens, PresenterTokensLayer } from "./PresenterTokens.ts"
 import * as ResultsSink from "./ResultsSink.ts"
 import * as TimedPoll from "./TimedPoll.ts"
 import * as TimedPolls from "./TimedPolls.ts"
+import * as WakeAlarm from "./WakeAlarm.ts"
 import * as WorkshopConfig from "./WorkshopConfig.ts"
 import { WorkshopRoom, WorkshopRoomLayer } from "./WorkshopRoom.ts"
 
@@ -103,6 +104,11 @@ export interface WorkshopObjectShape {
     presentationId: PresentationId
   ) => Effect.Effect<Stream.Stream<PresenterLiveMessage>, PresentationNotFound>
   readonly startTimedPoll: TimedPolls.TimedPolls["Service"]["start"]
+  /**
+   * The object's alarm. Alchemy dispatches it as a lifecycle handler, never
+   * over RPC, so the Worker never calls it even though the stub's type lists it.
+   */
+  readonly alarm?: Cloudflare.DurableObjectShape["alarm"]
   /** Resets the object: the call itself fails, which the caller expects. */
   // @effect-diagnostics-next-line lazyEffect:off
   readonly evict: () => Effect.Effect<void>
@@ -144,6 +150,7 @@ export const WorkshopObjectLive = WorkshopObject.make(
       // which would unregister the hub's change listener. The services live
       // as long as the in-memory instance does, so they get a scope of their own.
       const instanceScope = yield* Scope.make()
+      const wakeAlarm = WakeAlarm.make(state.raw.storage)
       const services = yield* Layer.buildWithScope(
         Layer.merge(PollTimer.layer, TimedPoll.layer).pipe(
           // In memory for now: the journal and clocks live in this instance,
@@ -162,6 +169,13 @@ export const WorkshopObjectLive = WorkshopObject.make(
           Layer.provide(Layer.succeed(WorkshopConfig.WorkshopConfig, config))
         ),
         instanceScope
+      ).pipe(
+        // Alchemy builds telemetry exporters per event, and this build runs
+        // outside any event. Fibers the services fork here (the workflow
+        // engine's) would otherwise get a tracer that exports nothing, so
+        // they get exporters that live as long as the instance.
+        Alchemy.Telemetry.provideProcessTelemetry(),
+        Scope.provide(instanceScope)
       )
       const room = Context.get(services, WorkshopRoom)
       const presenterTokens = Context.get(services, PresenterTokens)
@@ -224,7 +238,14 @@ export const WorkshopObjectLive = WorkshopObject.make(
         subscribeParticipant: live.participant,
         subscribePoll: live.poll,
         subscribePresentation: live.presentation,
-        startTimedPoll: timedPolls.start,
+        // Wake the object when the time limit is up, in case it's evicted
+        // before then.
+        startTimedPoll: Effect.fnUntraced(function*(input) {
+          yield* timedPolls.start(input)
+          const now = yield* Clock.currentTimeMillis
+          yield* wakeAlarm.armBy(now + input.seconds * 1000 + 500)
+        }),
+        alarm: () => wakeAlarm.onAlarm,
         evict: () => timedPolls.evict
       } satisfies WorkshopObjectShape
     })
