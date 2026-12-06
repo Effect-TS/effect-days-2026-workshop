@@ -23,7 +23,8 @@ class: code
   - Every DO span and log for the run vanishes, including activatePoll even though it ended long before eviction (measured under pnpm dev with state.abort())
 - [click] The Worker's POST span still reaches the backend
   - The Worker's request is its own event with its own exporters, and it finished normally
-  - Backend shows a request whose RPC call has nothing under it, identical to a call still running
+  - Backend shows the request with only its auth span under it, nothing from the DO, identical to a call still running
+  - Measured under pnpm dev: a normal start also shows TimedPolls.start from the DO; an evicted one doesn't
   - Nothing in the trace marks the run as dead; you'd already have to know to go looking for it
 - [click] Two counters underneath give a positive signal
   - From the metrics backend, not the trace backend: workshop.timed_polls.started increments before the sleep; workshop.timed_polls.closed increments when the run closes the poll

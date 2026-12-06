@@ -1042,7 +1042,7 @@ class: hero
   - Recording sink as the faked edge, WorkshopRoom kept real
 - Step 4 (bonus, design only): webhook sink
   - Same seam question one level down
-- Timing: 15 minutes to build, 5 to compare
+- Timing: 20 minutes: 10 to build with your agent, 5 to compare with your neighbours, 5 to discuss as a room
   - Steer, don't type: point your agent at AGENTS.md and let the checks push back
 
 → Where to start.
@@ -1090,6 +1090,11 @@ git switch exercise/1-timed-poll
     <li>What's already there, what "done" means for each step, and hints</li>
     <li>Point your agent at it, along with <code>AGENTS.md</code></li>
   </ul>
+  <div class="ex-timing">
+    <div><b>10 min</b>build with your agent</div>
+    <div><b>5 min</b>compare with your neighbours</div>
+    <div><b>5 min</b>discuss as a room</div>
+  </div>
 </div>
 </div>
 </div>
@@ -1129,6 +1134,7 @@ git switch exercise/1-timed-poll
 
 ```yaml
 class: code
+clicks: 4
 ```
 
 <div class="eyebrow">Exercise 1</div>
@@ -1139,45 +1145,75 @@ class: code
   <div class="panel">
     <div class="panel-head"><span>01</span> The contract</div>
     <p>Where did you resolve <code>WorkshopRoom</code> and <code>ResultsSink</code>? What's the <code>R</code> of <code>run</code> now?</p>
+    <div v-click="1" class="ex-answer">
+      <div>In the layer constructor. <code>run</code> needs nothing: <code>R = never</code>.</div>
+      <div class="ex-proof">Layer&lt;PollTimer, never, WorkshopRoom | ResultsSink&gt;</div>
+    </div>
   </div>
   <div class="panel">
     <div class="panel-head"><span>02</span> The seams</div>
     <p>What did your tests fake, and what did they keep real? Would a mocked <code>WorkshopRoom</code> have caught more?</p>
+    <div v-click="2" class="ex-answer">
+      <div>Only the sink. A real room proves the Poll closed.</div>
+      <div class="ex-proof">RecordingResultsSink + WorkshopRoomLayer (SQLite)</div>
+    </div>
   </div>
   <div class="panel">
     <div class="panel-head"><span>03</span> Time</div>
     <p>Why does the test fork <code>PollTimer.run</code> before moving the <code>TestClock</code>? What happens if it doesn't?</p>
+    <div v-click="3" class="ex-answer">
+      <div>So the test fiber can move the clock. Unforked, it hangs.</div>
+      <div class="ex-proof">Effect.forkChild → TestClock.adjust → Fiber.join</div>
+    </div>
   </div>
   <div class="panel">
     <div class="panel-head"><span>04</span> <em class="bonus-tag">Bonus</em></div>
     <p>What did you put behind <code>layerWebHook</code>? Where does Slack differ from a plain URL?</p>
+    <div v-click="4" class="ex-answer">
+      <div>A <code>WebHook</code> service, one layer per target payload.</div>
+      <div class="ex-proof">HttpClient underneath · tests swap HttpClient</div>
+    </div>
   </div>
 </div>
 
 <p class="ex-teaser">In the test, a sink that failed twice still received the results exactly once. Would a real webhook?</p>
 
+<style>
+.ex-discuss .panel { padding: 16px 22px; }
+.ex-discuss p { margin-top: 8px !important; font-size: 20px !important; line-height: 1.4 !important; }
+.ex-answer { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--border); font-size: 17px; line-height: 1.4; color: var(--fg); }
+.ex-answer code { font-size: 15px; }
+.ex-proof { margin-top: 4px; font-family: "JetBrains Mono", monospace; font-size: 15px; color: var(--muted); }
+.ex-teaser { margin-top: 18px !important; font-size: 19px !important; }
+</style>
+
 <!--
-- 5 minutes, ask rather than tell (2 or 3 people per card)
+- The last 5 minutes, as a room, after 5 in small groups. Ask rather than tell (2 or 3 people per card)
+- Each card has one click that reveals its answer; ask the room first, then click
   - `git diff exercise/1-timed-poll exercise/1-timed-poll-solution` shows the whole solution in one screen
 - Card 01 (The contract): target answer is "in the layer constructor"
   - make runs yield* WorkshopRoom and yield* ResultsSink once; run closes over them
   - run's R is never; layer type is Layer<PollTimer, never, WorkshopRoom | ResultsSink>
   - If run still asks for WorkshopRoom, that's the leak from the requirements slide
   - Ask: did the agent get it right first time, or did lint push back?
+- [click] Card 01 answer: resolved in the layer constructor, R = never, and the layer type. Ask the room first.
 - Card 02 (The seams): faked only RecordingResultsSink, kept WorkshopRoom real
   - Real WorkshopRoom over in-memory SQLite proves the Poll closed and results are real
   - Mocked WorkshopRoom would only check that activatePoll and closePoll were called
   - layerLogger is the same contract on the production side
+- [click] Card 02 answer: only the sink faked, WorkshopRoom real, and the TestLayer that wires it. Ask the room first.
 - Card 03 (Time): fork run so the test fiber stays free to move TestClock
   - Under it.effect, Effect.sleep reads TestClock, which only moves on TestClock.adjust
   - Yielding run directly puts the test fiber to sleep for 60s; never reaches adjust; vitest kills it after 5s ("Test timed out")
   - Forking lets the test move the clock, check at 59s and 60s, then Fiber.join
   - Adjusting before calling run still fails: run starts sleeping after the jump and waits 60 more virtual seconds
   - Done right, the whole file runs well under a second
+- [click] Card 03 answer: fork so the test fiber can move the clock, and the forkChild, adjust, join order. Ask the room first.
 - Card 04 (Bonus): listen for a WebHook service with one layer per target
   - Slack, Discord, generic targets; layerWebHook built on it; URL from Config; HttpClient underneath
   - ResultsSink stays one contract, targets become another seam
   - Tests swap HttpClient, not the network
+- [click] Card 04 answer: a WebHook service with one layer per target, on HttpClient with the URL from Config. Ask the room first.
 - Bottom teaser: don't answer now; Exercise 2 starts from these two failures
   - Retry test delivered once only because RecordingResultsSink fails cleanly (2 failures, 3rd succeeds)
   - Real webhook: server receives request, response times out, retry delivers a second time
@@ -1278,4 +1314,92 @@ src: ./pages/telemetry/11-agent-loop.md
 
 ---
 src: ./pages/telemetry/12-exercise-2.md
+---
+
+---
+src: ./pages/durable/00-hero.md
+---
+
+---
+src: ./pages/durable/01-two-failures.md
+---
+
+---
+src: ./pages/durable/02-progress-in-memory.md
+---
+
+---
+src: ./pages/durable/03-cost-by-hand.md
+---
+
+---
+src: ./pages/durable/05-workflow-contract.md
+---
+
+---
+src: ./pages/durable/04-write-it-down.md
+---
+
+---
+src: ./pages/durable/06-activities.md
+---
+
+---
+src: ./pages/durable/07-durable-sleep.md
+---
+
+---
+src: ./pages/durable/08-idempotency-keys.md
+---
+
+---
+src: ./pages/durable/09-pluggable-engine.md
+---
+
+---
+src: ./pages/durable/10-tests-in-process.md
+---
+
+---
+src: ./pages/durable/10b-tests-run-fast.md
+---
+
+---
+src: ./pages/durable/11-workflow-telemetry.md
+---
+
+---
+src: ./pages/durable/12-exercise-3.md
+---
+
+---
+src: ./pages/runtime/00-hero.md
+---
+
+---
+src: ./pages/runtime/01-journal-gap.md
+---
+
+---
+src: ./pages/runtime/02-swap-engine.md
+---
+
+---
+src: ./pages/runtime/03-journal-rows.md
+---
+
+---
+src: ./pages/runtime/04-wake-object.md
+---
+
+---
+src: ./pages/runtime/06-telemetry-now.md
+---
+
+---
+src: ./pages/runtime/07-exercise-4.md
+---
+
+---
+src: ./pages/closing/thank-you.md
 ---

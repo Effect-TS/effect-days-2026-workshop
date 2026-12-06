@@ -11,10 +11,10 @@ class: code
 
 <!--
 - Starting a Timed Poll forks background work with state.waitUntil
-  - Facilitator's RPC call reaches the Durable Object, forks PollTimer.run with state.waitUntil, and returns in 20 ms
+  - Facilitator's RPC call reaches the Durable Object, forks PollTimer.run with state.waitUntil, and returns in about 10 ms
   - Because waitUntil forks, it inherits the current span
   - PollTimer.run becomes a child of a finished call, with deliver landing a minute later
-  - Viewer shows a 20 ms bar with a child running 3,000 times past its end: connected, but the wrong story since nobody waited a minute
+  - Viewer shows a 10 ms bar with a child running 6,000 times past its end: connected, but the wrong story since nobody waited a minute
 - [click] Cut the thread on purpose with root: true and links
   - Effect.withSpan with root: true ignores the parent in Context and starts a new trace (the new colour)
   - links ties back to the span that caused it

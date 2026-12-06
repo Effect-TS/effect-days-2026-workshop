@@ -70,8 +70,8 @@ export const backgroundOwnRoot: ThreadTree = {
       id: "start",
       x: 310,
       y: 10,
-      fiber: "fiber #1 · RPC · 20 ms",
-      span: "startTimedPoll",
+      fiber: "fiber #1 · RPC · 10 ms",
+      span: "TimedPolls.start",
       service: "WorkshopObject"
     },
     {

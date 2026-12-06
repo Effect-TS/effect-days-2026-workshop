@@ -21,7 +21,7 @@ const s = computed(() => (live ? Math.min(props.step, 1) : 1))
   <div class="br" :class="{ still: !live, cut: s >= 1 }">
     <FiberParentThread :step="s" :tree="backgroundOwnRoot">
       <div class="br-warn">
-        a 20 ms request<br>with a 60 s child
+        a 10 ms request<br>with a 60 s child
       </div>
 
       <div class="br-code mono">

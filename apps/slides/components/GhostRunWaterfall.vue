@@ -3,7 +3,7 @@
 // timer runs under state.waitUntil, so the starting call's exporters stay open until the
 // timer ends; the eviction means they never flush, and every Durable Object span of that
 // call is lost, activatePoll included. The Worker's request is a separate event, so its
-// span still arrives, with nothing under its RPC call. Counters survive:
+// span still arrives, with nothing from the Durable Object under it. Counters survive:
 // started is one ahead of closed.
 // Span names sit on the bars, so the trace takes the full width, and small callouts
 // anchored to the trace carry the point of each click.
@@ -245,7 +245,7 @@ const is = (n: number) => props.step === n
           :class="{ shown: is(3) }"
           :style="{ left: atX(12), top: '118px' }"
         >
-          <b>Nothing under the RPC call</b>
+          <b>Nothing from the Durable Object</b>
           <span>looks the same as a call still running</span>
         </div>
       </div>
