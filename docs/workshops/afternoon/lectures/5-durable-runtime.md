@@ -14,24 +14,23 @@ The second lecture of Block 2 in the [afternoon session](../README.md) (16:50 to
 2. The engine is a layer, so swap the layer. `ClusterWorkflowEngine` on `SingleRunner` runs over the Durable Object's own SQLite, and `TimedPoll.ts` stays as it is. (slide 2)
 3. The journal becomes rows you can query, and the durable sleep becomes a row with a `deliver_at`. (slide 3)
 4. Rows don't run themselves. An alarm wakes the object, and the engine picks up the clock that's due. (slide 4)
-5. You check it twice: a restart test in-process, then the Exercise 2 counters and the run's trace under `pnpm dev` with `--evict`. (slides 5 and 6)
+5. You check it with the Exercise 2 counters and the run's trace under `pnpm dev` with `--evict`. (slide 6)
 
-Each slide answers the question the previous one raises. "Where should the journal live?" leads to the swap. "What does the new engine write?" leads to the rows. "Who reads the clock row after an eviction?" leads to the alarm. "How do I know it works without running the app?" leads to the restart test. "And in the running app?" leads to the counters and the trace.
+Each slide answers the question the previous one raises. "Where should the journal live?" leads to the swap. "What does the new engine write?" leads to the rows. "Who reads the clock row after an eviction?" leads to the alarm. "How do I know it worked?" leads to the counters and the trace.
 
 ## Running order and time budget
 
-| # | Slide                                   | Part          | Time | Visual |
-| - | --------------------------------------- | ------------- | ---- | ------ |
-| 0 | Wiring the durable runtime layer (hero) |               | 0:20 | no     |
-| 1 | The shape survived, the journal didn't  | A: the gap    | 1:00 | yes    |
-| 2 | Swap the engine, not the workflow       | B: the swap   | 1:30 | yes    |
-| 3 | The journal is rows next to your Polls  | B             | 1:30 | yes    |
-| 4 | Something has to wake the object        | B             | 2:00 | yes    |
-| 5 | Prove it with a restart test            | C: the checks | 1:30 | yes    |
-| 6 | What the telemetry says now             | C             | 1:30 | yes    |
-| 7 | Exercise 4 kickoff and instructions     |               | 0:30 | no     |
+| # | Slide                                   | Part        | Time | Visual |
+| - | --------------------------------------- | ----------- | ---- | ------ |
+| 0 | Wiring the durable runtime layer (hero) |             | 0:20 | no     |
+| 1 | The journal died with the isolate       | A: the gap  | 1:00 | yes    |
+| 2 | Swap the engine, not the workflow       | B: the swap | 1:30 | yes    |
+| 3 | The journal is rows next to your Polls  | B           | 1:30 | yes    |
+| 4 | Something has to wake the object        | B           | 2:00 | yes    |
+| 6 | What the telemetry says now             | C           | 1:30 | yes    |
+| 7 | Exercise 4 kickoff and instructions     |             | 0:30 | no     |
 
-That's about 9 minutes 50 seconds. If it runs long, cut in this order: drop slide 6's trace click and keep the counters (the handout has the queries), fold slide 1 into slide 2's first click, then drop slide 3's last click (the `polls` table beside the journal).
+Slide 5 (the restart test) was cut, so that's about 8 minutes 20 seconds. If it runs long, cut in this order: drop slide 6's trace click and keep the counters (the handout has the queries), fold slide 1 into slide 2's first click, then drop slide 3's last click (the `polls` table beside the journal).
 
 ## Slides
 
@@ -41,7 +40,7 @@ Hero, same style as the other section openers. Subtitle: "Same workflow, new eng
 
 ### Part A: the gap
 
-#### 1. The shape survived, the journal didn't
+#### 1. The journal died with the isolate
 
 **Message:** Exercise 3's workflow did everything right, and it still kept its journal and its clock in memory that the eviction threw away.
 
@@ -57,6 +56,8 @@ Hero, same style as the other section openers. Subtitle: "Same workflow, new eng
 3. **Plugboard, looking inside the plug.** Lecture 4's `Dur09v1EnginePlugboard` with `layerMemory` plugged in. Click 1 zooms into the plug and shows the journal and clock inside it, inside the isolate box. Click 2 greys the isolate box out.
 
 **Recommended:** 1. Slide 4 reuses the same strips with the token moved down to the shelf, so the room sees the one thing that changes.
+
+**Chosen:** 1, retitled "The journal died with the isolate", built as `pages/runtime/01-journal-gap.md` with `Rt01v1Strips`.
 
 ### Part B: the swap
 
@@ -77,6 +78,8 @@ Hero, same style as the other section openers. Subtitle: "Same workflow, new eng
 
 **Recommended:** 1, with 2's code as the last click if there's room. The room saw this plugboard 25 minutes ago with the dashed cable labelled for this lecture, so plugging it in is the payoff.
 
+**Chosen:** 3, built as `pages/runtime/02-swap-engine.md` with `Rt02v3LayerStack`.
+
 #### 3. The journal is rows next to your Polls
 
 **Message:** the engine writes each finished step, and the durable sleep, as a row in `cluster_messages`, in the same SQLite file as the `polls` table.
@@ -93,6 +96,8 @@ Hero, same style as the other section openers. Subtitle: "Same workflow, new eng
 3. **The file.** One `.sqlite` file drawn as a box with its tables as labelled drawers: app tables on the left, `cluster_*` on the right. Click 1 opens `cluster_messages` and shows the run's rows.
 
 **Recommended:** 1. It turns the abstract journal the room already understands into rows they can open themselves in the bonus.
+
+**Chosen:** 2, retitled "Every step is a row in SQLite", built as `pages/runtime/03-journal-rows.md` with `Rt03v2Query`. The footer (row count, `cluster_replies`, `trace_id` and `span_id`, same file as `polls`) moved to the speaker notes, to say out loud.
 
 #### 4. Something has to wake the object
 
@@ -113,9 +118,13 @@ Hero, same style as the other section openers. Subtitle: "Same workflow, new eng
 
 **Recommended:** 1, with 2's measured times as captions on clicks 2 and 3. Put 3's rule in the notes for anyone who asks about overlapping polls.
 
+**Chosen:** none of the three. Rebuilt as `pages/runtime/04-wake-object.md` with `Rt04Wake`: two lanes with the same eviction at 5 s, each a process track over a storage track holding the `TimeLimit` row, and no outcome text. Click 0 shows the no-alarm lane; click 1 drops the eviction line and sweeps "nothing runs" across; click 2 slides in the alarm lane, already cut; click 3 pops the alarm with a pulse and brings in replay, close, snapshot and deliver one after another. The measured times, the alarm rule, overlapping polls, the poll interval, and how clusters outside Cloudflare wake suspended workflows (always-running runners polling storage for due messages, shard failover after `shardLockExpiration`) are in the speaker notes.
+
 ### Part C: the checks
 
 #### 5. Prove it with a restart test
+
+**Cut** on review: the slide isn't needed. The restart test stays in Exercise 4, where participants turn it green, and slide 4's notes now hand off to slide 6.
 
 **Message:** the engine is a layer, so a test can build it, throw it away mid-wait and build it again on the same SQLite, which is an eviction in under 100 ms.
 
@@ -150,6 +159,8 @@ Hero, same style as the other section openers. Subtitle: "Same workflow, new eng
 3. **One trace, two isolates.** Only the evicted run's waterfall, coloured by isolate: the spans before the eviction in one colour, the resumed run in another, the missing root as a dashed outline.
 
 **Recommended:** 2. It's the agent loop the room has used since Exercise 2, and the evicted trace is the strongest proof that the run survived. If time is short, 1 alone.
+
+**Chosen:** 3, built as `pages/runtime/06-telemetry-now.md` with `Rt06v3TwoIsolates`. On screen: the waterfall, the dashed root with no text, and two labels, "Isolate 1 evicted" and "Isolate 2", in one column beside their rows. The export timing, the trace-id explanation and the counters are in the speaker notes.
 
 ### 7. Exercise 4: kickoff and instructions
 
@@ -201,7 +212,7 @@ Query the counters after one more request to the app, because a resumed run's co
 
 ### Participants, in order
 
-1. **Write the engine layer** (slides 2 and 5). Implement `layer` in `ClusterEngine.ts` from `ClusterWorkflowEngine.layer`, `SingleRunner.layer({ runnerStorage: "memory", shardingConfig: { entityMessagePollInterval: "1 second" } })` and `Digest.layerWebCrypto`, ending in `Layer.orDie`. Done when `pnpm check` passes and `pnpm --filter @workshop/app test PollTimer TimedPoll` shows 21 passed.
+1. **Write the engine layer** (slide 2). Implement `layer` in `ClusterEngine.ts` from `ClusterWorkflowEngine.layer`, `SingleRunner.layer({ runnerStorage: "memory", shardingConfig: { entityMessagePollInterval: "1 second" } })` and `Digest.layerWebCrypto`, ending in `Layer.orDie`. Done when `pnpm check` passes and `pnpm --filter @workshop/app test PollTimer TimedPoll` shows 21 passed.
 2. **Plug it into the Durable Object** (slides 2 and 4). In `WorkshopObject.ts`, replace `Layer.provide(WorkflowEngine.layerMemory)` with `Layer.provide(ClusterEngine.layer)`. Leave `TimedPoll.ts` alone. Done when `pnpm check` and `pnpm test` pass (287 in `@workshop/app`), and `git diff --stat` shows no change to `TimedPoll.ts`.
 3. **Check it under `pnpm dev`** (slides 4 and 6). Run `pnpm timed-poll --new-poll`, then `pnpm timed-poll --new-poll --evict`. Done when the evicted run prints `Poll N closed.`, the counters show `started = closed + failed` and `received = closed`, the logs show the alarm line, then one store and one skip, and the evicted run's trace holds both halves of the run.
 4. **Bonus: read the journal** (slide 3). Open the object's `.sqlite` file under `apps/workshop/.alchemy/local/` and list the `cluster_messages` rows for one execution id. Be ready to say which row the alarm made the engine act on, and why the unit tests still run on `layerMemory`.

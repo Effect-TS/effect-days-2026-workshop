@@ -1366,3 +1366,27 @@ src: ./pages/durable/11-workflow-telemetry.md
 ---
 src: ./pages/durable/12-exercise-3.md
 ---
+
+---
+src: ./pages/runtime/00-hero.md
+---
+
+---
+src: ./pages/runtime/01-journal-gap.md
+---
+
+---
+src: ./pages/runtime/02-swap-engine.md
+---
+
+---
+src: ./pages/runtime/03-journal-rows.md
+---
+
+---
+src: ./pages/runtime/04-wake-object.md
+---
+
+---
+src: ./pages/runtime/06-telemetry-now.md
+---
