@@ -10,22 +10,20 @@ class: code
 <CardinalitySeries :step="$clicks" />
 
 <!--
-- Deliveries counter from Exercise 2 with no labels: one series, one line
-- [click] Add a closed-set label (outcome): one line becomes three
-  - Values are ok, retried, failed; each value gets its own time series
-  - Bounded and known up front, giving three comparable lines
-- [click] Add an unbounded label (poll id): cardinality explodes
-  - Every poll gets its own series that lives a minute and sits in the index forever
-  - Same for participant ids, emails or URLs: chart turns to solid colour and the backend bill goes with it
-- [click] Put poll id on the span as workshop.poll.id instead
-  - A span is one event, so any attribute value is free and TraceQL still finds every run of poll 7
-  - Keep metric labels to small closed sets: outcome here, and role in LiveUpdates (live streams and broadcast messages counted per participant, poll or presentation via Metric.withAttributes)
-- One accepted exception (amber panel): isolate
-  - Telemetry.record adds it to every metric
-  - Counters live in isolate memory, restart from zero in new isolates, and export without a start time
-  - Without isolate, backends can't tell a restart from a counter that didn't move, so counters lie; worth the extra series per Cloudflare isolate start
-- Rule of thumb: filter = label, look up = attribute
-  - If you'd filter by it in a dashboard, it's a label; if you'd look it up, it's an attribute
+- `deliveries{ }` with no labels produces `1 series`, one grey line on the chart for `all deliveries`.
+  - Right-hand cards split the two places metadata can go: `Metric labels` for small closed sets, `Span attributes` for any value.
+- [click] Green `outcome` chip slides into `deliveries{ outcome }`, `3 series` appears, and the line splits into `ok`, `retried`, and `failed`.
+  - A closed set known up front gives three comparable lines and bounded storage.
+  - Same pattern for `role` in `apps/workshop/src/server/LiveUpdates.ts`: `participant`, `poll`, and `presentation`, attached with `Metric.withAttributes` on `liveStreams`, `broadcastMessages`, and `sendFailures`.
+- [click] Red `poll.id` chip slides into the query, count turns red `3 × every poll series`, the chart floods with colour, and a red `poll.id` row with `∞` appears under `Metric labels`.
+  - Every label combination creates its own time series. An unbounded id starts a short-lived series for every Poll that sits in the index long after the Poll finishes.
+  - Same explosion for participant ids, emails, request ids, or raw URLs: the chart turns unreadable and the metrics bill grows with it.
+- [click] `poll.id` drops off the query, the chart returns to `3 series`, `poll.id` strikes through with `moved to the span ↓`, and `workshop.poll.id: 7` lights up emerald under `Span attributes`.
+  - A span is a single event, so arbitrary values add no series cardinality, and TraceQL still finds every run for Poll 7.
+- Point out the amber `isolate` row under `Metric labels`: our one accepted exception.
+  - `Telemetry.record` and `Telemetry.count` in `apps/workshop/src/server/Telemetry.ts` add a lazy UUID per Workers isolate.
+  - Counters live in isolate memory, restart from zero in a new isolate, and export without a start time. Without `isolate`, Prometheus cannot tell a restart from an idle counter. A few series per isolate start is worth honest totals.
+- Rule of thumb: filter on a dashboard = metric label, look up one item = span attribute.
 
-→ So we have metrics that show the imbalance, and traces that carry the ids. How does the agent get from one to the other?
+→ Now we have metrics that spot an imbalance and traces that carry the ids. How does the agent move from one to the other?
 -->

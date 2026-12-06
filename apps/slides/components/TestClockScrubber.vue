@@ -21,7 +21,7 @@ const log = [
     at: 0,
     time: "00:00",
     req: "createPresenterToken()",
-    res: "201 Created",
+    res: "200 OK",
     ok: true
   },
   { at: 1, time: "23:00", req: "activatePoll(7)", res: "200 OK", ok: true },

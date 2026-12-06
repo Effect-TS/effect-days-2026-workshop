@@ -10,9 +10,10 @@ class: hero
 </div>
 
 <!--
-- Pick up from the two Exercise 2 failures: the vanished run and the double delivery
-- Both come from the same root cause: progress lived in memory
-- Goal: make the Timed Poll durable by shape from the start
+- Welcome back from the break, picking up from the two Exercise 2 failures: the vanished run and the double delivery
+  - Block 2 makes a prototype durable by default with `effect/workflow`, then plugs in real storage later
+- Both failures share one root cause: the Timed Poll kept its progress in memory
+- Goal for Lecture 4: reshape the Timed Poll into a durable workflow so restarts and retries stop breaking it
 
 → Start with what Exercise 2 showed.
 -->

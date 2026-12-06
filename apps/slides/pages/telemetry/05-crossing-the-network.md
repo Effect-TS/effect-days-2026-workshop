@@ -10,40 +10,28 @@ class: code
 <NetworkHopLanes :step="$clicks" />
 
 <!--
-- One request across all three processes: browser, Worker, Durable Object
-  - Each process is a band on the left; here a browser opens live results for poll 7
-  - Starts in the browser with root span web.LiveStream.connect, then HttpClient span GET /api/live/polls/:pollId
-  - HTTP spans use method and route template, never the real path, so no id ends up in a span name
-  - Emerald id at the top is the trace id (every green bar belongs to it); left lines show the span tree crossing processes
-  - Every span has its own id, shown on its bar once it sends a hop
-- Every hop carries the same W3C traceparent string
-  - Format: 00, trace id, parent id, 01, joined by dashes
-  - Trace id says which trace the new span belongs to; parent id says which sending span it hangs under (shortened here; really 32 and 16 hex characters)
-  - Dimmed parts: version 00 in front, sampled flag at the end (Effect writes 01 when sampled, 00 when not; we never turn sampling down, so always 01)
-- [click] Hop one: browser to Worker, over HTTP, in a traceparent header
-  - Effect does both ends
-  - HttpClient writes it with HttpTraceContext.toHeaders, plus a b3 header (same ids, compact Zipkin format)
-  - Worker middleware reads traceparent (falls back to b3) as an ExternalSpan and parents the request span on it
-  - Server uses the same route template (HttpTracing.ts), so both sides share the name GET /api/live/polls/:pollId
-  - On the wire: trace id 7a3f (emerald) and parent id a1c4 (blue, browser's GET)
-  - Blue arrow shows the carrier on the left and nests Worker's GET under browser's GET
-  - Exception: the /api/otlp relay route stays untraced so exporting browser telemetry doesn't create more telemetry
-- [click] Hop two: Worker to Durable Object, over native Cloudflare RPC
-  - Worker calls stub.subscribePoll(7); a method call has no headers
-  - Alchemy's stub appends a trailing argument: an object with single key "~alchemy/traceparent" holding the string
-  - Durable Object strips that last argument before our method sees it and parents the call on it (RpcTraceContext.ts in Alchemy's Cloudflare package)
-  - LiveUpdates.subscribe lands under the Worker's GET
-  - Same trace id 7a3f, new parent id 5e9b (Worker's GET): trace id never changes across processes, parent id changes to the sender on every hop
-- [click] Hop three: Durable Object back to browser, pushed over SSE
-  - Worker answers the GET with a Server-Sent Events response and forwards live messages streamed back from the DO's RPC call
-  - Nobody propagates traces over SSE for us, so we wrote it: optional traceparent field in packages/domain/src/Live.ts, filled on the server by Telemetry.currentTraceparent
-  - First message is written inside LiveUpdates.subscribe, carrying trace id 7a3f and subscribe's span id c27f
-  - Browser doesn't continue the trace: each message starts root span web.LiveStream.received in a grey trace
-  - The two ids become a link back to c27f (senderLinks in LiveStream.ts; dashed arrow, no tree line)
-  - Later messages after a vote come from LiveUpdates.flush, which is its own root, so they carry the flush's trace instead
-- Takeaway: any channel that carries a string can carry a trace
-  - Writing hop three by hand in a few lines shows there's nothing magic in the first two
-  - Exercise 2 leans on hop one: webhook delivery is an HttpClient call, so receiver spans land inside each delivery attempt with no extra code
+- One live-results request for poll 7 crosses three processes: Browser, Worker, and Durable Object.
+  - Starts in the top `Browser` band under `trace 7a3f…` with root span `web.LiveStream.connect` and child `HttpClient` span `GET /api/live/polls/:pollId`.
+  - HTTP spans use the route template instead of `/api/live/polls/7`, so no poll id lands in a span name.
+  - Every hop carries the same W3C `traceparent` string: `00-<trace id>-<parent id>-01`.
+  - The emerald trace id is 32 hex characters in real traffic and never changes across processes. The blue parent id is 16 hex characters and changes to the sending span's id on each hop. Dimmed `00` is the version and `01` is the sampled flag, written `00` when unsampled; this app never samples down, so it is always `01`.
+- [click] The `Worker` band appears with `GET /api/live/polls/:pollId` nested under the browser's `GET`, joined by a solid blue `HTTP header` arrow.
+  - Effect handles both sides.
+  - `HttpClient` writes `traceparent: 00-7a3f…-a1c4…-01` using `HttpTraceContext.toHeaders`, plus a compact Zipkin `b3` header with the same ids. The browser's `GET` bar reveals its span id `a1c4…`.
+  - Worker middleware calls `HttpTraceContext.fromHeaders`, reading `traceparent` first with fallbacks to `b3` and `x-b3-*`, and builds a `Tracer.ExternalSpan` parent.
+  - `apps/workshop/src/server/HttpTracing.ts` applies the same `GET /api/live/polls/:pollId` template on the server and disables tracing on `/api/otlp` via `HttpMiddleware.TracerDisabledWhen`, so exporting browser telemetry does not create more telemetry.
+- [click] The `Durable Object` band appears with `LiveUpdates.subscribe` nested under the Worker's `GET`, joined by a solid blue `RPC last argument` arrow.
+  - The Worker calls `stub.subscribePoll(7)` over native Cloudflare RPC, which has no headers.
+  - Alchemy handles it in `.repos/alchemy-effect/packages/cloudflare/src/Workers/internal/RpcTraceContext.ts`: the stub appends `{ "~alchemy/traceparent": "00-7a3f…-5e9b…-01" }` as a trailing argument, and the Durable Object strips it before our method sees the arguments.
+  - Worker's `GET` bar reveals `5e9b…`: same emerald trace id `7a3f…`, new blue parent id `5e9b…`.
+- [click] A second `Browser` band appears at the bottom with grey root span `web.LiveStream.received`, joined by a dashed blue `SSE message field` arrow and labeled `new trace · link → c27f…`.
+  - The Worker answers the `GET` with Server-Sent Events and forwards snapshots streamed from the Durable Object.
+  - Nothing propagates traces over SSE for us, so we added an optional `traceparent` field to live messages in `packages/domain/src/Live.ts`, filled on the server by `Telemetry.currentTraceparent`.
+  - `LiveUpdates.subscribe` writes the first snapshot inside span `c27f…`, carrying `00-7a3f…-c27f…-01`. Later pushes after a vote come from `LiveUpdates.flush`, which is its own root, so they carry the flush's trace instead.
+  - In `apps/workshop/src/web/services/LiveStream.ts`, `senderLinks` parses `traceparent` with `HttpTraceContext.w3c` and attaches it as a link on `web.LiveStream.received` with `root: true`, so the row stays grey with no tree line.
+- Takeaway: any channel that can carry a string can carry a trace.
+  - Writing hop three in a few lines proves there is no magic in hops one and two.
+  - Exercise 2 leans on hop one: `ResultsSink.layerWebHook` posts to `POST /api/dev/webhook` with `HttpClient`, so the receiver's spans land inside each `ResultsSink.deliver` attempt with no extra code.
 
-→ Why does the browser link to that last one instead of parenting on it?
+→ Why does the browser link to that last hop instead of parenting on it?
 -->

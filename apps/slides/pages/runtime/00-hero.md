@@ -10,11 +10,12 @@ class: hero
 </div>
 
 <!--
-- Exercise 3 gave the Timed Poll a durable shape
-  - `pnpm timed-poll --new-poll --evict` still lost the run
-- This lecture swaps one layer: the `WorkflowEngine`
-  - `TimedPoll.ts` doesn't change
-- Ten minutes, then Exercise 4 makes `--evict` survive
+- Exercise 3 gave the Timed Poll a durable workflow shape, yet `pnpm timed-poll --new-poll --evict` still lost the run
+  - `WorkflowEngine.layerMemory` kept the journal and the `TimeLimit` clock in the isolate's memory
+- This lecture swaps one layer, the `WorkflowEngine`, to Effect Cluster over the Durable Object's own SQLite
+  - `TimedPoll.ts` does not change at all
+- Ten minutes from 16:50 to 17:00, then Exercise 4 makes `--evict` survive
+  - If running long, trim in order: skip walking every span on the telemetry slide and state the counters and missing-root rule instead, fold the journal-gap slide into the swap slide's opening view, or stop the SQLite query slide after click 2 on `TimeLimit` and summarize the rest aloud
 
-→ Start with why Exercise 3's run still died.
+→ Start with why Exercise 3's run still died under eviction.
 -->

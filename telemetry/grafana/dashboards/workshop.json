@@ -63,21 +63,6 @@
         "textFormat": "",
         "tagKeys": "from,to",
         "useValueForTime": false
-      },
-      {
-        "name": "Durable Object starts",
-        "datasource": {
-          "type": "prometheus",
-          "uid": "prometheus"
-        },
-        "enable": true,
-        "iconColor": "orange",
-        "expr": "sum(((last_over_time(workshop_do_starts_total[1m]) - last_over_time(workshop_do_starts_total[6h] offset 1m)) and (min_over_time(workshop_do_starts_total[1m]) >= last_over_time(workshop_do_starts_total[6h] offset 1m)) or last_over_time(workshop_do_starts_total[1m]))) > 0",
-        "step": "1m",
-        "titleFormat": "Workshop Durable Object started (counters reset)",
-        "textFormat": "",
-        "tagKeys": "",
-        "useValueForTime": false
       }
     ]
   },

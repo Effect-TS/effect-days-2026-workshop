@@ -10,33 +10,24 @@ class: code
 <FiberParentLanes :step="$clicks" />
 
 <!--
-- The current span lives in the fiber's Context under Tracer.ParentSpan
-  - Nobody passes a span as an argument
-  - Effect.fn puts its span in Context for its body, and every span made inside picks it up as its parent
-- Forks copy the parent fiber's Context, so spans follow concurrency
-  - One fiber here: run calls closePoll and deliver, deliver makes the POST, each nested under the span around it
-  - Works across Effect.forkChild, Effect.all with concurrency, and the Durable Object's waitUntil on the next slide
-  - A fiber's spans hang off whatever span was current in the fiber that forked it
-- Why Lecture 2's layer constructor matters
-  - make resolved WorkshopRoom and ResultsSink once at layer build time, but their methods run in the caller's fiber
-  - Spans nest by who called, not by where the service was built
-- [click] Common refactor that breaks it: moving delivery to a Queue worker
-  - Delivery can be slow, so the sink stops doing it inline
-  - A worker fiber is forked once with Effect.forkScoped when the sink's layer builds at startup, long before any poll runs
-  - It loops forever taking jobs off the Queue and delivering them; the poll's fiber just offers results onto the Queue and moves on
-- The trace stops at the queue boundary
-  - The Queue carries the value, not the fiber's Context
-  - The worker forked from the startup fiber, not from run, so its Context has no span (the red "no span in its Context")
-  - Every ResultsSink.deliver starts a new root trace with nothing tying it to run; you're stuck matching timestamps by hand
-  - Worse if the layer was built inside a request: every delivery hangs off that first request forever
-  - Same trap for PubSub or any boot-time worker fiber, and no type checker or lint rule catches a missing span
-- [click] The fix: carry the span in the message
-  - Poll's fiber reads Effect.currentSpan when offering and puts it next to the value on the job
-  - Worker takes both out and wraps deliver in Effect.withParentSpan with that span
-  - Worker's Context still has no span, but that call rejoins run's trace on a different fiber
-- Real example in this app: LiveUpdates
-  - Captures Effect.option(Effect.currentSpan) when recording a change (option because there may be no span) and stores it with the change
-  - The flush picks those spans up later, linking to them instead of parenting on them (covered on the next slide)
+- One fiber, `fiber #1`, runs the Timed Poll in `trace 4bf9…4736` without passing a span as an argument.
+  - Effect keeps the current span in the fiber's `Context` under `Tracer.ParentSpan`.
+  - `Effect.fn` installs its span in `Context` for its body, so `WorkshopRoom.closePoll` and `ResultsSink.deliver` pick up `PollTimer.run` as their parent, and `HttpClient`'s `POST` picks up `deliver`.
+  - Forked fibers copy their parent fiber's `Context`, so spans follow concurrency across `Effect.forkChild`, `Effect.all`, and the Durable Object's `state.waitUntil` on the next slide.
+- Lecture 2's layer rule pays off here: spans nest by who called, not where a service was built.
+  - `PollTimer`'s layer constructor resolved `WorkshopRoom` and `ResultsSink` once at build time, while their methods run in the caller's fiber.
+- [click] A second lane, `fiber #7 · worker`, appears behind a `Queue`, and `ResultsSink.deliver` turns red as `new trace 9c1e…a01f`.
+  - Common refactor: delivery can be slow, so you fork a worker fiber with `Effect.forkScoped` when the `ResultsSink` layer builds at startup. The poll's fiber calls `Queue.offer(jobs, results)` and moves on.
+  - The trace breaks at the `Queue` because the queue carries the value only, shown by the red `✕ value only` mark, never the fiber's `Context`.
+  - The worker forked at startup, so it has `no span in its Context`. Every `ResultsSink.deliver` starts a new root trace with `parent: none`, leaving you matching timestamps by hand.
+  - If the layer happened to build inside a request instead of at startup, it gets worse: every future delivery hangs off that first request forever.
+  - The same trap hits `PubSub` and any startup worker fiber, and neither the type checker nor lint catches a missing span.
+- [click] The queue flips to green `✓ value + span`, and `ResultsSink.deliver` rejoins `same trace 4bf9…4736` with `parent: run`.
+  - The poll's fiber reads `span = yield* Effect.currentSpan` and offers `{ results, span }` onto the queue.
+  - The worker takes both out and wraps `deliver(results)` in `Effect.withParentSpan(deliver(results), span)`.
+  - The worker fiber's own `Context` still holds no span, yet that call rejoins `PollTimer.run`'s trace on a different fiber.
+  - In production code, read the span with `Effect.option(Effect.currentSpan)` because bare `Effect.currentSpan` fails with `NoSuchElementError` if no span is active.
+  - Real example in `apps/workshop/src/server/LiveUpdates.ts`: `LiveUpdates.record` captures `Effect.option(Effect.currentSpan)` and stores it with the pending change. `LiveUpdates.flush` picks those spans up later and links to them instead of parenting on them.
 
-→ Here we cut the thread by accident. Sometimes we want to cut it on purpose.
+→ Here we broke the thread by accident. Next, when you want to break it on purpose.
 -->

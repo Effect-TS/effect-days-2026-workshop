@@ -1,15 +1,15 @@
 # Documentation index
 
-Index of every doc under `docs/`. Humans start at the root [README.md](../README.md); coding agents start at [AGENTS.md](../AGENTS.md).
+This index lists every doc under `docs/`. Humans should start at the root [README.md](../README.md), and coding agents should start at [AGENTS.md](../AGENTS.md).
 
 ## Development
 
 Guides for developers working on the app locally or deploying it.
 
 - [running-locally.md](./development/running-locally.md): Start `pnpm dev`, use the stand-in Facilitator, seed sample data, and manage Join Codes. For contributors and workshop participants.
-- [testing-and-checks.md](./development/testing-and-checks.md): Run `pnpm test`, `pnpm check`, formatting, and linting, plus how `TestApp` and `scripts/stack-chains.mjs` work. For contributors and agents.
+- [testing-and-checks.md](./development/testing-and-checks.md): Run `pnpm test`, `pnpm check`, formatting, and linting, and see how `TestApp` and `scripts/stack-chains.mjs` work. For contributors and agents.
 - [telemetry.md](./development/telemetry.md): Run the local Grafana stack, configure a container runtime or hosted OTLP backend, and set up `gcx`. For contributors and workshop participants.
-- [deploying.md](./development/deploying.md): Deploy the `prod` stage to Cloudflare with Access, Infisical secrets, CI deploys, and teardown. For maintainers.
+- [deploying.md](./development/deploying.md): Deploy the `prod` stage to Cloudflare with Access and Infisical secrets, run CI deploys, and tear down a deployment. For maintainers.
 - [migrations.md](./development/migrations.md): Edit SQLite schema files and bump `WORKSHOP_OBJECT_NAME` during development. For contributors and agents.
 - [vendored-source.md](./development/vendored-source.md): Update the read-only `.repos/` subtrees when bumping `effect` or `alchemy`. For maintainers.
 
@@ -22,25 +22,28 @@ System layout and frontend rules.
 
 ## Agents
 
-Reference guides written for coding agents.
+Reference guides for coding agents.
 
 - [effect-guidance.md](./agents/effect-guidance.md): Which `.repos/effect` docs and Effect UI chapters to read before editing code. For agents.
 - [telemetry.md](./agents/telemetry.md): Span naming rules and `gcx` queries against the local Grafana stack. For agents diagnosing runtime issues.
 
 ## Workshops
 
-Session plans, service specs, branch tracking, lecture outlines, and participant handouts.
+Session plans, branch tracking, and participant handouts. Each session gets its own folder under `docs/workshops/`, with the session plan in `README.md` and the handouts in `exercises/`. The Slidev deck lives in [apps/slides/](../apps/slides/README.md).
 
-- [workshops/README.md](./workshops/README.md): How workshop material is organized and where the slide deck lives. For presenters and contributors.
-- [afternoon/README.md](./workshops/afternoon/README.md): Schedule, learning objectives, lectures, exercises, and open decisions for the afternoon session. For presenters and contributors.
-- [afternoon/timed-poll.md](./workshops/afternoon/timed-poll.md): Specification for the Timed Poll service built across Exercises 1 to 4. For presenters and contributors.
+- [afternoon/README.md](./workshops/afternoon/README.md): Schedule, learning objectives, lectures, and exercises for the afternoon session. For presenters and contributors.
 - [afternoon/branches.md](./workshops/afternoon/branches.md): Demo and exercise branches, their bases, and expected check results after a rebase. For maintainers and agents.
-- [afternoon/lectures/3-telemetry.md](./workshops/afternoon/lectures/3-telemetry.md): Slide outline, visuals, and design decisions for Lecture 3. For presenters.
-- [afternoon/exercises/1-timed-poll.md](./workshops/afternoon/exercises/1-timed-poll.md): Participant handout for Exercise 1, building and testing `PollTimer`. For participants and their agents.
-- [afternoon/exercises/2-telemetry.md](./workshops/afternoon/exercises/2-telemetry.md): Participant handout for Exercise 2, instrumenting `PollTimer` and diagnosing runtime bugs. For participants and their agents.
+- [afternoon/exercises/1-timed-poll.md](./workshops/afternoon/exercises/1-timed-poll.md): Participant handout for Exercise 1 on building and testing `PollTimer`. For participants and their agents.
+- [afternoon/exercises/2-telemetry.md](./workshops/afternoon/exercises/2-telemetry.md): Participant handout for Exercise 2 on instrumenting `PollTimer` and diagnosing runtime bugs. For participants and their agents.
+- [afternoon/exercises/3-workflow.md](./workshops/afternoon/exercises/3-workflow.md): Participant handout for Exercise 3 on migrating the Timed Poll to a Workflow. For participants and their agents.
+- [afternoon/exercises/4-cluster.md](./workshops/afternoon/exercises/4-cluster.md): Participant handout for Exercise 4 on backing the Workflow with Effect Cluster. For participants and their agents.
 
-## Design
+## Internal
 
-Static UI explorations.
+Planning notes from building the workshop. Participants don't need them, and parts are out of date. Where they disagree with the deck or a handout, the deck and the handout win.
 
-- [design/mockups/dashboard/](./design/mockups/dashboard/): Six standalone HTML mockups exploring Facilitator Dashboard layouts. For designers and frontend contributors.
+- [internal/README.md](./internal/README.md): What this folder holds and how far to trust it. For presenters and maintainers.
+- [internal/timed-poll.md](./internal/timed-poll.md): The original specification for the Timed Poll service. For presenters and maintainers.
+- [internal/lectures/3-telemetry.md](./internal/lectures/3-telemetry.md): Slide outline and spike results for Lecture 3. For presenters.
+- [internal/lectures/4-durable-workflows.md](./internal/lectures/4-durable-workflows.md): Slide outline and settled questions for Lecture 4. For presenters.
+- [internal/lectures/5-durable-runtime.md](./internal/lectures/5-durable-runtime.md): Slide outline, the engine decision, and the Exercise 4 timing run for Lecture 5. For presenters.
