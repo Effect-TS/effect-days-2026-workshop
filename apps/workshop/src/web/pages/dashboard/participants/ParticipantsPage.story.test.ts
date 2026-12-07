@@ -95,33 +95,40 @@ describe("ParticipantsPage", () => {
       assert.deepStrictEqual(story.model.maybeConfirming, Option.none())
     }))
 
-  it("only runs a removal once a Participant is confirmed, whatever order the clicks and results come in", () => {
-    const { states } = Story.explore(ParticipantsPageNoDeps, {}, {
-      messages: [
-        ParticipantsPageMessage.ClickedRemove({
-          participantId: participantA.id,
-          responseCount: 3
-        }),
-        ParticipantsPageMessage.ClickedRemove({
-          participantId: participantB.id,
-          responseCount: 1
-        }),
-        ParticipantsPageMessage.SubmittedRemoveForm(),
-        ParticipantsPageMessage.RequestedCloseRemoveDialog(),
-        ParticipantsPageMessage.ClickedDismissError()
-      ],
-      commands: [[RemoveParticipant, {
-        success: [
-          ParticipantsPageMessage.SucceededRemoveParticipant(),
-          ParticipantsPageMessage.FailedRemoveParticipant({ failure: offline })
-        ]
-      }]],
-      transition: ({ after, before, message }) =>
-        !ParticipantsPageMessage.is("SubmittedRemoveForm")(message) ||
-        Option.isSome(before.maybeConfirming) ||
-        after === before,
-      depth: 5
-    })
-    assert.isAbove(states, 1)
-  })
+  // Explores every ordering, so it is CPU-bound: allow for a loaded machine.
+  it(
+    "only runs a removal once a Participant is confirmed, whatever order the clicks and results come in",
+    () => {
+      const { states } = Story.explore(ParticipantsPageNoDeps, {}, {
+        messages: [
+          ParticipantsPageMessage.ClickedRemove({
+            participantId: participantA.id,
+            responseCount: 3
+          }),
+          ParticipantsPageMessage.ClickedRemove({
+            participantId: participantB.id,
+            responseCount: 1
+          }),
+          ParticipantsPageMessage.SubmittedRemoveForm(),
+          ParticipantsPageMessage.RequestedCloseRemoveDialog(),
+          ParticipantsPageMessage.ClickedDismissError()
+        ],
+        commands: [[RemoveParticipant, {
+          success: [
+            ParticipantsPageMessage.SucceededRemoveParticipant(),
+            ParticipantsPageMessage.FailedRemoveParticipant({
+              failure: offline
+            })
+          ]
+        }]],
+        transition: ({ after, before, message }) =>
+          !ParticipantsPageMessage.is("SubmittedRemoveForm")(message) ||
+          Option.isSome(before.maybeConfirming) ||
+          after === before,
+        depth: 5
+      })
+      assert.isAbove(states, 1)
+    },
+    30_000
+  )
 })

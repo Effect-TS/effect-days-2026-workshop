@@ -20,6 +20,8 @@
             pnpm
             # Grafana CLI for the local telemetry stack (docs/development/telemetry.md).
             gcx
+            # For Exercise 4's bonus: reads the Durable Object's SQLite file.
+            sqlite
           ];
         };
       });

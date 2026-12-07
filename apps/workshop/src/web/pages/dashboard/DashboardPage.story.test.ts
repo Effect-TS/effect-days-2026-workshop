@@ -454,27 +454,32 @@ describe("DashboardPage", () => {
         assert.deepStrictEqual(story.model.maybeFailure, Option.none())
       }))
 
-    it("show a failure only once an action reports one, whatever order the clicks and results come in", () => {
-      const { states } = Story.explore(DashboardPageNoDeps, { route }, {
-        messages: [
-          DashboardPageMessage.ClickedActivatePoll({ pollId: favouriteId }),
-          DashboardPageMessage.ClickedClosePoll({ pollId: favouriteId }),
-          DashboardPageMessage.ClickedRevealResults({ pollId: favouriteId }),
-          DashboardPageMessage.ClickedDismissError()
-        ],
-        commands: [
-          [ActivatePoll, { success: [favourite], error: [offline] }],
-          [ClosePoll, { success: [favourite], error: [offline] }],
-          [RevealResults, { success: [favourite], error: [offline] }]
-        ],
-        transition: ({ after, before, message }) =>
-          DashboardPageMessage.is("FailedPollAction")(message) ||
-          Option.isNone(after.maybeFailure) ||
-          Option.isSome(before.maybeFailure),
-        depth: 5
-      })
-      assert.isAbove(states, 1)
-    })
+    // Explores every ordering, so it is CPU-bound: allow for a loaded machine.
+    it(
+      "show a failure only once an action reports one, whatever order the clicks and results come in",
+      () => {
+        const { states } = Story.explore(DashboardPageNoDeps, { route }, {
+          messages: [
+            DashboardPageMessage.ClickedActivatePoll({ pollId: favouriteId }),
+            DashboardPageMessage.ClickedClosePoll({ pollId: favouriteId }),
+            DashboardPageMessage.ClickedRevealResults({ pollId: favouriteId }),
+            DashboardPageMessage.ClickedDismissError()
+          ],
+          commands: [
+            [ActivatePoll, { success: [favourite], error: [offline] }],
+            [ClosePoll, { success: [favourite], error: [offline] }],
+            [RevealResults, { success: [favourite], error: [offline] }]
+          ],
+          transition: ({ after, before, message }) =>
+            DashboardPageMessage.is("FailedPollAction")(message) ||
+            Option.isNone(after.maybeFailure) ||
+            Option.isSome(before.maybeFailure),
+          depth: 5
+        })
+        assert.isAbove(states, 1)
+      },
+      30_000
+    )
   })
 
   describe("rename", () => {

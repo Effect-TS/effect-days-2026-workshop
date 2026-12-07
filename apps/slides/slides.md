@@ -1144,7 +1144,7 @@ class: hero
 - Timing: 20 minutes total, 14:45 to 15:05.
   - 10 minutes to build with your agent, 5 minutes to compare with neighbours, 5 minutes to discuss as a room.
   - Steer your agent instead of typing by hand. Point it at `AGENTS.md` and `docs/workshops/afternoon/exercises/1-timed-poll.md`, then let `pnpm check` and the tests push back.
-  - If running late: skip Step 4, and if most of the room has not finished Step 3 by minute 10, walk through `git diff exercise/1-timed-poll exercise/1-timed-poll-solution` from the podium before Discussion.
+  - If running late: skip Step 4, and if most of the room has not finished Step 3 by minute 10, walk through `git diff exercise/1-timed-poll origin/exercise/1-timed-poll-solution` from the podium before Discussion.
 
 → Here is where to start.
 -->
@@ -1209,7 +1209,7 @@ git switch exercise/1-timed-poll
     - `pnpm typecheck` fails with one error: property `layer` does not exist on `PollTimer.ts`.
     - `pnpm --filter @workshop/app test PollTimer` reports `1 failed, 5 todo`. Every other test file passes.
 - Step 1: implement `PollTimer.layer` in `apps/workshop/src/server/PollTimer.ts`.
-  - Reference solution on `exercise/1-timed-poll-solution`, inspect with `git diff exercise/1-timed-poll exercise/1-timed-poll-solution`:
+  - Reference solution on `exercise/1-timed-poll-solution`, inspect with `git diff exercise/1-timed-poll origin/exercise/1-timed-poll-solution`:
     - Export `make` with `Effect.gen`, yielding `WorkshopRoom` and `ResultsSink` once so `run` closes over both and keeps `R = never`.
     - Wrap `run` in `Effect.fn("PollTimer.run")`: call `room.activatePoll(input.pollId)`, `Effect.sleep(input.duration)`, `room.closePoll(input.pollId)`, `const snapshot = yield* room.getResults(input.pollId)`, and `sink.deliver(snapshot).pipe(Effect.retry({ schedule: Schedule.exponential("1 second"), times: 3 }))`, then return `snapshot`.
     - Note: the reference solution also calls `yield* Effect.annotateCurrentSpan(Telemetry.Attr.pollId, input.pollId)` at the top of `run`. That is optional in Exercise 1 and required in Exercise 2.
@@ -1241,9 +1241,10 @@ git switch exercise/1-timed-poll
   - Retry tests hang even when forked: `TestClock.adjust("60 seconds")` only clears the Poll wait and leaves the fiber sleeping on retry backoff, `1 s + 2 s + 4 s`. Advance by `"2 minutes"` for the retry test and `"10 minutes"` for the permanent failure test.
   - Permanent failure test never stops retrying: they passed `Schedule.exponential("1 second")` without `times: 3` or `Schedule.recurs(3)`, leaving the retry schedule unbounded.
   - `run` leaks `WorkshopRoom` or `ResultsSink` in `R`: they yielded dependencies inside `run` instead of inside `make`, failing typecheck against `PollTimerShape`.
-  - `effectFnOpportunity` lint error: they wrote `(input) => Effect.gen(...)` instead of `Effect.fn("PollTimer.run")(function*(input) { ... })`.
+  - `effect-fn-opportunity` lint error: they wrote `(input) => Effect.gen(...)` instead of `Effect.fn("PollTimer.run")(function*(input) { ... })`. The lint suggests `Effect.fnUntraced`, which drops the span, so point them back to `Effect.fn("PollTimer.run")`.
+  - `effect-fn-implicit-any` lint error: `run` is a separate `const` with an unannotated `input`. Annotate it or inline `run` in `PollTimer.of({ ... })`.
   - TypeScript error on `option.count` in `layerLogger`: `count` is optional via `Schema.optionalKey(Schema.Int)`, so default it with `option.count ?? 0`.
-  - Completely stuck: inspect the reference solution without switching branches using `git diff exercise/1-timed-poll exercise/1-timed-poll-solution`.
+  - Completely stuck: inspect the reference solution without switching branches using `git diff exercise/1-timed-poll origin/exercise/1-timed-poll-solution`.
 - Watch the clock: 10 minutes build, 5 minutes compare with neighbours, 5 minutes room discussion.
   - At minute 10, prompt everyone to pause and compare solutions with the person next to them. If the room is behind, skip Step 4 and move to Discussion on time at minute 15.
 
@@ -1309,7 +1310,7 @@ clicks: 4
 
 <!--
 - Last 5 minutes as a room, after 5 minutes in small groups. Ask 2 or 3 people per card before clicking to reveal the answer.
-  - Pull up the whole reference solution on one screen with `git diff exercise/1-timed-poll exercise/1-timed-poll-solution` if helpful.
+  - Pull up the whole reference solution on one screen with `git diff exercise/1-timed-poll origin/exercise/1-timed-poll-solution` if helpful.
   - If running late: skip Card 04, keep Cards 01 to 03 tight, and protect 30 seconds for the bottom teaser because Lecture 3 and Exercise 2 start from it.
 - [click] Card 01 reveals `In the layer constructor. run needs nothing: R = never.` and `Layer<PollTimer, never, WorkshopRoom | ResultsSink>`.
   - Steering answer: `make` yields `WorkshopRoom` and `ResultsSink` once, and `run` closes over them. That keeps `run`'s `R` at `never` and moves both dependencies onto `PollTimer.layer`.

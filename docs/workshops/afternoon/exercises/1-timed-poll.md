@@ -14,22 +14,25 @@ You have 20 minutes. Spend 10 minutes building with your coding agent, 5 minutes
 
 ## Before you start
 
-Switch to the starter branch and run the checks from the repo root:
+Switch to the starter branch, install dependencies, and run the checks from the repo root:
 
 ```bash
 git switch exercise/1-timed-poll
+pnpm install
 pnpm check
 pnpm --filter @workshop/app test PollTimer
 ```
 
-The starter branch is broken on purpose because `apps/workshop/test/PollTimer.test.ts` imports `PollTimer.layer`, which does not exist yet. `pnpm check` runs `pnpm fmt`, `pnpm lint`, and `pnpm typecheck` in order, so it stops at the lint failure. Here is what each check reports on a clean starter checkout:
+`pnpm install` ends with `Packages awaiting approval: @slidev/cli skills` and a suggestion to run `pnpm approve`. You can ignore it, since nothing in the exercises needs those build scripts.
+
+The starter branch is broken on purpose because `apps/workshop/test/PollTimer.test.ts` imports `PollTimer.layer`, which does not exist yet. `pnpm check` runs `pnpm fmt`, `pnpm lint`, and `pnpm typecheck` in order, so it stops at the lint failure. If `pnpm check` ever stops at formatting with `Found 1 not formatted file`, run `pnpm fmt:fix`. Here is what each check reports on a clean starter checkout:
 
 | Command                                      | Expected result on `exercise/1-timed-poll`                                                                                                                            |
 | -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `pnpm typecheck`                             | Fails with one error in `PollTimer.test.ts`: property `layer` does not exist on the `PollTimer.ts` module                                                             |
 | `pnpm lint`                                  | Fails with two errors in `PollTimer.test.ts`, both from the same missing export: `"layer" not found in imported namespace` first, then `any-unknown-in-error-context` |
-| `pnpm --filter @workshop/app test PollTimer` | `1 failed, 5 todo`                                                                                                                                                    |
-| `pnpm test` (every other test file)          | Passes                                                                                                                                                                |
+| `pnpm --filter @workshop/app test PollTimer` | `Tests  1 failed \| 5 todo (6)`, with `TypeError: Cannot read properties of undefined (reading 'pipe')` logged from the missing layer                                 |
+| `pnpm test`                                  | `@workshop/app` reports `1 failed \| 261 passed \| 5 todo (267)`, and pnpm stops there without running the other packages                                             |
 
 ## What's already there
 
@@ -50,7 +53,7 @@ Work through steps 1 to 3 in order. Step 1 is the minimum target. Step 4 is a de
 
 **File.** `apps/workshop/src/server/PollTimer.ts`
 
-**Done when.** `pnpm check` passes and `pnpm --filter @workshop/app test PollTimer` reports `1 passed, 5 todo`.
+**Done when.** `pnpm check` passes and `pnpm --filter @workshop/app test PollTimer` reports `1 passed | 5 todo (6)`. The starter test checks that the Poll closes on time and that the sink received exactly one delivery.
 
 **Hints.**
 
@@ -65,7 +68,19 @@ Work through steps 1 to 3 in order. Step 1 is the minimum target. Step 4 is a de
    ```
 
    Three retries is high enough that a sink failing twice still succeeds, yet bounded so a sink that never recovers fails with `ResultsDeliveryFailed`.
-4. Wrap `run` with `Effect.fn("PollTimer.run")(function*(input) { ... })` so each run gets its own span. The Effect language service also flags functions that only return an `Effect.gen` and suggests `Effect.fn` via `effectFnOpportunity`.
+4. Wrap `run` with `Effect.fn("PollTimer.run")` so each run gets its own span. If you define `run` as a separate `const`, annotate its parameter, or lint fails with `effect-fn-implicit-any`. Inlined inside `PollTimer.of({ run: ... })`, the parameter type comes from `PollTimerShape`:
+
+   ```ts
+   const run = Effect.fn("PollTimer.run")(function*(input: {
+     readonly pollId: PollId
+     readonly duration: Duration.Input
+   }) {
+     yield* Effect.annotateCurrentSpan(Telemetry.Attr.pollId, input.pollId)
+     // ...
+   })
+   ```
+
+   The `annotateCurrentSpan` line puts the Poll id on the span, using `Telemetry.Attr.pollId` from `apps/workshop/src/server/Telemetry.ts`. If you write `run` as a function that only returns `Effect.gen(...)`, lint reports `effect-fn-opportunity` and suggests `Effect.fnUntraced`. Use `Effect.fn("PollTimer.run")` anyway: `fnUntraced` creates no span, and no test or check notices it missing.
 
 ### Step 2: Add `ResultsSink.layerLogger`
 
@@ -73,7 +88,7 @@ Work through steps 1 to 3 in order. Step 1 is the minimum target. Step 4 is a de
 
 **File.** `apps/workshop/src/server/ResultsSink.ts`
 
-**Done when.** `pnpm check` passes, `layerLogger` has type `Layer.Layer<ResultsSink>`, and `deliver` logs through `Effect.log`.
+**Done when.** `pnpm check` passes, `layerLogger` has type `Layer.Layer<ResultsSink>`, and `deliver` logs through `Effect.log`. No test uses `layerLogger`, so check the last two by reading the code or comparing with your neighbours.
 
 **Hints.**
 
@@ -94,12 +109,12 @@ Work through steps 1 to 3 in order. Step 1 is the minimum target. Step 4 is a de
 
 **File.** `apps/workshop/test/PollTimer.test.ts`
 
-**Done when.** `pnpm check` passes and `pnpm --filter @workshop/app test PollTimer` reports `6 passed` and `0 todo`.
+**Done when.** `pnpm check` passes and `pnpm --filter @workshop/app test PollTimer` reports `Tests  6 passed (6)`.
 
 **Hints.**
 
 1. Under `it.effect`, `Effect.sleep` waits on `TestClock`, which only moves when you call `TestClock.adjust`. Fork `timer.run(...)` with `Effect.forkChild` before calling `TestClock.adjust`, then wait for the result with `Fiber.join`. If you yield `timer.run(...)` directly, the test fiber sleeps forever and Vitest times out.
-2. Import `DeliveredResults` from `./RecordingResultsSink.ts` and read it with `Ref.get` to inspect deliveries. Pass `{ failFirst: 2 }` or a large count to `TestLayer(...)` to test retries and permanent failure.
+2. The starter test already imports `DeliveredResults` from `./RecordingResultsSink.ts` and reads it with `Ref.get`. Do the same to inspect deliveries. Pass `{ failFirst: 2 }` or a large count to `TestLayer(...)` to test retries and permanent failure.
 3. In the retry tests, `TestClock.adjust` must advance past both the Poll duration and the retry backoff schedule.
 4. To assert on typed errors like `PollNotFound` and `ResultsDeliveryFailed`, flip the effect with `Effect.flip` and inspect `error._tag`. Build a missing id with `PollId.make(...)` from `@workshop/domain`. `apps/workshop/test/Joining.test.ts` has examples of `Effect.flip` and `TestClock.adjust`.
 
@@ -119,16 +134,16 @@ Work through steps 1 to 3 in order. Step 1 is the minimum target. Step 4 is a de
 **Hints.**
 
 1. Look at `apps/workshop/src/server/WorkshopConfig.ts` to see how the app loads secrets with `Config.Redacted`.
-2. Look at `collectorAccepts` in `apps/workshop/src/server/Worker.ts` and `apps/workshop/src/server/FacilitatorIdentity.ts` to see how the server uses `HttpClient.HttpClient` and `HttpClient.filterStatusOk` from `effect/http`.
+2. Look at `collectorAccepts` in `apps/workshop/src/server/Worker.ts` to see how the server uses `HttpClient.HttpClient` and `HttpClient.filterStatusOk` from `effect/http`, and at `apps/workshop/src/server/FacilitatorIdentity.ts` to see how it provides `FetchHttpClient.layer`.
 3. Separate permanent client errors like `400` or `401` from transient failures like `5xx` or timeouts when deciding what should trigger `PollTimer`'s retry loop.
 4. Look at how `PollTimer.test.ts` swaps only `ResultsSink` while keeping `WorkshopRoom` real. Decide which layer plays that same role below a webhook sink.
 
 ## If you're stuck
 
-The reference solution lives on `exercise/1-timed-poll-solution`, one commit on top of `exercise/1-timed-poll`. Inspect the diff without leaving your branch:
+The reference solution lives on `exercise/1-timed-poll-solution`, one commit on top of `exercise/1-timed-poll`. Inspect the diff without leaving your branch. The solution branch only exists as `origin/...` until you check it out, so name it that way:
 
 ```bash
-git diff exercise/1-timed-poll exercise/1-timed-poll-solution
+git diff exercise/1-timed-poll origin/exercise/1-timed-poll-solution
 ```
 
 ## Discussion questions

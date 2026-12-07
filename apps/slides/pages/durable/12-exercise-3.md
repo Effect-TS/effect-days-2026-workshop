@@ -86,7 +86,7 @@ pnpm dev
   - Commands: `git switch exercise/3-workflow`, then `pnpm check` and `pnpm --filter @workshop/app test PollTimer TimedPoll` for the baseline (`18 passed, 2 todo` across `PollTimer.test.ts`, `TimedPoll.test.ts`, and `TimedPolls.test.ts`, with `TimedPoll.test.ts` skipped; `pnpm test` reports `284 passed, 2 todo` in `@workshop/app`), then `pnpm dev` once ready for Step 4 (app on `http://localhost:1337`, Grafana stack on `http://localhost:3000`)
   - Note on slide shorthand: file paths omit the `apps/workshop/` prefix, Step 2 omits two test files, and Step 4's eviction command needs `--new-poll` too
   - Point coding agents at `AGENTS.md`, `docs/workshops/afternoon/exercises/3-workflow.md`, and `.repos/effect/packages/effect/src/workflow/`
-  - Reference solution to unblock people or compare after trying: `git diff exercise/3-workflow exercise/3-workflow-solution`
+  - Reference solution to unblock people or compare after trying: `git diff exercise/3-workflow origin/exercise/3-workflow-solution`
 - Step 1: write `TimedPoll.layer` in `apps/workshop/src/server/TimedPoll.ts`
   - Done check: `pnpm check` passes
   - Reference solution:
@@ -122,7 +122,7 @@ pnpm dev
   - Run `pnpm timed-poll --new-poll` a few times, then `pnpm timed-poll --new-poll --evict` once. Flag the slide's shorthand (`pnpm timed-poll --new-poll, then --evict`): do not run bare `pnpm timed-poll --evict`, or it reuses the first Poll and evicts nothing
   - Done check:
     - Prometheus (`gcx metrics query`): `workshop_webhook_received_total` equals `workshop_timed_polls_closed_total` (difference `0`)
-    - Tempo (`gcx traces query` for `TimedPoll.execute`, then `gcx traces get <TRACE_ID>` or `http://localhost:3000/explore`): `PollTimer.run` at root, `TimedPoll.execute` under it with `executionId`, `ActivatePoll`, `WorkflowEngine.scheduleClock` (`TimeLimit`), then `WorkflowEngine.deferredDone` with `0 ms` replayed `ActivatePoll`, `ClosePoll`, `SnapshotResults`, and two sibling `DeliverResults` spans with the same `idempotencyKey`
+    - Tempo (`gcx traces query` for `TimedPoll.execute`, then `gcx traces get -o table <TRACE_ID>` or `http://localhost:3000/explore`): `PollTimer.run` at root, `TimedPoll.execute` under it with `executionId`, `ActivatePoll`, `WorkflowEngine.scheduleClock` (`TimeLimit`), then `WorkflowEngine.deferredDone` with `0 ms` replayed `ActivatePoll`, `ClosePoll`, `SnapshotResults`, and two sibling `DeliverResults` spans with the same `idempotencyKey`
     - Loki (`gcx logs query` by `trace_id`): one `Webhook stored Poll N` line and one `Webhook skipped Poll N: Idempotency-Key <key> already stored` line
     - After `--evict`: Poll stays active and `started > closed + failed` (expected on `layerMemory`)
   - Common stuck points:
