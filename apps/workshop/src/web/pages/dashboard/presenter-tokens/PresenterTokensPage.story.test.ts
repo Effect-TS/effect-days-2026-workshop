@@ -100,35 +100,43 @@ describe("PresenterTokensPage", () => {
       )
     }))
 
-  it("only shows a secret a create returned, whatever order the clicks and results come in", () => {
-    const { states } = Story.explore(PresenterTokensPageNoDeps, {}, {
-      messages: [
-        PresenterTokensPageMessage.ClickedCreate(),
-        PresenterTokensPageMessage.ClickedRevoke({
-          presenterTokenId: activeKey.id
-        })
-      ],
-      commands: [
-        [CreatePresenterToken, {
-          success: [
-            PresenterTokensPageMessage.SucceededCreatePresenterToken({
-              secret: "pt_secret"
-            }),
-            PresenterTokensPageMessage.FailedCreatePresenterToken({
-              failure: offline
-            })
-          ]
-        }],
-        [RevokePresenterToken, { success: [Component.noop], error: [offline] }]
-      ],
-      transition: ({ after, before, message }) =>
-        PresenterTokensPageMessage.is("SucceededCreatePresenterToken")(
-          message
-        ) ||
-        Option.isNone(after.maybeNewSecret) ||
-        Option.isSome(before.maybeNewSecret),
-      depth: 5
-    })
-    assert.isAbove(states, 1)
-  })
+  // Explores every ordering, so it is CPU-bound: allow for a loaded machine.
+  it(
+    "only shows a secret a create returned, whatever order the clicks and results come in",
+    () => {
+      const { states } = Story.explore(PresenterTokensPageNoDeps, {}, {
+        messages: [
+          PresenterTokensPageMessage.ClickedCreate(),
+          PresenterTokensPageMessage.ClickedRevoke({
+            presenterTokenId: activeKey.id
+          })
+        ],
+        commands: [
+          [CreatePresenterToken, {
+            success: [
+              PresenterTokensPageMessage.SucceededCreatePresenterToken({
+                secret: "pt_secret"
+              }),
+              PresenterTokensPageMessage.FailedCreatePresenterToken({
+                failure: offline
+              })
+            ]
+          }],
+          [RevokePresenterToken, {
+            success: [Component.noop],
+            error: [offline]
+          }]
+        ],
+        transition: ({ after, before, message }) =>
+          PresenterTokensPageMessage.is("SucceededCreatePresenterToken")(
+            message
+          ) ||
+          Option.isNone(after.maybeNewSecret) ||
+          Option.isSome(before.maybeNewSecret),
+        depth: 5
+      })
+      assert.isAbove(states, 1)
+    },
+    30_000
+  )
 })

@@ -92,7 +92,7 @@ pnpm dev
   - Check on screen for done: both print `Poll N closed.`
   - Metrics check: send one more request first (a resumed run's counters export on a later event), then run the two `gcx metrics query` commands from the handout and confirm `started = closed + failed` and `received = closed`
   - Logs check: `gcx logs query --since 30m -o table '{service_name="workshop"} |~ "alarm|Webhook"'` shows `WorkshopObject alarm: resuming due workflows`, then one `Webhook stored Poll N` and one `Webhook skipped Poll N`
-  - Trace check: a normal run still shows the full workflow tree under `PollTimer.run`. For the evicted run, copy `trace_id` from `Webhook stored Poll N` and run `gcx traces get <TRACE_ID>`. Expect a missing root, `Workflow/-/DurableClock.run`, and the resumed `Workflow/TimedPoll.run` with replayed `ActivatePoll`, `ClosePoll`, `SnapshotResults`, and `DeliverResults`
+  - Trace check: a normal run still shows the full workflow tree under `PollTimer.run`. For the evicted run, copy `trace_id` from `Webhook stored Poll N` and run `gcx traces get -o table <TRACE_ID>`. Expect a missing root, `Workflow/-/DurableClock.run`, and the resumed `Workflow/TimedPoll.run` with replayed `ActivatePoll`, `ClosePoll`, `SnapshotResults`, and `DeliverResults`
 - Common ways people get stuck while you walk the room
   - Type error on `ConfigError`: missing `Layer.orDie` at the end of `ClusterEngine.layer`
   - Type error on missing `Digest`: provide `Digest.layerWebCrypto` from `effect/crypto`
@@ -103,7 +103,7 @@ pnpm dev
 - Bonus for fast finishers (reference agent run took ~3.5 min)
   - Inspect `cluster_messages` in the SQLite file under `apps/workshop/.alchemy/local/` (`WorkshopObject` folder) to see which row woke the alarm: the `Workflow/-/DurableClock` `run` row for `TimeLimit` with its `deliver_at` timestamp
   - Read `WakeAlarm.ts` and explain why `armBy` only moves the alarm earlier instead of calling plain `setAlarm`: one Durable Object shares one alarm across overlapping polls, so a plain `setAlarm` from a later, longer poll would overwrite an earlier poll's wake-up; `armBy` checks `current === null || current > at`
-- If someone is stuck after trying: `git diff exercise/4-cluster exercise/4-cluster-solution`
+- If someone is stuck after trying: `git diff exercise/4-cluster origin/exercise/4-cluster-solution`
 - Timing: at 10 minutes call time for 5 minutes of neighbour comparison; at 15 minutes bring the room back for discussion. If running late, trim neighbour comparison to 2 minutes
 
 → At 15 minutes, bring the room together for the four discussion questions.

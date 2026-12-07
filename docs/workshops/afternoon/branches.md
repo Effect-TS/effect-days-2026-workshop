@@ -54,7 +54,7 @@ Each branch holds a single commit on top of its parent. Keep it to one commit so
 - `apps/workshop/src/server/PollTimer.ts`: `PollTimerShape` and the `PollTimer` service, with no layer and a comment explaining what to build.
 - `apps/workshop/src/server/ResultsSink.ts`: `ResultsDeliveryFailed`, `ResultsSinkShape`, and the `ResultsSink` service, with one comment asking for `layerLogger` (logging with `Effect.log` instead of sending) and a second comment at the end posing the bonus design question for `layerWebHook`.
 - `apps/workshop/test/RecordingResultsSink.ts`: a test `ResultsSink` that records deliveries in `DeliveredResults` and can fail the first N calls.
-- `apps/workshop/test/PollTimer.test.ts`: one real test, "closes the Poll when the time limit passes", and five `it.todo` tests.
+- `apps/workshop/test/PollTimer.test.ts`: one real test, "closes the Poll when the time limit passes", which also checks the sink received exactly one delivery, and five `it.todo` tests.
 
 **Expected results.** Must fail, and only because `PollTimer.layer` is missing.
 
@@ -69,13 +69,13 @@ Each branch holds a single commit on top of its parent. Keep it to one commit so
 
 - **For.** Reference solution for Exercise 1, for facilitators and stuck participants.
 - **Base.** `exercise/1-timed-poll`. **Never merge it.**
-- **Depends on it.** The "Instructions" slide notes in `apps/slides/slides.md` and the Exercise 1 handout's "If you're stuck" section point to it, and the "Discussion" slide notes run `git diff exercise/1-timed-poll exercise/1-timed-poll-solution` to show the whole solution.
+- **Depends on it.** The "Instructions" slide notes in `apps/slides/slides.md` and the Exercise 1 handout's "If you're stuck" section point to it, and the "Discussion" slide notes run `git diff exercise/1-timed-poll origin/exercise/1-timed-poll-solution` to show the whole solution.
 
 **Contains.**
 
 - `apps/workshop/src/server/PollTimer.ts`: exports `layer` with retried delivery.
 - `apps/workshop/src/server/ResultsSink.ts`: exports `layerLogger` to log one line per delivery with `Effect.log`.
-- `apps/workshop/test/PollTimer.test.ts`: fills in the five `it.todo` tests from the starter.
+- `apps/workshop/test/PollTimer.test.ts`: fills in the five `it.todo` tests from the starter and drops the starter's `// Step 1: make this test pass.` comment.
 
 **Expected results.**
 

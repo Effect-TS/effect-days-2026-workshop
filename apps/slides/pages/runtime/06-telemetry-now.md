@@ -31,7 +31,7 @@ class: code
 - [click] Dashed `PollTimer.run › TimedPoll.execute` appears at the top with `?`, and red `parent missing` badges appear on both `Workflow/TimedPoll.run` rows
   - Spans export only when they end. `PollTimer.run` and `TimedPoll.execute` were still open waiting for the run when isolate 1 died, so they never exported and are always missing after an eviction
   - Tempo renders both `Workflow/TimedPoll.run` spans with a missing parent
-  - Tip for Exercise 4: you cannot find an evicted run by searching Tempo for `PollTimer.run`. Query Loki for the `Webhook stored Poll N` log line, copy its `trace_id`, and run `gcx traces get <TRACE_ID>`
+  - Tip for Exercise 4: you cannot find an evicted run by searching Tempo for `PollTimer.run`. Query Loki for the `Webhook stored Poll N` log line, copy its `trace_id`, and run `gcx traces get -o table <TRACE_ID>`
 
 → Your turn. Exercise 4: back the Timed Poll workflow with Effect Cluster.
 -->
