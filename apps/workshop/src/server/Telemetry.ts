@@ -33,7 +33,9 @@ export const Attr = {
     "workshop.live.batch.recipients.presentation",
   liveBatchMessages: "workshop.live.batch.messages",
   liveBatchSendFailures: "workshop.live.batch.send_failures",
-  liveBatchSnapshotFailures: "workshop.live.batch.snapshot_failures"
+  liveBatchSnapshotFailures: "workshop.live.batch.snapshot_failures",
+  timedPollSeconds: "workshop.timed_poll.seconds",
+  webhookColdStart: "workshop.webhook.cold_start"
 } as const
 
 export type Actor = "participant" | "facilitator" | "deck"
@@ -82,6 +84,46 @@ export const broadcastMessages = Metric.counter(
 
 export const sendFailures = Metric.counter("workshop.live.send.failures", {
   description: "Live messages that could not be pushed",
+  incremental: true
+})
+
+export const timedPollsStarted = Metric.counter(
+  "workshop.timed_polls.started",
+  { description: "Timed Polls started", incremental: true }
+)
+
+export const timedPollsClosed = Metric.counter("workshop.timed_polls.closed", {
+  description: "Timed Polls that closed and delivered their results",
+  incremental: true
+})
+
+export const timedPollsFailed = Metric.counter("workshop.timed_polls.failed", {
+  description: "Timed Polls that failed before delivering their results",
+  incremental: true
+})
+
+export type DeliveryOutcome = "ok" | "retried" | "failed"
+
+export const timedPollDeliveries = Metric.counter(
+  "workshop.timed_polls.deliveries",
+  {
+    description:
+      "Timed Poll results deliveries, one per run, by outcome: ok on the first attempt, retried after a failed one, failed when every attempt failed",
+    incremental: true
+  }
+)
+
+// Around the sink's 1-second timeout, which caps an attempt.
+export const timedPollDeliveryDuration = Metric.histogram(
+  "workshop.timed_polls.delivery.duration",
+  {
+    description: "Duration of one results delivery attempt in milliseconds",
+    boundaries: [10, 25, 50, 100, 250, 500, 750, 1000, 1500, 2500]
+  }
+)
+
+export const webhookReceived = Metric.counter("workshop.webhook.received", {
+  description: "Results deliveries the dev webhook receiver stored",
   incremental: true
 })
 
@@ -150,6 +192,19 @@ export const count = (
   metric: Metric.Metric<number, unknown>,
   labels: Record<string, string> = {}
 ) => record(metric, 1, labels)
+
+/**
+ * Reads the series that `record` and `count` update in this isolate.
+ * `Metric.value` matches attributes exactly, so reading the bare metric would
+ * miss the `isolate` label and return an empty series.
+ */
+export const value = <State>(
+  metric: Metric.Metric<number, State>,
+  labels: Record<string, string> = {}
+): Effect.Effect<State> =>
+  Metric.value(
+    Metric.withAttributes(metric, { ...labels, isolate: isolateId() })
+  )
 
 let isolate: string | undefined
 

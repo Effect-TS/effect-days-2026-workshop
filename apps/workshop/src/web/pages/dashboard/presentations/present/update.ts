@@ -102,5 +102,7 @@ export const update = PresenterPageDef.update({
     $.evolve({ maybeLastShown: Option.some(pollId) }),
 
   FailedPollAction: ($, { failure }) =>
-    $.evolve({ maybeFailure: Option.some(failure) })
+    $.evolve({ maybeFailure: Option.some(failure) }),
+
+  TickedClock: ($, { now }) => $.evolve({ maybeNow: Option.some(now) })
 })

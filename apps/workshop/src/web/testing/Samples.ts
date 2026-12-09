@@ -10,10 +10,14 @@ import {
   type PresenterSnapshot,
   type PresenterToken,
   PresenterTokenId,
-  type ResultsSnapshot
+  type ResultsSnapshot,
+  type RunningTimer
 } from "@workshop/domain"
 
 export const presentationId = PresentationId.make(1)
+
+/** A one-minute timer that started when the TestClock did. */
+export const runningTimer: RunningTimer = { closesAt: 60_000, seconds: 60 }
 export const otherPresentationId = PresentationId.make(2)
 
 export const favouriteId = PollId.make(10)
@@ -30,7 +34,8 @@ export const favourite: Poll = {
   options: [{ id: yesId, label: "Yes" }, { id: noId, label: "No" }],
   status: "draft",
   responseCount: 0,
-  resultsVisibility: "shown"
+  resultsVisibility: "shown",
+  timer: null
 }
 
 export const words: Poll = {
@@ -41,7 +46,8 @@ export const words: Poll = {
   options: [],
   status: "draft",
   responseCount: 0,
-  resultsVisibility: "shown"
+  resultsVisibility: "shown",
+  timer: null
 }
 
 export const presentation: Presentation = {
@@ -71,6 +77,7 @@ export const results = (
   }],
   entries: [],
   total: 4,
+  timer: null,
   revision: 5,
   ...overrides
 })
@@ -86,6 +93,7 @@ export const wordResults = (
   options: [],
   entries: [{ text: "typed", count: 2 }, { text: "fun", count: 1 }],
   total: 3,
+  timer: null,
   revision: 6,
   ...overrides
 })
@@ -107,7 +115,8 @@ export const participantSnapshot = (
     id: favouriteId,
     kind: "multipleChoice",
     question: favourite.question,
-    options: favourite.options
+    options: favourite.options,
+    timer: null
   },
   response: null,
   revision: 5,

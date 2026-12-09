@@ -1,12 +1,21 @@
 import { actionButton, icon, type IconName } from "#components"
 import {
+  clockLabel,
+  countdown,
   kindLabel,
   liveCount,
   type LiveSnapshots,
   liveStatus,
+  liveTimer,
   PollFilter
 } from "#domain"
-import type { Poll, PollId, PollStatus, Presentation } from "@workshop/domain"
+import type {
+  Poll,
+  PollId,
+  PollStatus,
+  Presentation,
+  RunningTimer
+} from "@workshop/domain"
 import { Array, Option } from "effect"
 import { statusPill } from "./badges.ts"
 import { DashboardPageDef, DashboardPageMessage } from "./definition.ts"
@@ -69,17 +78,40 @@ const statusAction = DashboardPageDef.fragment((
     .children(icon(h, iconName).class("size-3.5"), text)
 })
 
+const timeLeft = DashboardPageDef.fragment((
+  h,
+  { maybeNow, timer }: {
+    readonly timer: RunningTimer
+    readonly maybeNow: Option.Option<number>
+  }
+) => {
+  const { secondsLeft, urgent } = countdown(
+    timer,
+    Option.getOrElse(maybeNow, () => timer.closesAt - timer.seconds * 1000)
+  )
+
+  return h.span
+    .class(
+      "inline-flex items-center gap-1 font-mono text-[11.5px] tabular-nums",
+      urgent ? "text-hidden" : "text-muted-foreground"
+    )
+    .attr("title", "Time left on the timer")
+    .children(icon(h, "timer").class("size-3"), clockLabel(secondsLeft))
+})
+
 const pollRow = DashboardPageDef.fragment((
   h,
   { index, poll, status }: PollRow,
-  { busy, live, maybeSelectedPollId }: {
+  { busy, live, maybeNow, maybeSelectedPollId }: {
     readonly live: LiveSnapshots
     readonly maybeSelectedPollId: Option.Option<PollId>
+    readonly maybeNow: Option.Option<number>
     readonly busy: boolean
   }
 ) => {
   const selected = Option.contains(maybeSelectedPollId, poll.id)
   const count = liveCount(poll, live)
+  const timer = liveTimer(poll, live)
 
   return h.tr
     .key(String(poll.id))
@@ -133,7 +165,15 @@ const pollRow = DashboardPageDef.fragment((
         ),
       h.td
         .class("py-3 pr-3")
-        .children(statusPill(h, status)),
+        .children(
+          h.div
+            .class("flex items-center gap-2")
+            .children(
+              statusPill(h, status),
+              timer !== null &&
+                timeLeft(h, { timer, maybeNow })
+            )
+        ),
       h.td
         .class(
           "py-3 pr-3 text-right font-mono text-[12.5px]",
@@ -184,6 +224,7 @@ const pollRows = DashboardPageDef.fragment((
   context: {
     readonly live: LiveSnapshots
     readonly maybeSelectedPollId: Option.Option<PollId>
+    readonly maybeNow: Option.Option<number>
     readonly busy: boolean
   }
 ) =>
@@ -254,11 +295,12 @@ const pollRows = DashboardPageDef.fragment((
 
 export const pollTable = DashboardPageDef.fragment((
   h,
-  { busy, filter, live, maybeSelectedPollId, presentation }: {
+  { busy, filter, live, maybeNow, maybeSelectedPollId, presentation }: {
     readonly presentation: Presentation
     readonly live: LiveSnapshots
     readonly filter: PollFilter
     readonly maybeSelectedPollId: Option.Option<PollId>
+    readonly maybeNow: Option.Option<number>
     readonly busy: boolean
   }
 ) => {
@@ -316,7 +358,13 @@ export const pollTable = DashboardPageDef.fragment((
         ),
       Array.match(presentation.polls, {
         onEmpty: () => noPolls(h),
-        onNonEmpty: () => pollRows(h, rows, { live, maybeSelectedPollId, busy })
+        onNonEmpty: () =>
+          pollRows(h, rows, {
+            live,
+            maybeSelectedPollId,
+            maybeNow,
+            busy
+          })
       }),
       h.p
         .class("text-xs text-subtle-foreground")

@@ -44,7 +44,8 @@ import {
   Presentation,
   PresentationId,
   PresentationNotFound,
-  ResultsSnapshot
+  ResultsSnapshot,
+  TimedPollSeconds
 } from "./Polling.ts"
 
 export class FacilitatorApi extends HttpApiGroup.make("facilitator")
@@ -200,6 +201,14 @@ export class FacilitatorApi extends HttpApiGroup.make("facilitator")
     })
   )
   .add(
+    HttpApiEndpoint.post("startTimedPoll", "/polls/:pollId/timer", {
+      params: { pollId: PollId },
+      payload: Schema.Struct({ seconds: TimedPollSeconds }),
+      success: HttpApiSchema.Empty(202),
+      error: PollNotFound
+    })
+  )
+  .add(
     HttpApiEndpoint.get("listParticipants", "/participants", {
       success: Schema.Array(ParticipantSummary)
     })
@@ -345,10 +354,33 @@ export class LiveApi extends HttpApiGroup.make("live")
   .prefix("/api/live")
 {}
 
+/**
+ * Only `alchemy dev` serves these; elsewhere they answer 404. They are
+ * declared here so their server spans get route names.
+ */
+export class DevApi extends HttpApiGroup.make("dev")
+  .add(
+    HttpApiEndpoint.post("receiveWebhook", "/webhook", {
+      // Header names arrive lowercased: this is `Idempotency-Key`.
+      headers: { "idempotency-key": Schema.optional(Schema.String) },
+      payload: ResultsSnapshot,
+      error: HttpApiError.NotFound
+    })
+  )
+  .add(
+    HttpApiEndpoint.post("evict", "/evict", {
+      success: HttpApiSchema.Empty(202),
+      error: HttpApiError.NotFound
+    })
+  )
+  .prefix("/api/dev")
+{}
+
 export class Api extends HttpApi.make("workshop")
   .add(FacilitatorApi)
   .add(ParticipantApi)
   .add(ResultsApi)
   .add(DeckApi)
   .add(LiveApi)
+  .add(DevApi)
 {}

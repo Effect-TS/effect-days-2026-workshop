@@ -1,4 +1,9 @@
-import { ActivatePoll, ClosePoll, RevealResults } from "#commands"
+import {
+  ActivatePoll,
+  ClosePoll,
+  RevealResults,
+  StartTimedPoll
+} from "#commands"
 import { ActionFailure, Confirmation, parseOptions } from "#domain"
 import { GetPresentations } from "#queries"
 import { annotated, ApiClient, Attr, failingWithActionFailure } from "#services"
@@ -351,6 +356,7 @@ export const actions: ReadonlyArray<
   ChangeJoinCode,
   ActivatePoll,
   ClosePoll,
+  StartTimedPoll,
   RevealResults
 ]
 

@@ -1,7 +1,9 @@
 import type { DurableObjectStub } from "@alchemy.run/cloudflare"
-import { Effect, Layer, Predicate, Stream } from "effect"
+import { RpcCallError } from "alchemy/Rpc"
+import { Cause, Effect, Layer, Predicate, Stream } from "effect"
 import { LiveUpdates } from "./LiveUpdates.ts"
 import { PresenterTokens } from "./PresenterTokens.ts"
+import { TimedPolls } from "./TimedPolls.ts"
 import type { WorkshopObject } from "./WorkshopObject.ts"
 import { WorkshopRoom } from "./WorkshopRoom.ts"
 
@@ -57,7 +59,9 @@ export const layer = (object: () => Stub) => {
         editPoll: forward((stub) => stub.editPoll),
         deletePoll: forward((stub) => stub.deletePoll),
         activatePoll: forward((stub) => stub.activatePoll),
+        startTimer: forward((stub) => stub.startTimer),
         closePoll: forward((stub) => stub.closePoll),
+        closeTimedPoll: forward((stub) => stub.closeTimedPoll),
         clearResponses: forward((stub) => stub.clearResponses),
         hideEntry: forward((stub) => stub.hideEntry),
         setHiddenResults: forward((stub) => stub.setHiddenResults),
@@ -99,6 +103,20 @@ export const layer = (object: () => Stub) => {
         participant: forwardStream((stub) => stub.subscribeParticipant),
         poll: forwardStream((stub) => stub.subscribePoll),
         presentation: forwardStream((stub) => stub.subscribePresentation)
+      })
+    ),
+    Layer.succeed(
+      TimedPolls,
+      TimedPolls.of({
+        start: forward((stub) => stub.startTimedPoll),
+        // The abort resets the object mid-call, so the call always fails
+        // with an RpcCallError, which the stub's types don't show.
+        evict: Effect.suspend(() => object().evict()).pipe(
+          Effect.catchCauseIf(
+            (cause) => Cause.squash(cause) instanceof RpcCallError,
+            () => Effect.void
+          )
+        )
       })
     )
   )

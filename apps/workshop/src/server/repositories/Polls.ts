@@ -6,7 +6,8 @@ import {
   PollOptionId,
   PollStatus,
   PresentationId,
-  type ResultsVisibility
+  type ResultsVisibility,
+  RunningTimer
 } from "@workshop/domain"
 import { Array, Context, Effect, Layer, Option, Schema } from "effect"
 import { SqlClient, SqlSchema, type Statement } from "effect/sql"
@@ -39,9 +40,14 @@ export class Polls extends Context.Service<
     ) => Effect.Effect<void>
     /** Removes the Poll with its options and hidden entries, not its Responses. */
     readonly remove: (pollId: PollId) => Effect.Effect<void>
+    /** Any change of status stops a Timed Poll's timer. */
     readonly setStatus: (
       pollId: PollId,
       status: PollStatus
+    ) => Effect.Effect<void>
+    readonly setTimer: (
+      pollId: PollId,
+      timer: RunningTimer
     ) => Effect.Effect<void>
     readonly setPositions: (
       pollIds: ReadonlyArray<PollId>
@@ -66,7 +72,7 @@ export const make = Effect.gen(function*() {
       Result: PollRow,
       execute: () =>
         sql`
-        SELECT id, presentation_id, kind, question, status, hidden_results, results_revealed,
+        SELECT id, presentation_id, kind, question, status, hidden_results, results_revealed, timer_closes_at, timer_seconds,
           (SELECT COUNT(*) FROM responses WHERE responses.poll_id = polls.id) AS response_count
         FROM polls ${where}
         ORDER BY presentation_id, position
@@ -137,6 +143,7 @@ export const make = Effect.gen(function*() {
       status: "draft",
       responseCount: 0,
       resultsVisibility: "shown",
+      timer: null,
       options
     })
   }, Effect.orDie)
@@ -186,7 +193,13 @@ export const make = Effect.gen(function*() {
     update,
     remove,
     setStatus: Effect.fnUntraced(function*(pollId, status) {
-      yield* sql`UPDATE polls SET status = ${status} WHERE id = ${pollId}`
+      yield* sql`UPDATE polls SET status = ${status}, timer_closes_at = NULL, timer_seconds = NULL WHERE id = ${pollId}`
+    }, Effect.orDie),
+    setTimer: Effect.fnUntraced(function*(pollId, timer) {
+      yield* sql`
+        UPDATE polls SET timer_closes_at = ${timer.closesAt}, timer_seconds = ${timer.seconds}
+        WHERE id = ${pollId}
+      `
     }, Effect.orDie),
     setPositions,
     setHiddenResults: Effect.fnUntraced(function*(pollId, hiddenResults) {
@@ -221,7 +234,9 @@ const PollRow = Schema.Struct({
   status: PollStatus,
   response_count: Schema.Int,
   hidden_results: Schema.Int,
-  results_revealed: Schema.Int
+  results_revealed: Schema.Int,
+  timer_closes_at: Schema.NullOr(Schema.Int),
+  timer_seconds: Schema.NullOr(Schema.Int)
 })
 
 const OptionRow = Schema.Struct({
@@ -242,6 +257,12 @@ const toPoll = (
     status: row.status,
     responseCount: row.response_count,
     resultsVisibility: toResultsVisibility(row),
+    timer: row.timer_closes_at === null || row.timer_seconds === null
+      ? null
+      : RunningTimer.make({
+        closesAt: row.timer_closes_at,
+        seconds: row.timer_seconds
+      }),
     options: options.map(({ id, label }) => PollOption.make({ id, label }))
   })
 

@@ -13,7 +13,8 @@ import {
   type Presentation,
   PresentationId,
   type PresenterSnapshot,
-  type ResultsSnapshot
+  type ResultsSnapshot,
+  TimedPollSeconds
 } from "@workshop/domain"
 import { Option, Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
@@ -50,7 +51,11 @@ export const DashboardPageModel = Schema.Struct({
     Schema.Struct({ presentationId: PresentationId, title: Schema.String })
   ),
   maybeDialog: Schema.Option(DashboardDialog),
-  maybeFailure: Schema.Option(ActionFailure)
+  maybeFailure: Schema.Option(ActionFailure),
+  /** The time limit picked for the next Timed Poll. */
+  timerSeconds: TimedPollSeconds,
+  /** Ticks only while a Timed Poll is running. */
+  maybeNow: Schema.Option(Schema.Int)
 })
 export type DashboardPageModel = typeof DashboardPageModel.Type
 
@@ -80,6 +85,9 @@ export const DashboardPageMessage = UiSchema.TaggedEnum({
   SubmittedDialogForm: {},
   ClickedActivatePoll: { pollId: PollId },
   ClickedClosePoll: { pollId: PollId },
+  PickedTimerPreset: { seconds: TimedPollSeconds },
+  ClickedStartTimer: { pollId: PollId, seconds: TimedPollSeconds },
+  TickedClock: { now: Schema.Int },
   ToggledHiddenResultsSwitch: { pollId: PollId, hiddenResults: Schema.Boolean },
   ClickedRevealResults: { pollId: PollId },
   ClickedMovePoll: {

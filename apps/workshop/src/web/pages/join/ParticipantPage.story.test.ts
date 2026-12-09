@@ -30,7 +30,8 @@ const wordCloud = participantSnapshot({
     id: wordsId,
     kind: "wordCloud",
     question: words.question,
-    options: []
+    options: [],
+    timer: null
   }
 })
 

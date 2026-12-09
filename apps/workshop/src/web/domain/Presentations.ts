@@ -6,7 +6,8 @@ import {
   type Presentation,
   PresentationId,
   type PresenterSnapshot,
-  type ResultsSnapshot
+  type ResultsSnapshot,
+  type RunningTimer
 } from "@workshop/domain"
 import { Array, Option, Schema } from "effect"
 import { UiSchema } from "effect/ui"
@@ -110,6 +111,33 @@ export const liveCount = (
       onSome: (results) => results.total
     })
   )
+
+/**
+ * The Poll's running timer, from the freshest snapshot that shows it. A Poll
+ * that's no longer active has none.
+ */
+export const liveTimer = (
+  poll: Poll,
+  { maybeInspected, maybePresenter }: LiveSnapshots
+): RunningTimer | null => {
+  if (liveStatus(poll, maybePresenter) !== "active") {
+    return null
+  }
+
+  return Option.filter(maybeInspected, (results) => results.pollId === poll.id)
+    .pipe(
+      Option.orElse(() =>
+        Option.flatMap(
+          maybePresenter,
+          (presenter) => activeResults(presenter, poll.id)
+        )
+      ),
+      Option.match({
+        onNone: () => poll.timer,
+        onSome: (results) => results.timer
+      })
+    )
+}
 
 const statusLabels: globalThis.Record<PollStatus, string> = {
   draft: "Draft",

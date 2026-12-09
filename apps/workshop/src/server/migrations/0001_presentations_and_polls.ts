@@ -21,7 +21,9 @@ export default Effect.gen(function*() {
       status TEXT NOT NULL,
       revision INTEGER NOT NULL DEFAULT 0,
       hidden_results INTEGER NOT NULL DEFAULT 0,
-      results_revealed INTEGER NOT NULL DEFAULT 0
+      results_revealed INTEGER NOT NULL DEFAULT 0,
+      timer_closes_at INTEGER,
+      timer_seconds INTEGER
     )
   `
   yield* sql`CREATE INDEX polls_by_presentation ON polls (presentation_id, position)`

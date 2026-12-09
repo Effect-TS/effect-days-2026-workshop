@@ -13,7 +13,9 @@ export type PresenterPageProps = typeof PresenterPageProps.Type
 
 export const PresenterPageModel = Schema.Struct({
   maybeLastShown: Schema.Option(PollId),
-  maybeFailure: Schema.Option(ActionFailure)
+  maybeFailure: Schema.Option(ActionFailure),
+  /** Ticks only while the Active Poll has a timer. */
+  maybeNow: Schema.Option(Schema.Int)
 })
 export type PresenterPageModel = typeof PresenterPageModel.Type
 
@@ -26,7 +28,8 @@ export const PresenterPageMessage = UiSchema.TaggedEnum({
   PressedToggleTheme: {},
   ClickedHide: { pollId: PollId, text: Schema.String },
   ShowedPoll: { pollId: PollId },
-  FailedPollAction: { failure: ActionFailure }
+  FailedPollAction: { failure: ActionFailure },
+  TickedClock: { now: Schema.Int }
 })
 export type PresenterPageMessage = typeof PresenterPageMessage.Type
 

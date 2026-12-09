@@ -1,4 +1,10 @@
-import { ActivatePoll, ClosePoll, RevealResults, ToggleTheme } from "#commands"
+import {
+  ActivatePoll,
+  ClosePoll,
+  RevealResults,
+  StartTimedPoll,
+  ToggleTheme
+} from "#commands"
 import type { ActionFailure } from "#domain"
 import { Option } from "effect"
 import { Command } from "effect/ui"
@@ -137,6 +143,15 @@ export const update = DashboardPageDef.update({
 
   ClickedClosePoll: ($, { pollId }) =>
     startedAction($).run(ClosePoll.make({ pollId }).pipe(reportFailure)),
+
+  PickedTimerPreset: ($, { seconds }) => $.evolve({ timerSeconds: seconds }),
+
+  ClickedStartTimer: ($, { pollId, seconds }) =>
+    startedAction($).run(
+      StartTimedPoll.make({ pollId, seconds }).pipe(reportFailure)
+    ),
+
+  TickedClock: ($, { now }) => $.evolve({ maybeNow: Option.some(now) }),
 
   ToggledHiddenResultsSwitch: ($, { hiddenResults, pollId }) =>
     startedAction($).run(

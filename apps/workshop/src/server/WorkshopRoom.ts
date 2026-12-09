@@ -28,7 +28,8 @@ import {
   PresentationNotFound,
   PresenterSnapshot,
   type ResponseInput,
-  ResultsSnapshot
+  ResultsSnapshot,
+  type RunningTimer
 } from "@workshop/domain"
 import {
   Array,
@@ -106,7 +107,25 @@ export class WorkshopRoom extends Context.Service<
     }) => Effect.Effect<Poll, InvalidPoll | PollHasResponses | PollNotFound>
     readonly deletePoll: (pollId: PollId) => Effect.Effect<void, PollNotFound>
     readonly activatePoll: (pollId: PollId) => Effect.Effect<Poll, PollNotFound>
+    /**
+     * Activates the Poll, or keeps it active, with a timer that closes it at
+     * `timer.closesAt`. Participants can't respond after then.
+     */
+    readonly startTimer: (input: {
+      readonly pollId: PollId
+      readonly timer: RunningTimer
+    }) => Effect.Effect<Poll, PollNotFound>
+    /** Closing the Poll stops its timer. */
     readonly closePoll: (pollId: PollId) => Effect.Effect<Poll, PollNotFound>
+    /**
+     * Closes the Poll only if the timer that closes at `closesAt` is still
+     * running on it. A Facilitator who closed, reopened or restarted the Poll
+     * since has stopped that timer, so it does nothing.
+     */
+    readonly closeTimedPoll: (input: {
+      readonly pollId: PollId
+      readonly closesAt: number
+    }) => Effect.Effect<void, PollNotFound>
     readonly clearResponses: (
       pollId: PollId
     ) => Effect.Effect<Poll, PollNotFound>
@@ -498,11 +517,18 @@ export const make = Effect.gen(function*() {
     }
   )
 
-  const activatePoll = Effect.fn("WorkshopRoom.activatePoll")(
-    function*(pollId: PollId) {
+  // A timer also applies to an already active Poll.
+  const activate = Effect.fnUntraced(
+    function*(pollId: PollId, timer: RunningTimer | null) {
       const { poll, maybeClosed } = yield* transaction(Effect.gen(function*() {
         const poll = yield* loadPoll(pollId)
         if (poll.status === "active") {
+          if (timer !== null) {
+            yield* polls.setTimer(pollId, timer)
+            yield* record(
+              WorkshopChange.ActivePollChanged({ polls: [pollRef(poll)] })
+            )
+          }
           return { poll, maybeClosed: Option.none<Option.Option<Poll>>() }
         }
 
@@ -511,6 +537,9 @@ export const make = Effect.gen(function*() {
           yield* polls.setStatus(maybePrevious.value.id, "closed")
         }
         yield* polls.setStatus(pollId, "active")
+        if (timer !== null) {
+          yield* polls.setTimer(pollId, timer)
+        }
         yield* record(
           WorkshopChange.ActivePollChanged({
             polls: [...Option.toArray(maybePrevious), poll].map(pollRef)
@@ -520,23 +549,48 @@ export const make = Effect.gen(function*() {
         return { poll, maybeClosed: Option.some(maybePrevious) }
       }))
 
-      if (Option.isNone(maybeClosed)) {
-        return poll
+      if (Option.isSome(maybeClosed)) {
+        if (Option.isSome(maybeClosed.value)) {
+          yield* recordTransition("active", "closed")
+        }
+        yield* recordTransition(poll.status, "active")
       }
-      if (Option.isSome(maybeClosed.value)) {
-        yield* recordTransition("active", "closed")
-      }
-      yield* recordTransition(poll.status, "active")
 
-      return Poll.make({ ...poll, status: "active" })
+      return Poll.make({
+        ...poll,
+        status: "active",
+        timer: timer ?? poll.timer
+      })
     }
   )
 
-  const closePoll = Effect.fn("WorkshopRoom.closePoll")(
+  const activatePoll = Effect.fn("WorkshopRoom.activatePoll")(
     function*(pollId: PollId) {
+      return yield* activate(pollId, null)
+    }
+  )
+
+  const startTimer = Effect.fn("WorkshopRoom.startTimer")(
+    function*(
+      input: { readonly pollId: PollId; readonly timer: RunningTimer }
+    ) {
+      yield* Effect.annotateCurrentSpan({
+        [Telemetry.Attr.pollId]: input.pollId,
+        [Telemetry.Attr.timedPollSeconds]: input.timer.seconds
+      })
+      return yield* activate(input.pollId, input.timer)
+    }
+  )
+
+  const close = Effect.fnUntraced(
+    function*(pollId: PollId, maybeClosesAt: Option.Option<number>) {
       const { poll, closed } = yield* transaction(Effect.gen(function*() {
         const poll = yield* loadPoll(pollId)
-        if (poll.status !== "active") {
+        if (
+          poll.status !== "active" ||
+          (Option.isSome(maybeClosesAt) &&
+            poll.timer?.closesAt !== maybeClosesAt.value)
+        ) {
           return { poll, closed: false }
         }
 
@@ -553,7 +607,20 @@ export const make = Effect.gen(function*() {
       }
       yield* recordTransition("active", "closed")
 
-      return Poll.make({ ...poll, status: "closed" })
+      return Poll.make({ ...poll, status: "closed", timer: null })
+    }
+  )
+
+  const closePoll = Effect.fn("WorkshopRoom.closePoll")(
+    function*(pollId: PollId) {
+      return yield* close(pollId, Option.none())
+    }
+  )
+
+  const closeTimedPoll = Effect.fn("WorkshopRoom.closeTimedPoll")(
+    function*(input: { readonly pollId: PollId; readonly closesAt: number }) {
+      yield* Effect.annotateCurrentSpan(Telemetry.Attr.pollId, input.pollId)
+      yield* close(input.pollId, Option.some(input.closesAt))
     }
   )
 
@@ -665,6 +732,7 @@ export const make = Effect.gen(function*() {
           ? []
           : entries.map((entry) => EntryResult.make(entry)),
         total: poll.responseCount,
+        timer: poll.timer,
         revision
       })
     }
@@ -749,6 +817,15 @@ export const make = Effect.gen(function*() {
         if (poll.status !== "active") {
           return yield* new PollNotActive({
             message: "This Poll has closed, so your Response wasn't counted."
+          })
+        }
+        // The timer closes the Poll a moment after its time is up.
+        if (
+          poll.timer !== null &&
+          (yield* Clock.currentTimeMillis) >= poll.timer.closesAt
+        ) {
+          return yield* new PollNotActive({
+            message: "Time's up on this Poll, so your Response wasn't counted."
           })
         }
 
@@ -857,7 +934,9 @@ export const make = Effect.gen(function*() {
     editPoll,
     deletePoll,
     activatePoll,
+    startTimer,
     closePoll,
+    closeTimedPoll,
     clearResponses,
     hideEntry,
     setHiddenResults,
@@ -901,7 +980,8 @@ const toParticipantSnapshot = (
           id: poll.id,
           kind: poll.kind,
           question: poll.question,
-          options: poll.options
+          options: poll.options,
+          timer: poll.timer
         }),
         response: Option.getOrNull(maybeResponse),
         revision

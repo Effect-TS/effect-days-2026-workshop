@@ -9,16 +9,19 @@ import {
   ParticipantAuthorization,
   PresenterTokenAuthorization
 } from "@workshop/domain"
+import * as Alchemy from "alchemy"
 import { Effect, Layer } from "effect"
 import { Digest } from "effect/crypto"
 import { HttpMiddleware, HttpRouter, HttpServerRequest } from "effect/http"
 import { HttpApiBuilder, HttpApiError } from "effect/http-api"
 import * as Auth from "./Auth.ts"
+import * as DevWebhook from "./DevWebhook.ts"
 import { FacilitatorIdentity } from "./FacilitatorIdentity.ts"
 import { LiveUpdates } from "./LiveUpdates.ts"
 import { ParticipantIdentity } from "./ParticipantIdentity.ts"
 import { PresenterTokens } from "./PresenterTokens.ts"
 import * as Telemetry from "./Telemetry.ts"
+import { TimedPolls } from "./TimedPolls.ts"
 import { WorkshopRoom } from "./WorkshopRoom.ts"
 
 const FacilitatorApiLayer = HttpApiBuilder.group(
@@ -27,6 +30,7 @@ const FacilitatorApiLayer = HttpApiBuilder.group(
   Effect.fnUntraced(function*(handlers) {
     const room = yield* WorkshopRoom
     const presenterTokens = yield* PresenterTokens
+    const timedPolls = yield* TimedPolls
 
     return handlers.handleAll({
       listPresentations: () => room.listPresentations,
@@ -70,6 +74,8 @@ const FacilitatorApiLayer = HttpApiBuilder.group(
           hiddenResults: payload.hiddenResults
         }),
       revealResults: ({ params }) => room.revealResults(params.pollId),
+      startTimedPoll: ({ params, payload }) =>
+        timedPolls.start({ pollId: params.pollId, seconds: payload.seconds }),
       listParticipants: () => room.listParticipants,
       removeParticipant: ({ params }) =>
         room.removeParticipant(params.participantId),
@@ -149,6 +155,29 @@ const LiveApiLayer = HttpApiBuilder.group(
         ),
       poll: ({ params }) => live.poll(params.pollId),
       presentation: ({ params }) => live.presentation(params.presentationId)
+    })
+  })
+)
+
+// Served only under `alchemy dev`, like the stand-in Facilitator identity.
+const DevApiLayer = HttpApiBuilder.group(
+  Api,
+  "dev",
+  Effect.fnUntraced(function*(handlers) {
+    if (!(yield* Alchemy.ALCHEMY_DEV.pipe(Effect.orDie))) {
+      return handlers.handleAll({
+        receiveWebhook: () => Effect.fail(new HttpApiError.NotFound()),
+        evict: () => Effect.fail(new HttpApiError.NotFound())
+      })
+    }
+
+    const timedPolls = yield* TimedPolls
+    const webhook = yield* DevWebhook.make
+
+    return handlers.handleAll({
+      receiveWebhook: ({ headers, payload }) =>
+        webhook.receive(payload, headers["idempotency-key"]),
+      evict: () => timedPolls.evict
     })
   })
 )
@@ -267,7 +296,8 @@ export const ApiLayer = Layer.mergeAll(HttpApiBuilder.layer(Api), DeckCorsLayer)
       ParticipantApiLayer,
       ResultsApiLayer,
       DeckApiLayer,
-      LiveApiLayer
+      LiveApiLayer,
+      DevApiLayer
     ]),
     Layer.provide([
       FacilitatorAuthorizationLayer,

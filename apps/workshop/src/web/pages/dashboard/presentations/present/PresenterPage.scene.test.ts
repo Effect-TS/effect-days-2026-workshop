@@ -12,6 +12,7 @@ import {
   presentationId,
   presenter,
   results,
+  runningTimer,
   wordResults,
   wordsId
 } from "../../../../testing/Samples.ts"
@@ -52,6 +53,14 @@ describe("PresenterPage", () => {
             "← → Poll · J join screen · R reveal results · F full screen · T theme"
           )
         ).toExist()
+    }))
+
+  it.effect("counts down a Timed Poll for the room", () =>
+    Effect.gen(function*() {
+      const scene = yield* presenting(
+        presenter({ activePoll: results({ timer: runningTimer }) })
+      )
+      scene.expect(HtmlLocator.role("timer")).toHaveText("1:00")
     }))
 
   it.effect("shows the Active Poll's question and live results", () =>

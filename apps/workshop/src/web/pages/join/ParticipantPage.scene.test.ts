@@ -12,6 +12,7 @@ import {
   noId,
   participantSnapshot,
   results,
+  runningTimer,
   wordResults,
   words,
   wordsId,
@@ -35,7 +36,8 @@ const wordsPoll = {
   id: wordsId,
   kind: "wordCloud" as const,
   question: words.question,
-  options: []
+  options: [],
+  timer: null
 }
 
 const wordAnswered = (text: string) =>
@@ -53,6 +55,27 @@ const participant = Effect.fnUntraced(
 )
 
 describe("ParticipantPage", () => {
+  it.effect("shows the time left on a Timed Poll above its question", () =>
+    Effect.gen(function*() {
+      const scene = yield* participant(participantSnapshot({
+        activePoll: {
+          ...participantSnapshot().activePoll!,
+          timer: runningTimer
+        }
+      }))
+      scene.loaded("results", Option.some(results({ timer: runningTimer })))
+        .expect(notice("Closes in")).toExist()
+        .expect(HtmlLocator.role("timer")).toHaveText("1:00")
+        .expect(option("Yes")).toBeDisabled(false)
+    }))
+
+  it.effect("shows no countdown on a Poll without a timer", () =>
+    Effect.gen(function*() {
+      const scene = yield* participant()
+      scene.loaded("results", Option.some(results()))
+        .expect(HtmlLocator.role("timer")).toBeAbsent()
+    }))
+
   it.effect("says the link isn't valid when the Join Code is wrong", () =>
     Effect.gen(function*() {
       const scene = yield* HtmlScene.make(ParticipantPageNoDeps, {
@@ -155,7 +178,8 @@ describe("ParticipantPage", () => {
           id: wordsId,
           kind: "wordCloud",
           question: words.question,
-          options: []
+          options: [],
+          timer: null
         }
       }))
       const entry = HtmlLocator.role("textbox", { name: "Your answer" })
@@ -179,7 +203,8 @@ describe("ParticipantPage", () => {
               id: wordsId,
               kind: "wordCloud",
               question: words.question,
-              options: []
+              options: [],
+              timer: null
             },
             response: { pollId: wordsId, optionId: null, text: "typed" }
           })
@@ -192,7 +217,8 @@ describe("ParticipantPage", () => {
         id: wordsId,
         kind: "wordCloud" as const,
         question: words.question,
-        options: []
+        options: [],
+        timer: null
       }
       const scene = yield* participant(participantSnapshot({
         activePoll,

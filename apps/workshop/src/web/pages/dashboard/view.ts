@@ -82,11 +82,18 @@ const presentationView = DashboardPageDef.fragment((
             live,
             filter: model.filter,
             maybeSelectedPollId: Option.map(maybePoll, (poll) => poll.id),
+            maybeNow: model.maybeNow,
             busy
           })
         ),
       Option.isSome(maybePoll) &&
-        pollInspector(h, { presentation, poll: maybePoll.value, live, busy })
+        pollInspector(h, {
+          presentation,
+          poll: maybePoll.value,
+          live,
+          model,
+          busy
+        })
     )
 })
 

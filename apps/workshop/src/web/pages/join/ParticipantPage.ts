@@ -10,12 +10,14 @@ import { Component } from "effect/ui"
 import { JoinWithCode, Respond } from "./commands.ts"
 import { ParticipantPageDef } from "./definition.ts"
 import { init } from "./init.ts"
+import { subscriptions } from "./subscriptions.ts"
 import { update } from "./update.ts"
 import { view } from "./view.ts"
 
 export const ParticipantPageNoDeps = ParticipantPageDef.make({
   init,
   update,
+  subscriptions,
   view
 })
 

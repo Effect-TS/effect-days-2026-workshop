@@ -1,3 +1,4 @@
+import { DEFAULT_TIMER_SECONDS } from "#domain"
 import { AppRoute } from "#routes"
 import { Option } from "effect"
 import { Command, Router } from "effect/ui"
@@ -14,7 +15,9 @@ const modelWith = (
   filter: "all",
   maybeRenaming: Option.none(),
   maybeDialog,
-  maybeFailure: Option.none()
+  maybeFailure: Option.none(),
+  timerSeconds: DEFAULT_TIMER_SECONDS,
+  maybeNow: Option.none()
 })
 
 // Dropping `?new` from the URL keeps a reload from reopening the dialog.

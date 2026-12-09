@@ -8,6 +8,7 @@ import {
 } from "@workshop/domain"
 import {
   Clock,
+  ConfigProvider,
   Context,
   Deferred,
   Effect,
@@ -26,13 +27,19 @@ import {
   HttpServer
 } from "effect/http"
 import { HttpApiClient } from "effect/http-api"
+import type { SqlClient } from "effect/sql"
 import { TestClock } from "effect/testing"
+import { WorkflowEngine } from "effect/workflow"
 import { ApiLayer } from "../src/server/Api.ts"
 import * as FacilitatorIdentity from "../src/server/FacilitatorIdentity.ts"
 import { serverSpanName } from "../src/server/HttpTracing.ts"
 import { BATCH_WINDOW, LiveUpdatesLayer } from "../src/server/LiveUpdates.ts"
 import * as ParticipantIdentity from "../src/server/ParticipantIdentity.ts"
+import * as PollTimer from "../src/server/PollTimer.ts"
 import * as PresenterTokens from "../src/server/PresenterTokens.ts"
+import * as ResultsSink from "../src/server/ResultsSink.ts"
+import * as TimedPoll from "../src/server/TimedPoll.ts"
+import { TimedPollsLayer } from "../src/server/TimedPolls.ts"
 import { WorkshopConfig } from "../src/server/WorkshopConfig.ts"
 import * as WorkshopRoom from "../src/server/WorkshopRoom.ts"
 
@@ -48,6 +55,17 @@ export interface AppOptions {
     | ((
       room: WorkshopRoom.WorkshopRoom["Service"]
     ) => WorkshopRoom.WorkshopRoom["Service"])
+    | undefined
+  /** Serve the dev routes, as `alchemy dev` does. */
+  readonly dev?: boolean | undefined
+  /** Where Timed Polls deliver their results; `layerLogger` by default. */
+  readonly resultsSink?: Layer.Layer<ResultsSink.ResultsSink> | undefined
+  /**
+   * The engine Timed Polls run on; `WorkflowEngine.layerMemory` by default.
+   * It sits inside the layer `evict` rebuilds, over the app's SQLite.
+   */
+  readonly workflowEngine?:
+    | Layer.Layer<WorkflowEngine.WorkflowEngine, never, SqlClient.SqlClient>
     | undefined
 }
 
@@ -77,7 +95,16 @@ export const makeAppWith = Effect.fnUntraced(
         Layer.provide([
           LiveUpdatesLayer,
           ParticipantIdentity.ParticipantIdentityLayer,
-          PresenterTokens.PresenterTokensLayer
+          PresenterTokens.PresenterTokensLayer,
+          TimedPollsLayer(
+            Layer.merge(PollTimer.layer, TimedPoll.layer).pipe(
+              Layer.provide(
+                appOptions?.workflowEngine ?? WorkflowEngine.layerMemory
+              )
+            )
+          ).pipe(
+            Layer.provide(appOptions?.resultsSink ?? ResultsSink.layerLogger)
+          )
         ]),
         Layer.provide(roomLayer),
         Layer.provide(SqliteClient.layer({ filename: ":memory:" })),
@@ -85,6 +112,14 @@ export const makeAppWith = Effect.fnUntraced(
           appOptions?.identity ?? FacilitatorIdentity.StandInIdentityLayer
         ),
         Layer.provide(TestConfigLayer),
+        // `alchemy dev` sets ALCHEMY_DEV, which turns the dev routes on.
+        Layer.provide(
+          ConfigProvider.layer(
+            ConfigProvider.fromUnknown({
+              ALCHEMY_DEV: appOptions?.dev ?? false
+            })
+          )
+        ),
         Layer.provide(HttpServer.layerServices),
         // The live hub flushes in the app's own fibers: give them the test's clock too.
         Layer.provide(Layer.succeed(Clock.Clock, clock)),
