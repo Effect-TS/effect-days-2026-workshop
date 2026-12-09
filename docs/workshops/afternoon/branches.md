@@ -25,7 +25,7 @@ Each branch holds a single commit on top of its parent. Keep it to one commit so
 
 - **For.** Live demo at the end of Lecture 1. The step-by-step script lives in the speaker notes of the "Live demo" slide in `apps/slides/slides.md`.
 - **Base.** Main line. **Never merge it.**
-- **Depends on it.** The "Live demo" slide notes in `apps/slides/slides.md` quote these bugs, line 111 for bug 5, and the error counts. Update them when a rebase moves a line or changes a count.
+- **Depends on it.** The "Live demo" slide notes in `apps/slides/slides.md` and the [lsp-demo.md](./lsp-demo.md) handout quote these bugs, line 111 for bug 5, the lint rule names, and the error counts. Update both when a rebase moves a line or changes a count.
 
 **Contains.** Five bugs planted in `apps/workshop/src/server/PresenterTokens.ts`, each marked with a `// Bug N:` comment. All five compile as valid TypeScript:
 

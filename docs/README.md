@@ -29,10 +29,11 @@ Reference guides for coding agents.
 
 ## Workshops
 
-Session plans, branch tracking, and participant handouts. Each session gets its own folder under `docs/workshops/`, with the session plan in `README.md` and the handouts in `exercises/`. The Slidev deck lives in [apps/slides/](../apps/slides/README.md).
+Session plans, branch tracking, and participant handouts. Each session gets its own folder under `docs/workshops/`, with the session plan in `README.md`, the exercise handouts in `exercises/`, and any demo handouts beside the plan. The Slidev deck lives in [apps/slides/](../apps/slides/README.md).
 
 - [afternoon/README.md](./workshops/afternoon/README.md): Schedule, learning objectives, lectures, and exercises for the afternoon session. For presenters and contributors.
 - [afternoon/branches.md](./workshops/afternoon/branches.md): Demo and exercise branches, their bases, and expected check results after a rebase. For maintainers and agents.
+- [afternoon/lsp-demo.md](./workshops/afternoon/lsp-demo.md): Follow-along handout for the Lecture 1 live demo on `demo/lsp-bugs`. For participants.
 - [afternoon/exercises/1-timed-poll.md](./workshops/afternoon/exercises/1-timed-poll.md): Participant handout for Exercise 1 on building and testing `PollTimer`. For participants and their agents.
 - [afternoon/exercises/2-telemetry.md](./workshops/afternoon/exercises/2-telemetry.md): Participant handout for Exercise 2 on instrumenting `PollTimer` and diagnosing runtime bugs. For participants and their agents.
 - [afternoon/exercises/3-workflow.md](./workshops/afternoon/exercises/3-workflow.md): Participant handout for Exercise 3 on migrating the Timed Poll to a Workflow. For participants and their agents.

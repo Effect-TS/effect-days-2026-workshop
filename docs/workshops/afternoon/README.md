@@ -9,6 +9,7 @@ Max hosts the session from 14:15 to 17:30, with 2h 45m of active time across two
 ## Files in this folder
 
 - [branches.md](./branches.md): Demo and exercise branches, their bases, and expected check results.
+- [lsp-demo.md](./lsp-demo.md): Follow-along handout for the live demo at the end of Lecture 1.
 - [exercises/1-timed-poll.md](./exercises/1-timed-poll.md): Participant handout for Exercise 1.
 - [exercises/2-telemetry.md](./exercises/2-telemetry.md): Participant handout for Exercise 2.
 - [exercises/3-workflow.md](./exercises/3-workflow.md): Participant handout for Exercise 3.
@@ -44,7 +45,7 @@ The lecture walks through three problems developers hit with coding agents in be
 
 Close with the layered model: types and LSP first, then lint, then fast tests, and finally review, where an AI reviewer checks changed lines against the same guides the agent reads, followed by a human. Anything a machine can check moves down into types or lint. Save prose for judgment calls.
 
-At the end of Lecture 1, spend about 5m on a live demo. Start with a tour of the repo showing each piece from the lecture: `AGENTS.md` routing, `.repos/`, the Effect Language Service config, the oxlint preset, `pnpm check`, and CI. Then switch to the `demo/lsp-bugs` branch, which plants five bugs in the existing `PresenterTokens` service that plain TypeScript accepts. Show `pnpm typecheck` passing and `pnpm lint` failing on each bug, toggle the Effect rules off and on in both oxlint and the type check, and show the diagnostics CLI's `pretty`, `json`, and `github-actions` output. The step-by-step script is in the speaker notes of the "Live demo" slide, the last slide before Lecture 2.
+At the end of Lecture 1, spend about 5m on a live demo. Start with a tour of the repo showing each piece from the lecture: `AGENTS.md` routing, `.repos/`, the Effect Language Service config, the oxlint preset, `pnpm check`, and CI. Then switch to the `demo/lsp-bugs` branch, which plants five bugs in the existing `PresenterTokens` service that plain TypeScript accepts. Show `pnpm typecheck` passing and `pnpm lint` failing on each bug, toggle the Effect rules off and on in both oxlint and the type check, and show the diagnostics CLI's `pretty`, `json`, and `github-actions` output. The step-by-step script is in the speaker notes of the "Live demo" slide, the last slide before Lecture 2, and participants can follow along with [lsp-demo.md](./lsp-demo.md).
 
 ### 14:30 to 14:45 (15m) Lecture: Architecting a service for good patterns and fast tests
 
