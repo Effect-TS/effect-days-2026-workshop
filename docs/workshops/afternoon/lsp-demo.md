@@ -2,83 +2,91 @@
 
 ## What you'll see
 
-At the end of Lecture 1, Max switches to `demo/lsp-bugs`, a branch that plants five bugs in the app's `PresenterTokens` service, the service that issues, lists, revokes, and verifies the Presenter Tokens a Slidev deck uses to drive live Polls. Every bug is valid TypeScript, so `pnpm typecheck` passes. The Effect rules in `pnpm lint` catch all five and name the fix for each one.
+At the end of Lecture 1, Max switches to `demo/lsp-bugs`, a branch that plants five bugs in the `PresenterTokens` service. That service issues, lists, revokes, and verifies the Presenter Tokens a Slidev deck uses to drive live Polls. Every bug is valid TypeScript, so `pnpm typecheck` passes, while the Effect rules in `pnpm lint` catch all five and name the fix for each one.
 
-The demo takes about 5 minutes. You can watch, or follow along in your own checkout with the steps below. Nothing here is graded, and nothing carries over into Exercise 1.
+The demo takes about 5 minutes. You can watch or follow along in your own checkout with the steps below. Nothing you do here carries over into Exercise 1.
 
 ## Before you start
 
-From the repo root on the main line, install dependencies and confirm the checks pass:
+Start from the repo root on `main`, install dependencies, and confirm the checks pass:
 
 ```bash
 pnpm install
 pnpm check
 ```
 
-`pnpm install` ends with `Packages awaiting approval: @slidev/cli skills` and a suggestion to run `pnpm approve`. You can ignore it.
+`pnpm install` prints `Packages awaiting approval: @slidev/cli skills` and suggests running `pnpm approve`. You can ignore it, since nothing in this demo needs those build scripts.
 
 ## The five bugs
 
-All five live in `apps/workshop/src/server/PresenterTokens.ts`, each marked with a `// Bug N:` comment.
+All five bugs live in `apps/workshop/src/server/PresenterTokens.ts`, each marked with a `// Bug N:` comment.
 
-| Bug | Where    | What's wrong                                                                                        | Lint rule                                                  |
-| --- | -------- | --------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| 1   | `hash`   | A function that only returns `Effect.gen`, so it gets no span.                                      | `effect-fn-opportunity`, `unnecessary-effect-gen`          |
-| 2   | `create` | A `try`/`catch` inside a generator, which never sees an Effect failure.                             | `try-catch-in-effect-gen`                                  |
-| 3   | `create` | `Effect.runPromise` inside a service, which starts a second runtime outside the request's span.     | `run-effect-inside-effect`                                 |
-| 4   | `list`   | The typed SQL error flattened into a global `Error`.                                                | `global-error-in-effect-failure`, `catch-all-to-map-error` |
-| 5   | `revoke` | The UPDATE is missing `yield*`, so it never runs and a revoked token keeps working. A security bug. | `floating-effect`                                          |
+| Bug | Where    | What's wrong                                                                                                            | Lint rule                                                  |
+| --- | -------- | ----------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| 1   | `hash`   | A plain function returns `Effect.gen`, so calls to `hash` get no trace span.                                            | `effect-fn-opportunity`, `unnecessary-effect-gen`          |
+| 2   | `create` | A `try`/`catch` wraps the SQL insert inside a generator, where it never catches an Effect failure.                      | `try-catch-in-effect-gen`                                  |
+| 3   | `create` | The `catch` block calls `Effect.runPromise` inside a service, which starts a second runtime outside the request's span. | `run-effect-inside-effect`                                 |
+| 4   | `list`   | `Effect.catch` flattens the typed SQL error into a global `Error` instead of keeping a typed failure.                   | `global-error-in-effect-failure`, `catch-all-to-map-error` |
+| 5   | `revoke` | The `UPDATE` is missing `yield*`, so it never runs and revoked tokens keep working. That makes it a security bug.       | `floating-effect`                                          |
 
 ## Steps
 
 ### Step 1: Tour the guardrails
 
-Stay on the main line and open each piece from the lecture:
+Stay on `main` and open each piece from the lecture to see how the repo sets up feedback for an agent:
 
-- `AGENTS.md`: short, and routes the agent to the right guide for each area instead of inlining rules.
-- `.repos/`: Effect and Alchemy source vendored with `git subtree` and pinned to the installed versions. Start with `.repos/effect/LLMS.md`.
-- `tsconfig.base.json`: the `@effect/language-service` plugin block. `"diagnostics": false` leaves Effect rules to `pnpm lint`, so `pnpm check` doesn't run them twice.
-- `.oxlintrc.json`: `"extends"` pulls in the strict `effecttsgo/*` preset. The unstable and experimental API rules are off on purpose, with a comment saying why.
-- `package.json` and `.github/workflows/check.yml`: `pnpm check` runs `pnpm fmt && pnpm lint && pnpm typecheck`, and CI runs the same commands.
+- `AGENTS.md` stays short and routes the agent to the right guide for each area instead of listing every rule inline.
+- `.repos/` holds read-only copies of the Effect and Alchemy source, vendored with `git subtree` and pinned to the installed versions so the agent can read real code instead of guessing. Start with `.repos/effect/LLMS.md`.
+- `tsconfig.base.json` configures the `@effect/language-service` plugin. It sets `"diagnostics": false` to leave Effect rules to `pnpm lint`, so `pnpm check` doesn't run them twice.
+- `.oxlintrc.json` loads the strict `effecttsgo/*` preset through `"extends"`. It turns off the unstable and experimental API rules on purpose, with a comment explaining why.
+- `package.json` defines `pnpm check` as `pnpm fmt && pnpm lint && pnpm typecheck`, and `.github/workflows/check.yml` runs the same commands in CI.
 
 ### Step 2: Switch to the demo branch
+
+Switch to `demo/lsp-bugs` and inspect the commit that adds the bugs:
 
 ```bash
 git switch demo/lsp-bugs
 git diff HEAD~1
 ```
 
-The diff is the whole branch: one file, five `// Bug N:` comments.
+That diff is the whole branch. It touches one file and marks each bug with a `// Bug N:` comment.
 
 ### Step 3: Plain TypeScript says yes
+
+Run the typechecker on the buggy branch:
 
 ```bash
 pnpm typecheck
 ```
 
-It passes. Without the Effect rules, an agent sees nothing wrong.
+It passes because all five bugs are valid TypeScript and Effect diagnostics are off in `tsconfig.base.json`. Without the Effect rules, an agent sees nothing wrong.
 
 ### Step 4: Effect says no
+
+Now run the linter with the strict Effect rules enabled:
 
 ```bash
 pnpm lint
 ```
 
-It fails with 7 `effecttsgo(...)` errors, all in `PresenterTokens.ts`, at least one per bug. Find `floating-effect` on line 111: that's the revoke UPDATE that never runs.
+It fails with 7 `effecttsgo(...)` errors in `PresenterTokens.ts`, reporting at least one error per bug. Look for `floating-effect` on line 111, which flags the `revoke` `UPDATE` that never runs.
 
-`pnpm test` also catches bug 5, with 3 failures across `PresenterTokens.test.ts` and `Telemetry.test.ts`. Lint got there first, in seconds, and named the exact line.
+Running `pnpm test` also catches bug 5, with 3 failures across `PresenterTokens.test.ts` and `Telemetry.test.ts`. Lint catches all five in seconds and points straight to the exact line.
 
 ### Step 5: Switch the rules off and on
 
-1. Comment out the `"extends"` line in `.oxlintrc.json` and run `pnpm lint`. It's clean, with the same five bugs still in the file.
-2. Restore the line and run `pnpm lint` again. The 7 errors are back.
+See how one line of config toggles these guardrails, and how the same rules can report through TypeScript instead of Oxlint:
+
+1. Comment out the `"extends"` line in `.oxlintrc.json` and run `pnpm lint`. It passes with no errors, even though the same five bugs are still in the file.
+2. Restore the line and run `pnpm lint` again. All 7 errors come back.
 3. Set `"diagnostics": true` in `tsconfig.base.json` and run `pnpm typecheck`. The same Effect rules now report as TypeScript diagnostics, which is also what your editor shows.
 
-Leave `"diagnostics": true` set for the next step.
+Leave `"diagnostics": true` set for Step 6, because the diagnostics CLI reads that setting.
 
 ### Step 6: One engine, many outputs
 
-Run the diagnostics CLI on the file in three formats:
+The same engine also ships a standalone CLI. Run it on `PresenterTokens.ts` in all three output formats:
 
 ```bash
 pnpm exec effect-tsgo diagnostics --file $PWD/apps/workshop/src/server/PresenterTokens.ts --format pretty
@@ -86,15 +94,15 @@ pnpm exec effect-tsgo diagnostics --file $PWD/apps/workshop/src/server/Presenter
 pnpm exec effect-tsgo diagnostics --file $PWD/apps/workshop/src/server/PresenterTokens.ts --format github-actions
 ```
 
-`pretty` is for humans, `json` gives agents and tools the rule name and exact span, and `github-actions` becomes inline annotations on a pull request.
+`pretty` formats output for humans, `json` gives agents and tools the rule name and exact source span, and `github-actions` produces inline annotations on a pull request.
 
 ### Step 7 (optional): Hand it to your agent
 
-Ask your coding agent to `Run pnpm check and fix what it reports.` and watch it work through the diagnostics until the checks pass.
+If you have time, give your coding agent this prompt: "Run pnpm check and fix what it reports." Watch it work through the diagnostics until the checks pass.
 
 ## Clean up
 
-Revert your config edits and any agent fixes, then go back to the main line before Exercise 1:
+Revert your config edits and any agent fixes, then switch back to `main` before Exercise 1:
 
 ```bash
 git checkout .
