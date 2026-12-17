@@ -16,7 +16,7 @@ permissions: {}
 jobs:
   static:
     name: Static
-    runs-on: ubuntu-latest
+    runs-on: namespace-profile-linux-small
     permissions:
       contents: read
     timeout-minutes: 10
@@ -31,7 +31,7 @@ jobs:
 
   types:
     name: Types
-    runs-on: ubuntu-latest
+    runs-on: namespace-profile-linux-default
     permissions:
       contents: read
     timeout-minutes: 10
@@ -44,7 +44,7 @@ jobs:
 
   test:
     name: Test
-    runs-on: ubuntu-latest
+    runs-on: namespace-profile-linux-default
     permissions:
       contents: read
     timeout-minutes: 15
